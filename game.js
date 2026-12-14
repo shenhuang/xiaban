@@ -1,3 +1,5 @@
+import {renderRun} from './summary.js?v=night2';
+
 const $ = id => document.getElementById(id);
 const game = $('game');
 const canvas = $('track');
@@ -8,6 +10,10 @@ const dialog = $('dialog');
 const again = $('again');
 const pause = $('pause');
 const sound = $('sound');
+const report = $('report');
+const choose = $('choose');
+const picker = $('picker');
+const runnerChoice = $('selectRunner');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const art = {};
 const choices = list => list[Math.floor(Math.random() * list.length)];
@@ -22,7 +28,7 @@ function storePreference(key, value) {
   try { localStorage.setItem('xiaban:' + key, String(value)); } catch { /* private tab */ }
 }
 
-let best = Number(readPreference('best', 0)) || 0;
+let best = Number(readPreference('night-best', 0)) || 0;
 let soundOn = readPreference('sound', 'on') === 'on';
 let synth;
 function unlockSound() {
@@ -55,7 +61,7 @@ function play(kind) {
   if (kind === 'jump') {
     tone(190, 780, .19, 0, 'square', .045);
     tone(290, 575, .14, .065, 'triangle', .10);
-  } else if (kind === 'tea') {
+  } else if (kind === 'lift') {
     tone(790, 800, .09, 0, 'square', .035);
     tone(1175, 1500, .14, .06, 'sine', .12);
   } else if (kind === 'hurt') {
@@ -73,10 +79,13 @@ let width, height, unit, stepX, heroX, floorY, pixel, hudSize;
 let mode = 'loading';
 let state, lastTime = 0, idle = 0;
 const villains = {
-  calendar: {size: .61, line: '就开五分钟！', pain: '被拉进会了！', over: '会开完了，地铁也没了。'},
-  laptop: {size: .63, line: '线上炸了！', pain: '又出 BUG！', over: '修好了，天也亮了。'},
-  folder: {size: .59, line: '需求改了！', pain: '再改亿版！', over: '最终版_真的最终版_8'}
+  cake: {size: .62, line: '我就一小块！', pain: '奶油暴击！', over: '最后一公里，被蛋糕截胡了。'},
+  boba: {size: .66, line: '三分糖也甜！', pain: '珍珠偷袭！', over: '跑赢了风，没跑赢奶茶。'},
+  donut: {size: .61, line: '中间是空气！', pain: '被套圈了！', over: '甜甜圈比你多跑了一圈。'}
 };
+// Compress long-distance training into short arcade rounds.
+const timeScale = 30;
+const liftDuration = 1.02;
 const jumpTime = .88;
 const jumpPeak = 1.42;
 const gracePeriod = 2.15;
@@ -97,46 +106,60 @@ function resize() {
   floorY = Math.round(height * (width < height * 1.05 ? .765 : .772));
   pixel = Math.max(1, Math.round(unit / 63));
   hudSize = clamp(Math.round(unit * .147), 15, 28);
-  if (art.runner && state) paint();
+  if (art.jogger && state) paint();
 }
 
 function newRound() {
   state = {
-    distance: 0, time: 0, velocity: 3.24, lives: 3, cups: 0,
+    distance: 0, time: 0, velocity: 3.24, lives: 3, lifts: 0, jumps: 0,
+    startedAt: new Date(), elapsed: 0, liftStart: 0,
     air: 0, leap: -1, queued: 0, invulnerable: 0, reaction: 0,
     hurt: 0, ko: 0, shake: 0, culprit: '', message: '', messageTime: 0,
-    foes: [{kind:'calendar', x: 1.86}], teas: [], effects: [],
+    foes: [{kind:'cake', x: 1.86}], weights: [], effects: [],
     lastFoe: 1.86, nextType: 1, dustIn: 0
   };
   for (const [x, y] of [[.66,1.08],[1.09,1.37],[1.52,1.48]]) {
-    state.teas.push({x, y, phase:x*5});
+    state.weights.push({x, y, phase:x*5});
   }
   updateHud();
 }
 function modeTo(value) {
   mode = value;
   game.dataset.mode = value;
-  start.hidden = value !== 'ready';
+  const choosing = value === 'choosing';
+  const modal = value === 'paused' || choosing;
   $('intro').hidden = value !== 'ready';
   pause.hidden = value !== 'running';
-  dialog.hidden = value !== 'paused' && value !== 'over';
-  if (!dialog.hidden) {
-    const lost = mode === 'over';
-    $('dialogTitle').textContent = lost ? '下班失败！' : '摸鱼中…';
-    $('quip').textContent = lost ? villains[state.culprit].over : '老板以为你在忙。';
-    $('result').hidden = !lost;
-    $('finalMeters').textContent = meters() + ' m';
-    $('finalTea').textContent = state.cups + ' 杯';
-    again.querySelector('span').textContent = lost ? '再逃一次' : '继续跑路';
-    again.setAttribute('aria-label', again.textContent);
+  $('hud').hidden = modal || value === 'over';
+  dialog.hidden = !modal;
+  report.hidden = value !== 'over';
+  if (modal) {
+    picker.hidden = !choosing;
+    $('dialogTitle').textContent = choosing ? '选择角色' : '中场休息';
+    $('quip').textContent = choosing ? '甜品绝缘体，哑铃收集狂。' : '奶茶也在等红灯。';
+    again.querySelector('span').textContent = choosing ? '选她开跑' : '继续夜跑';
+    (choosing ? runnerChoice : again).focus({preventScroll:true});
+  } else if (value === 'over') {
+    renderRun({
+      distance: meters(), best, lifts: state.lifts, jumps: state.jumps,
+      duration: state.elapsed*timeScale, startedAt: state.startedAt,
+      comment: villains[state.culprit].over
+    });
+    $('retry').focus({preventScroll:true});
+  } else {
+    game.focus({preventScroll:true});
   }
-  if (value === 'running') game.focus({preventScroll:true});
 }
-function meters() { return Math.floor(state.distance * 3); }
+function meters() { return Math.floor(state.distance * timeScale); }
+function km(distance) { return (distance / 1000).toFixed(2); }
+
+function updateLiftCount() {
+  $('liftTotal').textContent = '× ' + state.lifts;
+}
 function updateHud() {
-  $('teaTotal').textContent = '× ' + state.cups;
-  $('recordTotal').textContent = best + ' m';
-  $('distance').textContent = meters();
+  updateLiftCount();
+  $('recordTotal').textContent = km(best) + ' km';
+  $('distance').textContent = km(meters());
   $('lives').setAttribute('aria-label', state.lives + ' 条生命');
   hearts.forEach((heart,i) => {
     const alive = i < state.lives;
@@ -151,6 +174,7 @@ function updateSoundButton() {
 }
 
 function takeOff() {
+  state.jumps++;
   state.leap = 0;
   state.queued = 0;
   play('jump');
@@ -160,7 +184,7 @@ function tap() {
   if (mode === 'loading' || mode === 'dying') return;
   unlockSound();
   if (mode === 'paused') { resume(); return; }
-  if (mode === 'ready' || mode === 'over') {
+  if (mode === 'ready' || mode === 'over' || mode === 'choosing') {
     newRound();
     modeTo('running');
     takeOff();
@@ -201,18 +225,21 @@ function say(message, duration) {
   state.message = message;
   state.messageTime = duration;
 }
-function reward(tea) {
-  tea.eaten = true;
-  state.cups++;
-  state.reaction = .85;
+function reward(weight) {
+  weight.eaten = true;
+  state.lifts++;
+  // A group of pickups extends the press instead of restarting it three times.
+  if (state.reaction < .25) state.liftStart = state.time;
+  state.reaction = liftDuration;
   state.hurt = 0;
-  particles(.28, state.air+.57, 10, 'star');
-  say(state.cups%5 === 0 ? '珍珠超标！' : choices(['真香！','吨吨吨！','嘻嘻！','芋泥加倍！','满糖！']), .64);
-  $('cups').classList.remove('pop');
-  void $('cups').offsetWidth;
-  $('cups').classList.add('pop');
-  $('teaTotal').textContent = '× ' + state.cups;
-  play('tea');
+  particles(.28, state.air+.82, 10, 'star');
+  say(state.lifts % 5 === 0 ? '再来一组！' : choices(['轻轻松松！','小菜一碟！','我超强！','嘿嘿嘿！','我能举十个！']), .63);
+  const counter = $('weights');
+  counter.classList.remove('pop');
+  void counter.offsetWidth;
+  counter.classList.add('pop');
+  updateLiftCount();
+  play('lift');
 }
 function damage(foe) {
   foe.passed = true;
@@ -230,17 +257,18 @@ function damage(foe) {
     play('hurt');
   } else {
     state.messageTime = 0;
+    state.elapsed = state.time;
     state.ko = 0;
     modeTo('dying');
     best = Math.max(best, meters());
-    storePreference('best', best);
+    storePreference('night-best', best);
     updateHud();
     play('knockout');
   }
 }
 function fillRoad() {
   while (state.lastFoe < state.distance + 5) {
-    const types = ['calendar','laptop','folder'];
+    const types = Object.keys(villains);
     const kind = types[state.nextType];
     state.nextType = (state.nextType + 1 + (Math.random() < .4 ? 1 : 0)) % types.length;
     const delay = 1.55 - Math.min(.38, state.time * .005) + Math.random()*.44;
@@ -250,7 +278,7 @@ function fillRoad() {
     const base = arc ? x - .42 : (state.lastFoe+x) / 2 - .33;
     const path = arc ? [1.38,1.64,1.46] : [.44,.46,.45];
     for (const [i,y] of path.entries()) {
-      state.teas.push({x:base+i*.39, y, phase:i*1.2});
+      state.weights.push({x:base+i*.39, y, phase:i*1.2});
     }
     state.lastFoe = x;
   }
@@ -274,9 +302,10 @@ function update(dt) {
     return;
   }
   s.velocity = 3.24 + Math.min(.95, s.time * .023);
-  const previous = meters();
+  const previous = km(meters());
   s.distance += s.velocity * dt;
-  if (meters() !== previous) $('distance').textContent = meters();
+  const current = km(meters());
+  if (current !== previous) $('distance').textContent = current;
   if (s.leap >= 0) {
     s.leap += dt;
     const phase = Math.min(1, s.leap / jumpTime);
@@ -294,16 +323,16 @@ function update(dt) {
     }
   }
   fillRoad();
-  for (const tea of s.teas) {
-    const dx = (tea.x - s.distance)*stepX / unit;
-    if (!tea.eaten && Math.abs(dx-.09) <= .36 && Math.abs(tea.y - s.air-.49) <= .56) reward(tea);
+  for (const weight of s.weights) {
+    const dx = (weight.x - s.distance)*stepX / unit;
+    if (!weight.eaten && Math.abs(dx-.09) <= .36 && Math.abs(weight.y - s.air-.49) <= .56) reward(weight);
   }
   for (const foe of s.foes) {
     const dx = (foe.x - s.distance)*stepX / unit;
     const size = villains[foe.kind].size;
     if (!foe.passed && Math.abs(dx-.06) < .17+size*.34 && s.air < size*.80) damage(foe);
   }
-  s.teas = s.teas.filter(t=>!t.eaten && t.x > s.distance-1.7);
+  s.weights = s.weights.filter(t=>!t.eaten && t.x > s.distance-1.7);
   s.foes = s.foes.filter(o=>o.x > s.distance-1.7);
 }
 
@@ -320,24 +349,20 @@ function sparkle(x,y,size,color) {
   ctx.fillRect(Math.round(x-2*r), Math.round(y-2*r),r*4,r*4);
 }
 function landscape(t,scroll) {
-  const bg = width/height < .92 ? art.sky : art.sunset;
-  // Keep the horizon low while allowing extra sky to crop on wide screens.
-  const bgHeight = Math.round(Math.max(floorY + unit*.07, width * bg.height / bg.width));
-  const bgWidth = Math.round(Math.max(width + unit*.08,bgHeight * bg.width / bg.height));
-  const y = Math.round(floorY - bgHeight + Math.max(0,bgHeight-floorY)*.25);
-  const drift = Math.min(bgWidth-width, unit*.62);
-  const x = Math.round((width-bgWidth)/2 + drift*.45*Math.sin(scroll*.028));
-  ctx.drawImage(bg,x,y,bgWidth,bgHeight);
-  // Distant birds in very short, uneven pixel strokes.
-  for (let i=0; i<5; i++) {
-    const progress = (i*.035+.04+t*.017) % 1.25;
-    const bx = Math.round((progress-.11)*width);
-    const by = Math.round(height*(.39+.025*Math.sin(i*1.74)) + Math.cos(t*1.5+i)*pixel*2);
-    const flap = Math.sin(t*6+i)>0 ? -2 : 1;
-    ctx.fillStyle = '#43386b';
-    ctx.fillRect(bx,by,3*pixel,pixel);
-    ctx.fillRect(bx-2*pixel,by+Math.sign(flap)*pixel,2*pixel,pixel);
-    ctx.fillRect(bx+3*pixel,by+Math.sign(flap)*pixel,2*pixel,pixel);
+  const bg = width/height < .97 ? art.qiantan : art.pujiang;
+  const bgHeight = floorY + 2;
+  const bgWidth = Math.ceil(Math.max(width + unit*.06, Math.min(width*1.22,bgHeight*bg.width/bg.height)));
+  const drift = Math.min(bgWidth-width, unit*.55);
+  const x = Math.round((width-bgWidth)/2 + drift*.43*Math.sin(scroll*.035));
+  ctx.drawImage(bg,x,0,bgWidth,bgHeight);
+  // Tiny animated specular highlights below the line of the far bank.
+  for (let i=0; i<40; i++) {
+    const phase = .5+.5*Math.sin(3.4*t+i*3.21);
+    if (phase < .58) continue;
+    ctx.fillStyle = i%3===0 ? '#ffe5a3a0' : '#85e0ff91';
+    const glintX = width*((i*37+5)%99)/100;
+    const glintY = floorY*(.72+.21*((i*17)%43)/43);
+    ctx.fillRect(Math.round(glintX), Math.round(glintY), Math.round(phase*pixel*4), pixel);
   }
   for (let i=0; i<11; i++) {
     const phase = Math.sin(t*2.3+i*1.352);
@@ -349,8 +374,8 @@ function landscape(t,scroll) {
   }
   const railH = Math.round(Math.min(unit*.60, height*.11));
   const groundH = height-floorY;
-  drawTile(art.rail, floorY-railH+1,railH,scroll*unit*.68);
-  drawTile(art.road, floorY,groundH,scroll*stepX);
+  drawTile(art.embankment, floorY-railH+1,railH,scroll*unit*.68);
+  drawTile(art.track, floorY,groundH,scroll*stepX);
 }
 function shadow(x,half) {
   ctx.fillStyle='#2e163c74';
@@ -396,26 +421,26 @@ function drawFoes(t) {
     const y = floorY - size + pixel*2 + (index%2 ? pixel : 0);
     shadow(x,size*.48);
     ctx.drawImage(art[foe.kind],index*64,0,64,64,Math.round(x-size/2),y,size,size);
-    if (mode==='ready') speech('就开5分钟！', x, y - Math.max(11, pixel*5));
+    if (mode==='ready') speech(villains[foe.kind].line, x, y - Math.max(11, pixel*5));
     if (mode==='running' && x > width*.77 && x+size*.75<width && !state.messageTime) {
       speech(villains[foe.kind].line,x,y-Math.max(11,pixel*5));
     }
   }
 }
-function drawDrinks(t) {
-  for (const tea of state.teas) {
-    const size = Math.round(unit*.33);
-    const x = Math.round(heroX + (tea.x-state.distance)*stepX);
+function drawWeights(t) {
+  for (const weight of state.weights) {
+    const size = Math.round(unit*.385);
+    const x = Math.round(heroX + (weight.x-state.distance)*stepX);
     if (x < -size || x > width+size) continue;
-    const wave = Math.sin(4*t + tea.phase);
-    const y = Math.round(floorY-unit*tea.y+wave*unit*.028);
+    const wave = Math.sin(4*t + weight.phase);
+    const y = Math.round(floorY-unit*weight.y+wave*unit*.028);
     const halo=ctx.createRadialGradient(x,y,1,x,y,size*.94);
-    halo.addColorStop(0,'#fff092ed');
-    halo.addColorStop(.5,'#ffb74050');
-    halo.addColorStop(1,'#ffc02800');
+    halo.addColorStop(0,'#a1fff3eb');
+    halo.addColorStop(.5,'#25f8fb4a');
+    halo.addColorStop(1,'#45e1fc00');
     ctx.fillStyle=halo;
     ctx.fillRect(x-size,y-size,size*2,size*2);
-    ctx.drawImage(art.tea,x-size*.5,y-size*.5,size,size);
+    ctx.drawImage(art.dumbbell,x-size*.5,y-size*.5,size,size);
     sparkle(x+size*.39,y-size*.23,size*(.18+.06*wave),'#fffa9d');
     if (wave>0) sparkle(x-size*.34,y+size*.32,size*.10,'#fffbd4');
   }
@@ -441,11 +466,26 @@ function drawHero(t) {
   const w = Math.round(h*192/176);
   const blinking = s.invulnerable > 0 && Math.floor(s.invulnerable*10)%2===0;
   ctx.globalAlpha = blinking ? .30 : 1;
-  ctx.drawImage(art.runner,col*192,row*176,192,176,Math.round(x-w/2),
-    Math.round(y-h*168/176+pixel*2),w,h);
+  const lifting = s.reaction>0 && !dying;
+  if (lifting) {
+    const scale = unit/160;
+    const elapsed = s.time - s.liftStart;
+    let stage = 3;
+    if (elapsed < .24) stage = Math.floor(elapsed/.08);
+    else if (s.reaction < .22) stage = Math.floor(s.reaction/.075);
+    else if (s.reaction < .5 && s.reaction > .38) stage = 2;
+    ctx.drawImage(art['dumbbell-lift'],col*256,stage*240,256,240,Math.round(x-128*scale),
+      Math.round(y-232*scale+pixel*2),Math.round(256*scale),Math.round(240*scale));
+  } else {
+    ctx.drawImage(art.jogger,col*192,row*176,192,176,Math.round(x-w/2),
+      Math.round(y-h*168/176+pixel*2),w,h);
+  }
   ctx.globalAlpha = 1;
   if (s.messageTime>0 && !dying) {
-    speech(s.message,x+unit*.07,y-unit*1.105,s.hurt>0?'pain':'note');
+    const bubbleY = y - unit*(lifting ? 1.56 : 1.105);
+    if (bubbleY > hudSize*2.4 + unit*.56) {
+      speech(s.message,x+unit*.07,bubbleY,s.hurt>0?'pain':'note');
+    }
   }
   if (mode==='ready') {
     ctx.fillStyle='#fff5db';
@@ -465,7 +505,7 @@ function paint() {
     ctx.translate(Math.cos(s.time*117)*jolt,Math.sin(s.time*161)*jolt);
   }
   landscape(t, s.distance);
-  drawDrinks(t);
+  drawWeights(t);
   drawFoes(t);
   drawHero(t);
   for (const p of s.effects) {
@@ -495,7 +535,7 @@ function frame(now) {
       accumulated -= fixedStep;
     }
   }
-  if (mode !== 'paused' && mode !== 'over') paint();
+  if (mode !== 'paused' && mode !== 'over' && mode !== 'choosing') paint();
   requestAnimationFrame(frame);
 }
 
@@ -505,11 +545,30 @@ sound.addEventListener('click', () => {
   updateSoundButton();
   if (soundOn) { unlockSound(); play('resume'); }
 });
+function returnHome() {
+  newRound();
+  modeTo('ready');
+  paint();
+}
 pause.addEventListener('click',suspend);
+choose.addEventListener('click',() => {
+  unlockSound();
+  play('menu');
+  modeTo('choosing');
+});
+runnerChoice.addEventListener('click',() => {
+  play('menu');
+  returnHome();
+});
+dialog.addEventListener('click',event => {
+  if (event.target === dialog && mode === 'choosing') returnHome();
+});
+$('retry').addEventListener('click',tap);
+$('home').addEventListener('click',returnHome);
 again.addEventListener('click',tap);
 start.addEventListener('click',tap);
 game.addEventListener('pointerdown',event => {
-  if (event.button !== 0 || !event.isPrimary || event.target.closest('button') || !dialog.hidden) return;
+  if (event.button !== 0 || !event.isPrimary || event.target.closest('button') || !dialog.hidden || !report.hidden) return;
   event.preventDefault();
   tap();
 });
@@ -518,9 +577,10 @@ window.addEventListener('keydown',event => {
   if (['Escape','KeyP'].includes(event.code)) {
     if (mode==='running') suspend();
     else if (mode==='paused') resume();
+    else if (mode==='choosing' || mode==='over') returnHome();
   }
   if (['Space','ArrowUp','Enter'].includes(event.code)) {
-    if (event.target.closest('button') && event.code==='Enter') return;
+    if (event.target.closest('button') && event.code!=='ArrowUp') return;
     event.preventDefault();
     tap();
   }
@@ -535,10 +595,10 @@ window.addEventListener('contextmenu',e=>e.preventDefault());
 game.tabIndex=-1;
 
 async function boot() {
-  const required = ['runner','calendar','laptop','folder','tea','road','rail','sky','sunset'];
+  const required = ['jogger','dumbbell-lift','cake','boba','donut','dumbbell','track','embankment','qiantan','pujiang'];
   await Promise.all(required.map(async name => {
     const img=new Image();
-    img.src='./assets/'+name+(['sunset','sky'].includes(name)?'.webp':'.png');
+    img.src='./assets/'+name+(['pujiang','qiantan'].includes(name)?'.webp':'.png');
     await img.decode();
     art[name]=img;
   }));
@@ -547,7 +607,8 @@ async function boot() {
   newRound();
   modeTo('ready');
   start.disabled=false;
-  start.querySelector('span').textContent='点击屏幕跳跃';
+  choose.disabled=false;
+  start.querySelector('span').textContent='开始夜跑';
   lastTime=performance.now();
   requestAnimationFrame(frame);
 }

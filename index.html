@@ -2,19 +2,19 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#3d54e6">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08104e">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>下班大逃亡</title>
-  <meta name="description" content="点击跳跃，喝奶茶，躲开临时会议。今天一定准点下班！">
-  <link rel="icon" href="./assets/icon.png">
-  <link rel="apple-touch-icon" href="./assets/icon.png">
+  <title>漫游家夜跑</title>
+  <meta name="description" content="上海前滩滨江夜跑，点一下跳起来。举起哑铃，甩开追着你跑的奶茶和甜品！">
+  <link rel="icon" href="./assets/night-icon.png">
+  <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=night2">
 </head>
 <body>
   <main id="game" data-mode="loading">
-    <canvas id="track" aria-label="下班大逃亡，点击或按空格跳跃，收集奶茶，躲避障碍物。每局三颗心。"></canvas>
+    <canvas id="track" aria-label="漫游家夜跑。点击屏幕或按空格跳跃，收集哑铃，避开蛋糕、奶茶和甜甜圈。每局有三颗心。"></canvas>
     <header id="hud">
       <div id="stats">
         <div id="lives" role="img" aria-label="3 条生命">
@@ -22,13 +22,11 @@
           <img src="./assets/heart.png" alt="">
           <img src="./assets/heart.png" alt="">
         </div>
-        <div id="cups" aria-label="奶茶">
-          <img src="./assets/tea.png" alt="奶茶"><span id="teaTotal">× 0</span>
-        </div>
+        <div id="weights"><img src="./assets/dumbbell.png" alt="哑铃"><span id="liftTotal">× 0</span></div>
       </div>
       <div id="score">
-        <div class="meters"><span id="distance">0</span><span class="unit">m</span></div>
-        <div id="record"><img src="./assets/trophy.png" alt="最佳"><span id="recordTotal">0 m</span></div>
+        <div class="meters"><span id="distance">0.00</span><span class="unit">km</span></div>
+        <div id="record"><img src="./assets/trophy.png" alt="最佳"><span id="recordTotal">0.00 km</span></div>
       </div>
       <div id="controls">
         <button id="sound" class="control" type="button" aria-label="关闭音效" aria-pressed="true"><img src="./assets/audio.png" alt=""></button>
@@ -36,22 +34,57 @@
       </div>
     </header>
     <div id="intro">
-      <h1><img id="logo" src="./assets/title.png" alt="下班大逃亡"></h1>
-    </div>
-    <button class="action" id="start" type="button" disabled><img src="./assets/hand.png" alt=""><span>准备中…</span></button>
-    <section id="dialog" hidden aria-labelledby="dialogTitle">
-      <div id="card">
-        <h2 id="dialogTitle"></h2>
-        <p id="quip"></p>
-        <div id="result">
-          <div><b id="finalMeters">0 m</b><span>逃跑距离</span></div>
-          <div><b id="finalTea">0 杯</b><span>喝掉奶茶</span></div>
-        </div>
-        <button class="action" id="again" type="button"><img src="./assets/play.png" alt=""><span>再来一次</span></button>
+      <h1><img id="logo" src="./assets/night-title.webp" alt="漫游家夜跑"></h1>
+      <div id="launch">
+        <button class="action" id="choose" type="button" aria-label="选择角色，当前角色小漫" aria-haspopup="dialog" disabled>
+          <img src="./assets/avatar.png" alt="">选角色
+        </button>
+        <button class="action" id="start" type="button" disabled><img src="./assets/hand.png" alt=""><span>准备中…</span></button>
       </div>
+    </div>
+    <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+      <div id="card">
+        <h2 id="dialogTitle">休息一下</h2>
+        <div id="picker" hidden>
+          <button id="selectRunner" type="button" aria-label="选择小漫" aria-pressed="true">
+            <img src="./assets/avatar.png" alt="穿橙色运动衫的小漫">
+            <span>小漫</span><b>✓ 已选</b>
+          </button>
+        </div>
+        <p id="quip"></p>
+        <button class="action" id="again" type="button"><img src="./assets/play.png" alt=""><span>继续夜跑</span></button>
+      </div>
+    </section>
+    <section id="report" role="dialog" aria-modal="true" hidden aria-label="本局运动记录">
+      <article id="summary">
+        <header class="summaryHeader">
+          <img src="./assets/avatar.png" alt="">
+          <div><h2>前滩滨江夜跑</h2><time id="runDate"></time></div>
+          <span class="simulation">模拟 ×30</span>
+        </header>
+        <div class="map">
+          <canvas id="route" width="320" height="112" aria-label="沿黄浦江的模拟跑步路线"></canvas>
+        </div>
+        <div class="totalBlock">
+          <div class="totalDistance"><strong id="finalKm"></strong><span>公里</span></div>
+          <p id="comment"></p>
+        </div>
+        <dl class="metrics">
+          <div><dt>运动时长</dt><dd id="duration"></dd></div>
+          <div><dt>平均配速</dt><dd><span id="pace"></span><small>/km</small></dd></div>
+          <div><dt>消耗热量</dt><dd><span id="calories"></span><small>千卡</small></dd></div>
+          <div><dt>举起哑铃</dt><dd><span id="finalLifts"></span><small>次</small></dd></div>
+          <div><dt>跳跃次数</dt><dd><span id="jumps"></span><small>次</small></dd></div>
+          <div><dt>最佳距离</dt><dd><span id="personalBest"></span><small>km</small></dd></div>
+        </dl>
+        <div class="reportActions">
+          <button type="button" class="action" id="home">回到首页</button>
+          <button type="button" class="action" id="retry"><img src="./assets/play.png" alt="">再跑一次</button>
+        </div>
+      </article>
     </section>
     <div id="status" role="status" aria-live="polite" class="sr"></div>
   </main>
-  <script type="module" src="./game.js"></script>
+  <script type="module" src="./game.js?v=night2"></script>
 </body>
 </html>
