@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#3d54e6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>下班大逃亡</title>
+  <meta name="description" content="点击跳跃，喝奶茶，躲开临时会议。今天一定准点下班！">
+  <link rel="icon" href="./assets/icon.png">
+  <link rel="apple-touch-icon" href="./assets/icon.png">
+  <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" data-mode="loading">
+    <canvas id="track" aria-label="下班大逃亡，点击或按空格跳跃，收集奶茶，躲避障碍物。每局三颗心。"></canvas>
+    <header id="hud">
+      <div id="stats">
+        <div id="lives" role="img" aria-label="3 条生命">
+          <img src="./assets/heart.png" alt="">
+          <img src="./assets/heart.png" alt="">
+          <img src="./assets/heart.png" alt="">
+        </div>
+        <div id="cups" aria-label="奶茶">
+          <img src="./assets/tea.png" alt="奶茶"><span id="teaTotal">× 0</span>
+        </div>
+      </div>
+      <div id="score">
+        <div class="meters"><span id="distance">0</span><span class="unit">m</span></div>
+        <div id="record"><img src="./assets/trophy.png" alt="最佳"><span id="recordTotal">0 m</span></div>
+      </div>
+      <div id="controls">
+        <button id="sound" class="control" type="button" aria-label="关闭音效" aria-pressed="true"><img src="./assets/audio.png" alt=""></button>
+        <button id="pause" class="control" type="button" aria-label="暂停游戏" hidden><img src="./assets/pause.png" alt=""></button>
+      </div>
+    </header>
+    <div id="intro">
+      <h1><img id="logo" src="./assets/title.png" alt="下班大逃亡"></h1>
+    </div>
+    <button class="action" id="start" type="button" disabled><img src="./assets/hand.png" alt=""><span>准备中…</span></button>
+    <section id="dialog" hidden aria-labelledby="dialogTitle">
+      <div id="card">
+        <h2 id="dialogTitle"></h2>
+        <p id="quip"></p>
+        <div id="result">
+          <div><b id="finalMeters">0 m</b><span>逃跑距离</span></div>
+          <div><b id="finalTea">0 杯</b><span>喝掉奶茶</span></div>
+        </div>
+        <button class="action" id="again" type="button"><img src="./assets/play.png" alt=""><span>再来一次</span></button>
+      </div>
+    </section>
+    <div id="status" role="status" aria-live="polite" class="sr"></div>
+  </main>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
