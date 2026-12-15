@@ -1,4 +1,4 @@
-import {decodeImage} from './assets.js?v=night15';
+import {decodeImage} from './assets.js?v=night16';
 // All distances in this module are simulated meters, including between restarts.
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
 const legLength = 10000;
@@ -60,10 +60,10 @@ function windowLights(image) {
 const inFlight=new Map();
 const retryAfter=new Map();
 let lastShanghai='';
-function loadPanorama(name) {
+function loadPanorama(name,notify,reload) {
   if (scenes.has(name)) return Promise.resolve();
   if (!inFlight.has(name)) {
-    const task=decodeImage('./assets/'+name+'.webp').then(image=>{
+    const task=decodeImage('./assets/'+name+'.webp',notify,reload).then(image=>{
       scenes.set(name,{image,lights:windowLights(image)});
       retryAfter.delete(name);
     }).finally(()=>inFlight.delete(name));
@@ -73,12 +73,12 @@ function loadPanorama(name) {
 }
 export function homeScenes() {
   return ['qiantan-tall','qiantan-wide','shanghai-festival','tokyo'].map(name=>({
-    ready:()=>scenes.has(name),load:()=>loadPanorama(name)
+    ready:()=>scenes.has(name),load:(notify,reload)=>loadPanorama(name,notify,reload)
   }));
 }
 export function openingScene(tokyo,festival) {
   const name=festival?'shanghai-festival':tokyo?'tokyo':openingImage();
-  return {ready:()=>scenes.has(name),load:()=>loadPanorama(name)};
+  return {ready:()=>scenes.has(name),load:(notify,reload)=>loadPanorama(name,notify,reload)};
 }
 function prefetch(name) {
   if (inFlight.has(name)||scenes.has(name)||performance.now()<(retryAfter.get(name)||0)) return;

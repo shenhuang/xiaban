@@ -1,90 +1,228 @@
-// Each request is shared by everyone who needs it. Failed jobs leave the cache
-// so a retry downloads only missing files, even if a late response arrives.
-const pending = new Map();
+// A partial response belongs to this page and this exact representation only.
+// A fresh 200 always replaces it, including after a deployment or a CDN miss.
+const pending=new Map(), partial=new Map();
+const idleMs=8000;
 export function spriteUrl(name) {
+  if (name==='home-runners') return './assets/home-runners.webp';
   const suffix=name.startsWith('bao-') ? '?v=night12' : ['taxi','coupe'].includes(name) ? '?v=night8' : '';
   return './assets/'+name+'.png'+suffix;
 }
-export function decodeImage(url) {
+
+function revision(headers) {
+  const tag=headers.get('etag');
+  return tag?.startsWith('"') ? tag : headers.get('last-modified');
+}
+async function transfer(url,notify,reload) {
+  const prior=partial.get(url);
+  const headers=prior ? {Range:'bytes='+prior.size+'-','If-Range':prior.revision} : {};
+  const request=new AbortController();
+  let timer;
+  const stop=()=>request.abort();
+  function pulse() {
+    clearTimeout(timer);
+    timer=setTimeout(stop,idleMs);
+  }
+  window.addEventListener('offline',stop);
+  try {
+    pulse();
+    const response=await fetch(url,{headers,signal:request.signal,cache:prior?'no-store':reload?'reload':'default'});
+    pulse();
+    const h=response.headers, rev=revision(h);
+    const encoding=h.get('content-encoding');
+    let file;
+    if (response.status===206) {
+      const match=/^bytes ([0-9]+)-([0-9]+)\/([0-9]+)$/i.exec(h.get('content-range')||'');
+      if (!prior || !match || Number(match[1])!==prior.size || Number(match[2])!==prior.total-1 ||
+          Number(match[3])!==prior.total || (rev && rev!==prior.revision) || (encoding && encoding!=='identity')) {
+        partial.delete(url);
+        stop();
+        throw Error('Invalid range');
+      }
+      file=prior;
+    } else if (response.status===200) {
+      partial.delete(url);
+      const total=(!encoding || encoding==='identity') ? Number(h.get('content-length')) : 0;
+      file={size:0,total,revision:rev,parts:[],type:h.get('content-type')||'application/octet-stream'};
+    } else {
+      if (response.status===416 || response.status===412) partial.delete(url);
+      stop();
+      throw Error('HTTP '+response.status);
+    }
+    const reader=response.body?.getReader?.();
+    if (!reader) {
+      file.parts.push(await response.arrayBuffer());
+    } else {
+      for (;;) {
+        const {done,value}=await reader.read();
+        if (done) break;
+        if (!value.length) continue;
+        pulse();
+        file.parts.push(value);
+        file.size+=value.length;
+        if (file.revision && file.size<file.total) partial.set(url,file);
+        else partial.delete(url);
+        notify(file.size,file.total);
+      }
+      if (file.total && file.size!==file.total) throw Error('Incomplete response');
+    }
+    partial.delete(url);
+    return new Blob(file.parts,{type:file.type});
+  } finally {
+    window.removeEventListener('offline',stop);
+    clearTimeout(timer);
+  }
+}
+async function loadImage(url,notify,reload) {
+  const blob=await transfer(url,notify,reload);
+  const src=URL.createObjectURL(blob);
+  let timer;
+  try {
+    const image=new Image();
+    image.src=src;
+    await Promise.race([image.decode(),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error('Image decode timeout')),idleMs);
+    })]);
+    return image;
+  } finally {
+    clearTimeout(timer);
+    URL.revokeObjectURL(src);
+  }
+}
+
+export function decodeImage(url,notify=()=>{},reload=false) {
   if (!pending.has(url)) {
-    const task = new Promise((resolve,reject)=>{
-      const image=new Image();
-      const timeout=setTimeout(()=>{
-        image.src='';
-        reject(new Error('Image timeout: '+url));
-      },18000);
-      image.src=url;
-      image.decode().then(()=>resolve(image),reject).finally(()=>clearTimeout(timeout));
-    });
+    const task=loadImage(url,notify,reload).finally(()=>pending.delete(url));
     pending.set(url,task);
-    task.then(()=>pending.delete(url),()=>pending.delete(url));
   }
   return pending.get(url);
 }
 
 export function createLoader(art) {
   const el=id=>document.getElementById(id);
-  const screen=el('loadingScreen');
-  const retry=el('loadRetry');
-  const home=el('loadHome');
-  let version=0;
-  function sprite(name) {
-    if (art[name]) return Promise.resolve();
-    return decodeImage(spriteUrl(name)).then(image=>{art[name]=image;});
-  }
-  function showProgress(done,count) {
-    const percent=Math.round(done*100/count);
-    el('loadingPercent').textContent=percent+'%';
-    el('loadingFill').style.width=percent+'%';
-    el('loadingTrack').setAttribute('aria-valuenow',percent);
-  }
-  function prepare({label,images,scene,scenes=[],begin,complete,back}) {
-    const id=++version;
-    const jobs=[...new Set(images)].filter(name=>!art[name]).map(name=>()=>sprite(name));
-    for (const item of scene?[scene]:scenes) if (!item.ready()) jobs.push(item.load);
-    if (!jobs.length) {
-      screen.hidden=true;
-      complete();
-      return;
+  const screen=el('loadingScreen'), retry=el('loadRetry'), home=el('loadHome'), info=el('loadingInfo');
+  let current=null;
+  return function prepare({label,images,scene,scenes=[],begin,complete,back}) {
+    current?.();
+    const jobs=[];
+    function add(run) {jobs.push({run,progress:0,attempts:0,status:'queued',bytes:0,total:0});}
+    for (const name of new Set(images)) if (!art[name]) {
+      add(async (notify,reload)=>{art[name]=await decodeImage(spriteUrl(name),notify,reload);});
     }
+    for (const item of scene?[scene]:scenes) if (!item.ready()) add(item.load);
+    if (!jobs.length) {screen.hidden=true;complete();return;}
     begin();
-    let done=0;
-    const show=()=>{screen.hidden=false;};
-    const timer=setTimeout(show,160);
+    let closed=false,active=0,done=0,percent=0,offline=!navigator.onLine;
+    let lastByte=performance.now(),hint='';
+    const showTimer=setTimeout(()=>{screen.hidden=false;},160);
+    const clock=setInterval(render,450);
+    const timers=new Set();
     el('loadingTitle').textContent=label;
-    el('loadingInfo').textContent='正在准备夜跑…';
-    retry.hidden=home.hidden=true;
-    showProgress(0,jobs.length);
-    // Bound the queue on mobile and retry a transient failure once.
-    async function nextJob() {
-      while (version===id && jobs.length) {
-        const job=jobs.shift();
-        try {await job();}
-        catch (error) {
-          if (version!==id) return;
-          await new Promise(resolve=>setTimeout(resolve,240));
-          await job();
-        }
-        if (version===id) showProgress(++done,total);
+    retry.hidden=true;
+    home.hidden=!back;
+    current=close;
+    function close() {
+      closed=true;
+      clearInterval(clock);
+      clearTimeout(showTimer);
+      for (const id of timers) clearTimeout(id);
+      window.removeEventListener('online',online);
+      window.removeEventListener('offline',disconnected);
+      document.removeEventListener('visibilitychange',recheck);
+      retry.onclick=home.onclick=null;
+      current=null;
+      screen.hidden=true;
+    }
+    function render() {
+      if (closed) return;
+      const sum=jobs.reduce((n,j)=>n+j.progress,0);
+      percent=done===jobs.length?100:Math.min(99,Math.max(percent,Math.floor(100*sum/jobs.length)));
+      const value=percent+'%';
+      if (el('loadingPercent').textContent!==value) el('loadingPercent').textContent=value;
+      el('loadingFill').style.width=value;
+      el('loadingTrack').setAttribute('aria-valuenow',percent);
+      const failed=jobs.filter(j=>j.status==='failed').length;
+      const stalled=performance.now()-lastByte>2600;
+      const waiting=jobs.some(j=>j.status==='backoff');
+      const remaining=jobs.length-done;
+      let text='正在准备夜跑… '+done+' / '+jobs.length;
+      const large=jobs.filter(j=>j.status==='loading' && j.bytes>0 && j.total>j.bytes).sort((a,b)=>b.total-a.total)[0];
+      if (offline) text='网络已断开，恢复后自动继续';
+      else if (failed) text='还有 '+failed+' 份素材没加载好，已保留进度';
+      else if (waiting) text='连接中断，正在自动重试…';
+      else if (stalled) text='正在等待网络响应，还剩 '+remaining+' 份';
+      else if (large && remaining<=4) text='还剩 '+remaining+' 份 · '+Math.floor(large.bytes/1024)+' / '+Math.ceil(large.total/1024)+' KB';
+      if (text!==hint) {hint=text;info.textContent=text;}
+      retry.hidden=offline || !failed;
+    }
+    function disconnected() {
+      offline=true;
+      screen.hidden=false;
+      render();
+    }
+    function retryFailed() {
+      for (const job of jobs) if (job.status==='failed') {
+        job.status='queued';
+        job.attempts=0;
+      }
+      lastByte=performance.now();
+      pump();
+    }
+    function online() {
+      offline=false;
+      retryFailed();
+    }
+    function recheck() {
+      if (!document.hidden && offline && navigator.onLine) online();
+    }
+    async function work(job) {
+      job.status='loading';
+      active++;
+      try {
+        await job.run((bytes,total)=>{
+          if (closed) return;
+          lastByte=performance.now();
+          job.bytes=bytes;job.total=total;
+          if (total) job.progress=Math.min(.98,bytes/total);
+        },job.started);
+        if (closed) return;
+        job.progress=1;
+        job.status='done';
+        lastByte=performance.now();
+        done++;
+      } catch {
+        if (closed) return;
+        job.started=true;
+        if (offline || !navigator.onLine) {
+          job.status='queued';
+          offline=true;
+        } else if (++job.attempts<3) {
+          job.status='backoff';
+          const id=setTimeout(()=>{
+            timers.delete(id);
+            job.status='queued';
+            pump();
+          },job.attempts===1?450:1400);
+          timers.add(id);
+        } else job.status='failed';
+      } finally {
+        active--;
+        pump();
       }
     }
-    const total=jobs.length;
-    Promise.all(Array.from({length:Math.min(total,6)},nextJob)).then(()=>{
-      clearTimeout(timer);
-      if (version!==id) return;
-      screen.hidden=true;
-      complete();
-    },()=>{
-      clearTimeout(timer);
-      if (version!==id) return;
-      version++;
-      show();
-      el('loadingInfo').textContent='有素材没赶上，点重试继续加载';
-      retry.hidden=false;
-      home.hidden=!back;
-      retry.onclick=()=>prepare({label,images,scene,scenes,begin,complete,back});
-      home.onclick=()=>{version++;screen.hidden=true;back();};
-    });
-  }
-  return prepare;
+    function pump() {
+      if (closed) return;
+      if (done===jobs.length) {render();close();complete();return;}
+      if (!offline) for (const job of jobs) {
+        if (active>=6) break;
+        if (job.status==='queued') work(job);
+      }
+      render();
+    }
+    window.addEventListener('online',online);
+    window.addEventListener('offline',disconnected);
+    document.addEventListener('visibilitychange',recheck);
+    retry.onclick=retryFailed;
+    home.onclick=()=>{close();back?.();};
+    pump();
+  };
 }

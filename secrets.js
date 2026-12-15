@@ -1,4 +1,4 @@
-import {spriteUrl} from './assets.js?v=night12';
+import {spriteUrl} from './assets.js?v=night16';
 
 // One card per runner. Secret forms replace the artwork on that same card.
 export function createRoster({roster,runners,available,variants,preview,heartRow,read,store,sound,reduced}) {

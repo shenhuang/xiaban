@@ -10,7 +10,7 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night15">
+  <link rel="stylesheet" href="./style.css?v=night16">
   <link rel="stylesheet" href="./modes.css?v=night15">
 </head>
 <body>
@@ -110,6 +110,26 @@
       </article>
     </section>
   </main>
-  <script type="module" src="./game.js?v=night15"></script>
+  <script>
+    // A missing module would otherwise leave the very first screen stuck at 0%.
+    (() => {
+      const game=document.getElementById('game');
+      const hint=document.getElementById('loadingInfo');
+      const retry=document.getElementById('loadRetry');
+      const booting=()=>!game.hasAttribute('data-booted');
+      const refresh=()=>location.reload();
+      function recover() {
+        if (!booting()) return;
+        retry.hidden=false;
+        retry.onclick=refresh;
+        hint.textContent=navigator.onLine?'游戏还没启动，可重新连接':'网络已断开，恢复后自动连接';
+      }
+      window.addEventListener('error',e=>{if(e.target?.id==='gameModule') recover();},true);
+      window.addEventListener('online',()=>{if(booting() && !retry.hidden) refresh();});
+      window.addEventListener('offline',recover);
+      window.setTimeout(recover,12000);
+    })();
+  </script>
+  <script id="gameModule" type="module" src="./game.js?v=night16"></script>
 </body>
 </html>

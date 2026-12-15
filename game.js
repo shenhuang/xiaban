@@ -1,16 +1,16 @@
 import {createProgress} from './progression.js?v=night15';
 import {createWaves} from './waves.js?v=night15';
-import {createMusic} from './music.js?v=night15';
+import {createMusic} from './music.js?v=night16';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
 import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night15';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor, punchInterval, punchCapacity} from './race.js?v=night15';
-import {createModePicker} from './modes.js?v=night15';
+import {createModePicker} from './modes.js?v=night16';
 import {renderRun} from './summary.js?v=night15';
-import {drawRiver,drawTraffic,districtAt,openingScene,homeScenes} from './scenery.js?v=night15';
+import {drawRiver,drawTraffic,districtAt,openingScene,homeScenes} from './scenery.js?v=night16';
 
-import {createLoader,spriteUrl} from './assets.js?v=night15';
-import {createRoster} from './secrets.js?v=night15';
+import {createLoader,spriteUrl} from './assets.js?v=night16';
+import {createRoster} from './secrets.js?v=night16';
 
 const $ = id => document.getElementById(id);
 const game = $('game');
@@ -47,6 +47,12 @@ for (const {count,multiplier} of comboSteps) {
   $('comboSteps').append(step);
 }
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// A QA session may switch every form but never writes a normal save.
+const debugMode=new URLSearchParams(location.search).get('debug')==='on';
+const testSave=debugMode ? new Map([
+  ['runner','surf'],['completed-run','yes'],['finished-run','yes'],['heals','10'],
+  ...['surf','cy','lufei','shiwu','nezha'].map(id=>['unlocked-'+id,'yes'])
+]) : null;
 const art = {};
 const prepare=createLoader(art);
 const waves=createWaves();
@@ -61,10 +67,12 @@ const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 const ink = '#281e46';
 
 function readPreference(key, fallback) {
+  if (testSave) return testSave.get(key) ?? fallback;
   try { return localStorage.getItem('xiaban:' + key) ?? fallback; }
   catch { return fallback; }
 }
 function storePreference(key, value) {
+  if (testSave) {testSave.set(key,String(value));return;}
   try { localStorage.setItem('xiaban:' + key, String(value)); } catch { /* private tab */ }
 }
 
@@ -174,13 +182,8 @@ const variants = {
 };
 const surfer={id:'surf',name:'大聪明',prefix:'surf-',maxLives:4,surf:true,
   trait:'乘风破浪',description:'海岛美食和鱼管饱，水果补心。海里按住上浮，松开下潜。'};
-const directSurf=new URLSearchParams(location.search).get('debug')==='on';
-let surfUnlocked=directSurf || readPreference('unlocked-surf','')==='yes';
+let surfUnlocked=readPreference('unlocked-surf','')==='yes';
 let pendingSurf=readPreference('surf-found','')==='yes';
-if (directSurf) {
-  storePreference('unlocked-surf','yes');
-  storePreference('runner','surf');
-}
 const progress=createProgress(readPreference,storePreference,best);
 runners.push(surfer);
 const allRunners=[...runners,...Object.values(variants)];
@@ -189,7 +192,7 @@ function available(runner) {
   if (!progress.available(runner.base || runner.id)) return false;
   return !runner.base || readPreference('unlocked-'+runner.base,'')==='yes';
 }
-const savedRunner=directSurf?'surf':readPreference('runner','lufei');
+const savedRunner=readPreference('runner','lufei');
 let selectedRunner = allRunners.find(r=>r.id===savedRunner && available(r)) || runners[0];
 let pendingRunner = selectedRunner;
 function heartRow(row,lives,maximum=lives) {
@@ -219,6 +222,7 @@ function previewRunner(runner) {
   $('trait').textContent=runner.trait;
   $('trait').dataset.icon=runner.fortune ? 'coin' : runner.steadyPace ? 'speed' : runner.immuneTo || 'heart';
   $('quip').textContent=runner.description;
+  if (debugMode && variants[runner.base || runner.id]) $('quip').textContent+=' 再点切换形态。';
 }
 const rosterControl=createRoster({roster,runners,available,variants,preview:previewRunner,
   heartRow,read:readPreference,store:storePreference,sound:play,reduced:reduceMotion});
@@ -1189,6 +1193,7 @@ function landingPoint() {
   return state.fall.hole + 1.16*unit/stepX;
 }
 const shoreRows=['lufei','bao','shiwu','nezha','cy','sophia','power','flight','duo'];
+const homeRows=[...shoreRows,'surf'];
 function drawSpikes(elapsed) {
   const p=Math.min(1,elapsed/.53);
   const back=clamp((elapsed-1.40)/.55,0,1);
@@ -1467,7 +1472,9 @@ function drawHero(t) {
     ctx.drawImage(art[s.runner.prefix+'dumbbell-lift'],col*256,stage*240,256,240,Math.round(x-128*scale),
       Math.round(y-232*scale+pixel*2),Math.round(256*scale),Math.round(240*scale));
   } else {
-    ctx.drawImage(art[s.runner.prefix+'jogger'],col*192,row*176,192,176,Math.round(x-w/2),
+    const preview=['ready','choosing','modes'].includes(mode);
+    const sheet=preview ? art['home-runners'] : art[s.runner.prefix+'jogger'];
+    ctx.drawImage(sheet,col*192,(preview?homeRows.indexOf(s.runner.id):row)*176,192,176,Math.round(x-w/2),
       Math.round(y-h*168/176+pixel*2),w,h);
   }
   ctx.globalAlpha = 1;
@@ -1655,7 +1662,7 @@ function beginLoading() {
 function prepareRun() {
   const runner=selectedRunner, course=state.course;
   const festival=state.scene==='festival', tokyo=state.scene==='tokyo';
-  const images=['heart-empty'];
+  const images=['heart-empty',runner.prefix+'jogger'];
   if (course.weights!=='none' && (!state.coins || runner.fortune)) images.push(runner.prefix+'dumbbell-lift');
   if (runner.power) images.push('power-punch');
   if (runner.flight) images.push('flight-flight');
@@ -1685,12 +1692,13 @@ function prepareRun() {
     complete:()=>startRun(selectedMode), back:returnHome});
 }
 function boot() {
+  game.dataset.booted='true';
   resize();
   // Every selectable home preview is ready before the first menu interaction.
   // Full action sheets and later panoramas stay on demand.
   const characters=allRunners;
   const images=['track','embankment','ferry','coin','dumbbell','heart','duo-buddy',
-    'lobster','skewers','sushi','jiaozi',...characters.flatMap(r=>[r.prefix+'avatar',r.prefix+'jogger'])];
+    'lobster','skewers','sushi','jiaozi','home-runners',...characters.map(r=>r.prefix+'avatar')];
   prepare({label:'集合夜跑队员',images,scenes:homeScenes(),begin:beginLoading,complete:()=>{
     updateSoundButton();
     homePreview();
