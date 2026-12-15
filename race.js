@@ -90,6 +90,7 @@ function coffeeGap(course,meters,first=false) {
 }
 
 export function startCourse(s,course) {
+  if (s.runner?.surf) course={...course,coffee:false,food:course.food==='none'?'few':course.food};
   // Derive CY's menu without mutating another runner's saved preset.
   if (s.runner?.fortune) {
     course={...course};
@@ -212,6 +213,7 @@ function placeGroup(s) {
   }
 }
 export function fillCourse(s) {
+  if (s.runner?.surf) return;
   while (s.nextX < s.distance+5.5 && (s.course.target===null || (s.nextX-s.skipped)*metersPerUnit<s.course.target)) {
     placeGroup(s);
   }

@@ -1,4 +1,4 @@
-import {comboLimit, presets, recoveryStep, comboSteps} from './race.js?v=night12';
+import {comboLimit, presets, recoveryStep, comboSteps} from './race.js?v=night13';
 import {spriteUrl} from './assets.js?v=night12';
 
 const details = {
@@ -16,6 +16,14 @@ const fortuneDetails = {
   hard:['快速 · 大量金币','掉井每 5 秒恢复一档，饭点照常倒计时。'],
   endless:['金币渐多','8–10、18–20 km 提速，每 50 km 折返。'],
   custom:['金币数量可选','给财神留点吃的，至少要有少量食物。']
+};
+const coastDetails = {
+  beginner:['慢速 · 少量哑铃','沙滩吃海鲜，入海吃鱼。小白没有海胆和水母。'],
+  easy:['慢速 · 少量哑铃','避开海胆和水母，沙滩上的热带水果补一心。'],
+  medium:['中速 · 适量哑铃','10 秒不吃扣一心。沙滩吃海鲜，海里吃鱼。'],
+  hard:['快速 · 大量哑铃','跳过海胆，按住上浮、松开下潜躲水母。'],
+  endless:['哑铃渐多','海陆交替，逐渐加速。每 50 km 折返。'],
+  custom:['哑铃数量可选','可自选距离、配速、海鲜、海胆水母和热带水果。']
 };
 const icons = {beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
 const fields = [
@@ -123,7 +131,7 @@ export function createModePicker(onStart, onBack) {
       option.setAttribute('aria-pressed',String(option.dataset.modeId === selected.id));
     }
     start.disabled = false;
-    setDescription(...(runner?.fortune ? fortuneDetails : details)[selected.id]);
+    setDescription(...(runner?.surf ? coastDetails : runner?.fortune ? fortuneDetails : details)[selected.id]);
     start.querySelector('span').textContent = '确认难度';
   }
 
@@ -152,11 +160,13 @@ export function createModePicker(onStart, onBack) {
       custom.target = km*1000;
     }
     const amount = (custom.weights === 'many' ? '大量' : '少量') + (runner?.fortune ? '金币' : '哑铃');
-    const heading = custom.coffee && !runner?.noCoffee ? amount + ' · 咖啡加血' : amount;
+    const heading = runner?.surf ? amount : custom.coffee && !runner?.noCoffee ? amount + ' · 咖啡加血' : amount;
     const last = comboSteps[comboSteps.length-1];
     let note = custom.food === 'none' ? '没有食物挡路，跳起来捡哑铃。' :
       '连续捡到 '+last.count+' 个哑铃，得分升至 '+last.multiplier+' 倍。';
-    if (runner?.fortune) {
+    if (runner?.surf) {
+      note=custom.fruit===false ? '已关闭水果。上岸吃海鲜，入海吃鱼。' : '只有沙滩上偶尔出现的菠萝和芒果能补一心。';
+    } else if (runner?.fortune) {
       note=custom.wells ? '掉井扣一心，每 5 秒恢复一档，饭点不重置。' : '年货补到 10 秒，大餐补到 15 秒。';
     } else if (custom.wells && runner?.steadyPace) {
       note = '十五掉井会扣一颗心，配速不变。';
@@ -204,12 +214,21 @@ export function createModePicker(onStart, onBack) {
     const row=form.querySelector('[data-setting="weights"]').parentElement;
     row.firstElementChild.textContent=fortune ? '金币' : '哑铃';
     row.setAttribute('aria-label',row.firstElementChild.textContent);
-    form.querySelector('[data-setting="food"][data-value="none"]').hidden=fortune;
+    const surf=Boolean(runner?.surf);
+    modal.classList.toggle('surfModes',surf);
+    form.querySelector('[data-setting="food"][data-value="none"]').hidden=fortune || surf;
+    list.querySelector('[data-mode-id="medium"] .mode-icon').style.backgroundImage=
+      'url(./assets/'+(surf?'lobster':'burger')+'.png)';
     list.querySelector('[data-mode-id="beginner"] .mode-icon').style.backgroundImage=
       'url('+spriteUrl((runner?.prefix || '')+'avatar')+')';
     list.querySelector('[data-mode-id="hard"] .mode-icon').style.backgroundImage=
-      'url(./assets/'+(runner?.power?'lid':'well')+'.png)';
-    form.querySelector('[data-toggle="wells"] img').src='./assets/'+(runner?.power?'lid':'well')+'.png';
+      'url(./assets/'+(surf?'urchin':runner?.power?'lid':'well')+'.png)';
+    const [danger,heal]=toggles;
+    danger.lastChild.textContent=surf?'海胆水母':'井盖';
+    heal.lastChild.textContent=surf?'热带水果':'冰美式';
+    danger.querySelector('img').src='./assets/'+(surf?'urchin':runner?.power?'lid':'well')+'.png';
+    heal.dataset.toggle=surf?'fruit':'coffee';
+    heal.querySelector('img').src='./assets/'+(surf?'pineapple':'coffee')+'.png';
     list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
       'url(./assets/'+(fortune ? 'coin' : 'dumbbell')+'.png)';
     selected = presets.find(mode => mode.id === initial?.id) || presets[0];
@@ -217,7 +236,8 @@ export function createModePicker(onStart, onBack) {
       custom = {...initial};
       if (custom.target !== null) finiteKm = custom.target / 1000;
     }
-    if (fortune && custom.food==='none') custom.food='few';
+    if ((fortune || surf) && custom.food==='none') custom.food='few';
+    if (surf) custom.fruit??=true;
     showModes();
     if (!modal.open) modal.showModal();
     modal.scrollTop = 0;

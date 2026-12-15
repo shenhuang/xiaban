@@ -1,5 +1,5 @@
 // Illustrated course for this game's accelerated evening run.
-function drawCourse(distance,district,tokyo) {
+function drawCourse(distance,district,tokyo,sea) {
   const canvas = document.getElementById('route');
   const ctx = canvas.getContext('2d');
   const {width, height} = canvas;
@@ -73,6 +73,27 @@ function drawCourse(distance,district,tokyo) {
     block(x-3,y-5,7,11,'#fff9e1');
     block(x-3,y-3,7,7,fill);
   }
+  if (sea) {
+    block(0,0,width,height,'#114e85');
+    for (let x=0;x<width;x+=2) {
+      const y=Math.round(59+Math.cos(x*.033)*13+Math.sin(x*.081)*4);
+      block(x,y-18,2,height,'#127da5');block(x,y-8,2,height,'#1fbabc');
+      block(x,y-2,2,height,'#b7fff7');block(x,y,2,height,'#ffdd95');
+      block(x,y+8,2,height,'#db9b67');
+      if (x%12===0) block(x,(x*17)%36,6,1,'#91d8ea');
+    }
+    for (const [x,y] of [[14,75],[32,86],[68,97],[238,84],[278,94],[308,80]]) {
+      block(x,y,3,11,'#783b44');block(x-5,y-1,13,4,'#176050');
+      block(x-9,y+2,9,3,'#32b86c');block(x+3,y+2,8,3,'#22976b');block(x,y-6,4,6,'#7beb66');
+    }
+    const trip=[[29,66],[52,51],[83,44],[112,60],[151,77],[183,75],[217,51],[242,32],[274,25],[299,46]];
+    path(trip,7,'#152852');path(trip,3,'#57fff0');
+    mark(29,66,'#15bd87');mark(299,46,'#ff4968');
+    ctx.textAlign='center';ctx.font='12px Arcade, sans-serif';
+    placeName('浅海',96,22,'#a2f9ff');placeName('沙滩',199,96,'#fff8db');
+    canvas.setAttribute('aria-label','海岛跑泳路线，'+(distance/1000).toFixed(2)+' 公里');
+    return;
+  }
   mark(70,98,'#15bd87');
   mark(292,12,'#ff4968');
   ctx.textAlign='center';
@@ -91,7 +112,7 @@ function drawCourse(distance,district,tokyo) {
 function pad(value) { return String(value).padStart(2,'0'); }
 
 export function renderRun({district,distance,best,lifts,jumps,duration,startedAt,comment,
-                           course,finished,score,topCombo,calories,sweets,falls,fortune=false,meals=0,punches=null,tokyo=false}) {
+                           course,finished,score,topCombo,calories,sweets,falls,fortune=false,meals=0,punches=null,tokyo=false,sea=null}) {
   const total = Math.round(duration);
   const pace = Math.max(300, Math.round(duration / (Math.max(1,distance)/1000)));
   const write = (id,value) => { document.getElementById(id).textContent=value; };
@@ -109,17 +130,18 @@ export function renderRun({district,distance,best,lifts,jumps,duration,startedAt
   write('pace',Math.floor(pace/60) + '′' + pad(pace%60) + '″');
   const burned = Math.round(calories);
   write('calories',fortune ? burned-sweets : Math.max(0,burned-sweets));
-  const deduction=fortune ? '吃了 '+meals+' 份，共 '+sweets+' 千卡' : '甜食抵扣 '+sweets+' 千卡';
-  write('energyDetails','模拟消耗 '+burned+' 千卡 · '+deduction);
+  const deduction=sea ? '海鲜 '+(meals-sea.fish)+' 份 · 鱼 '+sea.fish+' 条 · 水果 '+sea.fruit+' 份' :
+    fortune ? '吃了 '+meals+' 份，共 '+sweets+' 千卡' : '甜食抵扣 '+sweets+' 千卡';
+  write('energyDetails','模拟消耗 '+burned+' 千卡'+(sea?'\n':' · ')+deduction);
   const pitCount = document.getElementById('pitCount');
-  pitCount.hidden = !falls;
-  pitCount.textContent = '掉井 '+falls+' 次';
+  pitCount.hidden = sea ? !(sea.spikes+sea.stings) : !falls;
+  pitCount.textContent = sea ? '踩刺 '+sea.spikes+' · 被蜇 '+sea.stings : '掉井 '+falls+' 次';
   write('actionType',punches===null ? '跳跃次数' : '出拳次数');
   write('jumps',punches ?? jumps);
   write('liftLabel',fortune ? '捡到金币' : '举起哑铃');
   write('liftUnit',fortune ? '枚' : '次');
   write('finalLifts',lifts);
   write('personalBest',formatKm(best));
-  write('runTitle',district+'夜跑');
-  drawCourse(distance,district,tokyo);
+  write('runTitle',sea?'海岛跑泳':district+'夜跑');
+  drawCourse(distance,district,tokyo,sea);
 }

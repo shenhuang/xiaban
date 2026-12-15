@@ -38,11 +38,19 @@ export function createRoster({roster,runners,variants,preview,heartRow,read,stor
     card.append(shards);
     window.setTimeout(()=>shards.remove(),850);
   }
-  for (const base of runners) {
+  function add(base) {
+    if (options.has(base.id)) return;
     const card=document.createElement('button');
     card.type='button';
     card.dataset.runner=base.id;
     card.innerHTML='<div class="runnerFace"><img class="portrait" alt=""><span class="runnerName"></span><div class="lifePreview"></div><b aria-hidden="true">✓</b></div>';
+    if (base.surf) {
+      roster.classList.add('withSurf');
+      const water=document.createElement('canvas');
+      water.width=132; water.height=126;
+      water.setAttribute('aria-hidden','true');
+      card.firstElementChild.prepend(water);
+    }
     const secret=variants[base.id];
     if (secret && read('unlocked-'+base.id,'')==='yes') unlocked.add(base.id);
     const saved=unlocked.has(base.id) && read('form-'+base.id,'')===secret.id;
@@ -79,7 +87,9 @@ export function createRoster({roster,runners,variants,preview,heartRow,read,stor
       select(active(base));
     });
   }
+  runners.forEach(add);
   return {
+    add,
     open(current) {
       count=0;
       lastCard=null;
