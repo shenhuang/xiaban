@@ -1,0 +1,97 @@
+// One card per runner. Secret forms replace the artwork on that same card.
+export function createRoster({roster,runners,variants,preview,heartRow,read,store,sound,reduced}) {
+  let chosen, lastCard, count=0, lastTime=0;
+  const options=new Map(), faces=new Map(), unlocked=new Set();
+  const baseId=r=>r.base || r.id;
+  const active=r=>faces.get(baseId(r));
+  function display(card,runner) {
+    faces.set(baseId(runner),runner);
+    card.classList.toggle('awakened',Boolean(runner.base));
+    card.setAttribute('aria-label','选择'+runner.name+'，'+runner.maxLives+'颗心，'+runner.trait);
+    card.querySelector('.portrait').src='./assets/'+runner.prefix+'avatar.png';
+    card.querySelector('.runnerName').textContent=runner.name;
+    heartRow(card.querySelector('.lifePreview'),runner.maxLives);
+  }
+  function select(runner) {
+    chosen=runner;
+    for(const [id,card] of options) card.setAttribute('aria-pressed',String(id===baseId(runner)));
+    preview(runner);
+  }
+  function breakCard(card) {
+    // Each triangle carries a clipped copy of the original portrait, name and hearts.
+    const shards=document.createElement('div');
+    shards.className='shards';
+    shards.setAttribute('aria-hidden','true');
+    const rim=[[0,0],[24,0],[67,0],[100,0],[100,22],[100,67],[100,100],[74,100],[32,100],[0,100],[0,74],[0,37]];
+    const source=card.firstElementChild;
+    for(let i=0;i<rim.length;i++) {
+      const [x,y]=rim[i], [u,v]=rim[(i+1)%rim.length];
+      const piece=source.cloneNode(true);
+      piece.style.clipPath='polygon(47% 47%,'+x+'% '+y+'%,'+u+'% '+v+'%)';
+      piece.style.setProperty('--dx',((x+u)/2-47)*2.45+'%');
+      piece.style.setProperty('--dy',((y+v)/2-47)*1.75+'%');
+      piece.style.setProperty('--spin',((i%2?-1:1)*(38+i*9))+'deg');
+      shards.append(piece);
+    }
+    card.append(shards);
+    window.setTimeout(()=>shards.remove(),850);
+  }
+  for (const base of runners) {
+    const card=document.createElement('button');
+    card.type='button';
+    card.dataset.runner=base.id;
+    card.innerHTML='<div class="runnerFace"><img class="portrait" alt=""><span class="runnerName"></span><div class="lifePreview"></div><b aria-hidden="true">✓</b></div>';
+    const secret=variants[base.id];
+    if (secret && read('unlocked-'+base.id,'')==='yes') unlocked.add(base.id);
+    const saved=unlocked.has(base.id) && read('form-'+base.id,'')===secret.id;
+    display(card,saved ? secret : base);
+    options.set(base.id,card);
+    roster.append(card);
+    card.addEventListener('click',()=>{
+      sound('menu');
+      const now=performance.now();
+      count=lastCard===base.id && now-lastTime<1400 ? count+1 : 1;
+      lastCard=base.id;
+      lastTime=now;
+      if (secret && !unlocked.has(base.id)) {
+        if (count<10) {
+          card.dataset.rumble=count>=3 ? 'heavy' : 'light';
+          const intensity=count>=3 ? 5 : 1.6;
+          const motion=card.firstElementChild;
+          motion.getAnimations().forEach(anim=>anim.cancel());
+          if (!reduced) motion.animate([0,-1,1,-.7,.6,0].map(n=>({
+            transform:'translate('+n*intensity+'px,'+Math.abs(n)*-intensity*.48+'px) rotate('+n*intensity*.65+'deg)'
+          })),{duration:count>=3?280:160,easing:'steps(2,end)'});
+        } else {
+          delete card.dataset.rumble;
+          unlocked.add(base.id);
+          store('unlocked-'+base.id,'yes');
+          breakCard(card);
+          display(card,secret);
+          sound('finish');
+        }
+      } else if (secret && baseId(chosen)===base.id) {
+        card.querySelector('.shards')?.remove();
+        display(card,active(base)===secret ? base : secret);
+      }
+      select(active(base));
+    });
+  }
+  return {
+    open(current) {
+      count=0;
+      lastCard=null;
+      for (const [id,card] of options) {
+        delete card.dataset.rumble;
+        card.querySelector('.shards')?.remove();
+        if (id===baseId(current)) display(card,current);
+      }
+      select(current);
+    },
+    confirm() {
+      for(const [id,runner] of faces) store('form-'+id,runner.id);
+      store('runner',chosen.id);
+      return chosen;
+    }
+  };
+}

@@ -1,4 +1,4 @@
-import {comboLimit, presets, secondsPerTier, comboSteps} from './race.js?v=night7';
+import {comboLimit, presets, recoveryStep, comboSteps} from './race.js?v=night8';
 
 const details = {
   beginner: ['慢速 · 少量哑铃', '没有食物挡路，跳起来捡哑铃。'],
@@ -7,6 +7,14 @@ const details = {
   hard: ['快速 · 大量哑铃', '跳过井盖，从空中食物下跑过。冰美式加血。'],
   endless: ['哑铃渐多', '8–10、18–20 km 提速，每 50 km 折返。'],
   custom: ['哑铃数量可选', '自选距离、配速、食物、井盖和冰美式。']
+};
+const fortuneDetails = {
+  beginner:['慢速 · 有小吃，无金币','年货补到 10 秒，大餐补到 15 秒。'],
+  easy:['慢速 · 少量金币','吃年货，跳过鞭炮，顺手捡钱！'],
+  medium:['中速 · 适量金币','吃遍夜市，看看净消耗能不能跑成负数。'],
+  hard:['快速 · 大量金币','掉井每 5 秒恢复一档，饭点照常倒计时。'],
+  endless:['金币渐多','8–10、18–20 km 提速，每 50 km 折返。'],
+  custom:['金币数量可选','给财神留点吃的，至少要有少量食物。']
 };
 const icons = {beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
 const fields = [
@@ -84,6 +92,7 @@ export function createModePicker(onStart, onBack) {
   const settings = [...modal.querySelectorAll('[data-setting]')];
   const toggles = [...modal.querySelectorAll('[data-toggle]')];
   let selected;
+  let runner;
   let custom = {...presets.find(mode => mode.id === 'custom')};
   let finiteKm = custom.target / 1000;
   let beforeCustom;
@@ -93,7 +102,7 @@ export function createModePicker(onStart, onBack) {
     const windowLabel = course.id === 'endless'
       ? '10 公里后连击 10→5 秒'
       : comboLimit({course}) + ' 秒连击';
-    get('modeSummary').textContent = start.disabled ? heading : heading + ' · ' + windowLabel;
+    get('modeSummary').textContent = start.disabled || (runner?.fortune && course.id==='beginner') ? heading : heading + ' · ' + windowLabel;
     get('modeNotes').textContent = note;
   }
 
@@ -106,7 +115,7 @@ export function createModePicker(onStart, onBack) {
       option.setAttribute('aria-pressed',String(option.dataset.modeId === selected.id));
     }
     start.disabled = false;
-    setDescription(...details[selected.id]);
+    setDescription(...(runner?.fortune ? fortuneDetails : details)[selected.id]);
     start.querySelector('span').textContent = '确认难度';
   }
 
@@ -134,15 +143,19 @@ export function createModePicker(onStart, onBack) {
       finiteKm = km;
       custom.target = km*1000;
     }
-    const amount = custom.weights === 'many' ? '大量哑铃' : '少量哑铃';
+    const amount = (custom.weights === 'many' ? '大量' : '少量') + (runner?.fortune ? '金币' : '哑铃');
     const heading = custom.coffee ? amount + ' · 咖啡加血' : amount;
     const last = comboSteps[comboSteps.length-1];
     let note = custom.food === 'none' ? '没有食物挡路，跳起来捡哑铃。' :
       '连续捡到 '+last.count+' 个哑铃，得分升至 '+last.multiplier+' 倍。';
-    if (custom.wells) {
+    if (runner?.fortune) {
+      note=custom.wells ? '掉井扣一心，每 5 秒恢复一档，饭点不重置。' : '年货补到 10 秒，大餐补到 15 秒。';
+    } else if (custom.wells && runner?.steadyPace) {
+      note = '十五掉井会扣一颗心，配速不变。';
+    } else if (custom.wells) {
       note = custom.pace === 'slow'
         ? '掉进井盖会停下哭一会儿，计时继续。'
-        : '掉进井盖后从慢速起步，每 ' + secondsPerTier + ' 秒恢复一档。';
+        : '掉进井盖后从慢速起步，每 ' + recoveryStep(runner) + ' 秒恢复一档。';
     } else if (custom.food === 'many') {
       note = '跳过地上的食物，从空中食物下方跑过。';
     }
@@ -177,12 +190,23 @@ export function createModePicker(onStart, onBack) {
     onBack();
   }
 
-  function open(initial) {
+  function open(initial,activeRunner) {
+    runner=activeRunner;
+    const fortune=Boolean(runner?.fortune);
+    const row=form.querySelector('[data-setting="weights"]').parentElement;
+    row.firstElementChild.textContent=fortune ? '金币' : '哑铃';
+    row.setAttribute('aria-label',row.firstElementChild.textContent);
+    form.querySelector('[data-setting="food"][data-value="none"]').hidden=fortune;
+    list.querySelector('[data-mode-id="beginner"] .mode-icon').style.backgroundImage=
+      'url(./assets/'+(runner?.prefix || '')+'avatar.png)';
+    list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
+      'url(./assets/'+(fortune ? 'coin' : 'dumbbell')+'.png)';
     selected = presets.find(mode => mode.id === initial?.id) || presets[0];
     if (initial?.id === 'custom') {
       custom = {...initial};
       if (custom.target !== null) finiteKm = custom.target / 1000;
     }
+    if (fortune && custom.food==='none') custom.food='few';
     showModes();
     if (!modal.open) modal.showModal();
     modal.scrollTop = 0;

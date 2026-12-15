@@ -1,4 +1,6 @@
+import {decodeImage} from './assets.js?v=night8';
 // All distances in this module are simulated meters, including between restarts.
+import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
 const legLength = 10000;
 const route = [
   { name: '前滩滨江', image: 'qiantan-wide' },
@@ -23,7 +25,9 @@ function routePosition(meters, shuttle) {
   };
 }
 
-export function districtAt(meters,shuttle=false) {
+export function districtAt(meters,shuttle=false,tokyo=false,festival=false) {
+  if (festival) return '上海新春';
+  if (tokyo) return '东京湾';
   return route[routePosition(meters,shuttle).index].name;
 }
 
@@ -53,28 +57,34 @@ function windowLights(image) {
   return windows;
 }
 
-async function loadPanorama(name) {
-  const image = new Image();
-  image.src = './assets/' + name + '.webp';
-  await image.decode();
-  scenes.set(name, {image, lights:windowLights(image)});
-}
-
-export async function loadRiver() {
-  const first = openingImage();
-  await loadPanorama(first);
-  // Other districts can download during the first run without blocking start.
-  const otherScenes = new Set(['qiantan-tall', ...route.map(scene=>scene.image)]);
-  otherScenes.delete(first);
-  for (const name of otherScenes) {
-    loadPanorama(name).catch(() => {
-      setTimeout(() => loadPanorama(name).catch(() => {}), 4000);
-    });
+const inFlight=new Map();
+const retryAfter=new Map();
+let lastShanghai='';
+function loadPanorama(name) {
+  if (scenes.has(name)) return Promise.resolve();
+  if (!inFlight.has(name)) {
+    const task=decodeImage('./assets/'+name+'.webp').then(image=>{
+      scenes.set(name,{image,lights:windowLights(image)});
+      retryAfter.delete(name);
+    }).finally(()=>inFlight.delete(name));
+    inFlight.set(name,task);
   }
+  return inFlight.get(name);
+}
+export function openingScene(tokyo,festival) {
+  const name=festival?'shanghai-festival':tokyo?'tokyo':openingImage();
+  return {ready:()=>scenes.has(name),load:()=>loadPanorama(name)};
+}
+function prefetch(name) {
+  if (inFlight.has(name)||scenes.has(name)||performance.now()<(retryAfter.get(name)||0)) return;
+  loadPanorama(name).catch(()=>retryAfter.set(name,performance.now()+4000));
 }
 
 function panorama(ctx, screenWidth, screenHeight, name, progress, time) {
-  const scene = scenes.get(name) || scenes.values().next().value;
+  const scene = scenes.get(name) || scenes.get(lastShanghai) ||
+    scenes.get('qiantan-wide') || scenes.get('qiantan-tall');
+  if (!scene) return;
+  if (name!=='tokyo' && name!=='shanghai-festival' && scenes.has(name)) lastShanghai=name;
   const {image, lights} = scene;
   const scale = Math.max(screenHeight/image.height, 1.55*screenWidth/image.width);
   const slice = screenWidth / scale;
@@ -96,6 +106,15 @@ function panorama(ctx, screenWidth, screenHeight, name, progress, time) {
     ctx.drawImage(image,offset+drift,sourceY,slice,(image.height-waterY)/bands,
       0,waterline+top,screenWidth,bottom-top+1);
   }
+  if (name==='shanghai-festival' || name==='tokyo') {
+    ctx.save();
+    ctx.scale(scale,screenHeight/image.height);
+    ctx.translate(-offset,0);
+    const t=lowMotion?0:time;
+    if (name==='shanghai-festival') festivalSky(ctx,offset,slice,t);
+    else if (offset<1875 && offset+slice>1685) ferrisWheel(ctx,t);
+    ctx.restore();
+  }
   if (lowMotion) return;
   const previousAlpha=ctx.globalAlpha;
   for (const light of lights) {
@@ -114,7 +133,7 @@ function drawFerry(ctx, image, width, floor, time, unit) {
   const h = Math.round(w*44/128);
   const span = width + w*1.85;
   const initial = width < floor ? .215 : .465;
-  const travel = (time / (lowMotion ? 80 : 31) + initial) % 1;
+  const travel = (time / (lowMotion ? 110 : 48) + initial) % 1;
   const x = Math.round(travel*span-w);
   const hull = Math.round(floor * .771 + Math.sin(time*1.9)*h*.038);
   const frame = Math.floor(time*4)%4;
@@ -134,9 +153,9 @@ function drawFerry(ctx, image, width, floor, time, unit) {
   ctx.globalAlpha = 1;
   ctx.drawImage(image,frame*128,0,128,44,x,hull-h,w,h);
   for (let n=0; n<18; n++) {
-    const age = (time*.66+n*.23)%1;
+    const age = (time*.46+n*.23)%1;
     const y = hull + Math.round(age*h*(n%2===0 ? .25 : -.08));
-    const tail = x + w*(.08-.79*age);
+    const tail = x + w*(.08-.66*age);
     ctx.globalAlpha = .84*(1-age);
     ctx.fillStyle = n%3 ? '#d3f6ff' : '#9bbdfa';
     ctx.fillRect(Math.floor(tail),y,Math.round(w*(.025+.12*age)),step);
@@ -144,43 +163,61 @@ function drawFerry(ctx, image, width, floor, time, unit) {
   ctx.restore();
 }
 
-export function drawRiver(ctx, ferry, width, floor, time, meters, unit, shuttle=false) {
+export function drawRiver(ctx, ferry, width, floor, time, meters, unit, shuttle=false,tokyo=false,target=null,festival=false) {
   const {leg,index,progress,local,reverse} = routePosition(meters,shuttle);
   const imageName = n => n === 0 ? openingImage() : route[n].image;
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   const transition = .015;
   const turning = shuttle && leg%route.length===0;
-  if (leg && !turning && local < transition && !lowMotion) {
+  if (!tokyo && !festival) {
+    // A 1 km lead gives even the fastest runner 18 s to get the next panorama.
+    prefetch(imageName(index));
+    const nextLeg=(leg+1)*legLength;
+    if (local>=.90 && (target===null || target>nextLeg)) {
+      prefetch(imageName(routePosition(nextLeg,shuttle).index));
+    }
+  }
+  if (!festival && !tokyo && leg && !turning && local < transition && !lowMotion) {
     const previous = (index+(reverse ? 1 : -1)+route.length)%route.length;
     panorama(ctx,width,floor,imageName(previous),reverse ? 0 : 1,time);
     ctx.globalAlpha = local/transition;
   }
-  panorama(ctx,width,floor,imageName(index),progress,time);
+  if (tokyo || festival) {
+    // Traverse the continuous panorama, then smoothly return at its far end.
+    panorama(ctx,width,floor,festival ? 'shanghai-festival' : 'tokyo',leg%2===0 ? local : 1-local,time);
+  } else {
+    panorama(ctx,width,floor,imageName(index),progress,time);
+  }
   ctx.restore();
   drawFerry(ctx,ferry,width,floor,time,unit);
 }
 
-// Passing cars are foreground scenery, scaled to the standing runner.
+// Traffic stays in screen coordinates when the runner turns back.
+const traffic = [
+  {name:'taxi', scale:1.32, duration:1.9},
+  {name:'bus', scale:1.80, duration:2.3},
+  {name:'coupe', scale:1.32, duration:1.54}
+];
 export function drawTraffic(ctx, art, width, floor, unit, time) {
   if (time < 4.1) return;
   const elapsed = time - 4.1;
   const period = 9.5;
   const pass = Math.floor(elapsed/period);
   const age = elapsed % period;
-  const duration = pass%2 ? 1.54 : 1.9;
+  const {name, scale, duration} = traffic[pass%traffic.length];
   if (age >= duration) return;
-  const h = Math.round(unit*1.12);
-  const w = Math.round(h*144/56);
-  const x = Math.round((width+w)*age/duration-w);
-  // The asphalt spans rows 46–97 of the 98-pixel river path tile.
+  const vehicle = art[name];
+  const cell = vehicle.width/4;
+  const h = Math.round(unit*scale);
+  const w = Math.round(h*cell/vehicle.height);
+  const x = Math.round(width-(width+w)*age/duration);
+  // The asphalt spans rows 46–97. All sheets have one clear row below the tires.
   const streetHeight = ctx.canvas.clientHeight - floor;
-  const tireLine = floor + Math.round(streetHeight*70/art.track.height);
-  // Row 54 is the last opaque tire pixel in the 56-pixel car cells.
-  const y = tireLine - Math.round(h*55/56);
+  const tireLine = floor + Math.round(streetHeight*76/art.track.height);
+  const y = tireLine - Math.round(h*(vehicle.height-1)/vehicle.height);
   const frame = Math.floor(age*15)%4;
-  const vehicle = pass%2 ? art.coupe : art.taxi;
   ctx.fillStyle = '#13143788';
   ctx.fillRect(x+w*.08,tireLine-h*.055,w*.82,h*.075);
-  ctx.drawImage(vehicle,frame*144,0,144,56,x,y,w,h);
+  ctx.drawImage(vehicle,frame*cell,0,cell,vehicle.height,x,y,w,h);
 }

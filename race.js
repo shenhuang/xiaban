@@ -10,6 +10,14 @@ export const presets = [
 
 const tiers = {slow:0, medium:1, fast:2};
 const familiar = ['skewers','boba','tanghulu','squid','cake'];
+export const tokyoFood=['sushi','dango','ramen','onigiri','takoyaki'];
+const festivalFood=['jiaozi','boba','tangyuan','fish','chicken','orange','icecream','niangao','durian','tanghulu'];
+export function foodFor(runner,course) {
+  if (runner?.fortune) return festivalFood;
+  if (course.food==='none' && !runner?.fortune) return [];
+  if (runner?.tokyo) return tokyoFood;
+  return course.food==='few' && course.id!=='endless' ? familiar : [...familiar,...extra];
+}
 const extra = ['chicken','burger','ramen'];
 export const liftPoints = 10;
 export const comboSteps = [
@@ -20,9 +28,17 @@ export const comboSteps = [
   {count:100, multiplier:3}
 ];
 export const secondsPerTier = 10;
+export const mealInterval = 10;
+export const richInterval = 15;
+export function recoveryStep(runner) {
+  return secondsPerTier / (runner?.recoveryRate || 1);
+}
 export const stopTime = 1.95;
-export const paceScale = 300/36;
-export const metersPerUnit = 1000/148.5;
+// One slow kilometer takes 30 seconds to play and 8:20 on the running report.
+// Keep scrolling, jump timing and recovery on the unscaled game clock.
+const slowKmSeconds = 30;
+export const paceScale = 500/slowKmSeconds;
+export const metersPerUnit = 1000/(speed(0)*slowKmSeconds);
 
 function ramp(meters, from) {
   return Math.max(0,Math.min(1,(meters-from)/2000));
@@ -36,10 +52,11 @@ function speed(tier) {
 }
 export function refreshPace(s) {
   const top = courseTier(s.course,s.meters);
-  const limit = Math.floor((s.recovery+1e-7) / secondsPerTier);
+  const step = recoveryStep(s.runner);
+  const limit = Math.floor((s.recovery+1e-7) / step);
   s.tier = Math.min(top,limit);
   s.velocity = speed(s.tier);
-  s.nextGear = top > limit ? Math.ceil((limit+1)*secondsPerTier-s.recovery-1e-7) : 0;
+  s.nextGear = top > limit ? Math.ceil((limit+1)*step-s.recovery-1e-7) : 0;
 }
 
 export function comboLimit(s) {
@@ -64,7 +81,15 @@ export function addLift(s) {
 }
 
 export function startCourse(s,course) {
+  // Derive CY's menu without mutating another runner's saved preset.
+  if (s.runner?.fortune) {
+    course={...course};
+    if (course.food==='none') course.food='few';
+    if (course.id==='beginner') course.weights='none';
+  }
   Object.assign(s, {
+    meals:0, hungerRemaining:mealInterval, mealCapacity:mealInterval,
+    snack:null,snackTime:0,blasts:0,lastBlast:-Infinity,lastHazard:-Infinity,lastGround:-Infinity,
     course, meters:0, skipped:0, recovery:Infinity, pit:0, fall:null, falls:0, coffeeCount:0,
     score:0, topCombo:0, calories:0, sweets:0, finished:false,
     nextWell:180+Math.random()*100, nextCoffee:350+Math.random()*150,
@@ -99,32 +124,45 @@ function placeGroup(s) {
   const gap=interval(tier,density);
   s.nextX += gap;
   const first=s.group++ === 0;
-  const clearFinish = course.target !== null && course.target-at < 22;
-  const nearTurn = course.target === null && Math.abs(at - Math.round(at/50000)*50000)<25;
+  const clearFinish = course.target !== null && course.target-at < 3.27*metersPerUnit;
+  const nearTurn = course.target === null && Math.abs(at - Math.round(at/50000)*50000)<3.72*metersPerUnit;
   const mayPlace = !clearFinish && !nearTurn;
   const hasWells = ramping ? tier>1 && Math.random()<tier-1 : course.wells;
   const hasCoffee = ramping ? tier>1 && Math.random()<tier-1 : course.coffee;
-  const well = mayPlace && hasWells && at>=s.nextWell;
+  const feast = s.runner?.fortune;
+  const room = !feast || (x-s.lastHazard>speed(tier)*3.8 && x-s.lastGround<speed(tier)*4.1);
+  const well = mayPlace && room && hasWells && at>=s.nextWell;
+  // Keep hazards separate and always leave a chance to eat after a setback.
+  const blast = feast && !first && !well && mayPlace && room &&
+    x>speed(tier)*12 && x-s.lastBlast>speed(tier)*28 && Math.random()<.043;
   const wantFood = course.food!=='none' && (ramping || course.food!=='few' || x-s.lastFood>=speed(tier)*2.55);
   let high = false;
-  if (well) {
-    s.foes.push({kind:'well',x,air:false});
-    s.nextWell = at + 450 + Math.random()*340;
-  } else if (mayPlace && wantFood) {
+  if (well || blast) {
+    s.foes.push({kind:well?'well':'firecracker',x,air:false});
+    s.lastHazard=x;
+    if (well) s.nextWell = at + 450 + Math.random()*340;
+    else s.lastBlast=x;
+  } else if (mayPlace && (wantFood || (feast && s.lastHazard>s.lastFood))) {
     const variety = ramping ? Math.min(1,tier) : Number(course.food !== 'few');
     let kind = familiar[s.nextFood%familiar.length];
     if (!first && Math.random()<.45*variety) kind = extra[s.nextFood%extra.length];
+    if (s.runner?.tokyo) kind=tokyoFood[s.nextFood%tokyoFood.length];
+    if (feast) kind=festivalFood[s.nextFood%festivalFood.length];
     const flying = ramping ? Math.max(0,tier-1) : Number(course.food==='many');
     high = !first && Math.random()<flying*.31;
+    if (feast && (s.lastHazard>s.lastFood || x-s.lastGround>speed(tier)*3.5)) high=false;
+    if (!high) s.lastGround=x;
     s.foes.push({kind,x,air:high});
     s.nextFood++;
     s.lastFood=x;
   }
 
   const sparse = !ramping && course.weights==='few' && density===2;
-  const hasWeights = !sparse || s.group%2===1 || x-s.lastWeight+gap>10.6;
-  const wantsCoffee = hasCoffee && at>=s.nextCoffee && !well && !clearFinish && !nearTurn;
-  const overhead = !high && (first || well || wantFood || Math.random() < .62);
+  const easyCoins = s.runner?.fortune && course.id==='easy';
+  const hasWeights = course.weights!=='none' && (easyCoins ? s.group%2===1 :
+    !sparse || s.group%2===1 || x-s.lastWeight+gap>10.6);
+  const wantsCoffee = hasCoffee && at>=s.nextCoffee && !well && !blast && !clearFinish && !nearTurn;
+  const overhead = !high && (first || well || blast || wantFood || Math.random() < .62);
   if (hasWeights && clearFinish) {
     // Keep the combo alive on the clear home stretch, even at recovery speed.
     s.weights.push({x, y:.48, phase:0});
@@ -158,7 +196,8 @@ export function fillCourse(s) {
 export function advanceRun(s,dt) {
   refreshPace(s);
   const remaining = s.course.target===null ? Infinity : s.course.target - s.meters;
-  const traveled = Math.min(dt*s.velocity*metersPerUnit, remaining);
+  const stepMeters = dt*s.velocity*metersPerUnit;
+  const traveled = remaining-stepMeters<1e-7 ? remaining : stepMeters;
   const seconds = traveled/(s.velocity*metersPerUnit);
   s.meters += traveled;
   s.distance = s.meters/metersPerUnit + s.skipped;
