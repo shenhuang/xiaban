@@ -149,6 +149,15 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 }
 #selectRunner img { height: clamp(86px,18vh,135px); width: auto; }
 #selectRunner:active { transform: translateY(2px); }
+#trait {
+  display:inline-flex; align-items:center; gap:7px; margin-top:10px;
+  color:#17504b; font-size:clamp(18px,2.7vmin,22px);
+}
+#trait::before {
+  content:""; width:30px; height:30px; image-rendering:pixelated;
+  background:url("./assets/skewers.png") 0 0 / 400% 100% no-repeat;
+}
+#game[data-mode="choosing"] #quip { margin-top:4px; font-size:clamp(15px,4.9vw,21px); }
 #again { font-size: 23px; min-width: 70%; }
 #again img { width: .81em; }
 #game[data-mode="loading"] #track { background: #08104e; }
@@ -191,6 +200,9 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   #selectRunner { flex-direction: row; margin: 4px auto; padding: 5px 0; gap:0; justify-content: flex-start; }
   #selectRunner img { height: 66px; }
   #selectRunner b { font-size:12px; padding:3px; }
+  #trait { margin-top:4px; font-size:16px; }
+  #trait::before { width:21px; height:21px; }
+  #game[data-mode="choosing"] #quip { font-size:16px; margin:3px 0 9px; }
 }
 @media (max-width:360px) {
   #launch {gap:7px}

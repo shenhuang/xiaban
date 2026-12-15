@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#08104e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>漫游家夜跑</title>
-  <meta name="description" content="璐飞沿黄浦江夜跑，跳过烤串和甜品，举起哑铃，每 10 公里解锁一段新夜景。">
+  <meta name="description" content="璐飞沿黄浦江夜跑，躲开甜品，举起哑铃。碰上烤串？我不吃羊肉！">
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night3">
+  <link rel="stylesheet" href="./style.css?v=night4">
 </head>
 <body>
   <main id="game" data-mode="loading">
-    <canvas id="track" aria-label="漫游家夜跑。点击屏幕或按空格跳跃，收集哑铃，避开奶茶、蛋糕、烤串、糖葫芦和烤鱿鱼。每局有三颗心。"></canvas>
+    <canvas id="track" aria-label="漫游家夜跑。点击屏幕或按空格跳跃，收集哑铃，避开奶茶、蛋糕、糖葫芦和烤鱿鱼。璐飞碰到烤串不扣血。每局有三颗心。"></canvas>
     <header id="hud">
       <div id="stats">
         <div id="lives" role="img" aria-label="3 条生命">
@@ -47,10 +47,11 @@
       <div id="card">
         <h2 id="dialogTitle">休息一下</h2>
         <div id="picker" hidden>
-          <button id="selectRunner" type="button" aria-label="选择璐飞" aria-pressed="true">
+          <button id="selectRunner" type="button" aria-label="选择璐飞" aria-pressed="true" aria-describedby="trait quip">
             <img src="./assets/avatar.png" alt="穿橙色运动衫的璐飞">
             <span>璐飞</span><b>✓ 已选</b>
           </button>
+          <div id="trait">烤串免伤</div>
         </div>
         <p id="quip"></p>
         <button class="action" id="again" type="button"><img src="./assets/play.png" alt=""><span>继续夜跑</span></button>
@@ -86,6 +87,6 @@
     </section>
     <div id="status" role="status" aria-live="polite" class="sr"></div>
   </main>
-  <script type="module" src="./game.js?v=night3"></script>
+  <script type="module" src="./game.js?v=night4"></script>
 </body>
 </html>

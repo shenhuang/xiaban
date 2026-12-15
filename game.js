@@ -1,5 +1,5 @@
 import {renderRun} from './summary.js?v=night3';
-import {drawRiver,drawTraffic,districtAt,loadRiver} from './scenery.js?v=night3';
+import {drawRiver,drawTraffic,districtAt,loadRiver} from './scenery.js?v=night4';
 
 const $ = id => document.getElementById(id);
 const game = $('game');
@@ -78,6 +78,11 @@ function play(kind) {
 let width, height, unit, stepX, heroX, floorY, pixel, hudSize;
 let mode = 'loading';
 let state, lastTime = 0, idle = 0;
+const lufei = {
+  diet: '不吃羊肉、香菜、芹菜和胡萝卜',
+  immuneTo: 'skewers',
+  reply: '我不吃羊肉'
+};
 const villains = {
   cake: {size: .62, line: '我就一小块！', pain: '奶油暴击！', over: '最后一公里，被蛋糕截胡了。'},
   boba: {size: .66, line: '三分糖也甜！', pain: '珍珠偷袭！', over: '跑赢了风，没跑赢奶茶。'},
@@ -114,6 +119,7 @@ function resize() {
 
 function newRound() {
   state = {
+    runner: lufei,
     distance: 0, time: 0, velocity: 3.24, lives: 3, lifts: 0, jumps: 0,
     startedAt: new Date(), elapsed: 0, liftStart: 0, liftGroups: 0,
     air: 0, leap: -1, queued: 0, invulnerable: 0, reaction: 0,
@@ -139,7 +145,7 @@ function modeTo(value) {
   if (modal) {
     picker.hidden = !choosing;
     $('dialogTitle').textContent = choosing ? '选择角色' : '中场休息';
-    $('quip').textContent = choosing ? '甜品绝缘体，哑铃收集狂。' : '奶茶也在等红灯。';
+    $('quip').textContent = choosing ? state.runner.diet : '奶茶也在等红灯。';
     again.querySelector('span').textContent = choosing ? '选她开跑' : '继续夜跑';
     (choosing ? runnerChoice : again).focus({preventScroll:true});
   } else if (value === 'over') {
@@ -232,13 +238,14 @@ function say(message, duration) {
 function reward(weight) {
   weight.eaten = true;
   state.lifts++;
+  const replying = state.message === state.runner.reply && state.messageTime > 0;
   // A group of pickups extends the press instead of restarting it three times.
   if (state.reaction < .25) {
     state.liftStart = state.time;
     const phrase = pickupLines[state.liftGroups % pickupLines.length];
     state.liftGroups++;
-    say(phrase, liftDuration);
-  } else {
+    if (!replying) say(phrase, liftDuration);
+  } else if (!replying) {
     state.messageTime = liftDuration;
   }
   state.reaction = liftDuration;
@@ -251,8 +258,12 @@ function reward(weight) {
   updateLiftCount();
   play('lift');
 }
-function damage(foe) {
+function encounter(foe) {
   foe.passed = true;
+  if (foe.kind === state.runner.immuneTo) {
+    say(state.runner.reply, 1.2);
+    return;
+  }
   if (state.invulnerable > 0) return;
   state.lives--;
   state.culprit = foe.kind;
@@ -342,7 +353,7 @@ function update(dt) {
   for (const foe of s.foes) {
     const dx = (foe.x - s.distance)*stepX / unit;
     const size = villains[foe.kind].size;
-    if (!foe.passed && Math.abs(dx-.06) < .17+size*.34 && s.air < size*.80) damage(foe);
+    if (!foe.passed && Math.abs(dx-.06) < .17+size*.34 && s.air < size*.80) encounter(foe);
   }
   s.weights = s.weights.filter(t=>!t.eaten && t.x > s.distance-1.7);
   s.foes = s.foes.filter(o=>o.x > s.distance-1.7);
@@ -410,8 +421,10 @@ function speech(label,x,y,kind='note') {
   ctx.fillStyle=ink;
   ctx.fillText(label,x0+w/2,y0+h/2+.5);
 }
-function drawFoes(t) {
+function drawFoes(t, foreground) {
   for (const foe of state.foes) {
+    // Let harmless food pass visibly in front of the runner, even at full overlap.
+    if ((foe.kind === state.runner.immuneTo) !== foreground) continue;
     const x = Math.round(heroX + (foe.x-state.distance)*stepX);
     const size = Math.round(unit * villains[foe.kind].size);
     if (x < -size || x > width+size) continue;
@@ -504,8 +517,9 @@ function paint() {
   }
   landscape(t, s.distance);
   drawWeights(t);
-  drawFoes(t);
+  drawFoes(t, false);
   drawHero(t);
+  drawFoes(t, true);
   if (mode==='running' || mode==='paused') drawTraffic(ctx, art, width, floorY, unit, t);
   for (const p of s.effects) {
     const x = heroX+p.x*unit;

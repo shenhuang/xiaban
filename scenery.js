@@ -149,8 +149,7 @@ export function drawRiver(ctx, ferry, width, floor, time, meters, unit) {
   drawFerry(ctx,ferry,width,floor,time,unit);
 }
 
-// Cars live exclusively in the drawing layer. Only a small band above the
-// pavement is occupied so the runner's face and the next hazard stay readable.
+// Passing cars are foreground scenery, scaled to the standing runner.
 export function drawTraffic(ctx, art, width, floor, unit, time) {
   if (time < 4.1) return;
   const elapsed = time - 4.1;
@@ -159,10 +158,10 @@ export function drawTraffic(ctx, art, width, floor, unit, time) {
   const age = elapsed % period;
   const duration = pass%2 ? 1.54 : 1.9;
   if (age >= duration) return;
-  const h = Math.round(unit*.77);
+  const h = Math.round(unit*1.12);
   const w = Math.round(h*144/56);
   const x = Math.round((width+w)*age/duration-w);
-  const y = Math.round(floor - unit*.30 + Math.sin(age*23)*unit*.009);
+  const y = Math.round(floor - unit*.78 + Math.sin(age*23)*unit*.009);
   const frame = Math.floor(age*15)%4;
   const vehicle = pass%2 ? art.coupe : art.taxi;
   ctx.fillStyle = '#13143788';
