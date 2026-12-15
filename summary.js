@@ -90,22 +90,32 @@ function drawCourse(distance,district) {
 
 function pad(value) { return String(value).padStart(2,'0'); }
 
-export function renderRun({district,distance,best,lifts,jumps,duration,startedAt,comment}) {
+export function renderRun({district,distance,best,lifts,jumps,duration,startedAt,comment,
+                           course,finished,score,topCombo,calories,sweets,falls}) {
   const total = Math.round(duration);
-  const pace = Math.round(duration / (Math.max(1,distance)/1000));
+  const pace = Math.max(300, Math.round(duration / (Math.max(1,distance)/1000)));
   const write = (id,value) => { document.getElementById(id).textContent=value; };
   const stamp = document.getElementById('runDate');
   stamp.dateTime = startedAt.toISOString();
   stamp.textContent = startedAt.getFullYear() + '年' + (startedAt.getMonth()+1) + '月' +
     startedAt.getDate() + '日  ' + pad(startedAt.getHours()) + ':' + pad(startedAt.getMinutes());
-  write('finalKm',(distance/1000).toFixed(2));
+  const formatKm = m => [42195,21097.5].includes(m) ? String(m/1000) : (m/1000).toFixed(2);
+  write('finalKm',formatKm(distance));
+  write('finishState',course.name+' · '+(finished ? '完赛' : '结束'));
+  write('resultScore',score+' 分');
+  write('comboBest','最高 '+topCombo+' 连击');
   write('comment',comment);
   write('duration',[Math.floor(total/3600), Math.floor(total/60)%60, total%60].map(pad).join(':'));
   write('pace',Math.floor(pace/60) + '′' + pad(pace%60) + '″');
-  write('calories',Math.round(distance*.06 + lifts*2));
+  const burned = Math.round(calories);
+  write('calories',Math.max(0,burned-sweets));
+  write('energyDetails','模拟消耗 '+burned+' 千卡 · 甜食抵扣 '+sweets+' 千卡');
+  const pitCount = document.getElementById('pitCount');
+  pitCount.hidden = !falls;
+  pitCount.textContent = '掉井 '+falls+' 次';
   write('jumps',jumps);
   write('finalLifts',lifts);
-  write('personalBest',(best/1000).toFixed(2));
+  write('personalBest',formatKm(best));
   write('runTitle',district+'夜跑');
   drawCourse(distance,district);
 }

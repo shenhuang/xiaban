@@ -1,0 +1,234 @@
+import {comboLimit, presets, secondsPerTier} from './race.js?v=night5';
+
+const details = {
+  beginner: ['慢速 · 10 秒连击', '路上没有食物，轻松捡哑铃。'],
+  easy: ['慢速 · 10 秒连击', '少量食物和哑铃，慢慢找准跳跃时机。'],
+  medium: ['中速 · 5 秒连击', '半马开跑，夜市里多了几样新小吃。'],
+  hard: ['快速 · 5 秒连击 · 冰美式加血', '跳过井盖，从空中食物下方跑过。'],
+  endless: ['每 50 公里折返', '8–10 公里升至中等，18–20 公里升至困难。'],
+  custom: ['自由搭配', '设置距离、配速、食物、哑铃、井盖和咖啡。']
+};
+const icons = {beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
+const fields = [
+  ['pace','配速',[['slow','慢'],['medium','中'],['fast','快']]],
+  ['food','食物',[['none','无'],['few','少'],['many','多']]],
+  ['weights','哑铃',[['few','少'],['many','多']]]
+];
+
+function modeButton(preset) {
+  const icon = icons[preset.id];
+  const glyph = icon
+    ? '<span class="mode-icon" style="background-image:url(./assets/' + icon + '.png)"></span>'
+    : '<span class="mode-sliders"><i></i><i></i><i></i></span>';
+  const distance = preset.target === null ? '无限' : (preset.target/1000) + ' km';
+  const label = preset.id === 'custom' ? '自由设置' : distance;
+  return '<button type="button" class="mode-option" data-mode-id="' + preset.id + '">' +
+    '<span aria-hidden="true">' + glyph + '</span>' +
+    '<span><b>' + preset.name + '</b><small>' + label + '</small></span></button>';
+}
+
+function settingRow([key, title, options]) {
+  return '<div class="mode-row" role="group" aria-label="' + title + '"><span>' + title + '</span>' +
+    options.map(([value,label]) => '<button type="button" data-setting="' + key +
+      '" data-value="' + value + '">' + label + '</button>').join('') + '</div>';
+}
+
+export function createModePicker(onStart, onBack) {
+  const modal = document.createElement('dialog');
+  modal.id = 'modePicker';
+  modal.setAttribute('aria-labelledby','modeTitle');
+  modal.innerHTML = `
+    <div class="mode-panel">
+      <header>
+        <button id="modeBack" type="button" class="control" aria-label="返回首页"><span></span></button>
+        <h2 id="modeTitle">选择难度</h2>
+      </header>
+      <div id="modeList" role="group" aria-label="跑步模式">
+        ${presets.map(modeButton).join('')}
+      </div>
+      <div id="modeForm" hidden>
+        <div class="mode-row mode-distance">
+          <label for="modeDistance">公里</label>
+          <button type="button" id="modeMinus" aria-label="减少一公里">−</button>
+          <input id="modeDistance" aria-label="自定义公里数" type="number" inputmode="numeric"
+                 autocomplete="off" min="1" step="1" required>
+          <button type="button" id="modePlus" aria-label="增加一公里">+</button>
+          <button type="button" id="modeInfinity">无限</button>
+        </div>
+        ${fields.map(settingRow).join('')}
+        <div class="mode-switches">
+          <button type="button" data-toggle="wells"><img src="./assets/well.png" alt="">井盖</button>
+          <button type="button" data-toggle="coffee"><img src="./assets/coffee.png" alt="">冰美式</button>
+        </div>
+      </div>
+      <div id="modeDetails" aria-live="polite">
+        <strong id="modeSummary"></strong>
+        <p id="modeNotes"></p>
+      </div>
+      <button id="modeStart" class="action" type="button">
+        <img src="./assets/play.png" alt=""><span>开始夜跑</span>
+      </button>
+    </div>`;
+  document.body.append(modal);
+
+  const get = id => modal.querySelector('#' + id);
+  const back = get('modeBack');
+  const start = get('modeStart');
+  const list = get('modeList');
+  const form = get('modeForm');
+  const distance = get('modeDistance');
+  const infinity = get('modeInfinity');
+  const minus = get('modeMinus');
+  const plus = get('modePlus');
+  const options = [...modal.querySelectorAll('[data-mode-id]')];
+  const settings = [...modal.querySelectorAll('[data-setting]')];
+  const toggles = [...modal.querySelectorAll('[data-toggle]')];
+  let selected;
+  let custom = {...presets.find(mode => mode.id === 'custom')};
+  let finiteKm = custom.target / 1000;
+
+  function setDescription(heading, note) {
+    get('modeSummary').textContent = heading;
+    get('modeNotes').textContent = note;
+  }
+
+  function showModes() {
+    form.hidden = true;
+    list.hidden = false;
+    back.setAttribute('aria-label','返回首页');
+    get('modeTitle').textContent = '选择难度';
+    for (const option of options) {
+      option.setAttribute('aria-pressed',String(option.dataset.modeId === selected.id));
+    }
+    setDescription(...details[selected.id]);
+    start.disabled = false;
+    start.querySelector('span').textContent = selected.id === 'custom' ? '调整设置' : '开始夜跑';
+  }
+
+  function updateSettings() {
+    const unlimited = custom.target === null;
+    const km = distance.valueAsNumber;
+    const valid = unlimited || (km >= 1 && Number.isInteger(km) && Number.isSafeInteger(km*1000));
+    distance.disabled = unlimited;
+    distance.setAttribute('aria-invalid',String(!valid));
+    minus.disabled = unlimited || km <= 1;
+    plus.disabled = unlimited;
+    infinity.setAttribute('aria-pressed',String(unlimited));
+    for (const button of settings) {
+      button.setAttribute('aria-pressed',String(custom[button.dataset.setting] === button.dataset.value));
+    }
+    for (const button of toggles) {
+      button.setAttribute('aria-pressed',String(custom[button.dataset.toggle]));
+    }
+    start.disabled = !valid;
+    if (!valid) {
+      setDescription('检查公里数', '请输入大于 0 的整数公里数。');
+      return;
+    }
+    if (!unlimited) {
+      finiteKm = km;
+      custom.target = km*1000;
+    }
+    const combo = comboLimit({course:custom}) + ' 秒连击';
+    const heading = custom.coffee ? combo + ' · 冰美式加一颗心' : combo;
+    let note = '连续捡哑铃，得分最高可达 100 倍。';
+    if (custom.wells) {
+      note = custom.pace === 'slow'
+        ? '掉进井盖会停下哭一会儿，计时继续。'
+        : '掉进井盖后从慢速起步，每 ' + secondsPerTier + ' 秒恢复一档。';
+    } else if (custom.food === 'many') {
+      note = '跳过地上的食物，从空中食物下方跑过。';
+    }
+    setDescription(heading,note);
+  }
+
+  function showCustom() {
+    list.hidden = true;
+    form.hidden = false;
+    get('modeTitle').textContent = '自定义夜跑';
+    back.setAttribute('aria-label','返回难度选择');
+    start.querySelector('span').textContent = '开始夜跑';
+    distance.value = finiteKm;
+    updateSettings();
+    back.focus({preventScroll:true});
+  }
+
+  function close() {
+    if (modal.open) modal.close();
+  }
+
+  function goBack() {
+    if (!form.hidden) {
+      showModes();
+      modal.querySelector('[data-mode-id="custom"]').focus({preventScroll:true});
+      return;
+    }
+    close();
+    onBack();
+  }
+
+  function open(initial) {
+    selected = presets.find(mode => mode.id === initial?.id) || presets[0];
+    if (initial?.id === 'custom') {
+      custom = {...initial};
+      if (custom.target !== null) finiteKm = custom.target / 1000;
+    }
+    showModes();
+    if (!modal.open) modal.showModal();
+    modal.scrollTop = 0;
+    modal.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  }
+
+  for (const option of options) {
+    option.addEventListener('click', () => {
+      selected = presets.find(mode => mode.id === option.dataset.modeId);
+      if (selected.id === 'custom') showCustom();
+      else showModes();
+    });
+  }
+  for (const button of settings) {
+    button.addEventListener('click', () => {
+      custom[button.dataset.setting] = button.dataset.value;
+      updateSettings();
+    });
+  }
+  for (const button of toggles) {
+    button.addEventListener('click', () => {
+      const key = button.dataset.toggle;
+      custom[key] = !custom[key];
+      updateSettings();
+    });
+  }
+  function changeKm(delta) {
+    distance.value = Math.max(1, finiteKm + delta);
+    updateSettings();
+  }
+  minus.addEventListener('click',()=>changeKm(-1));
+  plus.addEventListener('click',()=>changeKm(1));
+  infinity.addEventListener('click', () => {
+    custom.target = custom.target === null ? finiteKm*1000 : null;
+    distance.value = custom.target === null ? '' : finiteKm;
+    updateSettings();
+  });
+  distance.addEventListener('input',updateSettings);
+  back.addEventListener('click',goBack);
+  start.addEventListener('click', () => {
+    if (list.hidden) selected = custom;
+    else if (selected.id === 'custom') return showCustom();
+    close();
+    onStart({...selected});
+  });
+
+  modal.addEventListener('cancel', event => {
+    event.preventDefault();
+    goBack();
+  });
+  modal.addEventListener('keydown', event => {
+    event.stopPropagation();
+    if (event.target === distance && event.key === 'Enter') {
+      event.preventDefault();
+      distance.blur();
+    }
+  });
+  return {open, close};
+}

@@ -1,11 +1,13 @@
-import {renderRun} from './summary.js?v=night3';
-import {drawRiver,drawTraffic,districtAt,loadRiver} from './scenery.js?v=night4';
+import {presets, advanceRun, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit} from './race.js?v=night5';
+import {createModePicker} from './modes.js?v=night5';
+import {renderRun} from './summary.js?v=night5';
+import {drawRiver,drawTraffic,districtAt,loadRiver} from './scenery.js?v=night5';
 
 const $ = id => document.getElementById(id);
 const game = $('game');
 const canvas = $('track');
 const ctx = canvas.getContext('2d', {alpha: false});
-const hearts = [...$('lives').children];
+const hearts = [...$('lives').querySelectorAll('img')];
 const start = $('start');
 const dialog = $('dialog');
 const again = $('again');
@@ -29,6 +31,8 @@ function storePreference(key, value) {
 }
 
 let best = Number(readPreference('night-best', 0)) || 0;
+let selectedMode = presets.find(item => item.id === 'medium');
+const modePicker = createModePicker(startRun,returnHome);
 let soundOn = readPreference('sound', 'on') === 'on';
 let synth;
 function unlockSound() {
@@ -64,6 +68,8 @@ function play(kind) {
   } else if (kind === 'lift') {
     tone(790, 800, .09, 0, 'square', .035);
     tone(1175, 1500, .14, .06, 'sine', .12);
+  } else if (kind === 'coffee' || kind === 'finish') {
+    [523,659,784,1047].forEach((f,i) => tone(f,f*1.01,.23,i*.085,'triangle',.15));
   } else if (kind === 'hurt') {
     tone(186, 47, .28, 0, 'sawtooth', .084);
     tone(410, 71, .23, .06, 'square', .04);
@@ -84,14 +90,17 @@ const lufei = {
   reply: '我不吃羊肉'
 };
 const villains = {
-  cake: {size: .62, line: '我就一小块！', pain: '奶油暴击！', over: '最后一公里，被蛋糕截胡了。'},
-  boba: {size: .66, line: '三分糖也甜！', pain: '珍珠偷袭！', over: '跑赢了风，没跑赢奶茶。'},
+  chicken: {size: .64, line:'加个鸡腿！', pain:'外酥里嫩！', over:'鸡腿跑得比人腿快。'},
+  ramen: {size: .65, line:'加辣吗？', pain:'面条缠腿！', over:'跑完只想嗦碗面。'},
+  burger: {size: .64, line:'双层快乐！', pain:'芝士暴击！', over:'多跑两步，还是被夹住了。'},
+  well: {size: .9, over:'最后一颗心掉进了井里。'},
+  cake: {sugar: 12, size: .62, line: '我就一小块！', pain: '奶油暴击！', over: '最后一公里，被蛋糕截胡了。'},
+  boba: {sugar: 10, size: .66, line: '三分糖也甜！', pain: '珍珠偷袭！', over: '跑赢了风，没跑赢奶茶。'},
   skewers: {size: .62, line: '就撸一串！', pain: '孜然糊脸！', over: '跑到烧烤摊，脚自己刹车了。'},
-  tanghulu: {size: .61, line: '山楂很消食！', pain: '粘住了！', over: '迈得开腿，迈不过糖葫芦。'},
+  tanghulu: {sugar: 8, size: .61, line: '山楂很消食！', pain: '粘住了！', over: '迈得开腿，迈不过糖葫芦。'},
   squid: {size: .62, line: '来份铁板的？', pain: '被卷了！', over: '八条腿的确实跑得快。'}
 };
-// Compress long-distance training into short arcade rounds.
-const timeScale = 30;
+
 const liftDuration = 1.02;
 const pickupLines = ['美队也就举8-10个','轻轻松松！','小菜一碟！','我超强！','嘿嘿嘿！','再来一组！'];
 const jumpTime = .88;
@@ -120,18 +129,40 @@ function resize() {
 function newRound() {
   state = {
     runner: lufei,
-    distance: 0, time: 0, velocity: 3.24, lives: 3, lifts: 0, jumps: 0,
+    distance: 0, time: 0, dustIn: 0, lives: 3, lifts: 0, jumps: 0,
     startedAt: new Date(), elapsed: 0, liftStart: 0, liftGroups: 0,
     air: 0, leap: -1, queued: 0, invulnerable: 0, reaction: 0,
     hurt: 0, ko: 0, shake: 0, culprit: '', message: '', messageTime: 0,
-    foes: [{kind:'skewers', x: 1.86}], weights: [], effects: [],
-    lastFoe: 1.86, nextType: 1, dustIn: 0
+    reverse:false, effects:[]
   };
-  for (const [x, y] of [[.66,1.08],[1.09,1.37],[1.52,1.48]]) {
-    state.weights.push({x, y, phase:x*5});
-  }
+  startCourse(state,selectedMode);
   updateHud();
 }
+
+function homePreview() {
+  newRound();
+  state.foes = [{kind:'skewers', x:1.86}];
+  state.weights = [[.66,1.08],[1.09,1.37],[1.52,1.48]].map(([x,y]) => ({x,y,phase:x*5}));
+  modeTo('ready');
+}
+
+function showModePicker() {
+  if (mode === 'loading') return;
+  unlockSound();
+  modeTo('modes');
+  modePicker.open(selectedMode);
+}
+
+function startRun(course) {
+  selectedMode = {...course};
+  unlockSound();
+  accumulated = 0;
+  lastTime = performance.now();
+  newRound();
+  modeTo('running');
+  takeOff();
+}
+
 function modeTo(value) {
   mode = value;
   game.dataset.mode = value;
@@ -139,7 +170,9 @@ function modeTo(value) {
   const modal = value === 'paused' || choosing;
   $('intro').hidden = value !== 'ready';
   pause.hidden = value !== 'running';
-  $('hud').hidden = modal || value === 'over';
+  $('hud').hidden = modal || value === 'over' || value === 'modes';
+  $('gameInfo').hidden = value !== 'running';
+  $('pauseHome').hidden = value !== 'paused';
   dialog.hidden = !modal;
   report.hidden = value !== 'over';
   if (modal) {
@@ -150,17 +183,42 @@ function modeTo(value) {
     (choosing ? runnerChoice : again).focus({preventScroll:true});
   } else if (value === 'over') {
     renderRun({
-      district: districtAt(meters()), distance: meters(), best, lifts: state.lifts, jumps: state.jumps,
-      duration: state.elapsed*timeScale, startedAt: state.startedAt,
-      comment: villains[state.culprit].over
+      district: districtAt(meters(),state.course.target===null), distance:meters(), best,
+      lifts:state.lifts, jumps:state.jumps, score:state.score, topCombo:state.topCombo,
+      duration:state.elapsed*paceScale, startedAt:state.startedAt,
+      finished:state.finished, course:state.course, calories:state.calories,
+      sweets:state.sweets, falls:state.falls,
+      comment:state.finished ? '冲线成功！今天的风都没追上你。' : villains[state.culprit].over
     });
     $('retry').focus({preventScroll:true});
   } else {
     game.focus({preventScroll:true});
   }
 }
-function meters() { return Math.floor(state.distance * timeScale); }
-function km(distance) { return (distance / 1000).toFixed(2); }
+function meters() { return state.meters; }
+function km(distance) {
+  if (distance===21097.5 || distance===42195) return String(distance/1000);
+  return (distance/1000).toFixed(2);
+}
+function updateProgress() {
+  const s = state;
+  const infinite = s.course.target === null;
+  const current = km(meters());
+  const district = districtAt(meters(),infinite);
+  if ($('distance').textContent !== current) $('distance').textContent=current;
+  if ($('district').textContent !== district) $('district').textContent=district;
+  const speedName = ['慢','中','快'][Math.round(s.tier)];
+  const hint = s.nextGear ? ' · '+s.nextGear+'s 提速' : '';
+  const gear = s.pit > 0 ? '坐地哭泣…' : speedName+'速'+hint;
+  if ($('gear').textContent !== gear) $('gear').textContent=gear;
+  $('gear').classList.toggle('recovery', Boolean(s.pit || s.nextGear));
+  const combo = s.multiplier > 0 ? s.multiplier+'×' : '';
+  if ($('combo').textContent !== combo) $('combo').textContent=combo;
+  const score = s.score+' 分';
+  if ($('scoreValue').textContent !== score) $('scoreValue').textContent=score;
+  $('timeBar').hidden=!s.multiplier;
+  if (s.multiplier) $('timeBar').firstElementChild.style.transform='scaleX('+s.comboRemaining/s.comboDuration+')';
+}
 
 function updateLiftCount() {
   $('liftTotal').textContent = '× ' + state.lifts;
@@ -168,8 +226,11 @@ function updateLiftCount() {
 function updateHud() {
   updateLiftCount();
   $('recordTotal').textContent = km(best) + ' km';
-  $('distance').textContent = km(meters());
-  $('district').textContent = districtAt(meters());
+  const target = state.course.target === null ? '∞' : state.course.target/1000+' km';
+  $('targetLabel').textContent = state.course.name+' · '+target;
+  updateProgress();
+  $('spare').hidden = state.lives <= 3;
+  $('spare').textContent = state.lives > 3 ? '+'+(state.lives-3) : '';
   $('lives').setAttribute('aria-label', state.lives + ' 条生命');
   hearts.forEach((heart,i) => {
     const alive = i < state.lives;
@@ -194,11 +255,10 @@ function tap() {
   if (mode === 'loading' || mode === 'dying') return;
   unlockSound();
   if (mode === 'paused') { resume(); return; }
-  if (mode === 'ready' || mode === 'over' || mode === 'choosing') {
-    newRound();
-    modeTo('running');
-    takeOff();
-  } else if (state.leap < 0) {
+  if (mode === 'ready' || mode === 'choosing') return showModePicker();
+  if (mode === 'over') return startRun(selectedMode);
+  if (mode !== 'running' || state.pit>0) return;
+  if (state.leap < 0) {
     takeOff();
   } else if (state.leap > jumpTime - .13) {
     state.queued = .15;
@@ -237,7 +297,16 @@ function say(message, duration) {
 }
 function reward(weight) {
   weight.eaten = true;
-  state.lifts++;
+  if (weight.coffee) {
+    state.lives++;
+    state.coffeeCount++;
+    say('冰美式 +1 心！',1.1);
+    particles(.13,state.air+.8,15,'heart');
+    play('coffee');
+    updateHud();
+    return;
+  }
+  addLift(state);
   const replying = state.message === state.runner.reply && state.messageTime > 0;
   // A group of pickups extends the press instead of restarting it three times.
   if (state.reaction < .25) {
@@ -266,6 +335,10 @@ function encounter(foe) {
   }
   if (state.invulnerable > 0) return;
   state.lives--;
+  resetCombo(state);
+  const hit= villains[foe.kind];
+  state.sweets += hit.sugar || 0;
+  if (foe.kind === 'well') state.falls++;
   state.culprit = foe.kind;
   state.reaction = 0;
   state.hurt = .75;
@@ -274,7 +347,16 @@ function encounter(foe) {
   updateHud();
   if (state.lives > 0) {
     state.invulnerable = gracePeriod;
-    say(villains[foe.kind].pain, .8);
+    if (foe.kind === 'well') {
+      state.pit = stopTime;
+      state.leap = -1;
+      state.queued = 0;
+      state.air = 0;
+      state.recovery = 0;
+      say('呜呜…谁翻的井盖！', stopTime);
+    } else {
+      say(hit.pain + (hit.sugar ? ' −'+hit.sugar+'千卡' : ''), .95);
+    }
     play('hurt');
   } else {
     state.messageTime = 0;
@@ -287,28 +369,23 @@ function encounter(foe) {
     play('knockout');
   }
 }
-function fillRoad() {
-  while (state.lastFoe < state.distance + 5) {
-    const types = Object.keys(villains);
-    const kind = types[state.nextType];
-    state.nextType = (state.nextType + 1 + (state.time > 9 && Math.random() < .35 ? 1 : 0)) % types.length;
-    const delay = 1.55 - Math.min(.38, state.time * .005) + Math.random()*.44;
-    const x = state.lastFoe + delay * state.velocity;
-    state.foes.push({x,kind});
-    const arc = Math.random() < .66;
-    const base = arc ? x - .42 : (state.lastFoe+x) / 2 - .33;
-    const path = arc ? [1.38,1.64,1.46] : [.44,.46,.45];
-    for (const [i,y] of path.entries()) {
-      state.weights.push({x:base+i*.39, y, phase:i*1.2});
-    }
-    state.lastFoe = x;
-  }
+function finishRun() {
+  state.elapsed=state.time;
+  best=Math.max(best,meters());
+  storePreference('night-best',best);
+  updateHud();
+  modeTo('over');
+  play('finish');
 }
+
 function update(dt) {
   const s = state;
-  s.time += dt;
   for (const key of ['hurt','reaction','messageTime','invulnerable','shake','queued']) {
     s[key] = Math.max(0,s[key]-dt);
+  }
+  if (s.multiplier) {
+    s.comboRemaining = Math.max(0,s.comboRemaining-dt);
+    if (s.comboRemaining<1e-7) resetCombo(s);
   }
   s.effects.forEach(p => {
     p.age += dt;
@@ -322,13 +399,20 @@ function update(dt) {
     if (s.ko >= 1.47) modeTo('over');
     return;
   }
-  s.velocity = 3.24 + Math.min(.95, s.time * .023);
-  const previous = km(meters());
-  s.distance += s.velocity * dt;
-  const current = km(meters());
-  if (current !== previous) $('distance').textContent = current;
-  const district = districtAt(meters());
-  if ($('district').textContent !== district) $('district').textContent = district;
+  if (s.pit>0) {
+    s.time += dt;
+    s.pit=Math.max(0,s.pit-dt);
+    if (s.pit<1e-7) {
+      s.pit=0;
+      s.invulnerable=gracePeriod;
+      s.hurt=0;
+      s.messageTime=0;
+    }
+    return;
+  }
+  advanceRun(s,dt);
+  s.reverse = s.course.target === null && Math.floor(s.meters/50000)%2===1;
+  if (s.finished) return finishRun();
   if (s.leap >= 0) {
     s.leap += dt;
     const phase = Math.min(1, s.leap / jumpTime);
@@ -345,7 +429,7 @@ function update(dt) {
       s.dustIn = .065;
     }
   }
-  fillRoad();
+  fillCourse(s);
   for (const weight of s.weights) {
     const dx = (weight.x - s.distance)*stepX / unit;
     if (!weight.eaten && Math.abs(dx-.09) <= .36 && Math.abs(weight.y - s.air-.49) <= .56) reward(weight);
@@ -353,7 +437,9 @@ function update(dt) {
   for (const foe of s.foes) {
     const dx = (foe.x - s.distance)*stepX / unit;
     const size = villains[foe.kind].size;
-    if (!foe.passed && Math.abs(dx-.06) < .17+size*.34 && s.air < size*.80) encounter(foe);
+    const overlapX = Math.abs(dx-.06) < (foe.kind==='well' ? .18 : .17+size*.34);
+    const overlapY = foe.air ? s.air>.34 : s.air<size*.80;
+    if (!foe.passed && overlapX && overlapY) encounter(foe);
   }
   s.weights = s.weights.filter(t=>!t.eaten && t.x > s.distance-1.7);
   s.foes = s.foes.filter(o=>o.x > s.distance-1.7);
@@ -372,7 +458,7 @@ function sparkle(x,y,size,color) {
   ctx.fillRect(Math.round(x-2*r), Math.round(y-2*r),r*4,r*4);
 }
 function landscape(t,scroll) {
-  drawRiver(ctx,art.ferry,width,floorY+1,idle+state.time,meters(),unit);
+  drawRiver(ctx,art.ferry,width,floorY+1,idle+state.time,meters(),unit,state.course.target===null);
   for (let i=0; i<11; i++) {
     const phase = Math.sin(t*2.3+i*1.352);
     if (phase>.49) {
@@ -383,6 +469,10 @@ function landscape(t,scroll) {
   }
   const railH = Math.round(Math.min(unit*.60, height*.11));
   const groundH = height-floorY;
+  if (state.reverse) {
+    ctx.translate(width,0);
+    ctx.scale(-1,1);
+  }
   drawTile(art.embankment, floorY-railH+1,railH,scroll*unit*.68);
   drawTile(art.track, floorY,groundH,scroll*stepX);
 }
@@ -393,6 +483,12 @@ function shadow(x,half) {
   ctx.fillRect(Math.round(x-half*.79),Math.floor(y-pixel),Math.round(1.58*half),5*pixel);
 }
 function speech(label,x,y,kind='note') {
+  ctx.save();
+  if (state.reverse) {
+    ctx.translate(width,0);
+    ctx.scale(-1,1);
+    x=width-x;
+  }
   const font = hudSize;
   ctx.font = font+'px Arcade, sans-serif';
   ctx.textBaseline='middle';
@@ -420,6 +516,29 @@ function speech(label,x,y,kind='note') {
   for (let i=0; i<3; i++) ctx.fillRect(tip-p+i*p,y0+h+(i-1)*p,(3-i)*p,p);
   ctx.fillStyle=ink;
   ctx.fillText(label,x0+w/2,y0+h/2+.5);
+  ctx.restore();
+}
+function drawFinish() {
+  if (state.course.target===null || mode==='ready') return;
+  const x=heroX+(state.course.target-state.meters)*stepX/metersPerUnit;
+  if (x>width+unit) return;
+  const top=Math.round(floorY-unit*1.82);
+  const pole=Math.max(3,pixel*2);
+  const post=Math.round(x);
+  ctx.fillStyle=ink;
+  ctx.fillRect(post-pole,top,pole*2,floorY-top+pole);
+  ctx.fillStyle='#fff6d6';
+  ctx.fillRect(post-pole/2,top,pole,floorY-top);
+  const size=Math.round(unit*.14);
+  for(let row=0;row<3;row++) {
+    for(let col=0;col<5;col++) {
+      ctx.fillStyle=(row+col)%2===0 ? '#fff9db' : '#171337';
+      ctx.fillRect(post+col*size,top+row*size,size,size);
+    }
+  }
+  ctx.fillStyle='#fffac0';
+  ctx.fillRect(post-pole,floorY,pole*2,Math.round(unit*.30));
+  speech('终点',post+size*2,top-12);
 }
 function drawFoes(t, foreground) {
   for (const foe of state.foes) {
@@ -428,30 +547,49 @@ function drawFoes(t, foreground) {
     const x = Math.round(heroX + (foe.x-state.distance)*stepX);
     const size = Math.round(unit * villains[foe.kind].size);
     if (x < -size || x > width+size) continue;
+    if (foe.kind === 'well') {
+      ctx.drawImage(art.well,Math.round(x-size/2),Math.round(floorY-size*62/80),size,size);
+      continue;
+    }
     const index = Math.floor(t*9)%4;
-    const y = floorY - size + pixel*2 + (index%2 ? pixel : 0);
-    shadow(x,size*.48);
+    const altitude = foe.air ? Math.round(unit*(1.31+.055*Math.sin(t*5))) : 0;
+    const y = floorY - size + pixel*2 + (index%2 ? pixel : 0)-altitude;
+    if (!foe.air) shadow(x,size*.48);
     ctx.drawImage(art[foe.kind],index*64,0,64,64,Math.round(x-size/2),y,size,size);
     if (mode==='ready') speech(villains[foe.kind].line, x, y - Math.max(11, pixel*5));
-    if (mode==='running' && x > width*.77 && x+size*.75<width && !state.messageTime) {
+    if (!foe.air && mode==='running' && x > width*.77 && x+size*.75<width && !state.messageTime) {
       speech(villains[foe.kind].line,x,y-Math.max(11,pixel*5));
     }
   }
 }
 function drawWeights(t) {
   for (const weight of state.weights) {
-    const size = Math.round(unit*.385);
+    const size = Math.round(unit*(weight.coffee ? .58 : .385));
     const x = Math.round(heroX + (weight.x-state.distance)*stepX);
     if (x < -size || x > width+size) continue;
     const wave = Math.sin(4*t + weight.phase);
     const y = Math.round(floorY-unit*weight.y+wave*unit*.028);
     const halo=ctx.createRadialGradient(x,y,1,x,y,size*.94);
-    halo.addColorStop(0,'#a1fff3eb');
+    halo.addColorStop(0,weight.coffee ? '#fffed5' : '#a1fff3eb');
     halo.addColorStop(.5,'#25f8fb4a');
     halo.addColorStop(1,'#45e1fc00');
     ctx.fillStyle=halo;
     ctx.fillRect(x-size,y-size,size*2,size*2);
-    ctx.drawImage(art.dumbbell,x-size*.5,y-size*.5,size,size);
+    if (weight.coffee) {
+      ctx.save();
+      ctx.shadowColor='#66ffd3';
+      ctx.shadowBlur=12+4*wave;
+      ctx.drawImage(art.coffee,x-size*.5,y-size*.5,size,size);
+      ctx.restore();
+      const heartSize=Math.round(unit*(.22+wave*.015));
+      ctx.drawImage(art.heart,x-heartSize/2,y-size*.82,heartSize,heartSize);
+      for (let i=0;i<5;i++) {
+        const angle=t*3+i*Math.PI*.4;
+        sparkle(x+Math.cos(angle)*size*.54,y+Math.sin(angle)*size*.54,size*.1,'#a5ffcc');
+      }
+    } else {
+      ctx.drawImage(art.dumbbell,x-size*.5,y-size*.5,size,size);
+    }
     sparkle(x+size*.39,y-size*.23,size*(.18+.06*wave),'#fffa9d');
     if (wave>0) sparkle(x-size*.34,y+size*.32,size*.10,'#fffbd4');
   }
@@ -475,10 +613,22 @@ function drawHero(t) {
   shadow(x,unit*(dying ? .48 : .35-.08*s.air));
   const h = Math.round(unit*176/160);
   const w = Math.round(h*192/176);
-  const blinking = s.invulnerable > 0 && Math.floor(s.invulnerable*10)%2===0;
+  const blinking = !s.pit && s.invulnerable > 0 && Math.floor(s.invulnerable*10)%2===0;
   ctx.globalAlpha = blinking ? .30 : 1;
   const lifting = s.reaction>0 && !dying;
-  if (lifting) {
+  if (s.pit>0) {
+    const elapsed=stopTime-s.pit;
+    ctx.globalAlpha=1;
+    const fall=Math.max(0,1-elapsed/.38);
+    const sittingFrame=Math.floor(elapsed*5)%4;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0,0,width,floorY+pixel*4);
+    ctx.clip();
+    ctx.drawImage(art.cry,sittingFrame*192,0,192,176,Math.round(x-w*.5),
+      Math.round(y-h*168/176+pixel*2+Math.sin(fall*Math.PI)*unit*.47),w,h);
+    ctx.restore();
+  } else if (lifting) {
     const scale = unit/160;
     const elapsed = s.time - s.liftStart;
     let stage = 3;
@@ -516,11 +666,12 @@ function paint() {
     ctx.translate(Math.cos(s.time*117)*jolt,Math.sin(s.time*161)*jolt);
   }
   landscape(t, s.distance);
+  drawFinish();
   drawWeights(t);
   drawFoes(t, false);
   drawHero(t);
   drawFoes(t, true);
-  if (mode==='running' || mode==='paused') drawTraffic(ctx, art, width, floorY, unit, t);
+
   for (const p of s.effects) {
     const x = heroX+p.x*unit;
     const y = floorY-p.y*unit;
@@ -535,6 +686,9 @@ function paint() {
     }
   }
   ctx.restore();
+  if ((mode==='running' || mode==='paused') && !s.pit) {
+    drawTraffic(ctx,art,width,floorY,unit,t);
+  }
 }
 
 function frame(now) {
@@ -548,7 +702,8 @@ function frame(now) {
       accumulated -= fixedStep;
     }
   }
-  if (mode !== 'paused' && mode !== 'over' && mode !== 'choosing') paint();
+  if (mode==='running') updateProgress();
+  if (mode==='ready' || mode==='running' || mode==='dying') paint();
   requestAnimationFrame(frame);
 }
 
@@ -559,11 +714,11 @@ sound.addEventListener('click', () => {
   if (soundOn) { unlockSound(); play('resume'); }
 });
 function returnHome() {
-  newRound();
-  modeTo('ready');
+  homePreview();
   paint();
 }
 pause.addEventListener('click',suspend);
+$('pauseHome').addEventListener('click',returnHome);
 choose.addEventListener('click',() => {
   unlockSound();
   play('menu');
@@ -586,7 +741,7 @@ game.addEventListener('pointerdown',event => {
   tap();
 });
 window.addEventListener('keydown',event => {
-  if (event.repeat) return;
+  if (event.repeat || mode==='modes') return;
   if (['Escape','KeyP'].includes(event.code)) {
     if (mode==='running') suspend();
     else if (mode==='paused') resume();
@@ -608,7 +763,7 @@ window.addEventListener('contextmenu',e=>e.preventDefault());
 game.tabIndex=-1;
 
 async function boot() {
-  const required = ['jogger','dumbbell-lift',...Object.keys(villains),'dumbbell','track','embankment','ferry','taxi','coupe'];
+  const required = ['jogger','dumbbell-lift','coffee','heart','cry',...Object.keys(villains),'dumbbell','track','embankment','ferry','taxi','coupe'];
   const sheetLoads = required.map(async name => {
     const img=new Image();
     img.src='./assets/'+name+'.png';
@@ -618,8 +773,7 @@ async function boot() {
   await Promise.all([loadRiver(), ...sheetLoads]);
   updateSoundButton();
   resize();
-  newRound();
-  modeTo('ready');
+  homePreview();
   start.disabled=false;
   choose.disabled=false;
   start.querySelector('span').textContent='开始夜跑';

@@ -1,0 +1,194 @@
+#modePicker {
+  --rim: #121339;
+  --aqua: #76f6df;
+  --accent: #ffdd58;
+  --pad: clamp(16px, 4.8vw, 25px);
+  --gap: clamp(8px, 2vw, 13px);
+  --slot: clamp(43px, 6.4vh, 52px);
+  position:fixed;
+  inset:0;
+  margin:auto;
+  padding:0;
+  border:0;
+  width:min(94vw,480px);
+  max-width:calc(100% - env(safe-area-inset-right) - env(safe-area-inset-left) - 14px);
+  max-height:calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  overflow:auto;
+  color:var(--paper);
+  background:none;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  scrollbar-width:thin;
+  outline:none;
+  font:inherit;
+  filter:drop-shadow(0 6px #0b0e34ac);
+}
+#modePicker::backdrop {background:#080d35b3;}
+#modePicker .mode-panel {
+  position:relative;
+  isolation:isolate;
+  padding:var(--pad);
+  text-align:center;
+  line-height:1.2;
+}
+#modePicker .mode-panel::before, #modePicker .mode-panel::after {
+  content:""; position:absolute; z-index:-2; clip-path:var(--cuts);
+  inset:0; background:var(--rim);
+}
+#modePicker .mode-panel::after {
+  z-index:-1; inset:4px; background:#1c2452;
+  box-shadow:inset 0 0 0 3px #778bdb, inset 0 7px #b5ceff, inset 0 -8px #424a91;
+}
+#modePicker header {
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  margin-bottom:clamp(12px,2.2vh,19px);
+}
+#modePicker #modeBack { width:42px; height:42px; }
+#modePicker #modeBack::after {
+  background:#354b88;
+}
+#modePicker #modeBack span {
+  width:18px; height:18px; background:#fff4bf;
+  clip-path:polygon(0 38%,16% 38%,16% 22%,32% 22%,32% 5%,52% 5%,52% 38%,100% 38%,
+    100% 62%,52% 62%,52% 95%,32% 95%,32% 78%,16% 78%,16% 62%,0 62%);
+  pointer-events:none;
+}
+#modePicker #modeBack::before {background:var(--accent);}
+#modePicker h2 {
+  font-weight:400;
+  color:var(--accent);
+  font-size:clamp(26px,7vmin,35px);
+  text-shadow:0 3px #ad4753, 2px 5px #0c1436;
+  -webkit-text-stroke:.5px;
+}
+#modePicker #modeList {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--gap);
+}
+#modePicker .mode-option, #modePicker #modeForm button {
+  position:relative;
+  border:3px solid var(--rim);
+  background:#303f75;
+  color:#fff8e4;
+  box-shadow:inset 0 3px #4a5b99, inset 0 -4px #222d57;
+}
+#modePicker .mode-option {
+  height:clamp(73px,10.3vh,91px);
+  justify-content:flex-start;
+  padding:4px clamp(5px,2vw,14px);
+  gap:clamp(5px,2.1vw,11px);
+  text-align:left;
+}
+#modePicker .mode-option b, #modePicker .mode-option small {
+  display:block; white-space:nowrap; font-weight:400;
+}
+#modePicker .mode-option b {font-size:clamp(20px,5.2vw,26px);text-shadow:1px 2px #14224b;}
+#modePicker .mode-option small {font-size:clamp(15px,4vw,18px); color:#c7d4ff; margin-top:4px;}
+#modePicker .mode-icon, #modePicker .mode-sliders {
+  display:block; width:clamp(33px,9.6vw,46px); aspect-ratio:1;
+  background:center/contain no-repeat; image-rendering:pixelated;
+}
+#modePicker [data-mode-id="medium"] .mode-icon {background-size:400% 100%; background-position:0 0;}
+#modePicker [data-mode-id="beginner"] .mode-icon {transform:scale(1.3);}
+#modePicker .mode-sliders {display:grid; align-content:center; gap:6px; padding-inline:3px;}
+#modePicker .mode-sliders i {position:relative;height:3px;background:var(--aqua);}
+#modePicker .mode-sliders i::after {
+  content:""; position:absolute; left:18%;top:-3px;
+  width:5px;height:5px;background:var(--accent);border:2px solid var(--rim);
+}
+#modePicker .mode-sliders i:nth-child(2)::after {left:65%;}
+#modePicker .mode-option[aria-pressed="true"] {
+  background:#175062;
+  border-color:var(--aqua);
+  box-shadow:inset 0 3px #35848c,inset 0 -4px #162d50;
+}
+#modePicker .mode-option[aria-pressed="true"]::after {
+  content:""; position:absolute; right:5px; top:6px;
+  width:13px; height:10px; background:var(--aqua);
+  clip-path:polygon(0 30%,23% 30%,23% 55%,46% 55%,46% 30%,62% 30%,62% 0,100% 0,100% 30%,84% 30%,84% 55%,69% 55%,69% 78%,52% 78%,52% 100%,31% 100%,31% 78%,15% 78%,15% 55%,0 55%);
+}
+#modePicker .mode-option[aria-pressed="true"] small {color:var(--aqua);}
+#modePicker #modeDetails {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  margin:14px 0 13px; min-height:4.2em; padding-top:9px;
+  border-top:2px dashed #59679a; line-height:1.46;
+  color:#d6e1ff; font-size:clamp(15px,3.9vw,18px);
+}
+#modePicker #modeSummary {font-size:1.1em;font-weight:400;color:var(--aqua);}
+#modePicker #modeStart {min-width:65%;font-size:clamp(22px,5.3vw,26px);}
+#modePicker #modeStart:disabled {opacity:.55;cursor:default;}
+#modePicker #modeStart img {width:.77em;}
+#modePicker #modeStart:active, #modePicker .mode-option:active,
+#modePicker #modeForm button:active {transform:translateY(2px);}
+#modePicker #modeForm {
+  display:grid; gap:10px;
+  font-size:clamp(17px,4.4vw,21px);
+}
+#modePicker .mode-row, #modePicker .mode-switches {display:flex; align-items:center; gap:6px;}
+#modePicker .mode-row > :first-child {
+  width:2.75em; text-align:left; color:#dae5ff; flex-shrink:0;
+}
+#modePicker #modeForm button, #modePicker input {height:var(--slot);}
+#modePicker #modeForm button {flex:1; min-width:0;}
+#modePicker #modeForm button[aria-pressed="true"] {
+  background:#7ae9d8; color:#151e46; box-shadow:inset 0 3px #c0ffed,inset 0 -4px #39aeb3;
+}
+#modePicker #modeForm button:disabled {opacity:.42;cursor:default;}
+#modePicker input {
+  appearance:textfield; min-width:0; width:4.7em; flex:1.65;
+  font:inherit; font-size:21px; color:var(--paper); background:#10173b;
+  border:3px solid #596ea7; border-radius:0; text-align:center;
+  user-select:text; -webkit-user-select:text;
+}
+#modePicker input::-webkit-inner-spin-button, #modePicker input::-webkit-outer-spin-button {appearance:none;}
+#modePicker input[aria-invalid="true"] {border-color:#ff7792;}
+#modePicker input:disabled {opacity:.45;}
+#modePicker #modeForm #modeInfinity {flex:1.45;}
+#modePicker #modeMinus, #modePicker #modePlus {font-size:24px;}
+#modePicker #modeForm [data-toggle] {gap:.3em;}
+#modePicker [data-toggle] img {width:1.55em;}
+#modePicker [data-toggle]::after {
+  content:""; width:10px; height:10px; border:2px solid var(--rim);
+  background:#243259; box-shadow:inset 0 0 0 2px #7e96c5;
+}
+#modePicker [data-toggle][aria-pressed="true"]::after {
+  background:#1c6a62; box-shadow:inset 0 0 0 2px var(--paper);
+}
+#modePicker button:focus-visible, #modePicker input:focus-visible {
+  outline:2px solid #fff0a1; outline-offset:1px;
+}
+@media (max-width:360px) {
+  #modePicker {--pad:14px; --gap:6px;}
+  #modePicker .mode-option {padding:3px;gap:3px;height:66px;}
+  #modePicker .mode-icon, #modePicker .mode-sliders {width:30px;}
+  #modePicker .mode-option small {font-size:14px;}
+  #modePicker #modeForm {gap:7px;}
+  #modePicker .mode-row {gap:3px;}
+  #modePicker #modeDetails {font-size:14px;}
+}
+@media (min-aspect-ratio:6/5) and (max-height:560px) {
+  #modePicker {width:min(94vw,720px);--pad:14px;--gap:7px;--slot:40px;}
+  #modePicker header { margin-bottom:8px; }
+  #modePicker #modeBack {width:34px;height:34px;}
+  #modePicker h2 {font-size:25px;}
+  #modePicker #modeList {grid-template-columns:repeat(3,minmax(0,1fr));}
+  #modePicker .mode-option {height:55px;gap:7px;padding:1px 6px;}
+  #modePicker .mode-option b {font-size:19px;}
+  #modePicker .mode-option small {font-size:15px;margin-top:0;}
+  #modePicker .mode-icon, #modePicker .mode-sliders {width:32px;}
+  #modePicker #modeDetails {min-height:34px;margin:8px 0 6px;padding-top:5px;font-size:14px;line-height:1.32;}
+  #modePicker #modeStart {min-width:40%;font-size:18px; padding-block:.48em .6em;}
+  #modePicker #modeForm {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;font-size:16px;}
+  #modePicker .mode-row {gap:3px;}
+  #modePicker #modeForm .mode-switches {grid-column:1/-1; margin:auto; width:67%;}
+  #modePicker #modeMinus, #modePicker #modePlus {font-size:19px;}
+}
+@media (max-height:350px) and (orientation:landscape) {
+  #modePicker {--pad:12px;--slot:36px;--gap:5px;}
+  #modePicker header {margin-bottom:5px}
+  #modePicker .mode-option {height:51px;}
+  #modePicker #modeDetails {margin:5px 0;padding-top:3px;}
+}

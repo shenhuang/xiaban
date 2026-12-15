@@ -11,8 +11,20 @@ const scenes = new Map();
 const lowMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const waterY = 492; // Each panorama is registered at the same waterline in its 720px image.
 
-export function districtAt(meters) {
-  return route[Math.floor(meters / legLength) % route.length].name;
+function routePosition(meters, shuttle) {
+  const leg = Math.floor(meters/legLength);
+  const local = (meters%legLength)/legLength;
+  const reverse = shuttle && Math.floor(leg/route.length)%2 === 1;
+  const index = leg%route.length;
+  return {
+    index: reverse ? route.length-1-index : index,
+    progress: reverse ? 1-local : local,
+    reverse, local, leg
+  };
+}
+
+export function districtAt(meters,shuttle=false) {
+  return route[routePosition(meters,shuttle).index].name;
 }
 
 function openingImage() {
@@ -132,19 +144,19 @@ function drawFerry(ctx, image, width, floor, time, unit) {
   ctx.restore();
 }
 
-export function drawRiver(ctx, ferry, width, floor, time, meters, unit) {
-  const leg = Math.floor(meters/legLength);
-  const local = meters % legLength;
-  const index = leg % route.length;
+export function drawRiver(ctx, ferry, width, floor, time, meters, unit, shuttle=false) {
+  const {leg,index,progress,local,reverse} = routePosition(meters,shuttle);
   const imageName = n => n === 0 ? openingImage() : route[n].image;
   ctx.save();
   ctx.imageSmoothingEnabled = true;
-  const transition = 150;
-  if (leg && local < transition && !lowMotion) {
-    panorama(ctx,width,floor,imageName((index+route.length-1)%route.length),1,time);
+  const transition = .015;
+  const turning = shuttle && leg%route.length===0;
+  if (leg && !turning && local < transition && !lowMotion) {
+    const previous = (index+(reverse ? 1 : -1)+route.length)%route.length;
+    panorama(ctx,width,floor,imageName(previous),reverse ? 0 : 1,time);
     ctx.globalAlpha = local/transition;
   }
-  panorama(ctx,width,floor,imageName(index),local/legLength,time);
+  panorama(ctx,width,floor,imageName(index),progress,time);
   ctx.restore();
   drawFerry(ctx,ferry,width,floor,time,unit);
 }
