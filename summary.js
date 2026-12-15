@@ -1,5 +1,5 @@
 // Illustrated course for this game's accelerated evening run.
-function drawCourse(distance) {
+function drawCourse(distance,district) {
   const canvas = document.getElementById('route');
   const ctx = canvas.getContext('2d');
   const {width, height} = canvas;
@@ -84,13 +84,13 @@ function drawCourse(distance) {
     ctx.fillText(name,x,y);
   }
   placeName('黄浦江',133,42,'#91b3f1');
-  placeName('前滩滨江',240,89,'#dce5ff');
-  canvas.setAttribute('aria-label','前滩滨江像素路线示意图，' + (distance/1000).toFixed(2) + ' 公里');
+  placeName(district,240,89,'#dce5ff');
+  canvas.setAttribute('aria-label',district+'像素路线示意图，' + (distance/1000).toFixed(2) + ' 公里');
 }
 
 function pad(value) { return String(value).padStart(2,'0'); }
 
-export function renderRun({distance,best,lifts,jumps,duration,startedAt,comment}) {
+export function renderRun({district,distance,best,lifts,jumps,duration,startedAt,comment}) {
   const total = Math.round(duration);
   const pace = Math.round(duration / (Math.max(1,distance)/1000));
   const write = (id,value) => { document.getElementById(id).textContent=value; };
@@ -106,5 +106,6 @@ export function renderRun({distance,best,lifts,jumps,duration,startedAt,comment}
   write('jumps',jumps);
   write('finalLifts',lifts);
   write('personalBest',(best/1000).toFixed(2));
-  drawCourse(distance);
+  write('runTitle',district+'夜跑');
+  drawCourse(distance,district);
 }

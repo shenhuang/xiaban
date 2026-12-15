@@ -1,4 +1,5 @@
-import {renderRun} from './summary.js?v=night2';
+import {renderRun} from './summary.js?v=night3';
+import {drawRiver,drawTraffic,districtAt,loadRiver} from './scenery.js?v=night3';
 
 const $ = id => document.getElementById(id);
 const game = $('game');
@@ -16,7 +17,6 @@ const picker = $('picker');
 const runnerChoice = $('selectRunner');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const art = {};
-const choices = list => list[Math.floor(Math.random() * list.length)];
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 const ink = '#281e46';
 
@@ -81,11 +81,14 @@ let state, lastTime = 0, idle = 0;
 const villains = {
   cake: {size: .62, line: '我就一小块！', pain: '奶油暴击！', over: '最后一公里，被蛋糕截胡了。'},
   boba: {size: .66, line: '三分糖也甜！', pain: '珍珠偷袭！', over: '跑赢了风，没跑赢奶茶。'},
-  donut: {size: .61, line: '中间是空气！', pain: '被套圈了！', over: '甜甜圈比你多跑了一圈。'}
+  skewers: {size: .62, line: '就撸一串！', pain: '孜然糊脸！', over: '跑到烧烤摊，脚自己刹车了。'},
+  tanghulu: {size: .61, line: '山楂很消食！', pain: '粘住了！', over: '迈得开腿，迈不过糖葫芦。'},
+  squid: {size: .62, line: '来份铁板的？', pain: '被卷了！', over: '八条腿的确实跑得快。'}
 };
 // Compress long-distance training into short arcade rounds.
 const timeScale = 30;
 const liftDuration = 1.02;
+const pickupLines = ['美队也就举8-10个','轻轻松松！','小菜一碟！','我超强！','嘿嘿嘿！','再来一组！'];
 const jumpTime = .88;
 const jumpPeak = 1.42;
 const gracePeriod = 2.15;
@@ -112,10 +115,10 @@ function resize() {
 function newRound() {
   state = {
     distance: 0, time: 0, velocity: 3.24, lives: 3, lifts: 0, jumps: 0,
-    startedAt: new Date(), elapsed: 0, liftStart: 0,
+    startedAt: new Date(), elapsed: 0, liftStart: 0, liftGroups: 0,
     air: 0, leap: -1, queued: 0, invulnerable: 0, reaction: 0,
     hurt: 0, ko: 0, shake: 0, culprit: '', message: '', messageTime: 0,
-    foes: [{kind:'cake', x: 1.86}], weights: [], effects: [],
+    foes: [{kind:'skewers', x: 1.86}], weights: [], effects: [],
     lastFoe: 1.86, nextType: 1, dustIn: 0
   };
   for (const [x, y] of [[.66,1.08],[1.09,1.37],[1.52,1.48]]) {
@@ -141,7 +144,7 @@ function modeTo(value) {
     (choosing ? runnerChoice : again).focus({preventScroll:true});
   } else if (value === 'over') {
     renderRun({
-      distance: meters(), best, lifts: state.lifts, jumps: state.jumps,
+      district: districtAt(meters()), distance: meters(), best, lifts: state.lifts, jumps: state.jumps,
       duration: state.elapsed*timeScale, startedAt: state.startedAt,
       comment: villains[state.culprit].over
     });
@@ -160,6 +163,7 @@ function updateHud() {
   updateLiftCount();
   $('recordTotal').textContent = km(best) + ' km';
   $('distance').textContent = km(meters());
+  $('district').textContent = districtAt(meters());
   $('lives').setAttribute('aria-label', state.lives + ' 条生命');
   hearts.forEach((heart,i) => {
     const alive = i < state.lives;
@@ -229,11 +233,17 @@ function reward(weight) {
   weight.eaten = true;
   state.lifts++;
   // A group of pickups extends the press instead of restarting it three times.
-  if (state.reaction < .25) state.liftStart = state.time;
+  if (state.reaction < .25) {
+    state.liftStart = state.time;
+    const phrase = pickupLines[state.liftGroups % pickupLines.length];
+    state.liftGroups++;
+    say(phrase, liftDuration);
+  } else {
+    state.messageTime = liftDuration;
+  }
   state.reaction = liftDuration;
   state.hurt = 0;
   particles(.28, state.air+.82, 10, 'star');
-  say(state.lifts % 5 === 0 ? '再来一组！' : choices(['轻轻松松！','小菜一碟！','我超强！','嘿嘿嘿！','我能举十个！']), .63);
   const counter = $('weights');
   counter.classList.remove('pop');
   void counter.offsetWidth;
@@ -270,7 +280,7 @@ function fillRoad() {
   while (state.lastFoe < state.distance + 5) {
     const types = Object.keys(villains);
     const kind = types[state.nextType];
-    state.nextType = (state.nextType + 1 + (Math.random() < .4 ? 1 : 0)) % types.length;
+    state.nextType = (state.nextType + 1 + (state.time > 9 && Math.random() < .35 ? 1 : 0)) % types.length;
     const delay = 1.55 - Math.min(.38, state.time * .005) + Math.random()*.44;
     const x = state.lastFoe + delay * state.velocity;
     state.foes.push({x,kind});
@@ -306,6 +316,8 @@ function update(dt) {
   s.distance += s.velocity * dt;
   const current = km(meters());
   if (current !== previous) $('distance').textContent = current;
+  const district = districtAt(meters());
+  if ($('district').textContent !== district) $('district').textContent = district;
   if (s.leap >= 0) {
     s.leap += dt;
     const phase = Math.min(1, s.leap / jumpTime);
@@ -349,21 +361,7 @@ function sparkle(x,y,size,color) {
   ctx.fillRect(Math.round(x-2*r), Math.round(y-2*r),r*4,r*4);
 }
 function landscape(t,scroll) {
-  const bg = width/height < .97 ? art.qiantan : art.pujiang;
-  const bgHeight = floorY + 2;
-  const bgWidth = Math.ceil(Math.max(width + unit*.06, Math.min(width*1.22,bgHeight*bg.width/bg.height)));
-  const drift = Math.min(bgWidth-width, unit*.55);
-  const x = Math.round((width-bgWidth)/2 + drift*.43*Math.sin(scroll*.035));
-  ctx.drawImage(bg,x,0,bgWidth,bgHeight);
-  // Tiny animated specular highlights below the line of the far bank.
-  for (let i=0; i<40; i++) {
-    const phase = .5+.5*Math.sin(3.4*t+i*3.21);
-    if (phase < .58) continue;
-    ctx.fillStyle = i%3===0 ? '#ffe5a3a0' : '#85e0ff91';
-    const glintX = width*((i*37+5)%99)/100;
-    const glintY = floorY*(.72+.21*((i*17)%43)/43);
-    ctx.fillRect(Math.round(glintX), Math.round(glintY), Math.round(phase*pixel*4), pixel);
-  }
+  drawRiver(ctx,art.ferry,width,floorY+1,idle+state.time,meters(),unit);
   for (let i=0; i<11; i++) {
     const phase = Math.sin(t*2.3+i*1.352);
     if (phase>.49) {
@@ -508,6 +506,7 @@ function paint() {
   drawWeights(t);
   drawFoes(t);
   drawHero(t);
+  if (mode==='running' || mode==='paused') drawTraffic(ctx, art, width, floorY, unit, t);
   for (const p of s.effects) {
     const x = heroX+p.x*unit;
     const y = floorY-p.y*unit;
@@ -595,13 +594,14 @@ window.addEventListener('contextmenu',e=>e.preventDefault());
 game.tabIndex=-1;
 
 async function boot() {
-  const required = ['jogger','dumbbell-lift','cake','boba','donut','dumbbell','track','embankment','qiantan','pujiang'];
-  await Promise.all(required.map(async name => {
+  const required = ['jogger','dumbbell-lift',...Object.keys(villains),'dumbbell','track','embankment','ferry','taxi','coupe'];
+  const sheetLoads = required.map(async name => {
     const img=new Image();
-    img.src='./assets/'+name+(['pujiang','qiantan'].includes(name)?'.webp':'.png');
+    img.src='./assets/'+name+'.png';
     await img.decode();
     art[name]=img;
-  }));
+  });
+  await Promise.all([loadRiver(), ...sheetLoads]);
   updateSoundButton();
   resize();
   newRound();

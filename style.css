@@ -300,3 +300,8 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 @media (prefers-reduced-motion:reduce) {
   #summary, #card, #weights.pop img {animation:none;}
 }
+#district {
+  display:none; color:#9cf9f2; font-size:clamp(15px,2.7vmin,24px); line-height:1.1;
+  margin-top:.25em; letter-spacing:.1em;
+}
+#game[data-mode="running"] #district {display:block}
