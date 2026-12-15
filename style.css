@@ -153,7 +153,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #quip { font-size: clamp(17px,2.6vmin,22px); margin: 10px 0 17px; color: #55436e; }
 #game[data-mode="choosing"] #card {width:min(96vw,560px);padding-inline:clamp(15px,4.6vw,25px);}
 .roster {
-  display:grid; grid-template-columns:repeat(6,minmax(0,1fr));
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
   gap:clamp(6px,1.8vw,12px); margin:15px 0 5px;
 }
 .roster button {position:relative;display:block;width:100%;min-width:0;}
@@ -494,9 +494,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   .awakened > .runnerFace::before {animation:none;}
   .shards {display:none;}
 }
-/* Five stable tap areas. Animations never move a card's hit box. */
-.roster button {grid-column:span 2;}
-.roster button:nth-child(4) {grid-column:2/span 2;}
+.runnerName {white-space:nowrap;}
 #buddyStatus {background:#281b51e6; color:#fff498; border:2px solid #867ac1; font-size:clamp(13px,2.4vmin,22px);padding:4px 6px;white-space:nowrap;}
 #loadingScreen {
   position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
@@ -518,8 +516,8 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #loadHome {color:#e3fcff;text-decoration:underline;font-size:18px;min-height:42px;}
 #loadRetry {font-size:19px;}
 @media(max-height:530px) and (orientation:landscape) {
-  .roster {grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}
-  .roster button,.roster button:nth-child(4) {grid-column:auto;}
+  .roster {grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;}
+  .roster .runnerName {font-size:min(3vw,18px);}
   .lifePreview img {width:min(2.3vw,15px);}
   .loadPanel>img {width:70%;margin-bottom:16px;}
   #game[data-mode="paused"] #pauseHome {margin:5px auto 7px;}

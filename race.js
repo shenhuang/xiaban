@@ -1,10 +1,10 @@
 // Targets are in meters. Timeouts and recovery are always in active game seconds.
 export const presets = [
   {id:'beginner', name:'小白', target:5000, pace:'slow', food:'none', weights:'few', wells:false, coffee:false},
-  {id:'easy', name:'简单', target:10000, pace:'slow', food:'few', weights:'few', wells:false, coffee:false},
-  {id:'medium', name:'中等', target:21097.5, pace:'medium', food:'normal', weights:'normal', wells:false, coffee:false},
+  {id:'easy', name:'简单', target:10000, pace:'slow', food:'few', weights:'few', wells:false, coffee:true},
+  {id:'medium', name:'中等', target:21097.5, pace:'medium', food:'normal', weights:'normal', wells:false, coffee:true},
   {id:'hard', name:'困难', target:42195, pace:'fast', food:'many', weights:'many', wells:true, coffee:true},
-  {id:'endless', name:'无尽', target:null, pace:'slow', food:'few', weights:'few', wells:false, coffee:false},
+  {id:'endless', name:'无尽', target:null, pace:'slow', food:'few', weights:'few', wells:false, coffee:true},
   {id:'custom', name:'自定义', target:5000, pace:'medium', food:'few', weights:'many', wells:false, coffee:false}
 ];
 
@@ -82,6 +82,13 @@ export function addLift(s) {
   s.comboRemaining = s.comboDuration;
 }
 
+// Distances are in meters. Endless mode follows the same three pace tiers.
+function coffeeGap(course,meters,first=false) {
+  const tier=course.id==='custom' ? 2 : courseTier(course,meters);
+  const spacing=1+1.15*Math.max(0,1-tier)+.65*Math.max(0,2-tier);
+  return spacing*(first ? 350+Math.random()*150 : 680+Math.random()*440);
+}
+
 export function startCourse(s,course) {
   // Derive CY's menu without mutating another runner's saved preset.
   if (s.runner?.fortune) {
@@ -94,7 +101,7 @@ export function startCourse(s,course) {
     snack:null,snackTime:0,blasts:0,lastBlast:-Infinity,lastHazard:-Infinity,lastGround:-Infinity,
     course, meters:0, skipped:0, recovery:Infinity, pit:0, fall:null, falls:0, coffeeCount:0,
     score:0, topCombo:0, calories:0, sweets:0, finished:false,
-    nextWell:180+Math.random()*100, nextCoffee:350+Math.random()*150,
+    nextWell:180+Math.random()*100, nextCoffee:coffeeGap(course,0,true),
     nextFood:0, group:0, rewardGroups:0, lastFood:-Infinity, lastWeight:-Infinity
   });
   resetCombo(s);
@@ -134,7 +141,6 @@ function placeGroup(s) {
   const nearTurn = course.target === null && Math.abs(at - Math.round(at/50000)*50000)<3.72*metersPerUnit;
   const mayPlace = !clearFinish && !nearTurn;
   const hasWells = ramping ? tier>1 && Math.random()<tier-1 : course.wells;
-  const hasCoffee = ramping ? tier>1 && Math.random()<tier-1 : course.coffee;
   const feast = s.runner?.fortune;
   const clearLane = !feast && first;
   const room = !feast || (x-s.lastHazard>speed(tier)*3.8 && x-s.lastGround<speed(tier)*4.1);
@@ -183,7 +189,7 @@ function placeGroup(s) {
   const roomForTrail=center<finish;
   const rewardLane=feast ? s.rewardGroups%2===1 : (well || (!high && wantFood));
   const overhead=feast ? rewardLane : between ? false : (well || wantFood ? rewardLane : s.rewardGroups%2===1);
-  const wantsCoffee=hasCoffee && at>=s.nextCoffee && !well && !blast && !clearFinish && !nearTurn;
+  const wantsCoffee=course.coffee && at>=s.nextCoffee && !well && !blast && !clearFinish && !nearTurn;
   if (hasWeights && roomForTrail) {
     let count=sparse || density<.5 ? 1 : density<1.5 ? 3 : 4;
     if (clearFinish || finish-center<.8) count=1;
@@ -201,7 +207,7 @@ function placeGroup(s) {
     const coffeeX=between && !feast ? x+.49 : center+offset;
     if (coffeeX<finish-.1) {
       s.weights.push({x:coffeeX, y:overhead || (between && !feast) ? 1.31 : .48, phase:x, coffee:true});
-      s.nextCoffee = at+680+Math.random()*440;
+      s.nextCoffee = at+coffeeGap(course,at);
     }
   }
 }
@@ -212,8 +218,9 @@ export function fillCourse(s) {
 }
 
 // Distance, reported time and calories all integrate the same running segments.
-export function advanceRun(s,dt) {
+export function advanceRun(s,dt,speedScale=1) {
   refreshPace(s);
+  s.velocity*=speedScale;
   const remaining = s.course.target===null ? Infinity : s.course.target - s.meters;
   const stepMeters = dt*s.velocity*metersPerUnit;
   const traveled = remaining-stepMeters<1e-7 ? remaining : stepMeters;

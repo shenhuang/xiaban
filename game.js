@@ -1,11 +1,12 @@
-import {createMusic} from './music.js?v=night10';
-import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor, punchInterval, punchCapacity} from './race.js?v=night10';
-import {createModePicker} from './modes.js?v=night11';
+import {createMusic} from './music.js?v=night12';
+import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
+import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor, punchInterval, punchCapacity} from './race.js?v=night12';
+import {createModePicker} from './modes.js?v=night12';
 import {renderRun} from './summary.js?v=night8';
-import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night10';
+import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night12';
 
-import {createLoader} from './assets.js?v=night10';
-import {createRoster} from './secrets.js?v=night8';
+import {createLoader,spriteUrl} from './assets.js?v=night12';
+import {createRoster} from './secrets.js?v=night12';
 
 const $ = id => document.getElementById(id);
 const game = $('game');
@@ -147,7 +148,9 @@ const runners = [
     lines:['孤立你们','创死！都创死！'],
     defeat:'当我意识到生命的缩写是SM，我的痛苦就全都说得通了'},
   {id:'cy', name:'CY', prefix:'cy-', maxLives:3, fortune:true, recoveryRate:2,
-    trait:'招财进宝', description:'捡金币赚钱，吃年货补到 10 秒，大餐补到 15 秒。'}
+    trait:'招财进宝', description:'捡金币赚钱，吃年货补到 10 秒，大餐补到 15 秒。'},
+  {id:'sophia', name:'Sophia', prefix:'sophia-', maxLives:3, daydream:true,
+    trait:'想起前男友', description:'缺血跑 15～25 秒，冒心 3 秒不能跳，停下想他 3 秒补一心。'}
 ];
 const variants = {
   lufei:{id:'power', base:'lufei', name:'璐飞', prefix:'power-', maxLives:5, power:true,
@@ -276,6 +279,7 @@ function resize() {
 function newRound() {
   state = {
     runner:selectedRunner, lineIndex:0, nextLine:2, smile:0, queuedLine:null,
+    crush:selectedRunner.daydream ? newCrush() : null,
     distance: 0, time: 0, dustIn: 0, lives:selectedRunner.maxLives, lifts: 0, jumps: 0,
     startedAt: new Date(), protectedStop:0, liftStart: 0, liftGroups: 0,
     air: 0, leap: -1, queued: 0, invulnerable: 0, reaction: 0,
@@ -374,6 +378,7 @@ function modeTo(value) {
     $('dialogTitle').textContent = choosing ? '选择角色' : '中场休息';
     $('comboSteps').hidden = choosing || state.course.weights==='none';
     if (choosing) rosterControl.open(selectedRunner);
+    else if (state.runner.daydream) $('quip').textContent='冒心时不能跳，吃到东西照常结算。掉井后重新跑 15～25 秒。';
     else if (state.runner.power || state.runner.flight || state.runner.duo) $('quip').textContent=state.runner.description;
     else if (state.runner.fortune) {
       const money=state.course.weights!=='none' ? '每枚金币 ¥'+liftPoints+'，连捡有加成。' : '';
@@ -382,7 +387,7 @@ function modeTo(value) {
     again.querySelector('span').textContent = choosing ? '确认角色' : '继续夜跑';
     (choosing ? roster.querySelector('[aria-pressed=true]') : again).focus({preventScroll:true});
   } else if (value === 'over') {
-    $('reportAvatar').src='./assets/'+state.runner.prefix+'avatar.png';
+    $('reportAvatar').src=spriteUrl(state.runner.prefix+'avatar');
     $('reportAvatar').alt=state.runner.name;
     renderRun({
       district: districtAt(meters(),state.course.target===null,state.runner.tokyo,state.runner.fortune), distance:meters(), best,
@@ -485,7 +490,7 @@ function tap() {
     });
   }
   if (mode === 'ready' || mode === 'over') return prepareRun();
-  if (mode !== 'running' || state.pit>0) return;
+  if (mode !== 'running' || state.pit>0 || (state.crush && state.crush.phase!=='waiting')) return;
   if (state.runner.power) {
     if (state.charges<1) return;
     state.charges--;
@@ -645,6 +650,7 @@ function encounter(foe) {
 }
 function loseHeart(kind,foe) {
   state.lives--;
+  if (state.crush && (kind==='well' || !state.lives)) state.crush=newCrush();
   resetCombo(state);
   state.smile=0;
   state.queuedLine=null;
@@ -761,7 +767,7 @@ function update(dt) {
     say(s.queuedLine,1.05);
     s.queuedLine=null;
   }
-  if (s.streak) {
+  if (s.streak && s.crush?.phase!=='thinking') {
     s.comboRemaining = Math.max(0,s.comboRemaining-dt);
     if (s.comboRemaining<1e-7) resetCombo(s);
   }
@@ -814,7 +820,21 @@ function update(dt) {
     }
     return;
   }
-  advanceRun(s,dt);
+  if (s.crush?.phase==='thinking') {
+    if (think(s,dt)) {
+      const healed=s.lives<s.runner.maxLives;
+      if (healed) s.lives++;
+      refreshPace(s);
+      s.smile=1.2;
+      say(healed ? '想他一次，回一颗心！' : '已经满血啦',1.15);
+      particles(.1,.95,14,'heart');
+      play('coffee');
+      updateHud();
+    }
+    return;
+  }
+  const scale=crushSpeed(s.crush);
+  advanceRun(s,dt,scale);
   s.reverse = s.course.target === null && Math.floor(s.meters/50000)%2===1;
   if (s.finished) return finishRun();
   if (s.runner.power) heavyStride(s,dt);
@@ -856,6 +876,7 @@ function update(dt) {
     if (!foe.passed && overlapX && overlapY) encounter(foe);
   }
   tickHunger(dt);
+  if (s.crush && mode==='running' && !s.pit) afterRunning(s,dt,scale,tone);
   if (mode==='running' && s.runner.lines && s.time>=s.nextLine && !s.pit && !s.hurt &&
       (!s.messageTime || pickupLines.includes(s.message) || powerQuotes.includes(s.message))) {
     const line=s.runner.lines[s.lineIndex % s.runner.lines.length];
@@ -983,7 +1004,7 @@ function drawFoes(t, foreground) {
     if (!foe.air) shadow(x,size*.48);
     ctx.drawImage(art[foe.kind],index*64,0,64,64,Math.round(x-size/2),y,size,size);
     if (mode==='ready') speech(villains[foe.kind].line, x, y - Math.max(11, pixel*5));
-    if (!foe.air && mode==='running' && x > width*.77 && x+size*.75<width && !state.messageTime) {
+    if (!foe.air && mode==='running' && x > width*.77 && x+size*.75<width && !state.messageTime && state.crush?.phase!=='thinking') {
       speech(villains[foe.kind].line,x,y-Math.max(11,pixel*5));
     }
   }
@@ -1076,6 +1097,28 @@ function drawBlast(elapsed) {
     if (s.messageTime>0 && s.lives>0) speech(s.message,x,y-1.11*unit,'pain');
   }
 }
+// The brim flies clear of the hole, bounces once, then lands beside Bao.
+// Use world coordinates so it stays on the pavement as the camera catches up.
+function drawStrawHat(elapsed) {
+  const s=state, scale=unit/160;
+  const start=heroX+(s.fall.start-s.distance)*stepX;
+  const seat=heroX+(landingPoint()-s.distance)*stepX;
+  const land=seat+unit*.74;
+  const u=clamp(elapsed/.79,0,1);
+  const bounce=clamp((elapsed-.79)/.24,0,1);
+  const back=s.lives ? clamp((elapsed-stopTime+.28)/.28,0,1) : 0;
+  const drift=u*(2-u);
+  const home=back*back*(3-2*back);
+  const x=start+(land-start)*drift+(seat-land)*home;
+  const lift=(1-u)*(.75+s.fall.air)+u*(1-u)*2.25+.12*Math.sin(bounce*Math.PI);
+  const y=floorY-unit*(.10+lift+.75*home+.22*Math.sin(back*Math.PI));
+  const turn=reduceMotion ? 0 : 2*Math.PI*drift-.14*(1-home)*Math.sin(4.5*u);
+  ctx.save();
+  ctx.translate(Math.round(x),Math.round(y));
+  ctx.rotate(turn);
+  ctx.drawImage(art['bao-hat'],-96*scale,-30*scale,192*scale,176*scale);
+  ctx.restore();
+}
 function drawFall(elapsed) {
   if (state.fall.blast) return drawBlast(elapsed);
   const s=state, hole=heroX+(s.fall.hole-s.distance)*stepX;
@@ -1095,11 +1138,14 @@ function drawFall(elapsed) {
     ctx.lineTo(0,floorY-unit*.04);
     ctx.closePath();
     ctx.clip();
-    ctx.drawImage(art[s.runner.prefix+'jogger'],192,528,192,176,Math.round(x-w*.5),
+    const looseHat=s.runner.tokyo;
+    ctx.drawImage(art[looseHat?'bao-fall':s.runner.prefix+'jogger'],looseHat?0:192,looseHat?0:528,192,176,Math.round(x-w*.5),
       Math.round(floorY-h*168/176+unit*drop),w,h);
     ctx.restore();
+    if (looseHat) drawStrawHat(elapsed);
     return;
   }
+  if (s.runner.tokyo) drawStrawHat(elapsed);
   if (elapsed < respawnAt || !s.lives) return;
   const x=heroX+(landingPoint()-s.distance)*stepX;
   const age=elapsed-respawnAt;
@@ -1198,6 +1244,7 @@ function drawHero(t) {
   const dying = mode==='dying' || mode==='over';
   let row = s.hurt>0?2:(starEyes || s.reaction>0 || s.smile>0)?1:0;
   let col = Math.floor(t*(mode==='ready'?10:12+s.velocity))%8;
+  if (s.crush && mode!=='ready') col=Math.floor(s.crush.stride)%8;
   const body=s.runner.power ? unit*(mode==='ready'?1.28:powerScale) : unit;
   if (s.runner.power && mode!=='ready') col=Math.floor(s.stride)%8;
   const air = s.air * unit;
@@ -1221,7 +1268,10 @@ function drawHero(t) {
   const eating = s.snackTime>0 && !dying && !s.hurt;
   const lifting = s.reaction>0 && !dying && !punching && !soaring && !eating;
   let gripStage=-1;
-  if (eating) {
+  if (s.crush?.phase==='thinking') {
+    const bob=reduceMotion ? 0 : Math.round(Math.sin(s.crush.elapsed*4)*pixel);
+    ctx.drawImage(art['sophia-think'],Math.round(x-w/2),Math.round(y-h*168/176+pixel*2)+bob,w,h-bob);
+  } else if (eating) {
     const snackRow=menu[s.snack][2];
     ctx.drawImage(art['cy-snacks'],col*192,snackRow*176,192,176,Math.round(x-w/2),
       Math.round(y-h*168/176+pixel*2),w,h);
@@ -1257,7 +1307,9 @@ function drawHero(t) {
     }
   }
   if (s.runner.duo) drawBuddy(s,x,y,col,gripStage);
-  if (s.messageTime>0 && !dying) {
+  if (s.crush && s.crush.phase!=='waiting' && !dying) {
+    drawCrush(ctx,s.crush,art.heart,x,y-(lifting ? body*.42 : 0),unit,width,height,s.reverse,reduceMotion);
+  } else if (s.messageTime>0 && !dying) {
     const bubbleY = y - body*(lifting || punching ? 1.51 : soaring ? .95 : 1.105);
     if (bubbleY > hudSize*2.4 + unit*.56) {
       speech(s.message,x+unit*.07,bubbleY,s.hurt>0?'pain':'note');
@@ -1332,8 +1384,9 @@ sound.addEventListener('click', () => {
   soundOn = !soundOn;
   storePreference('sound',soundOn?'on':'off');
   updateSoundButton();
+  if (soundOn) unlockSound();
   syncMusic();
-  if (soundOn) { unlockSound(); play('resume'); }
+  if (soundOn) play('resume');
 });
 function returnHome() {
   homePreview();
@@ -1418,9 +1471,11 @@ function prepareRun() {
   if (runner.fortune) images.push('cy-snacks','cy-cry','firecracker');
   if (runner.power) images.push('power-punch');
   if (runner.flight) images.push('flight-flight');
+  if (runner.daydream) images.push('sophia-think');
   if (course.wells || course.id==='endless') {
     if (runner.power) images.push('lid');
     else images.push('well',runner.prefix+'cry');
+    if (runner.tokyo) images.push('bao-hat','bao-fall');
   }
   if (course.coffee || course.id==='endless') images.push('coffee');
   // Start audio synchronously with a user gesture. Its network is optional.

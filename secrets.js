@@ -1,3 +1,5 @@
+import {spriteUrl} from './assets.js?v=night12';
+
 // One card per runner. Secret forms replace the artwork on that same card.
 export function createRoster({roster,runners,variants,preview,heartRow,read,store,sound,reduced}) {
   let chosen, lastCard, count=0, lastTime=0;
@@ -8,7 +10,7 @@ export function createRoster({roster,runners,variants,preview,heartRow,read,stor
     faces.set(baseId(runner),runner);
     card.classList.toggle('awakened',Boolean(runner.base));
     card.setAttribute('aria-label','选择'+runner.name+'，'+runner.maxLives+'颗心，'+runner.trait);
-    card.querySelector('.portrait').src='./assets/'+runner.prefix+'avatar.png';
+    card.querySelector('.portrait').src=spriteUrl(runner.prefix+'avatar');
     card.querySelector('.runnerName').textContent=runner.name;
     heartRow(card.querySelector('.lifePreview'),runner.maxLives);
   }

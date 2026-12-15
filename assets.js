@@ -1,6 +1,10 @@
 // Each request is shared by everyone who needs it. Failed jobs leave the cache
 // so a retry downloads only missing files, even if a late response arrives.
 const pending = new Map();
+export function spriteUrl(name) {
+  const suffix=name.startsWith('bao-') ? '?v=night12' : ['taxi','coupe'].includes(name) ? '?v=night8' : '';
+  return './assets/'+name+'.png'+suffix;
+}
 export function decodeImage(url) {
   if (!pending.has(url)) {
     const task = new Promise((resolve,reject)=>{
@@ -26,8 +30,7 @@ export function createLoader(art) {
   let version=0;
   function sprite(name) {
     if (art[name]) return Promise.resolve();
-    const suffix=['taxi','coupe'].includes(name) ? '?v=night8' : '';
-    return decodeImage('./assets/'+name+'.png'+suffix).then(image=>{art[name]=image;});
+    return decodeImage(spriteUrl(name)).then(image=>{art[name]=image;});
   }
   function showProgress(done,count) {
     const percent=Math.round(done*100/count);

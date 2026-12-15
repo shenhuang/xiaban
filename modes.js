@@ -1,17 +1,18 @@
-import {comboLimit, presets, recoveryStep, comboSteps} from './race.js?v=night10';
+import {comboLimit, presets, recoveryStep, comboSteps} from './race.js?v=night12';
+import {spriteUrl} from './assets.js?v=night12';
 
 const details = {
   beginner: ['慢速 · 少量哑铃', '没有食物挡路，跳起来捡哑铃。'],
-  easy: ['慢速 · 少量哑铃', '偶尔有小吃挡路，瞄准时机起跳。'],
-  medium: ['中速 · 适量哑铃', '半马开跑，夜市里多了几样新小吃。'],
+  easy: ['慢速 · 少量哑铃', '跳过小吃，偶尔能捡到冰美式补一心。'],
+  medium: ['中速 · 适量哑铃', '半马夜市小吃更多，冰美式能补一心。'],
   hard: ['快速 · 大量哑铃', '跳过井盖，从空中食物下跑过。冰美式加血。'],
   endless: ['哑铃渐多', '8–10、18–20 km 提速，每 50 km 折返。'],
   custom: ['哑铃数量可选', '自选距离、配速、食物、井盖和冰美式。']
 };
 const fortuneDetails = {
   beginner:['慢速 · 有小吃，无金币','年货补到 10 秒，大餐补到 15 秒。'],
-  easy:['慢速 · 少量金币','吃年货，跳过鞭炮，顺手捡钱！'],
-  medium:['中速 · 适量金币','吃遍夜市，看看净消耗能不能跑成负数。'],
+  easy:['慢速 · 少量金币','吃年货，跳过鞭炮，偶尔有冰美式补一心。'],
+  medium:['中速 · 适量金币','年货管饱，冰美式补一心，金币要捡齐！'],
   hard:['快速 · 大量金币','掉井每 5 秒恢复一档，饭点照常倒计时。'],
   endless:['金币渐多','8–10、18–20 km 提速，每 50 km 折返。'],
   custom:['金币数量可选','给财神留点吃的，至少要有少量食物。']
@@ -108,7 +109,7 @@ export function createModePicker(onStart, onBack) {
         '点击出拳打飞小吃，每 1 秒补一拳。';
     } else if (!start.disabled && runner?.noCoffee) {
       if (course.id==='hard') note='跳过井盖，从空中食物下跑过。哪吒不能喝冰美式。';
-      if (course.id==='custom' && course.coffee) note='哪吒不能喝冰美式，路过咖啡不会回血。';
+      else if (course.coffee && course.id!=='endless') note='哪吒不能喝冰美式，路过咖啡不会回血。';
     }
     get('modeNotes').textContent = note;
   }
@@ -205,7 +206,7 @@ export function createModePicker(onStart, onBack) {
     row.setAttribute('aria-label',row.firstElementChild.textContent);
     form.querySelector('[data-setting="food"][data-value="none"]').hidden=fortune;
     list.querySelector('[data-mode-id="beginner"] .mode-icon').style.backgroundImage=
-      'url(./assets/'+(runner?.prefix || '')+'avatar.png)';
+      'url('+spriteUrl((runner?.prefix || '')+'avatar')+')';
     list.querySelector('[data-mode-id="hard"] .mode-icon').style.backgroundImage=
       'url(./assets/'+(runner?.power?'lid':'well')+'.png)';
     form.querySelector('[data-toggle="wells"] img').src='./assets/'+(runner?.power?'lid':'well')+'.png';
