@@ -1,3 +1,4 @@
+import {createMusic} from './music.js?v=night9';
 import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor} from './race.js?v=night8';
 import {createModePicker} from './modes.js?v=night8';
 import {renderRun} from './summary.js?v=night8';
@@ -32,17 +33,9 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const art = {};
 const prepare=createLoader(art);
 const music=$('tokyoMusic');
-const songPreview='https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e1/28/78/e1287879-74f1-660b-34b7-ad323a612056/mzaf_16413173230631267645.plus.aac.p.m4a';
-const festivalSong='https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview126/v4/5f/fc/43/5ffc43fd-2f36-7a13-aaca-7bd539c109de/mzaf_6901964501544610158.plus.aac.p.m4a';
-function syncMusic(active=mode==='running' && (state.runner.tokyo || state.runner.fortune)) {
-  if (!active || !soundOn || document.hidden) {
-    music.pause();
-    return;
-  }
-  const track=selectedRunner.fortune ? festivalSong : songPreview;
-  if (music.src!==track) music.src=track;
-  music.volume=.35;
-  if (music.paused) music.play().catch(()=>{ /* A blocked stream must never block play. */ });
+const selectMusic=createMusic(music,readPreference,storePreference);
+function syncMusic(newRun=false) {
+  selectMusic(selectedRunner,soundOn && (newRun || mode==='running') && !document.hidden,newRun);
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 const ink = '#281e46';
@@ -327,12 +320,6 @@ function modeTo(value) {
   $('points').hidden = state.course.weights==='none';
   $('homeLevel').hidden = value !== 'ready';
   syncMusic();
-  $('songLink').hidden=!((state.runner.tokyo || state.runner.fortune) && value==='paused');
-  if (!$('songLink').hidden) {
-    $('songLink').textContent=state.runner.fortune ? '卓依婷 · 恭喜恭喜 试听 ↗' : '松原みき · Stay With Me 试听 ↗';
-    $('songLink').href=state.runner.fortune ? 'https://music.apple.com/tw/album/1720253867?i=1720253877' :
-      'https://music.apple.com/jp/album/1858846278?i=1858846444';
-  }
   if (value === 'ready') {
     choose.setAttribute('aria-label','选择角色，当前角色'+state.runner.name);
     $('homeLevel').querySelector('span').textContent = selectedMode.name;
@@ -1318,7 +1305,7 @@ function prepareRun() {
   }
   if (course.coffee || course.id==='endless') images.push('coffee');
   // Start audio synchronously with a user gesture. Its network is optional.
-  syncMusic(Boolean(runner.tokyo || runner.fortune));
+  syncMusic(true);
   prepare({label:runner.name+' · 准备开跑',images,scene:openingScene(runner.tokyo,runner.fortune),begin:beginLoading,
     complete:()=>startRun(selectedMode), back:returnHome});
 }

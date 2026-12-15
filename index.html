@@ -10,13 +10,13 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night8">
+  <link rel="stylesheet" href="./style.css?v=night9">
   <link rel="stylesheet" href="./modes.css?v=night6">
 </head>
 <body>
   <main id="game" data-mode="loading">
     <canvas id="track" aria-label="漫游家夜跑。点击屏幕或按空格跳跃，收集哑铃，避开奶茶、蛋糕、糖葫芦和烤鱿鱼。堡主夜跑东京。璐飞有三颗心，碰到烤串不扣血。十五有四颗心，配速不降。哪吒有五颗心。财神 CY 吃小吃、捡金币，普通年货补到 10 秒，大餐补到 15 秒。"></canvas>
-    <audio id="tokyoMusic" loop preload="none"></audio>
+    <audio id="tokyoMusic" hidden preload="none"></audio>
     <section id="loadingScreen" role="status" aria-live="polite">
       <div class="loadPanel">
         <img src="./assets/night-title.webp" alt="漫游家夜跑">
@@ -74,7 +74,6 @@
         </div>
         <p id="quip"></p>
         <div id="comboSteps" hidden></div>
-        <a id="songLink" href="https://music.apple.com/jp/album/1858846278?i=1858846444" target="_blank" rel="noopener noreferrer" hidden>松原みき · Stay With Me 试听 ↗</a>
         <button id="pauseHome" type="button" hidden>返回首页</button>
         <button class="action" id="again" type="button"><img src="./assets/play.png" alt=""><span>继续夜跑</span></button>
       </div>
@@ -111,6 +110,6 @@
     </section>
     <div id="status" role="status" aria-live="polite" class="sr"></div>
   </main>
-  <script type="module" src="./game.js?v=night8"></script>
+  <script type="module" src="./game.js?v=night9"></script>
 </body>
 </html>
