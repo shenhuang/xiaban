@@ -35,13 +35,21 @@ export function createLoader(art) {
     el('loadingFill').style.width=percent+'%';
     el('loadingTrack').setAttribute('aria-valuenow',percent);
   }
-  function prepare({label,images,scene,begin,complete,back}) {
+  function prepare({label,images,scene,begin,complete,back,quiet=false,failed}) {
     const id=++version;
     const jobs=[...new Set(images)].filter(name=>!art[name]).map(name=>()=>sprite(name));
     if (scene && !scene.ready()) jobs.push(scene.load);
     if (!jobs.length) {
       screen.hidden=true;
       complete();
+      return;
+    }
+    if (quiet) {
+      Promise.all(jobs.map(job=>job())).then(()=>{
+        if (id===version) complete();
+      },()=>{
+        if (id===version) failed();
+      });
       return;
     }
     begin();
@@ -71,5 +79,9 @@ export function createLoader(art) {
       home.onclick=()=>{version++;screen.hidden=true;back();};
     });
   }
+  prepare.preload=(images,scene)=>{
+    for (const name of images) sprite(name).catch(()=>{});
+    if (scene && !scene.ready()) scene.load().catch(()=>{});
+  };
   return prepare;
 }

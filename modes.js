@@ -1,4 +1,4 @@
-import {comboLimit, presets, recoveryStep, comboSteps} from './race.js?v=night8';
+import {comboLimit, presets, recoveryStep, comboSteps} from './race.js?v=night10';
 
 const details = {
   beginner: ['慢速 · 少量哑铃', '没有食物挡路，跳起来捡哑铃。'],
@@ -103,6 +103,10 @@ export function createModePicker(onStart, onBack) {
       ? '10 公里后连击 10→5 秒'
       : comboLimit({course}) + ' 秒连击';
     get('modeSummary').textContent = start.disabled || (runner?.fortune && course.id==='beginner') ? heading : heading + ' · ' + windowLabel;
+    if (!start.disabled && runner?.power) {
+      note=course.food==='none' ? '自动捡起高低两处的哑铃，井盖已封好。' :
+        '点击出拳打飞小吃，每 1 秒补一拳。';
+    }
     get('modeNotes').textContent = note;
   }
 
@@ -199,6 +203,9 @@ export function createModePicker(onStart, onBack) {
     form.querySelector('[data-setting="food"][data-value="none"]').hidden=fortune;
     list.querySelector('[data-mode-id="beginner"] .mode-icon').style.backgroundImage=
       'url(./assets/'+(runner?.prefix || '')+'avatar.png)';
+    list.querySelector('[data-mode-id="hard"] .mode-icon').style.backgroundImage=
+      'url(./assets/'+(runner?.power?'lid':'well')+'.png)';
+    form.querySelector('[data-toggle="wells"] img').src='./assets/'+(runner?.power?'lid':'well')+'.png';
     list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
       'url(./assets/'+(fortune ? 'coin' : 'dumbbell')+'.png)';
     selected = presets.find(mode => mode.id === initial?.id) || presets[0];

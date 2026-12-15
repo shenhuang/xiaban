@@ -10,7 +10,7 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night9">
+  <link rel="stylesheet" href="./style.css?v=night10">
   <link rel="stylesheet" href="./modes.css?v=night6">
 </head>
 <body>
@@ -35,12 +35,12 @@
         <button id="homeLevel" type="button" aria-haspopup="dialog" hidden><img src="./assets/dumbbell.png" alt=""><span></span></button>
         <div id="weights"><img src="./assets/dumbbell.png" alt="哑铃"><span id="liftTotal">× 0</span></div>
         <div id="buddyStatus" hidden></div>
+        <div id="punchMeter" role="img" aria-label="拳力" hidden><i></i><i></i><i></i></div>
         <div id="hunger" hidden><span>开饭</span><strong id="hungerTime"></strong><i></i></div>
       </div>
       <div id="score">
         <div class="meters"><span id="distance">0.00</span><span class="unit">km</span></div>
         <div id="record"><img src="./assets/trophy.png" alt="最佳"><span id="recordTotal">0.00 km</span></div>
-        <div id="district">前滩滨江</div>
       </div>
       <div id="controls">
         <button id="sound" class="control" type="button" aria-label="关闭音效" aria-pressed="true"><img src="./assets/audio.png" alt=""></button>
@@ -48,7 +48,6 @@
       </div>
     </header>
     <div id="gameInfo" hidden>
-      <div id="raceInfo"><div id="targetLabel"></div><div id="gear"></div></div>
       <div id="points"><div><span id="streak"></span><span id="combo"></span></div><span id="scoreValue"></span>
         <div id="timeBar"><i></i></div>
       </div>
@@ -61,6 +60,7 @@
       <button id="difficulty" class="sceneChoice" type="button" aria-haspopup="dialog" disabled>
         <span>选择难度</span>
       </button>
+      <time id="publishedAt" aria-label="上次发布时间（北京时间）"></time>
       <div id="launch">
         <button class="action" id="start" type="button" disabled><img src="./assets/hand.png" alt=""><span>准备中…</span></button>
       </div>
@@ -108,8 +108,7 @@
         </div>
       </article>
     </section>
-    <div id="status" role="status" aria-live="polite" class="sr"></div>
   </main>
-  <script type="module" src="./game.js?v=night9"></script>
+  <script type="module" src="./game.js?v=night10"></script>
 </body>
 </html>

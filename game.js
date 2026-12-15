@@ -1,14 +1,26 @@
-import {createMusic} from './music.js?v=night9';
-import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor} from './race.js?v=night8';
-import {createModePicker} from './modes.js?v=night8';
+import {createMusic} from './music.js?v=night10';
+import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor, punchInterval, punchCapacity} from './race.js?v=night10';
+import {createModePicker} from './modes.js?v=night10';
 import {renderRun} from './summary.js?v=night8';
-import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night8';
+import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night10';
 
-import {createLoader} from './assets.js?v=night8';
+import {createLoader} from './assets.js?v=night10';
 import {createRoster} from './secrets.js?v=night8';
 
 const $ = id => document.getElementById(id);
 const game = $('game');
+// Pages sets Last-Modified for the deployed document on every build.
+// Read the document's own timestamp so refreshes and client clocks cannot change it.
+const published = new Date(document.lastModified);
+if (Number.isFinite(published.getTime())) {
+  const stamp=$('publishedAt');
+  stamp.dateTime=published.toISOString();
+  const fields=new Intl.DateTimeFormat('sv-SE',{
+    timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+  });
+  stamp.textContent='上次发布 '+fields.format(published);
+}
 const canvas = $('track');
 const ctx = canvas.getContext('2d', {alpha: false});
 const hearts = $('lives');
@@ -33,7 +45,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const art = {};
 const prepare=createLoader(art);
 const music=$('tokyoMusic');
-const selectMusic=createMusic(music,readPreference,storePreference);
+const selectMusic=createMusic(music,readPreference,storePreference,()=>synth);
 function syncMusic(newRun=false) {
   selectMusic(selectedRunner,soundOn && (newRun || mode==='running') && !document.hidden,newRun);
 }
@@ -122,29 +134,29 @@ let mode = 'loading';
 let state, lastTime = 0, idle = 0;
 const runners = [
   {id:'lufei', name:'璐飞', prefix:'', maxLives:3,
-    trait:'烤串免伤', description:'不吃羊肉、香菜、芹菜和胡萝卜',
+    trait:'不吃羊肉', description:'碰到羊肉串不扣心，也不吃香菜、芹菜和胡萝卜。',
     immuneTo:'skewers', reply:'我不吃羊肉'},
   {id:'bao',name:'堡主',prefix:'bao-',maxLives:3,tokyo:true,
-    trait:'东京夜跑',description:'寿司、团子和拉面，掉井就满头问号。'},
+    trait:'东京夜跑',description:'在东京夜跑，躲开寿司、团子和拉面。'},
   {id:'shiwu', name:'十五', prefix:'shiwu-', maxLives:4, steadyPace:true,
-    trait:'配速不降', description:'掉井扣心，爬起来照原速跑',
+    trait:'配速不降', description:'掉井会扣心，起身后照原速跑。',
     lines:['一路跑向缅甸'],
     defeat:'昨天刚跑了100km越野跑，今天状态不太好。'},
   {id:'nezha', name:'哪吒', prefix:'nezha-', maxLives:5,
-    trait:'五颗心', description:'碰到羊肉串也会扣一颗心',
+    trait:'五颗心', description:'开局自带五颗心，喝冰美式最多补到五颗。',
     lines:['孤立你们','创死！都创死！'],
     defeat:'当我意识到生命的缩写是SM，我的痛苦就全都说得通了'},
   {id:'cy', name:'CY', prefix:'cy-', maxLives:3, fortune:true, recoveryRate:2,
-    trait:'财神 · 爱吃又爱钱', description:'吃年货续 10 秒，大餐 15 秒。小心鞭炮！'}
+    trait:'招财进宝', description:'捡金币赚钱，吃年货补到 10 秒，大餐补到 15 秒。'}
 ];
 const variants = {
   lufei:{id:'power', base:'lufei', name:'璐飞', prefix:'power-', maxLives:5, power:true,
-    trait:'铁拳璐飞', description:'点按交替出拳，打飞小吃。井盖已焊牢！',
+    trait:'交替出拳', description:'点击挥拳，每 1 秒补一拳，最多攒三拳。',
     lines:['我只是热个身，地怎么裂了？','一拳下去，奶茶变奶盖！','哑铃？这不是耳环吗？']},
   shiwu:{...runners.find(r=>r.id==='shiwu'),id:'flight',base:'shiwu',prefix:'flight-',flight:true,
-    trait:'飞行十五',description:'长按飞行，松手落地。掉井不减速。'},
+    trait:'空中悬停',description:'长按飞行，松手落地，掉井不减速。'},
   nezha:{...runners.find(r=>r.id==='nezha'),id:'duo',base:'nezha',prefix:'duo-',duo:true,maxLives:3,
-    trait:'双人哪吒',description:'同伴每 60 秒代吃一次，咖啡也照喝。',
+    trait:'同伴代吃',description:'同伴每 10 秒能代吃一次，咖啡也照喝。',
     lines:['I人是E人的玩具','有时候小狗会故意犯错想要得到惩罚',...runners.find(r=>r.id==='nezha').lines]}
 };
 const allRunners=[...runners,...Object.values(variants)];
@@ -163,6 +175,13 @@ function heartRow(row,count) {
 }
 function previewRunner(runner) {
   pendingRunner=runner;
+  again.disabled=false;
+  if (mode==='choosing') {
+    const names=[runner.prefix+'jogger',runner.tokyo?'sushi':runner.fortune?'jiaozi':'skewers'];
+    if (runner.duo) names.push('duo-buddy');
+    if (runner.fortune) names.push('coin');
+    prepare.preload(names,openingScene(runner.tokyo,runner.fortune));
+  }
   $('trait').textContent=runner.trait;
   $('trait').dataset.icon=runner.fortune ? 'coin' : runner.steadyPace ? 'speed' : runner.immuneTo || 'heart';
   $('quip').textContent=runner.description;
@@ -208,11 +227,13 @@ const menu = {
 };
 const cashLines = ['发财了嘿嘿嘿','这钱烫手，我来拿！','赚到夜宵钱啦！','再来一枚，凑个全糖！'];
 const liftDuration = 1.02;
-const pickupLines = ['美队也就举8-10个','轻轻松松！','小菜一碟！','我超强！','嘿嘿嘿！','再来一组！'];
+const pickupLines = ['轻轻松松！','小菜一碟！','我超强！','嘿嘿嘿！','再来一组！'];
+const lufeiLines=['美队也就举8-10个',...pickupLines];
+const cashBonus={10:'嘿嘿嘿',25:'来财来财',50:'利滚利，利滚利'};
 const jumpTime = .88;
 const jumpPeak = 1.42;
 const buddyLead=1.04;
-const buddyDelay=60;
+const buddyDelay=10;
 const powerScale=1.45;
 const wellBoast='偷井盖的已经被我教训过了';
 const powerQuotes=['哑铃？这不是耳环吗？','胳膊一抬，江水倒流！','我这叫热身！','下一组，举座桥！'];
@@ -249,7 +270,7 @@ function newRound() {
     air: 0, leap: -1, queued: 0, invulnerable: 0, reaction: 0,
     hurt: 0, ko: 0, shake: 0, culprit: '', message: '', messageTime: 0,
     reverse:false, effects:[], input:null, hovering:false,
-    punches:0, punch:null, flying:[], stride:0, stomp:0, buddyCooldown:0, buddyBite:0
+    punches:0, punch:null, charges:0, recharge:0, burstTime:0, flying:[], stride:0, stomp:0, buddyCooldown:0, buddyBite:0
   };
   startCourse(state,selectedMode);
   const item = selectedRunner.fortune ? 'coin' : 'dumbbell';
@@ -304,12 +325,12 @@ function startRun(course) {
   lastTime = performance.now();
   newRound();
   modeTo('running');
-  if (!state.runner.power) takeOff();
   if (document.hidden) suspend();
 }
 
 function modeTo(value) {
   mode = value;
+  again.disabled=false;
   game.dataset.mode = value;
   const choosing = value === 'choosing';
   const modal = value === 'paused' || choosing;
@@ -317,13 +338,17 @@ function modeTo(value) {
   $('weights').hidden = value === 'ready' || state.course.weights==='none';
   $('hunger').hidden = value!=='running' || !state.runner.fortune;
   $('buddyStatus').hidden=value!=='running' || !state.runner.duo;
+  $('punchMeter').hidden=value!=='running' || !state.runner.power;
   $('points').hidden = state.course.weights==='none';
   $('homeLevel').hidden = value !== 'ready';
   syncMusic();
   if (value === 'ready') {
     choose.setAttribute('aria-label','选择角色，当前角色'+state.runner.name);
     $('homeLevel').querySelector('span').textContent = selectedMode.name;
-    const label = '选择难度，当前为'+$('targetLabel').textContent;
+    const target=state.course.target===null ? '无限' : state.course.target/1000+' 公里';
+    const label='选择难度，当前为'+state.course.name+'，'+target;
+    canvas.setAttribute('aria-label',state.runner.name+'。'+state.runner.description+
+      (state.runner.power ? '井盖已封好，点击打飞地面和空中食物。' : '点击屏幕或按空格跳跃。'));
     difficulty.setAttribute('aria-label',label);
     $('homeLevel').setAttribute('aria-label',label);
   }
@@ -370,18 +395,22 @@ function km(distance) {
 }
 function updateProgress() {
   const s = state;
-  const infinite = s.course.target === null;
   const current = km(meters());
-  const district = districtAt(meters(),infinite,s.runner.tokyo,s.runner.fortune);
-  if ($('distance').textContent !== current) $('distance').textContent=current;
-  if ($('district').textContent !== district) $('district').textContent=district;
-  const speedName = ['慢','中','快'][Math.round(s.tier)];
-  const hint = s.nextGear ? ' · '+s.nextGear+'s 提速' : '';
-  const gear = s.pit > 0
-    ? (stopTime-s.pit < respawnAt ? (s.fall?.blast ? '鞭炮炸飞啦！':'掉进井里了！') : '坐地哭泣…')
-    : speedName+'速'+hint;
-  if ($('gear').textContent !== gear) $('gear').textContent=gear;
-  $('gear').classList.toggle('recovery', Boolean(s.pit || s.nextGear));
+  if ($('distance').textContent!==current) $('distance').textContent=current;
+  if (s.runner.power) {
+    const meter=$('punchMeter');
+    [...meter.children].forEach((slot,i)=>{
+      slot.classList.toggle('empty',i>s.charges);
+      slot.classList.toggle('charging',i===s.charges);
+      if(i===s.charges) slot.style.setProperty('--remaining',1-s.recharge/punchInterval);
+    });
+    const label='可用拳数 '+s.charges+' / '+punchCapacity;
+    if (meter.getAttribute('aria-label')!==label) meter.setAttribute('aria-label',label);
+  }
+  const tier=s.streak>=100?'100':s.streak>=50?'50':'';
+  const display=$('points');
+  if (tier && display.dataset.tier!==tier) display.dataset.tier=tier;
+  if (!tier && display.dataset.tier) delete display.dataset.tier;
   const streak = s.streak ? s.streak+' 连击' : '';
   if ($('streak').textContent !== streak) $('streak').textContent=streak;
   const combo = s.streak ? s.multiplier+'×' : '';
@@ -409,8 +438,6 @@ function updateLiftCount() {
 function updateHud() {
   updateLiftCount();
   $('recordTotal').textContent = km(best) + ' km';
-  const target = state.course.target === null ? '∞' : state.course.target/1000+' km';
-  $('targetLabel').textContent = state.course.name+' · '+target;
   updateProgress();
   heartRow(hearts,state.runner.maxLives);
   hearts.setAttribute('aria-label',state.lives+' / '+state.runner.maxLives+' 颗心');
@@ -439,15 +466,24 @@ function tap() {
   unlockSound();
   if (mode === 'paused') { resume(); return; }
   if (mode === 'choosing') {
+    if (again.disabled) return;
     const next=pendingRunner;
+    again.disabled=true;
     return loadHome(next,()=>{
+      again.disabled=false;
+      if (mode!=='choosing' || next!==pendingRunner) return;
       selectedRunner=rosterControl.confirm();
       returnHome();
-    },returnHome);
+    },null,true,()=>{
+      again.disabled=false;
+      if (mode==='choosing' && next===pendingRunner) $('quip').textContent='这次没连上，再点确认重试。';
+    });
   }
   if (mode === 'ready' || mode === 'over') return prepareRun();
   if (mode !== 'running' || state.pit>0) return;
   if (state.runner.power) {
+    if (state.charges<1) return;
+    state.charges--;
     state.punch={kind:state.punches%2===0?'upper':'lower',age:0};
     state.punches++;
     tone(230,54,.14,0,'triangle',.15);
@@ -513,15 +549,28 @@ function reward(weight) {
     return;
   }
   addLift(state);
+  const milestone=state.streak===50 || state.streak===100;
+  if (milestone) {
+    state.burstTime=1.15;
+    const high=state.streak===100;
+    particles(.04,.85,high?24:13,high?'prism':'gold');
+    [784,988,high?1568:1175].forEach((f,i)=>tone(f,f*1.012,.19,i*.064,'triangle',.14));
+  }
+  const bonus=state.runner.fortune && cashBonus[state.streak];
+  if (bonus) {
+    state.queuedLine=null;
+    say(bonus,1.2);
+  }
   const replying = state.messageTime>0 && (state.message===wellBoast || state.message===state.runner.reply ||
     state.runner.lines?.includes(state.message));
   // A group of pickups extends the press instead of restarting it three times.
   if (state.reaction < .25) {
     state.liftStart = state.time;
-    const lines = state.runner.fortune ? cashLines : state.runner.power ? powerQuotes : pickupLines;
+    const lines = state.runner.fortune ? cashLines : state.runner.power ? powerQuotes :
+      state.runner.id==='lufei' ? lufeiLines : pickupLines;
     const phrase = lines[state.liftGroups % lines.length];
     state.liftGroups++;
-    if (state.runner.fortune) fortuneLine(phrase);
+    if (state.runner.fortune) {if (!bonus && state.streak!==100) fortuneLine(phrase);}
     else if (!replying) say(phrase, liftDuration);
   } else if (!replying && !state.runner.fortune) {
     state.messageTime = liftDuration;
@@ -665,6 +714,13 @@ function intercept(s) {
   tone(280,760,.11,0,'triangle',.15);
 }
 function heavyStride(s,dt) {
+  if (s.charges<punchCapacity) {
+    s.recharge+=dt;
+    if (s.recharge>=punchInterval-1e-7) {
+      s.charges++;
+      s.recharge=0;
+    }
+  }
   const oldStep=Math.floor(s.stride/4);
   s.stride+=dt*(7.4+s.velocity*1.18);
   if (Math.floor(s.stride/4)!==oldStep) {
@@ -692,7 +748,7 @@ function knockAway(s,foe,dx) {
 }
 function update(dt) {
   const s = state;
-  for (const key of ['hurt','smile','reaction','messageTime','invulnerable','shake','queued','stomp','buddyBite']) {
+  for (const key of ['hurt','smile','reaction','messageTime','invulnerable','shake','queued','stomp','buddyBite','burstTime']) {
     s[key] = Math.max(0,s[key]-dt);
   }
   if (!s.messageTime && s.queuedLine && !s.pit) {
@@ -1081,11 +1137,53 @@ function drawFlyingFood(s) {
     ctx.restore();
   }
 }
+function goldStar(x,y,r) {
+  ctx.save();
+  ctx.beginPath();
+  for (let j=0;j<10;j++) {
+    const a=j*Math.PI/5-Math.PI/2;
+    const d=j%2===0?r:r*.48;
+    ctx.lineTo(x+Math.cos(a)*d,y+Math.sin(a)*d);
+  }
+  ctx.closePath();
+  ctx.strokeStyle='#602009';ctx.lineWidth=Math.max(1.8,r*.35);ctx.lineJoin='round';ctx.stroke();
+  ctx.fillStyle='#ffda15';ctx.fill();
+  ctx.fillStyle='#fff9b0';ctx.fillRect(x-r*.25,y-r*.33,r*.41,r*.41);
+  ctx.restore();
+}
+function drawComboAura(t) {
+  if (state.streak<50 || reduceMotion) return;
+  const high=state.streak>=100;
+  const start=state.burstTime;
+  const y0=floorY-(state.air+.55)*unit;
+  const colors=high?['#ff96f0','#94f8ff','#fdfe9f','#b6b3ff']:['#ffc338','#ffefe3','#ff8d2d'];
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  const count=high?19:10;
+  for (let i=0;i<count;i++) {
+    const age=(t*(high?1.2:.96)+i*.618)%1;
+    const x=heroX+unit*(Math.sin(i*4.53)*.44-age*(high?1.2:.88));
+    const y=y0+unit*(Math.cos(i*5.4)*.44-age*.25);
+    ctx.globalAlpha=Math.sin(age*Math.PI)*.82;
+    sparkle(x,y,unit*(high?.086:.066),colors[i%colors.length]);
+  }
+  if (start>0) {
+    const f=1-start/1.15;
+    for(let i=0;i<count;i++) {
+      const a=i*2*Math.PI/count+t*.45;
+      ctx.globalAlpha=Math.min(1,start*1.75);
+      const r=unit*(.45+f*1.18);
+      sparkle(heroX+Math.cos(a)*r,y0+Math.sin(a)*r,unit*.106*start,colors[i%colors.length]);
+    }
+  }
+  ctx.restore();
+}
 function drawHero(t) {
   const s = state;
   if (s.fall) return drawFall(s.pit ? stopTime-s.pit : s.ko);
+  const starEyes=s.runner.fortune && s.streak>=100;
   const dying = mode==='dying' || mode==='over';
-  let row = s.hurt>0?2:(s.reaction>0 || s.smile>0)?1:0;
+  let row = s.hurt>0?2:(starEyes || s.reaction>0 || s.smile>0)?1:0;
   let col = Math.floor(t*(mode==='ready'?10:12+s.velocity))%8;
   const body=s.runner.power ? unit*(mode==='ready'?1.28:powerScale) : unit;
   if (s.runner.power && mode!=='ready') col=Math.floor(s.stride)%8;
@@ -1138,6 +1236,13 @@ function drawHero(t) {
       Math.round(y-h*168/176+pixel*2),w,h);
   }
   ctx.globalAlpha = 1;
+  if (starEyes && !dying) {
+    const dx=[1,0,-1,0,1,0,-1,0,1,0,0,0][col];
+    const top=y-unit*166/160;
+    for (const [eye,ey] of [[-4,60],[20,57]]) {
+      goldStar(x+(eye+dx)*unit/160,top+ey*unit/160,unit*(.071+.006*Math.sin(t*12)));
+    }
+  }
   if (s.runner.duo) drawBuddy(s,x,y,col,gripStage);
   if (s.messageTime>0 && !dying) {
     const bubbleY = y - body*(lifting || punching ? 1.51 : soaring ? .95 : 1.105);
@@ -1170,6 +1275,7 @@ function paint() {
   drawFinish();
   drawWeights(t);
   drawFoes(t, false);
+  drawComboAura(t);
   drawHero(t);
   drawFoes(t, true);
   if (s.flying.length) drawFlyingFood(s);
@@ -1184,7 +1290,7 @@ function paint() {
       ctx.fillStyle='#fff4ce';
       ctx.fillRect(Math.round(x),Math.round(y),size*2,size);
     } else {
-      sparkle(x,y,Math.max(2,size*1.5),p.kind==='hit'?'#ff5379':'#fff973');
+      sparkle(x,y,Math.max(2,size*1.5),p.kind==='hit'?'#ff5379':p.kind==='prism'?'#80f7ff':'#fff973');
     }
   }
   ctx.restore();
@@ -1285,12 +1391,12 @@ function beginLoading() {
   for (const id of ['intro','hud','gameInfo','dialog','report']) $(id).hidden=true;
   accumulated=0;
 }
-function loadHome(runner,complete,back) {
+function loadHome(runner,complete,back,quiet=false,failed) {
   const images=['track','embankment','ferry',runner.prefix+'jogger',runner.fortune?'coin':'dumbbell',
     runner.fortune?'jiaozi':runner.tokyo?'sushi':'skewers','heart'];
   if (runner.duo) images.push('duo-buddy');
   prepare({label:runner.fortune?'挂起新春灯笼':runner.tokyo?'点亮东京夜景':'点亮滨江夜景',images,
-    scene:openingScene(runner.tokyo,runner.fortune),begin:beginLoading,complete,back});
+    scene:openingScene(runner.tokyo,runner.fortune),begin:beginLoading,complete,back,quiet,failed});
 }
 function prepareRun() {
   const runner=selectedRunner, course=state.course;

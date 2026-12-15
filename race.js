@@ -19,6 +19,8 @@ export function foodFor(runner,course) {
   return course.food==='few' && course.id!=='endless' ? familiar : [...familiar,...extra];
 }
 const extra = ['chicken','burger','ramen'];
+export const punchInterval = 1;
+export const punchCapacity = 3;
 export const liftPoints = 10;
 export const comboSteps = [
   {count:5, multiplier:1.1},
@@ -93,11 +95,12 @@ export function startCourse(s,course) {
     course, meters:0, skipped:0, recovery:Infinity, pit:0, fall:null, falls:0, coffeeCount:0,
     score:0, topCombo:0, calories:0, sweets:0, finished:false,
     nextWell:180+Math.random()*100, nextCoffee:350+Math.random()*150,
-    nextFood:0, group:0, lastFood:-Infinity, lastWeight:-Infinity
+    nextFood:0, group:0, rewardGroups:0, lastFood:-Infinity, lastWeight:-Infinity
   });
   resetCombo(s);
   refreshPace(s);
-  s.nextX = s.velocity*.53;
+  // The first three seconds stay empty, including the visible approach.
+  s.nextX = s.velocity*3 + 3.9;
   s.foes = [];
   s.weights = [];
   fillCourse(s);
@@ -121,7 +124,10 @@ function placeGroup(s) {
   if (ramping) density=tier;
   else if (course.food==='many' || course.weights==='many') density=2;
   else if (course.food==='normal') density=1;
-  const gap=interval(tier,density);
+  const maxSpeed=speed(ramping ? courseTier(course,at+180) : tier);
+  // CY has time to jump for either food or coins, land, and then jump again.
+  const minimum=s.runner?.fortune ? 2.12 : 0;
+  const gap=Math.max(interval(tier,density),maxSpeed*minimum);
   s.nextX += gap;
   const first=s.group++ === 0;
   const clearFinish = course.target !== null && course.target-at < 3.27*metersPerUnit;
@@ -130,12 +136,13 @@ function placeGroup(s) {
   const hasWells = ramping ? tier>1 && Math.random()<tier-1 : course.wells;
   const hasCoffee = ramping ? tier>1 && Math.random()<tier-1 : course.coffee;
   const feast = s.runner?.fortune;
+  const clearLane = !feast && first;
   const room = !feast || (x-s.lastHazard>speed(tier)*3.8 && x-s.lastGround<speed(tier)*4.1);
-  const well = mayPlace && room && hasWells && at>=s.nextWell;
+  const well = mayPlace && !clearLane && room && hasWells && at>=s.nextWell;
   // Keep hazards separate and always leave a chance to eat after a setback.
   const blast = feast && !first && !well && mayPlace && room &&
     x>speed(tier)*12 && x-s.lastBlast>speed(tier)*28 && Math.random()<.043;
-  const wantFood = course.food!=='none' && (ramping || course.food!=='few' || x-s.lastFood>=speed(tier)*2.55);
+  const wantFood = !clearLane && course.food!=='none' && (ramping || course.food!=='few' || x-s.lastFood>=speed(tier)*2.55);
   let high = false;
   if (well || blast) {
     s.foes.push({kind:well?'well':'firecracker',x,air:false});
@@ -157,33 +164,45 @@ function placeGroup(s) {
     s.lastFood=x;
   }
 
-  const sparse = !ramping && course.weights==='few' && density===2;
-  const easyCoins = s.runner?.fortune && course.id==='easy';
-  const hasWeights = course.weights!=='none' && (easyCoins ? s.group%2===1 :
-    !sparse || s.group%2===1 || x-s.lastWeight+gap>10.6);
-  const wantsCoffee = hasCoffee && at>=s.nextCoffee && !well && !blast && !clearFinish && !nearTurn;
-  const overhead = !high && (first || well || blast || wantFood || Math.random() < .62);
-  if (hasWeights && clearFinish) {
-    // Keep the combo alive on the clear home stretch, even at recovery speed.
-    s.weights.push({x, y:.48, phase:0});
-    s.lastWeight=x;
-  } else if (hasWeights) {
-    let count = density<.5 ? 1 : density<1.5 ? 3 : 4;
-    if (sparse) count=1;
-    if (first && count>1) count=3;
-    for (let i=0; i<count; i++) {
-      const offset = (i-(count-1)/2)*.37;
-      const y = overhead ? 1.68-.48*Math.abs(offset) : .48;
-      const position = first ? x*(.37+i*.225) : x+offset;
-      s.weights.push({x:position, y:first ? 1.08+i*.20 : y, phase:i*1.2});
-    }
+  const sparse=!ramping && course.weights==='few' && density===2;
+  const easyCoins=feast && course.id==='easy';
+  const safeGap=10.6;
+  const hasWeights=course.weights!=='none' && (easyCoins ? s.group%2===1 :
+    !sparse || s.group%2===1 || x-s.lastWeight+gap*(feast?1.5:1)>safeGap);
+  // A normal runner collects the safe lane. CY eats the snack and then collects
+  // coins halfway to the next encounter, with time to land before the next one.
+  const finish=course.target===null ? Infinity : course.target/metersPerUnit+s.skipped;
+  const between=feast || (!first && !high && wantFood && s.rewardGroups%3===2 && !clearFinish);
+  const center=between ? x+gap*.5 : x;
+  // When shifting a pickup toward the middle of a gap, retain one on the
+  // safe arc if the preceding pickup would otherwise be out of combo range.
+  if (!feast && between && hasWeights && center-s.lastWeight>safeGap) {
+    s.weights.push({x,y:1.68,phase:0});
     s.lastWeight=x;
   }
-  if (wantsCoffee) {
-    // A coffee is an extra reward, never a replacement for the last dumbbell.
-    const offset = hasWeights ? .95 : 0;
-    s.weights.push({x:x+offset, y:overhead ? 1.31 : .48, phase:x, coffee:true});
-    s.nextCoffee = at+680+Math.random()*440;
+  const roomForTrail=center<finish;
+  const rewardLane=feast ? s.rewardGroups%2===1 : (well || (!high && wantFood));
+  const overhead=feast ? rewardLane : between ? false : (well || wantFood ? rewardLane : s.rewardGroups%2===1);
+  const wantsCoffee=hasCoffee && at>=s.nextCoffee && !well && !blast && !clearFinish && !nearTurn;
+  if (hasWeights && roomForTrail) {
+    let count=sparse || density<.5 ? 1 : density<1.5 ? 3 : 4;
+    if (clearFinish || finish-center<.8) count=1;
+    const spacing=feast ? Math.min(.36,(gap-2.1)/Math.max(1,count-1)) : .37;
+    for(let i=0;i<count;i++) {
+      const offset=(i-(count-1)/2)*spacing;
+      const y=overhead ? 1.68-.48*Math.abs(offset) : .48;
+      s.weights.push({x:center+offset, y, phase:i*1.2});
+    }
+    s.rewardGroups++;
+    s.lastWeight=center;
+  }
+  if (wantsCoffee && roomForTrail) {
+    const offset=hasWeights ? Math.min(.95,gap*.27) : 0;
+    const coffeeX=between && !feast ? x+.49 : center+offset;
+    if (coffeeX<finish-.1) {
+      s.weights.push({x:coffeeX, y:overhead || (between && !feast) ? 1.31 : .48, phase:x, coffee:true});
+      s.nextCoffee = at+680+Math.random()*440;
+    }
   }
 }
 export function fillCourse(s) {
