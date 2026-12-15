@@ -12,11 +12,20 @@ const songs = [
 const preview=i=>'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview'+songs[i].file;
 // Eight bars in the 90-second preview, just before the two vocal pickups.
 const chorusStart=60.96, chorusEnd=78.676;
+const localTrack='海风到站 · 原创器乐';
+const localUrl=new URL('./assets/tokyo-groove.mp3',import.meta.url).href;
+const musicVolume=.49;
 
 async function chorusBuffer(ctx) {
-  const response=await fetch(preview(3));
-  if (!response.ok) throw new Error('Preview unavailable');
-  const audio=await ctx.decodeAudioData(await response.arrayBuffer());
+  const abort=new AbortController();
+  const timeout=setTimeout(()=>abort.abort(),20000);
+  let data;
+  try {
+    const response=await fetch(preview(3),{signal:abort.signal});
+    if (!response.ok) throw new Error('Preview unavailable');
+    data=await response.arrayBuffer();
+  } finally { clearTimeout(timeout); }
+  const audio=await ctx.decodeAudioData(data);
   if (audio.duration<chorusEnd) throw new Error('Preview too short');
   // Keep only the refrain. Blend the last 32 ms into the quiet lead-in so
   // the audio thread can wrap without a click, even during a busy frame.
@@ -84,7 +93,30 @@ export function createMusic(player,read,store,getContext) {
   let current=-1, active=false, theme='', last=Number(read('last-festival-song',-1));
   const failures=new Set();
   let beat=null, burst=null, pendingBeat=false;
-  let clip=null, source=null, started=0, offset=0, fallback=false;
+  let clip, pending, retryAfter=0, source, started=0, offset=0;
+  let backup, localPending;
+  const inTokyo=()=>active && theme==='tokyo' && !document.hidden;
+  function loadLocal() {
+    if(player.src===localUrl && !player.error) return;
+    player.loop=true;
+    player.preload='auto';
+    player.playsInline=true;
+    player.volume=musicVolume;
+    player.src=localUrl;
+    player.load();
+  }
+  function prime(runner,enabled) {
+    if (!enabled || !runner?.tokyo || document.hidden) return;
+    const ctx=getContext?.();
+    if (!clip) loadLocal();
+    if (!ctx?.decodeAudioData || pending || clip || Date.now()<retryAfter) return;
+    // Never block gameplay on the optional remote vocal. The same request
+    // survives pauses and restarts, but cannot start music for a new runner.
+    pending=chorusBuffer(ctx).then(buffer=>{
+      clip=buffer;
+      if(inTokyo()) startChorus();
+    }).catch(()=>{retryAfter=Date.now()+30000;}).finally(()=>{pending=null;});
+  }
   function stopChorus(reset) {
     if (source) {
       offset=(source.context.currentTime-started)%source.buffer.duration;
@@ -92,45 +124,68 @@ export function createMusic(player,read,store,getContext) {
       source.disconnect();
       source=null;
     }
-    if (reset) {offset=0;fallback=false;}
-  }
-  async function startChorus() {
-    if (source || document.hidden) return;
-    if (fallback) return play();
-    const ctx=getContext?.();
-    if (ctx?.decodeAudioData) {
-      clip ||= chorusBuffer(ctx).catch(()=>null);
-      const buffer=await clip;
-      // A pause, retry or runner change can complete before the download.
-      if (!active || theme!=='tokyo' || document.hidden || source || fallback) return;
-      if (buffer) {
-        const node=ctx.createBufferSource(), level=ctx.createGain();
-        level.gain.value=.35;
-        node.buffer=buffer;
-        node.loop=true;
-        node.loopStart=0;
-        node.loopEnd=buffer.duration;
-        node.connect(level).connect(ctx.destination);
-        node.onended=()=>level.disconnect();
-        started=ctx.currentTime-offset;
-        node.start(0,offset);
-        source=node;
-        return;
+    if (backup) {
+      if (!reset && player.src===localUrl && player.readyState) {
+        player.currentTime=(backup.context.currentTime-started)%backup.buffer.duration;
       }
-      clip=null;
+      backup.stop();backup.disconnect();backup=null;
     }
-    // Some mobile browsers can stream AAC but not decode it in Web Audio.
-    fallback=true;
-    player.src=preview(3)+'#t='+chorusStart;
-    player.currentTime=chorusStart;
-    player.volume=.35;
-    play();
+    if (reset) offset=0;
   }
-  player.addEventListener('timeupdate',()=>{
-    if (fallback && active && theme==='tokyo' && player.currentTime>=chorusEnd) {
-      player.currentTime=chorusStart;
+  function loopBuffer(ctx,buffer,at) {
+    const node=ctx.createBufferSource(),level=ctx.createGain();
+    node.buffer=buffer;
+    node.loop=true;
+    node.loopStart=0;
+    node.loopEnd=buffer.duration;
+    node.connect(level).connect(ctx.destination);
+    level.gain.setValueAtTime(0,ctx.currentTime);
+    level.gain.linearRampToValueAtTime(musicVolume,ctx.currentTime+.036);
+    node.onended=()=>level.disconnect();
+    started=ctx.currentTime-at;
+    node.start(0,at);
+    return node;
+  }
+  function localAudio(ctx) {
+    if(!ctx?.decodeAudioData || source || backup || !inTokyo()) return;
+    // Some webviews allow Web Audio but reject HTMLMediaElement.play().
+    localPending ||= fetch(localUrl).then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes))
+      .catch(()=>null);
+    localPending.then(buffer=>{
+      if (!buffer) {localPending=null;return;}
+      if (!inTokyo() || source || backup || !player.paused || ctx.state!=='running') return;
+      backup=loopBuffer(ctx,buffer,player.currentTime%buffer.duration);
+    });
+  }
+  function startChorus() {
+    if (!inTokyo() || source) return;
+    const ctx=getContext?.();
+    if (clip && ctx?.state==='running') {
+      source=loopBuffer(ctx,clip,offset);
+      if (backup) {backup.stop();backup.disconnect();backup=null;}
+      player.pause();
+      player.dataset.track=songs[3].label;
+      return;
     }
-  });
+    if (!backup) {
+      loadLocal();
+      player.dataset.track=localTrack;
+      if (player.paused) player.play()?.catch(()=>localAudio(ctx));
+    }
+    if (ctx && (ctx.state==='suspended' || ctx.state==='interrupted')) {
+      ctx.resume().then(()=>{if(ctx.state==='running' && clip) startChorus();}).catch(()=>{});
+    }
+  }
+  // Retry blocked playback on a real touch or after the WeChat bridge starts.
+  // Never unmute a saved preference or play over a pause/menu.
+  function retry() {
+    if (!active || document.hidden || !player.paused || source || backup) return;
+    if (theme==='tokyo') startChorus();
+    else if (theme==='festival') play();
+  }
+  for (const event of ['pointerup','touchend','WeixinJSBridgeReady']) {
+    document.addEventListener(event,retry,{passive:true});
+  }
   function stopBeat() {
     pendingBeat=false;
     if (burst) {
@@ -144,6 +199,7 @@ export function createMusic(player,read,store,getContext) {
     const track=songs[i];
     current=i;
     player.dataset.track=track.label;
+    player.loop=false;
     player.volume=.35;
     player.src=preview(i);
   }
@@ -186,11 +242,14 @@ export function createMusic(player,read,store,getContext) {
       advance(pendingBeat);
     }
   });
-  return (runner,enabled,newRun=false)=>{
+  function select(runner,enabled,newRun=false) {
     const next=runner?.fortune?'festival':runner?.tokyo?'tokyo':'';
     active=Boolean(next && enabled);
     const reset=newRun || theme!==next;
     if (reset || !active) stopChorus(reset);
+    if(theme==='tokyo' && (!active || next!=='tokyo')) {
+      try {if(navigator.audioSession) navigator.audioSession.type='auto';}catch{}
+    }
     if (!active) {
       stopBeat();
       player.pause();
@@ -203,8 +262,11 @@ export function createMusic(player,read,store,getContext) {
         player.pause();
         theme=next;
         current=3;
-        player.dataset.track=songs[3].label;
+        if(player.src===localUrl && player.readyState) player.currentTime=0;
       }
+      // Supported on newer iOS versions. Only opt in while music is on.
+      try {if(navigator.audioSession) navigator.audioSession.type='playback';}catch{}
+      prime(runner,true);
       return startChorus();
     }
     if (reset || current<0 || player.error) {
@@ -213,5 +275,7 @@ export function createMusic(player,read,store,getContext) {
       return advance(newRun);
     } else if (player.ended && theme==='festival') return advance();
     play();
-  };
+  }
+  select.prime=prime;
+  return select;
 }

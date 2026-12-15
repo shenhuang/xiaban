@@ -12,10 +12,15 @@ const tiers = {slow:0, medium:1, fast:2};
 const familiar = ['skewers','boba','tanghulu','squid','cake'];
 export const tokyoFood=['sushi','dango','ramen','onigiri','takoyaki'];
 const festivalFood=['jiaozi','boba','tangyuan','fish','chicken','orange','icecream','niangao','durian','tanghulu'];
+export function sceneFor(runner,course) {
+  if (course.id==='custom' && ['shanghai','tokyo','festival','beach'].includes(course.scene)) return course.scene;
+  return runner?.surf?'beach':runner?.fortune?'festival':runner?.tokyo?'tokyo':'shanghai';
+}
 export function foodFor(runner,course) {
-  if (runner?.fortune) return festivalFood;
   if (course.food==='none' && !runner?.fortune) return [];
-  if (runner?.tokyo) return tokyoFood;
+  const scene=sceneFor(runner,course);
+  if (scene==='festival') return festivalFood;
+  if (scene==='tokyo') return tokyoFood;
   return course.food==='few' && course.id!=='endless' ? familiar : [...familiar,...extra];
 }
 const extra = ['chicken','burger','ramen'];
@@ -90,7 +95,9 @@ function coffeeGap(course,meters,first=false) {
 }
 
 export function startCourse(s,course) {
-  if (s.runner?.surf) course={...course,coffee:false,food:course.food==='none'?'few':course.food};
+  s.scene=sceneFor(s.runner,course);
+  s.coins=Boolean(s.runner?.fortune || s.scene==='festival');
+  if (s.scene==='beach') course={...course,coffee:false,food:course.food==='none'?'few':course.food};
   // Derive CY's menu without mutating another runner's saved preset.
   if (s.runner?.fortune) {
     course={...course};
@@ -147,7 +154,7 @@ function placeGroup(s) {
   const room = !feast || (x-s.lastHazard>speed(tier)*3.8 && x-s.lastGround<speed(tier)*4.1);
   const well = mayPlace && !clearLane && room && hasWells && at>=s.nextWell;
   // Keep hazards separate and always leave a chance to eat after a setback.
-  const blast = feast && !first && !well && mayPlace && room &&
+  const blast = s.scene==='festival' && !first && !well && mayPlace && room &&
     x>speed(tier)*12 && x-s.lastBlast>speed(tier)*28 && Math.random()<.043;
   const wantFood = !clearLane && course.food!=='none' && (ramping || course.food!=='few' || x-s.lastFood>=speed(tier)*2.55);
   let high = false;
@@ -160,8 +167,8 @@ function placeGroup(s) {
     const variety = ramping ? Math.min(1,tier) : Number(course.food !== 'few');
     let kind = familiar[s.nextFood%familiar.length];
     if (!first && Math.random()<.45*variety) kind = extra[s.nextFood%extra.length];
-    if (s.runner?.tokyo) kind=tokyoFood[s.nextFood%tokyoFood.length];
-    if (feast) kind=festivalFood[s.nextFood%festivalFood.length];
+    if (s.scene==='tokyo') kind=tokyoFood[s.nextFood%tokyoFood.length];
+    if (s.scene==='festival') kind=festivalFood[s.nextFood%festivalFood.length];
     const flying = ramping ? Math.max(0,tier-1) : Number(course.food==='many');
     high = !first && Math.random()<flying*.31;
     if (feast && (s.lastHazard>s.lastFood || x-s.lastGround>speed(tier)*3.5)) high=false;
@@ -188,8 +195,8 @@ function placeGroup(s) {
     s.lastWeight=x;
   }
   const roomForTrail=center<finish;
-  const rewardLane=feast ? s.rewardGroups%2===1 : (well || (!high && wantFood));
-  const overhead=feast ? rewardLane : between ? false : (well || wantFood ? rewardLane : s.rewardGroups%2===1);
+  const rewardLane=feast ? s.rewardGroups%2===1 : (well || blast || (!high && wantFood));
+  const overhead=feast ? rewardLane : between ? false : (well || blast || wantFood ? rewardLane : s.rewardGroups%2===1);
   const wantsCoffee=course.coffee && at>=s.nextCoffee && !well && !blast && !clearFinish && !nearTurn;
   if (hasWeights && roomForTrail) {
     let count=sparse || density<.5 ? 1 : density<1.5 ? 3 : 4;
@@ -213,7 +220,7 @@ function placeGroup(s) {
   }
 }
 export function fillCourse(s) {
-  if (s.runner?.surf) return;
+  if (s.scene==='beach') return;
   while (s.nextX < s.distance+5.5 && (s.course.target===null || (s.nextX-s.skipped)*metersPerUnit<s.course.target)) {
     placeGroup(s);
   }

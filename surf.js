@@ -10,13 +10,14 @@ export const seafoodMenu={
   'reef-fish':[9,'生鱼片自己游来了！'],'blue-fish':[8,'比我游得慢吧！']
 };
 export function encounterRoll(course,minute=0) {
-  if (!['medium','hard','endless'].includes(course.id) || Math.random()>=.10) return null;
+  const chance=Math.min(25,10+minute*5)/100;
+  if (!['medium','hard','endless'].includes(course.id) || Math.random()>=chance) return null;
   return {at:minute*60+8+42*Math.random(),age:0,claimed:false,hit:null};
 }
 
 export const breakerTime=1.4;
-export function newSea() {
-  return {wet:false, clock:0, duration:15, transition:0, entering:false, swimSpeed:0,
+export function newSea(canSwim=true) {
+  return {canSwim,wet:false, clock:0, duration:canSwim?15:Infinity, transition:0, entering:false, swimSpeed:0,
     stage:0, shoreTime:0, nextFruit:20+Math.random()*26, fish:0, fruit:0, stings:0, spikes:0};
 }
 
@@ -76,12 +77,13 @@ export function advanceTide(s,dt,release,splash,say) {
   if (!a.transition) {
     a.clock+=dt;
     if (!a.wet) a.shoreTime+=dt;
+    if (!a.canSwim) return false;
     if (a.clock+1e-7<a.duration) return false;
     a.entering=!a.wet;
     a.transition=dt;
     release();
     s.queued=s.messageTime=0;
-    splash();
+    splash(a.entering?'in':'out');
   } else a.transition+=dt;
   s.time+=dt;
   if (a.transition>=breakerTime/2 && a.entering!==a.wet) {

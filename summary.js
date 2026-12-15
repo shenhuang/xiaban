@@ -90,8 +90,8 @@ function drawCourse(distance,district,tokyo,sea) {
     path(trip,7,'#152852');path(trip,3,'#57fff0');
     mark(29,66,'#15bd87');mark(299,46,'#ff4968');
     ctx.textAlign='center';ctx.font='12px Arcade, sans-serif';
-    placeName('浅海',96,22,'#a2f9ff');placeName('沙滩',199,96,'#fff8db');
-    canvas.setAttribute('aria-label','海岛跑泳路线，'+(distance/1000).toFixed(2)+' 公里');
+    placeName('浅海',96,22,'#a2f9ff');placeName('海滩',199,96,'#fff8db');
+    canvas.setAttribute('aria-label',(sea.canSwim?'海岛跑泳':'海滩跑步')+'路线，'+(distance/1000).toFixed(2)+' 公里');
     return;
   }
   mark(70,98,'#15bd87');
@@ -112,7 +112,7 @@ function drawCourse(distance,district,tokyo,sea) {
 function pad(value) { return String(value).padStart(2,'0'); }
 
 export function renderRun({district,distance,best,lifts,jumps,duration,startedAt,comment,
-                           course,finished,score,topCombo,calories,sweets,falls,fortune=false,meals=0,punches=null,tokyo=false,sea=null}) {
+                           course,finished,score,topCombo,calories,sweets,falls,fortune=false,coins=fortune,meals=0,punches=null,tokyo=false,sea=null}) {
   const total = Math.round(duration);
   const pace = Math.max(300, Math.round(duration / (Math.max(1,distance)/1000)));
   const write = (id,value) => { document.getElementById(id).textContent=value; };
@@ -123,25 +123,25 @@ export function renderRun({district,distance,best,lifts,jumps,duration,startedAt
   const formatKm = m => [42195,21097.5].includes(m) ? String(m/1000) : (m/1000).toFixed(2);
   write('finalKm',formatKm(distance));
   write('finishState',course.name+' · '+(finished ? '完赛' : '结束'));
-  write('resultScore',fortune ? '收入 ¥'+score : score+' 分');
+  write('resultScore',coins ? '收入 ¥'+score : score+' 分');
   write('comboBest',fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
   write('comment',comment);
   write('duration',[Math.floor(total/3600), Math.floor(total/60)%60, total%60].map(pad).join(':'));
   write('pace',Math.floor(pace/60) + '′' + pad(pace%60) + '″');
   const burned = Math.round(calories);
   write('calories',fortune ? burned-sweets : Math.max(0,burned-sweets));
-  const deduction=sea ? '美食 '+(meals-sea.fish)+' 份 · 鱼 '+sea.fish+' 条 · 水果 '+sea.fruit+' 份' :
+  const deduction=sea ? '美食 '+(meals-sea.fish)+' 份'+(sea.canSwim?' · 鱼 '+sea.fish+' 条':'')+' · 水果 '+sea.fruit+' 份' :
     fortune ? '吃了 '+meals+' 份，共 '+sweets+' 千卡' : '甜食抵扣 '+sweets+' 千卡';
   write('energyDetails','模拟消耗 '+burned+' 千卡'+(sea?'\n':' · ')+deduction);
   const pitCount = document.getElementById('pitCount');
   pitCount.hidden = sea ? !(sea.spikes+sea.stings) : !falls;
-  pitCount.textContent = sea ? '踩刺 '+sea.spikes+' · 被蜇 '+sea.stings : '掉井 '+falls+' 次';
+  pitCount.textContent = sea ? '踩刺 '+sea.spikes+(sea.canSwim?' · 被蜇 '+sea.stings:'') : '掉井 '+falls+' 次';
   write('actionType',punches===null ? '跳跃次数' : '出拳次数');
   write('jumps',punches ?? jumps);
-  write('liftLabel',fortune ? '捡到金币' : '举起哑铃');
-  write('liftUnit',fortune ? '枚' : '次');
+  write('liftLabel',coins ? '捡到金币' : '举起哑铃');
+  write('liftUnit',coins ? '枚' : '次');
   write('finalLifts',lifts);
   write('personalBest',formatKm(best));
-  write('runTitle',sea?'海岛跑泳':district+'夜跑');
+  write('runTitle',sea?(sea.canSwim?'海岛跑泳':'海滩跑步'):district+'夜跑');
   drawCourse(distance,district,tokyo,sea);
 }

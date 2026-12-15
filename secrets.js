@@ -1,7 +1,7 @@
 import {spriteUrl} from './assets.js?v=night12';
 
 // One card per runner. Secret forms replace the artwork on that same card.
-export function createRoster({roster,runners,variants,preview,heartRow,read,store,sound,reduced}) {
+export function createRoster({roster,runners,available,variants,preview,heartRow,read,store,sound,reduced}) {
   let chosen, lastCard, count=0, lastTime=0;
   const options=new Map(), faces=new Map(), unlocked=new Set();
   const baseId=r=>r.base || r.id;
@@ -67,7 +67,8 @@ export function createRoster({roster,runners,variants,preview,heartRow,read,stor
     const saved=unlocked.has(base.id) && read('form-'+base.id,'')===secret.id;
     display(card,saved ? secret : base);
     options.set(base.id,card);
-    roster.append(card);
+    const next=runners.slice(runners.indexOf(base)+1).find(r=>options.has(r.id));
+    roster.insertBefore(card,next?options.get(next.id):null);
     card.addEventListener('click',()=>{
       sound('menu');
       const now=performance.now();
@@ -98,7 +99,7 @@ export function createRoster({roster,runners,variants,preview,heartRow,read,stor
       select(active(base));
     });
   }
-  runners.forEach(add);
+  runners.filter(available).forEach(add);
   return {
     add,
     reveal,

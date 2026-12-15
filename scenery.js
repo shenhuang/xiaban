@@ -1,4 +1,4 @@
-import {decodeImage} from './assets.js?v=night12';
+import {decodeImage} from './assets.js?v=night15';
 // All distances in this module are simulated meters, including between restarts.
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
 const legLength = 10000;
@@ -70,6 +70,11 @@ function loadPanorama(name) {
     inFlight.set(name,task);
   }
   return inFlight.get(name);
+}
+export function homeScenes() {
+  return ['qiantan-tall','qiantan-wide','shanghai-festival','tokyo'].map(name=>({
+    ready:()=>scenes.has(name),load:()=>loadPanorama(name)
+  }));
 }
 export function openingScene(tokyo,festival) {
   const name=festival?'shanghai-festival':tokyo?'tokyo':openingImage();

@@ -38,21 +38,13 @@ export function createLoader(art) {
     el('loadingFill').style.width=percent+'%';
     el('loadingTrack').setAttribute('aria-valuenow',percent);
   }
-  function prepare({label,images,scene,begin,complete,back,quiet=false,failed}) {
+  function prepare({label,images,scene,scenes=[],begin,complete,back}) {
     const id=++version;
     const jobs=[...new Set(images)].filter(name=>!art[name]).map(name=>()=>sprite(name));
-    if (scene && !scene.ready()) jobs.push(scene.load);
+    for (const item of scene?[scene]:scenes) if (!item.ready()) jobs.push(item.load);
     if (!jobs.length) {
       screen.hidden=true;
       complete();
-      return;
-    }
-    if (quiet) {
-      Promise.all(jobs.map(job=>job())).then(()=>{
-        if (id===version) complete();
-      },()=>{
-        if (id===version) failed();
-      });
       return;
     }
     begin();
@@ -63,9 +55,21 @@ export function createLoader(art) {
     el('loadingInfo').textContent='正在准备夜跑…';
     retry.hidden=home.hidden=true;
     showProgress(0,jobs.length);
-    Promise.all(jobs.map(job=>job().then(()=>{
-      if (version===id) showProgress(++done,jobs.length);
-    }))).then(()=>{
+    // Bound the queue on mobile and retry a transient failure once.
+    async function nextJob() {
+      while (version===id && jobs.length) {
+        const job=jobs.shift();
+        try {await job();}
+        catch (error) {
+          if (version!==id) return;
+          await new Promise(resolve=>setTimeout(resolve,240));
+          await job();
+        }
+        if (version===id) showProgress(++done,total);
+      }
+    }
+    const total=jobs.length;
+    Promise.all(Array.from({length:Math.min(total,6)},nextJob)).then(()=>{
       clearTimeout(timer);
       if (version!==id) return;
       screen.hidden=true;
@@ -78,13 +82,9 @@ export function createLoader(art) {
       el('loadingInfo').textContent='有素材没赶上，点重试继续加载';
       retry.hidden=false;
       home.hidden=!back;
-      retry.onclick=()=>prepare({label,images,scene,begin,complete,back});
+      retry.onclick=()=>prepare({label,images,scene,scenes,begin,complete,back});
       home.onclick=()=>{version++;screen.hidden=true;back();};
     });
   }
-  prepare.preload=(images,scene)=>{
-    for (const name of images) sprite(name).catch(()=>{});
-    if (scene && !scene.ready()) scene.load().catch(()=>{});
-  };
   return prepare;
 }

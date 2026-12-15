@@ -196,3 +196,59 @@
   #modePicker .mode-option {height:51px;}
   #modePicker #modeDetails {margin:5px 0;padding-top:3px;font-size:13px;}
 }
+
+/* Keep the city and quantity controls on the same pixel grid. */
+#modePicker #modeForm [data-setting="scene"] {
+  font-size:clamp(15px,4.3vw,19px);
+  flex-direction:column;
+  line-height:1.05;
+  white-space:nowrap;
+}
+#modePicker #modeForm [data-value="festival"] {flex:1.55;}
+#modePicker [data-setting="scene"] small {
+  font-size:clamp(11px,3vw,13px);
+  margin-top:2px;
+  color:#ffdc6d;
+}
+#modePicker [data-setting="scene"][aria-pressed="true"] small {color:#216370;}
+#modePicker.editing:not(.beachSettings) [data-toggle] img {height:auto;object-fit:contain;}
+#modePicker.beachSettings [data-toggle] img {
+  height:1.55em;
+  object-fit:cover;
+  object-position:left;
+}
+#modePicker.editing [data-toggle] {white-space:nowrap;font-size:clamp(14px,4vw,17px);}
+#modePicker.editing #modeNotes {text-wrap:balance;}
+#modePicker.editing #modeSummary {white-space:nowrap;}
+@media (max-height:620px) and (orientation:portrait) {
+  #modePicker.editing {--slot:clamp(37px,7.65dvh,44px);--pad:14px;}
+  #modePicker.editing header {margin-bottom:8px;}
+  #modePicker.editing #modeForm {gap:6px;}
+  #modePicker.editing #modeDetails {margin:8px 0;line-height:1.3;padding-top:6px;}
+  #modePicker.editing #modeStart {font-size:20px;}
+}
+@media (min-aspect-ratio:6/5) and (max-height:560px) {
+  #modePicker.editing .mode-panel {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    gap:8px 10px;
+  }
+  #modePicker.editing header {grid-column:1/-1;margin:0;}
+  #modePicker.editing #modeForm {grid-column:1/-1;}
+  #modePicker.editing #modeForm .mode-distance button {min-width:34px;}
+  #modePicker.editing #modeForm #modeInfinity {min-width:42px;white-space:nowrap;}
+  #modePicker.editing #modeForm .mode-row:has([data-setting="scene"]) {
+    grid-column:1/-1;
+    grid-row:1;
+  }
+  #modePicker.editing #modeForm [data-setting="scene"] {flex-direction:row;font-size:16px;}
+  #modePicker.editing #modeForm [data-value="festival"] {flex:1.8;}
+  #modePicker.editing #modeForm [data-value="festival"] small {font-size:13px;margin-top:0;}
+  #modePicker.editing #modeForm .mode-switches {width:100%;gap:12px;}
+  #modePicker.editing #modeDetails {
+    min-height:0;margin:0;border:0;padding:0;
+    font-size:clamp(13px,2.35vw,15px);
+  }
+  #modePicker.editing #modeStart {min-width:8.4em;}
+}
