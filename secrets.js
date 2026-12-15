@@ -6,6 +6,13 @@ export function createRoster({roster,runners,variants,preview,heartRow,read,stor
   const options=new Map(), faces=new Map(), unlocked=new Set();
   const baseId=r=>r.base || r.id;
   const active=r=>faces.get(baseId(r));
+  function reveal() {
+    const card=options.get(baseId(chosen));
+    if (!card || !roster.classList.contains('withSurf')) return;
+    const a=card.getBoundingClientRect(),b=roster.getBoundingClientRect();
+    if (a.top<b.top+3) roster.scrollTop+=a.top-b.top-3;
+    if (a.bottom>b.bottom-5) roster.scrollTop+=a.bottom-b.bottom+5;
+  }
   function display(card,runner) {
     faces.set(baseId(runner),runner);
     card.classList.toggle('awakened',Boolean(runner.base));
@@ -18,6 +25,7 @@ export function createRoster({roster,runners,variants,preview,heartRow,read,stor
     chosen=runner;
     for(const [id,card] of options) card.setAttribute('aria-pressed',String(id===baseId(runner)));
     preview(runner);
+    reveal();
   }
   function breakCard(card) {
     // Each triangle carries a clipped copy of the original portrait, name and hearts.
@@ -46,10 +54,13 @@ export function createRoster({roster,runners,variants,preview,heartRow,read,stor
     card.innerHTML='<div class="runnerFace"><img class="portrait" alt=""><span class="runnerName"></span><div class="lifePreview"></div><b aria-hidden="true">✓</b></div>';
     if (base.surf) {
       roster.classList.add('withSurf');
-      const water=document.createElement('canvas');
-      water.width=132; water.height=126;
-      water.setAttribute('aria-hidden','true');
-      card.firstElementChild.prepend(water);
+      for (const [cls,w,h] of [['rider',132,126],['breakers',96,144]]) {
+        const water=document.createElement('canvas');
+        water.className=cls;
+        water.width=w; water.height=h;
+        water.setAttribute('aria-hidden','true');
+        card.firstElementChild.prepend(water);
+      }
     }
     const secret=variants[base.id];
     if (secret && read('unlocked-'+base.id,'')==='yes') unlocked.add(base.id);
@@ -90,6 +101,7 @@ export function createRoster({roster,runners,variants,preview,heartRow,read,stor
   runners.forEach(add);
   return {
     add,
+    reveal,
     open(current) {
       count=0;
       lastCard=null;

@@ -130,7 +130,7 @@ export function renderRun({district,distance,best,lifts,jumps,duration,startedAt
   write('pace',Math.floor(pace/60) + '′' + pad(pace%60) + '″');
   const burned = Math.round(calories);
   write('calories',fortune ? burned-sweets : Math.max(0,burned-sweets));
-  const deduction=sea ? '海鲜 '+(meals-sea.fish)+' 份 · 鱼 '+sea.fish+' 条 · 水果 '+sea.fruit+' 份' :
+  const deduction=sea ? '美食 '+(meals-sea.fish)+' 份 · 鱼 '+sea.fish+' 条 · 水果 '+sea.fruit+' 份' :
     fortune ? '吃了 '+meals+' 份，共 '+sweets+' 千卡' : '甜食抵扣 '+sweets+' 千卡';
   write('energyDetails','模拟消耗 '+burned+' 千卡'+(sea?'\n':' · ')+deduction);
   const pitCount = document.getElementById('pitCount');

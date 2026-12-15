@@ -18,12 +18,12 @@ const fortuneDetails = {
   custom:['金币数量可选','给财神留点吃的，至少要有少量食物。']
 };
 const coastDetails = {
-  beginner:['慢速 · 少量哑铃','沙滩吃海鲜，入海吃鱼。小白没有海胆和水母。'],
+  beginner:['慢速 · 少量哑铃','沙滩吃美食，入海吃鱼。小白没有海胆和水母。'],
   easy:['慢速 · 少量哑铃','避开海胆和水母，沙滩上的热带水果补一心。'],
-  medium:['中速 · 适量哑铃','10 秒不吃扣一心。沙滩吃海鲜，海里吃鱼。'],
+  medium:['中速 · 适量哑铃','10 秒不吃扣一心。沙滩吃美食，海里吃鱼。'],
   hard:['快速 · 大量哑铃','跳过海胆，按住上浮、松开下潜躲水母。'],
   endless:['哑铃渐多','海陆交替，逐渐加速。每 50 km 折返。'],
-  custom:['哑铃数量可选','可自选距离、配速、海鲜、海胆水母和热带水果。']
+  custom:['哑铃数量可选','可自选距离、配速、美食、海胆水母和热带水果。']
 };
 const icons = {beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
 const fields = [
@@ -165,7 +165,7 @@ export function createModePicker(onStart, onBack) {
     let note = custom.food === 'none' ? '没有食物挡路，跳起来捡哑铃。' :
       '连续捡到 '+last.count+' 个哑铃，得分升至 '+last.multiplier+' 倍。';
     if (runner?.surf) {
-      note=custom.fruit===false ? '已关闭水果。上岸吃海鲜，入海吃鱼。' : '只有沙滩上偶尔出现的菠萝和芒果能补一心。';
+      note=custom.fruit===false ? '已关闭水果。上岸吃美食，入海吃鱼。' : '沙滩限定，香蕉、菠萝、火龙果补一心。';
     } else if (runner?.fortune) {
       note=custom.wells ? '掉井扣一心，每 5 秒恢复一档，饭点不重置。' : '年货补到 10 秒，大餐补到 15 秒。';
     } else if (custom.wells && runner?.steadyPace) {

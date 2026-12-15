@@ -176,14 +176,14 @@ function beachLayers(w,h,f) {
   }
   gradient(base,horizon,shore-horizon+13,['#1765b8','#008ace','#08b9cf','#27e9d3','#72f6dc','#cafde7']);
   gradient(base,shore+12,h-shore-12,['#ffd998','#ffde97','#ffd48a','#f3ac65','#e69761']);
-  const beachTile=surface(900,h-shore+24);
+  const beachTile=surface(1120,h-shore+24);
   const py=f-shore+24;
   for(let i=0;i<1700;i++){
-    const x=rng()*900,y=27+rng()*(h-shore);
+    const x=rng()*beachTile.canvas.width,y=27+rng()*(h-shore);
     rect(beachTile,i%4?'#d883423f':'#fff4b29e',x,y,1+rng()*4);
   }
   for(let i=0;i<54;i++){
-    const x=rng()*900,y=py+(h-f)*(.16+.79*rng());
+    const x=8+rng()*(beachTile.canvas.width-16),y=py+(h-f)*(.16+.79*rng());
     if(i%5===0) starfish(beachTile,x,y,3+rng()*4);
     else if(i%3===0) shell(beachTile,x,y,2+rng()*3);
     else {
@@ -191,11 +191,16 @@ function beachLayers(w,h,f) {
       rect(beachTile,'#fff2ad',x+1,y-1,2,1);
     }
   }
-  const palms=surface(1060,f+6);
-  for(let x=119;x<960;x+=round(u*(236+145*rng()))){
-    const k=Math.min(130,h*(.217+.087*rng()));
-    palm(palms,x,f-h*.076,k,rng);
-    if(rng()>.45)palm(palms,x+22,f-h*.073,k*.69,rng);
+  // The sand, shells, shadows, grass and palm trunks all live in the
+  // same repeating world coordinates. Only the high fronds move in wind.
+  const palms=surface(beachTile.canvas.width,f+6);
+  const root=round(shore+(f-shore)*.54);
+  for(const x of [128,646]) {
+    const k=Math.min(122,h*(.205+.065*rng()));
+    oval(palms,'#d090533d',x+4,root+2,k*.52,3);
+    palm(palms,x,root,k,rng);
+    if(x===646) palm(palms,x+round(k*.28),root+2,k*.67,rng);
+    for(let i=0;i<20;i++)rect(palms,i%2?'#c68d50':'#ffe8b1',x+(rng()-.5)*k*.86,root+1+rng()*3,1+3*rng());
   }
   return {base,air,land,beachTile,palms,horizon,shore};
 }
@@ -211,7 +216,7 @@ function sailboat(c,x,y,s,t) {
   rect(c,'#812e52',x-s*.36,y+2,s*.76);
   rect(c,'#f9f9c8bd',x-s*.5,y+4,s*.94);
 }
-function drawBeach(c,w,h,f,t,d) {
+function drawBeach(c,w,h,f,t,d,ground) {
   const {base,air,land,beachTile,palms,horizon,shore}=beach ||= beachLayers(w,h,f);
   c.drawImage(base.canvas,0,0);
   tile(c,air,d*.44+t*1.05);
@@ -242,7 +247,7 @@ function drawBeach(c,w,h,f,t,d) {
   }
   sailboat(c,wrap(t*2.4-d*1.56+w*.625,w+70)-30,horizon+depth*.34+sin(t*1.6),round(Math.min(24,h*.053)),t);
   const swash=sin(t*1.64), motion=2+abs(swash)*2;
-  tile(c,beachTile,d*(w<h*.82?.289:.27)*w,shore-24);
+  tile(c,beachTile,ground,shore-24);
   for(let x=0;x<w;x+=2) {
     const a=(x+d*9)*.068;
     const y=round(shore+swash*4+sin(a+t)*2+1.6*sin(a*2.4-t*.78)+cos(a*4.2+t*2));
@@ -260,11 +265,11 @@ function drawBeach(c,w,h,f,t,d) {
   }
   // The shoreline breeze moves the canopy while each trunk stays rooted.
   const palmImage=palms.canvas;
-  for(let x=-wrap(round(d*6.1+111),palmImage.width);x<w;x+=palmImage.width) {
-    const root=f-h*.076;
-    for(let y=Math.max(0,round(root-181));y<palmImage.height;y+=6) {
+  for(let x=-wrap(ground,palmImage.width);x<w;x+=palmImage.width) {
+    const root=round(shore+(f-shore)*.54);
+    for(let y=Math.max(0,round(root-208));y<palmImage.height;y+=6) {
       const height=Math.min(6,palmImage.height-y);
-      const bend=round(Math.max(0,root-y)*.014*sin(t*1.63+y*.011));
+      const bend=round(Math.max(0,root-y-18)*.014*sin(t*1.63+y*.011));
       c.drawImage(palmImage,0,y,palmImage.width,height,x+bend,y,palmImage.width,height);
     }
   }
@@ -286,7 +291,7 @@ function reefLayers(w,h,f) {
   const base=surface(w,h),rng=random(137);
   gradient(base,0,h,['#0d497e','#1caed2','#158dbf','#0e70ae','#0d569c','#153e8f','#132e70','#081e4a']);
   glow(base,w*.59,h*.06,w*.46,'#86ffff47');
-  const cliffs=surface(1000,h),bottom=surface(1024,h-f+55);
+  const cliffs=surface(1000,h);
   for(let layer=0;layer<2;layer++) {
     const color=layer?'#143a76':'#12518e', rim=layer?'#15497f':'#10619a';
     for(let x=0;x<1000;x++){
@@ -297,27 +302,67 @@ function reefLayers(w,h,f) {
       if(rng()>.965)coral(cliffs,x,y+2,6+10*rng(),rng,[color,color,rim]);
     }
   }
-  gradient(bottom,55,h-f,['#409cb3','#3087a5','#286b9b','#1d3974']);
-  for(let i=0;i<1000;i++){
-    const x=1024*rng(),y=55+rng()*(h-f);
-    rect(bottom,i%2?'#82eedc51':'#14387663',x,y,1+rng()*6);
+  // The reef is a single strip with an irregular rocky shelf. Its planted
+  // kelp uses the same x coordinates, y contours and wrap as the coral.
+  const span=1024, depth=h-f, pad=52;
+  const bottom=surface(span,depth+pad), kelp=[];
+  const rim=x=>round(pad+depth*(.32+.062*sin(2*PI*x/128)+.039*cos(2*PI*x/64)+.091*sin(2*PI*x/512)));
+  const shade=bottom.createLinearGradient(0,pad,0,pad+depth);
+  shade.addColorStop(0,'#187998');shade.addColorStop(.44,'#15537a');shade.addColorStop(1,'#081b48');
+  for(let x=0;x<span;x++){
+    const y=rim(x);
+    rect(bottom,shade,x,y,1,depth);
+    rect(bottom,'#217e98',x,y,1,1+rng()*3);
+    if(rng()<.53)rect(bottom,'#57baba',x,y,1,1);
+    for(let j=0;j<3;j++)rect(bottom,j%2?'#397da169':'#091e5366',x,y+4+depth*rng(),1+rng()*4);
   }
   const branches=[['#952856','#fd575a','#ffb27c'],['#99357c','#fa6bb1','#ffcac7'],['#80317d','#c74dda','#efb3ff'],['#a24938','#ec8838','#ffde74']];
-  for(let i=0;i<41;i++){
-    const x=1024*rng(),y=55+rng()*9;
-    if(i%3!==0)coral(bottom,x,y,11+21*rng(),rng,branches[i%4]);
-    const size=4+rng()*14;
-    oval(bottom,'#0b285c',x,y+3,size,size*.41);
-    oval(bottom,'#214984',x,y+1,size*.9,size*.38);
-    oval(bottom,'#28759a',x+1,y-2,size*.72,size*.24);
-    rect(bottom,'#53b6be',x-size*.27,y-size*.32,size*.7);
+  // Darker outcrops at the foot of the screen give the swimming lane depth.
+  function outcrop(x,y,size,near) {
+    const colors=near?['#04183c','#0e2b56','#174771','#256482']:['#092354','#174370','#226584','#3f99a0'];
+    oval(bottom,colors[0],x,y+3,size+2,size*.46);
+    oval(bottom,colors[1],x-1,y+1,size,size*.45);
+    oval(bottom,colors[2],x-1,y-1,size*.91,size*.31);
+    rect(bottom,colors[3],x-size*.55,y-size*.33,size*.83,1);
+    rect(bottom,colors[3],x+size*.36,y-size*.26,size*.28,1);
   }
-  for(let i=0;i<32;i++){
-    const x=1024*rng(),y=bottom.canvas.height+3;
-    coral(bottom,x,y,14+rng()*23,rng,branches[i%4]);
-    oval(bottom,'#061e49',x+3,y,16,9);
+  for(let x=12;x<span-10;x+=9+round(rng()*11)){
+    outcrop(x,rim(x)+3,5+round(8*rng()),false);
   }
-  return {base,cliffs,bottom};
+  for(let i=0;i<16;i++){
+    const x=round(i*64+26+13*rng()),y=rim(x)+2;
+    const r=Math.min(1,depth/80);
+    coral(bottom,x,y,(14+17*rng())*r,rng,branches[i%4]);
+    outcrop(x,y,round(8+5*rng()),false);
+    const root=x+(i%2?22:-21), rootY=rim(root);
+    outcrop(root,rootY+2,9,false);
+    kelp.push({x:root,y:rootY-2,len:round((14+23*rng())*r),phase:rng()*PI*2});
+    // This little holdfast is drawn into the rock texture itself.
+    oval(bottom,'#0c525b',root,rootY-1,5,2);
+    rect(bottom,'#179481',root-3,rootY-2,6);
+  }
+  for(let x=15;x<span-15;x+=13+round(rng()*8)){
+    const y=pad+depth-(2+round(4*sin(x*.03)));
+    if(rng()<.35)coral(bottom,x,y,9+rng()*depth*.17,rng,branches[round(rng()*3)]);
+    outcrop(x,y,10+round(rng()*5),true);
+  }
+  return {base,cliffs,bottom,kelp,pad};
+}
+function drawKelp(c,plant,x,y,t) {
+  const {len,phase}=plant;
+  for(let k=-2;k<=2;k++) {
+    const height=round(len*(1-.19*abs(k)+.1*sin(phase+3*k)));
+    for(let j=0;j<height;j+=2){
+      const u=j/height;
+      // Water bends the tips, never the points attached to the reef.
+      const bend=j<5 ? 0 : u*u*(4+height*.08)*sin(phase+k*.5+t*1.75-j*.113);
+      const xx=x+k*(1+4*u)+bend;
+      rect(c,k%2?'#116268':'#0d8a78',xx,y-j,2+sin(u*PI)*2,3);
+      rect(c,k%2?'#32dcb4':'#94ef97',xx,y-j,1,2);
+    }
+  }
+  rect(c,'#147477',x-3,y+1,8,2);
+  rect(c,'#2f9690',x-4,y+2,4);
 }
 function fish(c,x,y,flip,bright,beat) {
   const body=bright?'#ffaf34':'#073d78',fin=bright?'#f36937':'#0b5084';
@@ -362,8 +407,8 @@ function bubbles(c,w,h,t,d,n) {
     }else rect(c,'#dcffff99',x,y,1+(i%2),1+(i%2));
   }
 }
-function drawReef(c,w,h,f,t,d) {
-  const {base,cliffs,bottom}=reef ||= reefLayers(w,h,f);
+function drawReef(c,w,h,f,t,d,ground) {
+  const {base,cliffs,bottom,kelp,pad}=reef ||= reefLayers(w,h,f);
   c.drawImage(base.canvas,0,0);
   // Light shafts narrow at the surface. Their separate phases catch moving swells.
   for(let i=0;i<10;i++){
@@ -394,24 +439,11 @@ function drawReef(c,w,h,f,t,d) {
     fish(c,x,h*(.23+.019*(i%3))+3*sin(t*1.7+i),1,true,t*5+i);
   }
   turtle(c,wrap(w*.88+t*6-d*.65,w+132)-53,h*.265+5*sin(t*.76),t);
-  tile(c,bottom,d*w*(w<h*.82?.289:.27),f-55);
-  for(let i=0;i<round(w*.45);i++){
-    const a=i*16.51, k=wrap(i*.42513,1);
-    const x=wrap(a-d*w*(w<h*.82?.289:.27),w+8)-8;
-    const y=f+5+k*(h-f-7)+2*cos(t*1.04+x*.033);
-    rect(c,'#6aeed652',x,y,round((1+sin(t*1.84+i))*4));
-  }
-  for(let i=0;i<ceil((w+50)/73);i++){
-    const x=wrap(i*73-d*8.3,ceil((w+50)/73)*73)-25;
-    for(let k=-2;k<=2;k++) {
-      const len=round((.04+.055*(.5+.5*sin(i*3.5+k*13)))*h);
-      for(let j=0;j<len;j+=2){
-        const u=j/len;
-        const xx=x+k*(1+4*u)+(2+u*4)*sin(i*3+k*.7+t*1.75-j*.123);
-        rect(c,k%2?'#116268':'#0d8a78',xx,f+4-j,2+sin(u*PI)*2,3);
-        rect(c,k%2?'#32dcb4':'#94ef97',xx,f+4-j,1,2);
-      }
-    }
+  const span=bottom.canvas.width;
+  tile(c,bottom,ground,f-pad);
+  for(const plant of kelp) {
+    const x=wrap(plant.x-ground+22,span)-22;
+    if(x<w+22)drawKelp(c,plant,x,f-pad+plant.y,t);
   }
   bubbles(c,w,h,t,d,round(w/5));
 }
@@ -436,8 +468,11 @@ export function drawCoast(ctx,width,height,floorY,unit,time,distance,underwater)
   if(width<=0 || height<=0) return;
   const {w,h,f,canvas:c}=grid(width,height,floorY);
   const t=reduced?time*.3:time;
-  if(underwater) drawReef(c,w,h,f,t,distance);
-  else drawBeach(c,w,h,f,t,distance);
+  // Quantize the camera once for every object attached to the playing field.
+  // Match game.js stepX using the original CSS viewport, before grid rounding.
+  const ground=round(distance*w*(width<height*.82 ? .289 : .27));
+  if(underwater) drawReef(c,w,h,f,t,distance,ground);
+  else drawBeach(c,w,h,f,t,distance,ground+118);
   show(ctx,c,width,height);
 }
 

@@ -564,48 +564,69 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   #launch {bottom:max(12%,calc(env(safe-area-inset-bottom) + 42px));}
 }
 
-/* Once discovered, the seventh runner gets a full-width moving surf card. */
+/* Coastal course controls. */
 #modePicker.surfModes [data-mode-id="hard"] .mode-icon {background-size:400% 100%;background-position:0 0;}
 #modePicker.surfModes [data-toggle] img {height:1.55em;object-fit:cover;object-position:left;image-rendering:pixelated;}
 #modePicker.surfModes [data-toggle] {white-space:nowrap;font-size:min(4vw,17px);}
 .coastal #homeLevel {color:#fffcd8;background:#152458a3;padding:3px 8px;}
 .coastal #energyDetails {white-space:pre-line;text-wrap:wrap;line-height:1.45;}
 .coastal #points {background:#102552a6;padding:4px 9px;}
-.roster.withSurf button[data-runner="surf"] {grid-column:1/-1;}
+
+/* Preserve the portrait proportions for every card, including the last row.
+   A short screen scrolls just the roster. The confirm button stays outside. */
+#game[data-mode="choosing"], #game[data-mode="choosing"] #dialog,
+.roster.withSurf,.roster.withSurf button {touch-action:pan-y;}
+.roster.withSurf {
+  --portrait:clamp(68px,11.2vh,109px);
+  grid-auto-rows:max-content;
+  max-height:calc(100dvh - 272px);
+  padding:4px 3px 7px;
+  margin:10px -3px 0;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-color:#77649c #ecddce;scrollbar-width:thin;
+}
+.withSurf .runnerFace {padding-block:6px 8px;gap:3px;}
+.withSurf .runnerName {line-height:1.1;}
+.withSurf .lifePreview {height:clamp(14px,4vw,20px);line-height:1;}
+.withSurf .portrait,.withSurf .rider {display:block;flex:none;height:var(--portrait);width:100%;object-fit:contain;}
+.withSurf [data-runner="surf"] {grid-column:2;}
+.withSurf [data-runner="surf"] .portrait {display:none;}
 .roster.withSurf [data-runner="surf"] .runnerFace {
-  overflow:hidden;flex-direction:row;gap:8px;background:linear-gradient(#092772,#038bc0 61%,#32dbdb);
-  color:#fffcd9;border-color:#18214a;box-shadow:inset 0 0 0 3px #79ffff,0 4px #24499d;
-  padding:0 3px;min-height:clamp(59px,10.8vh,106px);
+  background:radial-gradient(ellipse at 50% 38%,#fff8ab 2%,#35e7ff 30%,#1052ac 60%,#13184e);
+  color:#fff8b9;border-color:#192256;
+  box-shadow:0 4px #154477;overflow:hidden;
+}
+.withSurf [data-runner="surf"] .runnerFace::before {
+  content:'';position:absolute;z-index:-2;inset:-75%;
+  background:repeating-conic-gradient(from 5deg,#ffffff54 0deg 7deg,transparent 8deg 21deg);
+  animation:rays 10s linear infinite;
+}
+.withSurf [data-runner="surf"] .runnerFace::after {
+  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
+  box-shadow:inset 0 0 0 3px #72eee9;
 }
 .roster.withSurf [data-runner="surf"][aria-pressed="true"] .runnerFace {
-  box-shadow:inset 0 0 0 4px #ffe682,0 4px #ae671e;
+  box-shadow:0 4px #b46b27,0 0 7px #ffb900;
 }
-[data-runner="surf"] .portrait {display:none;}
-[data-runner="surf"] canvas {display:block;width:auto;height:clamp(59px,10.8vh,106px);image-rendering:pixelated;z-index:1;}
-[data-runner="surf"] .runnerName,[data-runner="surf"] .lifePreview {z-index:1;text-shadow:2px 2px #092769;}
-[data-runner="surf"] b {z-index:2;}
-[data-runner="surf"] .runnerFace::before,[data-runner="surf"] .runnerFace::after {
-  content:"";position:absolute;inset:0 -100% -1px 0;pointer-events:none;
-  background:radial-gradient(ellipse 30px 15px at 30px 0,transparent 90%,#f6fffc 92% 99%,#00e4eb 100%) 0 100% / 60px 22px repeat-x;
-  animation:roller 2.7s linear infinite;
+.withSurf [data-runner="surf"][aria-pressed="true"] .runnerFace::after {
+  box-shadow:inset 0 0 0 4px #ffe372,inset 0 0 10px #ffbc3c;
 }
-[data-runner="surf"] .runnerFace::after {bottom:-7px;opacity:.74;animation:roller 1.7s linear infinite reverse;}
-@keyframes roller {0%{transform:translate(-60px,3px)}50%{transform:translate(-30px,-2px)}100%{transform:translate(0,3px)}}
-.withSurf .portrait {height:clamp(47px,10vh,94px);}
-@media (max-height:720px) and (orientation:portrait) {
-  .withSurf .runnerFace {padding-block:4px 5px;gap:1px;font-size:17px;}
-  .withSurf .portrait {height:clamp(37px,8vh,58px);}
-  .roster.withSurf {margin-top:6px;}
-  .withSurf [data-runner="surf"] canvas {height:52px;}
-  .roster.withSurf [data-runner="surf"] .runnerFace {min-height:52px;}
+.withSurf canvas {image-rendering:pixelated;pointer-events:none;}
+.withSurf .breakers {position:absolute;inset:0;width:100%;height:100%;z-index:-1;}
+.withSurf .rider {filter:drop-shadow(0 1px 1px #153779);}
+.withSurf [data-runner="surf"] .runnerName {color:#fff08a;text-shadow:0 2px #101134,-1px -1px #181338,1px -1px #181338;}
+.withSurf [data-runner="surf"] b {z-index:2;color:#1b2851;background:#ffeb7d;}
+@media(max-height:720px) and (orientation:portrait) {
+  .roster.withSurf {--portrait:clamp(62px,10.7vh,78px);max-height:calc(100dvh - 227px);margin-top:6px;}
+  .withSurf .runnerFace {padding-block:5px 6px;gap:2px;font-size:18px;}
   #game[data-mode="choosing"] #card:has(.withSurf) {padding-block:13px 16px;}
   #game[data-mode="choosing"] #card:has(.withSurf) #dialogTitle {font-size:26px;}
 }
 @media(max-height:530px) and (orientation:landscape) {
-  .roster.withSurf {grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}
-  .roster.withSurf button[data-runner="surf"] {grid-column:auto;}
-  .roster.withSurf [data-runner="surf"] .runnerFace {flex-direction:column;gap:2px;}
+  .roster.withSurf {--portrait:clamp(37px,15vh,65px);grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;max-height:calc(100dvh - 174px);margin-top:3px;}
+  .roster.withSurf [data-runner="surf"] {grid-column:auto;}
+  .withSurf .runnerFace {padding:4px 1px 6px;gap:2px;}
   .withSurf .runnerName {font-size:clamp(11px,2.35vw,16px);}
-  .withSurf .portrait,.withSurf [data-runner="surf"] canvas {height:clamp(39px,15vh,62px);max-width:100%;object-fit:contain;}
   .withSurf .lifePreview img {width:min(2vw,14px);}
 }
+@media(prefers-reduced-motion:reduce){.withSurf [data-runner="surf"] .runnerFace::before {animation:none;}}

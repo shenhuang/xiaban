@@ -1,16 +1,17 @@
 // Seasonal visitor and the coastal runner share the same wave and portrait.
-export const beachMeals=['lobster','scallop','crab','fishballs','seafood'];
+export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
 export const reefMeals=['reef-fish','blue-fish'];
-export const fruits=['pineapple','mango'];
+export const fruitNames={banana:'香蕉',pineapple:'菠萝','dragon-fruit':'火龙果'};
+export const fruits=Object.keys(fruitNames);
 export const marineArt=[...beachMeals,...reefMeals,...fruits,'jellyfish','urchin','surf-cry','surf-swim'];
 export const seafoodMenu={
-  lobster:[14,'龙虾，一口一个！'],scallop:[9,'蒜蓉多放！'],crab:[12,'横着走也没用！'],
-  fishballs:[11,'鱼丸，弹到我了！'],seafood:[16,'面里要有一整片海！'],
+  'grilled-fish':[14,'烤鱼多放孜然！'],'shrimp-skewer':[11,'烤虾串，再来三串！'],
+  'tom-yum':[10,'冬阴功，酸到开胃！'],lobster:[14,'龙虾，一口一个！'],'fried-rice':[16,'炒饭要加双份蛋！'],
   'reef-fish':[9,'生鱼片自己游来了！'],'blue-fish':[8,'比我游得慢吧！']
 };
-export function encounterRoll(course) {
-  if (!['medium','hard','endless'].includes(course.id) || Math.random()>=.01) return null;
-  return {at:8+16*Math.random(),age:0,claimed:false,hit:null};
+export function encounterRoll(course,minute=0) {
+  if (!['medium','hard','endless'].includes(course.id) || Math.random()>=.10) return null;
+  return {at:minute*60+8+42*Math.random(),age:0,claimed:false,hit:null};
 }
 
 export const breakerTime=1.4;
@@ -45,7 +46,7 @@ export function fillSea(s,metersPerUnit) {
     }
     const fruit=!a.wet && a.shoreTime+lead>=a.nextFruit && course.fruit!==false;
     if (fruit) {
-      s.foes.push({x,kind:fruits[Math.floor(Math.random()*2)],air:Math.random()<.5});
+      s.foes.push({x,kind:fruits[Math.floor(Math.random()*fruits.length)],air:Math.random()<.5});
       a.nextFruit=a.shoreTime+lead+31+Math.random()*24;
     }
     const hazard=!safe && !fruit && (n===3 || (n>3 && n%4===3 && Math.random()<.58+density*.18));
@@ -98,7 +99,7 @@ export function advanceTide(s,dt,release,splash,say) {
   }
   if (a.transition>=breakerTime-1e-7) {
     a.transition=0;
-    say(a.wet?'按住上浮，松开下潜！':s.course.id==='beginner'||(s.course.id==='custom'&&!s.course.wells)?'上岸吃海鲜！':'上岸！当心海胆！',1.65);
+    say(a.wet?'按住上浮，松开下潜！':s.course.id==='beginner'||(s.course.id==='custom'&&!s.course.wells)?'上岸开饭！':'上岸！当心海胆！',1.65);
   }
   return true;
 }
@@ -170,4 +171,63 @@ export function drawVisitor(ctx,v,img,w,floor,unit,reverse,label) {
   const prompt=r>.66 ? Math.max(35,size*.43) : 0;
   v.hit={x:(reverse?w-x:x)-width/2,y:y-height-prompt,w:width,h:height+prompt};
   if (r>.66) label(v.claimed?'回首页找我！':'点我！',x,y-size*1.24);
+}
+
+// Two counter-rotating curls. Fill on a small pixel grid so the highlights
+// and the spray keep their stepped edges at phone sizes.
+function crest(c,t,phase) {
+  const pulse=(1+Math.sin(t*3+phase))*.5;
+  const x=21+8*pulse, y=32+15*(1-pulse);
+  const path=(color,shift)=>{
+    c.fillStyle=color;
+    c.beginPath();
+    c.moveTo(-3,103);
+    c.lineTo(-3,y+24+shift);
+    c.bezierCurveTo(0,y-5+shift,x+6,y-25+shift,x+13,y+shift);
+    c.quadraticCurveTo(x+18,y+10+shift,x+9,y+14+shift);
+    c.bezierCurveTo(x+13,y-3+shift,x-9,y+1+shift,x-6,y+17+shift);
+    c.quadraticCurveTo(x-2,y+36+shift,57,89+shift);
+    c.lineTo(57,104);c.closePath();c.fill();
+  };
+  path('#7ffbff',-3);path('#efffff',-1);path('#20d9e2',4);
+  path('#0c88c8',9);path('#1055aa',15);path('#17357c',21);
+  for(let i=0;i<20;i++) {
+    const p=i/19;
+    const a=-2.96+p*3.16;
+    const px=Math.round(x-3+Math.cos(a)*16);
+    const py=Math.round(y+3+Math.sin(a)*14+Math.sin(i*3+t*6+phase)*1.3);
+    const n=2+(i%3);
+    c.fillStyle=i%3?'#fffde2':'#b5ffff';
+    c.fillRect(px,py,n+1,n);
+    c.fillRect(px-1,py+1,n+3,2);
+  }
+  for (let i=0;i<22;i++) {
+    const u=(i*.618+t*.78+phase)%1;
+    const px=x-11+i%12+u*(8+i%9*2.6), py=y-8-4*u*(1-u)*(9+i%17)+u*13;
+    c.fillStyle=i%2?'#8cfffd':'#fffdef';
+    c.fillRect(Math.round(px),Math.round(py),i%3+1,i%3+1);
+  }
+}
+export function drawSurfCard(card,t) {
+  const back=card.querySelector('.breakers'),front=card.querySelector('.rider');
+  const portrait=card.querySelector('.portrait');
+  if(!portrait.naturalWidth || !front || !back) return;
+  const c=back.getContext('2d'),r=front.getContext('2d');
+  c.clearRect(0,0,96,144);
+  c.save();crest(c,t,0);
+  c.translate(96,0);c.scale(-1,1);crest(c,t,1.35);c.restore();
+  for (let x=0;x<96;x+=2) {
+    const d=Math.abs(x-48);
+    const y=Math.round(82+5*Math.sin(t*3.2-d*.12)+2*Math.cos(t*6-x*.38));
+    for(const [offset,color] of [[0,'#f0ffff'],[3,'#4deef1'],[7,'#027ac3'],[11,'#123e83'],[16,'#0f225e']]) {
+      c.fillStyle=color;c.fillRect(x,y+offset,2,144-y-offset);
+    }
+  }
+  for(let i=0;i<16;i++){
+    const x=Math.round(48+(i%2?1:-1)*((t*21+i*7.5)%49));
+    const y=Math.round(90+5*Math.cos(i+t*3)+i%8*6);
+    c.fillStyle='#3db0cf88';c.fillRect(x,y,4,1);
+  }
+  r.clearRect(0,0,132,126);
+  drawRider(r,portrait,66,110+3*Math.sin(t*3.2),87,t);
 }

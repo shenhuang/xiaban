@@ -1,14 +1,14 @@
 import {createMusic} from './music.js?v=night12';
-import {drawCoast,drawBreaker} from './coast.js?v=night13';
-import {marineArt,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor} from './surf.js?v=night13';
+import {drawCoast,drawBreaker} from './coast.js?v=night14';
+import {marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night14';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor, punchInterval, punchCapacity} from './race.js?v=night13';
-import {createModePicker} from './modes.js?v=night13';
-import {renderRun} from './summary.js?v=night13';
+import {createModePicker} from './modes.js?v=night14';
+import {renderRun} from './summary.js?v=night14';
 import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night12';
 
 import {createLoader,spriteUrl} from './assets.js?v=night12';
-import {createRoster} from './secrets.js?v=night13';
+import {createRoster} from './secrets.js?v=night14';
 
 const $ = id => document.getElementById(id);
 const game = $('game');
@@ -183,8 +183,8 @@ const variants = {
     lines:['I人是E人的玩具','有时候小狗会故意犯错想要得到惩罚',...runners.find(r=>r.id==='nezha').lines]}
 };
 const surfer={id:'surf',name:'大聪明',prefix:'surf-',maxLives:4,surf:true,
-  trait:'乘风破浪',description:'吃海鲜和鱼续饭点，水果补心。海里按住上浮，松开下潜。'};
-const directSurf=new URLSearchParams(location.search).get('unlock')==='surf';
+  trait:'乘风破浪',description:'海岛美食和鱼管饱，水果补心。海里按住上浮，松开下潜。'};
+const directSurf=new URLSearchParams(location.search).get('debug')==='on';
 let surfUnlocked=directSurf || readPreference('unlocked-surf','')==='yes';
 let pendingSurf=readPreference('surf-found','')==='yes';
 if (directSurf) {
@@ -236,7 +236,7 @@ const villains = {
   ...Object.fromEntries(Object.entries(seafoodMenu).map(([kind,[,line]])=>[kind,{size:.63,line}])),
   urchin:{size:.63,pain:'我的脚！',over:'海胆扎脚，海边单脚跳。'},
   jellyfish:{size:.70,pain:'谁给海里通电了！',over:'被水母电得透心凉。'},
-  pineapple:{size:.6,line:'菠萝补一心！'},mango:{size:.6,line:'芒果补一心！'},
+  ...Object.fromEntries(fruits.map(kind=>[kind,{size:.6,line:fruitNames[kind]+'补一心！'}])),
   jiaozi:{size:.62,line:'刚出锅的饺子！'},
   tangyuan:{size:.62,line:'芝麻馅儿的！'},
   niangao:{size:.63,line:'年年高！'},
@@ -307,6 +307,7 @@ function resize() {
   pixel = Math.max(1, Math.round(unit / 63));
   hudSize = clamp(Math.round(unit * .147), 15, 28);
   if (mode==='ready') layoutChoices();
+  if (mode==='choosing') rosterControl.reveal();
   if (state && mode!=='loading') paint();
 }
 
@@ -386,9 +387,8 @@ function startRun(course) {
   accumulated = 0;
   lastTime = performance.now();
   newRound();
-  if (!surfUnlocked && !pendingSurf && !state.sea) {
-    state.visitor=encounterRoll(course);
-    if (state.visitor) prepare.preload(['surf-avatar']);
+  if (!surfUnlocked && !pendingSurf && !state.sea && ['medium','hard','endless'].includes(course.id)) {
+    scheduleVisit(state,0);
   }
   modeTo('running');
   if (document.hidden) suspend();
@@ -698,7 +698,7 @@ function encounter(foe) {
       const healed=s.lives<s.runner.maxLives;
       if (healed) s.lives++;
       s.smile=1;
-      say(healed ? (foe.kind==='mango'?'芒果':'菠萝')+' +1 心！':'已经满血啦',1.15);
+      say(healed ? fruitNames[foe.kind]+' +1 心！':'已经满血啦',1.15);
       particles(.1,.91,11,'heart');
       play('coffee');updateHud();
       return;
@@ -848,8 +848,16 @@ function knockAway(s,foe,dx) {
   particles(.74,foe.air?1.42:.48,11,'star');
   tone(135,34,.15,0,'sawtooth',.058);
 }
+function scheduleVisit(s,minute) {
+  s.nextVisitRoll=(minute+1)*60;
+  s.visitor=encounterRoll(s.course,minute);
+  if (s.visitor) prepare.preload(['surf-avatar']);
+}
 function update(dt) {
   const s = state;
+  if (mode==='running' && !pendingSurf && !surfUnlocked && s.time+1e-7>=s.nextVisitRoll) {
+    scheduleVisit(s,s.nextVisitRoll/60);
+  }
   if (mode==='running' && s.visitor) {
     const v=s.visitor;
     if (s.time>=v.at && art['surf-avatar']) {
@@ -1114,17 +1122,17 @@ function drawFoes(t, foreground) {
     const y = floorY - size + pixel*2 + (index%2 ? pixel : 0)-altitude;
     if (!foe.air && !state.sea?.wet) shadow(x,size*.48);
     if (fruits.includes(foe.kind)) {
-      const glow=ctx.createRadialGradient(x,y+size/2,0,x,y+size/2,size);
-      glow.addColorStop(0,'#fffbc3');glow.addColorStop(.52,'#fff380c9');glow.addColorStop(1,'#ff935400');
-      ctx.fillStyle=glow;ctx.fillRect(x-size,y-size*.5,2*size,2*size);
-      const h=Math.round(unit*(.23+.022*Math.sin(t*7)));
-      ctx.drawImage(art.heart,x-h*.5,y-h*1.08,h,h);
-      for (let i=0;i<5;i++) {
-        const angle=i*1.257+t*2;
-        sparkle(x+size*.67*Math.cos(angle),y+size*(.5+.62*Math.sin(angle)),size*.17,'#fffbe4');
-      }
+      ctx.save();
+      ctx.shadowColor='#fffde3';
+      ctx.shadowBlur=5+2*Math.sin(t*6);
+      ctx.drawImage(art[foe.kind],index*64,0,64,64,Math.round(x-size/2),y,size,size);
+      ctx.shadowColor='#ffbd24';
+      ctx.shadowBlur=8+3*Math.sin(t*6);
+      ctx.drawImage(art[foe.kind],index*64,0,64,64,Math.round(x-size/2),y,size,size);
+      ctx.restore();
+    } else {
+      ctx.drawImage(art[foe.kind],index*64,0,64,64,Math.round(x-size/2),y,size,size);
     }
-    ctx.drawImage(art[foe.kind],index*64,0,64,64,Math.round(x-size/2),y,size,size);
     if (mode==='ready') speech(villains[foe.kind].line, x, y - Math.max(11, pixel*5));
     if (!foe.air && !state.sea && mode==='running' && x > width*.77 && x+size*.75<width && !state.messageTime && state.crush?.phase!=='thinking') {
       speech(villains[foe.kind].line,x,y-Math.max(11,pixel*5));
@@ -1529,13 +1537,8 @@ function frame(now) {
   lastTime = now;
   if (mode==='ready') idle += dt;
   if (mode==='choosing' && surfUnlocked) {
-    const wave=roster.querySelector('[data-runner="surf"] canvas');
-    const portrait=wave?.nextElementSibling;
-    if (portrait?.naturalWidth) {
-      const c=wave.getContext('2d'), t=now/1000;
-      c.clearRect(0,0,132,126);
-      drawRider(c,portrait,66,110+3*Math.sin(t*3.2),80,t);
-    }
+    const card=roster.querySelector('[data-runner="surf"]');
+    if (card) drawSurfCard(card,reduceMotion?1.8:now/1000);
   }
   if (mode==='running' || mode==='dying') {
     accumulated += dt;
