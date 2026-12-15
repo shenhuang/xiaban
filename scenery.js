@@ -173,10 +173,14 @@ export function drawTraffic(ctx, art, width, floor, unit, time) {
   const h = Math.round(unit*1.12);
   const w = Math.round(h*144/56);
   const x = Math.round((width+w)*age/duration-w);
-  const y = Math.round(floor - unit*.78 + Math.sin(age*23)*unit*.009);
+  // The asphalt spans rows 46–97 of the 98-pixel river path tile.
+  const streetHeight = ctx.canvas.clientHeight - floor;
+  const tireLine = floor + Math.round(streetHeight*70/art.track.height);
+  // Row 54 is the last opaque tire pixel in the 56-pixel car cells.
+  const y = tireLine - Math.round(h*55/56);
   const frame = Math.floor(age*15)%4;
   const vehicle = pass%2 ? art.coupe : art.taxi;
   ctx.fillStyle = '#13143788';
-  ctx.fillRect(x+w*.08,y+h*.9,w*.82,h*.1);
+  ctx.fillRect(x+w*.08,tireLine-h*.055,w*.82,h*.075);
   ctx.drawImage(vehicle,frame*144,0,144,56,x,y,w,h);
 }

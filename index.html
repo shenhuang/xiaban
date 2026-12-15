@@ -10,8 +10,8 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night5">
-  <link rel="stylesheet" href="./modes.css?v=night5">
+  <link rel="stylesheet" href="./style.css?v=night6">
+  <link rel="stylesheet" href="./modes.css?v=night6">
 </head>
 <body>
   <main id="game" data-mode="loading">
@@ -24,6 +24,7 @@
           <img src="./assets/heart.png" alt="">
           <span id="spare" hidden></span>
         </div>
+        <button id="homeLevel" type="button" aria-haspopup="dialog" hidden><img src="./assets/dumbbell.png" alt=""><span></span></button>
         <div id="weights"><img src="./assets/dumbbell.png" alt="哑铃"><span id="liftTotal">× 0</span></div>
       </div>
       <div id="score">
@@ -44,10 +45,13 @@
     </div>
     <div id="intro">
       <h1><img id="logo" src="./assets/night-title.webp" alt="漫游家夜跑"></h1>
+      <button id="choose" class="sceneChoice" type="button" aria-label="选择角色，当前角色璐飞" aria-haspopup="dialog" disabled>
+        <span>选择角色</span>
+      </button>
+      <button id="difficulty" class="sceneChoice" type="button" aria-haspopup="dialog" disabled>
+        <span>选择难度</span>
+      </button>
       <div id="launch">
-        <button class="action" id="choose" type="button" aria-label="选择角色，当前角色璐飞" aria-haspopup="dialog" disabled>
-          <img src="./assets/avatar.png" alt="">选角色
-        </button>
         <button class="action" id="start" type="button" disabled><img src="./assets/hand.png" alt=""><span>准备中…</span></button>
       </div>
     </div>
@@ -98,6 +102,6 @@
     </section>
     <div id="status" role="status" aria-live="polite" class="sr"></div>
   </main>
-  <script type="module" src="./game.js?v=night5"></script>
+  <script type="module" src="./game.js?v=night6"></script>
 </body>
 </html>

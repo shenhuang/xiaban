@@ -1,7 +1,7 @@
-import {presets, advanceRun, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit} from './race.js?v=night5';
-import {createModePicker} from './modes.js?v=night5';
-import {renderRun} from './summary.js?v=night5';
-import {drawRiver,drawTraffic,districtAt,loadRiver} from './scenery.js?v=night5';
+import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit} from './race.js?v=night6';
+import {createModePicker} from './modes.js?v=night6';
+import {renderRun} from './summary.js?v=night6';
+import {drawRiver,drawTraffic,districtAt,loadRiver} from './scenery.js?v=night6';
 
 const $ = id => document.getElementById(id);
 const game = $('game');
@@ -15,6 +15,7 @@ const pause = $('pause');
 const sound = $('sound');
 const report = $('report');
 const choose = $('choose');
+const difficulty = $('difficulty');
 const picker = $('picker');
 const runnerChoice = $('selectRunner');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -32,7 +33,10 @@ function storePreference(key, value) {
 
 let best = Number(readPreference('night-best', 0)) || 0;
 let selectedMode = presets.find(item => item.id === 'medium');
-const modePicker = createModePicker(startRun,returnHome);
+const modePicker = createModePicker(course => {
+  selectedMode={...course};
+  returnHome();
+},returnHome);
 let soundOn = readPreference('sound', 'on') === 'on';
 let synth;
 function unlockSound() {
@@ -106,6 +110,9 @@ const pickupLines = ['美队也就举8-10个','轻轻松松！','小菜一碟！
 const jumpTime = .88;
 const jumpPeak = 1.42;
 const gracePeriod = 2.15;
+const sinkTime = .44;
+const respawnAt = .68;
+const panStart = 1.32;
 const fixedStep = 1/120;
 let accumulated = 0;
 
@@ -123,6 +130,7 @@ function resize() {
   floorY = Math.round(height * (width < height * 1.05 ? .765 : .772));
   pixel = Math.max(1, Math.round(unit / 63));
   hudSize = clamp(Math.round(unit * .147), 15, 28);
+  if (mode==='ready') layoutChoices();
   if (art.jogger && state) paint();
 }
 
@@ -139,15 +147,35 @@ function newRound() {
   updateHud();
 }
 
+// The labelled targets cover the actual sprites, even after rotating the phone.
+function layoutChoices() {
+  const wide = width >= height * 1.05;
+  const mid = width * (wide ? .59 : .54);
+  const spacing = Math.min(unit*.47, width*.13);
+  const base = wide ? .72 : Math.min(1.27, height*.232/unit);
+  state.weights = [-1,0,1].map(i => ({
+    x:(mid + i*spacing - heroX)/stepX, y:base+i*.17, phase:i*2
+  }));
+  state.foes = [{kind:'skewers', x:(width*(wide ? .81 : .80)-heroX)/stepX}];
+  function target(el,x,top,bottom,span) {
+    const label = el.firstElementChild;
+    const y = Math.round(top-label.offsetHeight-18);
+    el.style.left = Math.round(x)+'px';
+    el.style.top = y+'px';
+    el.style.width = Math.ceil(Math.max(span,label.offsetWidth+4))+'px';
+    el.style.height = Math.ceil(bottom-y)+'px';
+  }
+  target(choose,heroX,floorY-unit*1.045,floorY+6,unit*1.14);
+  target(difficulty,mid,floorY-unit*(base+.40),floorY-unit*(base-.43),2*spacing+unit*.50);
+}
 function homePreview() {
   newRound();
-  state.foes = [{kind:'skewers', x:1.86}];
-  state.weights = [[.66,1.08],[1.09,1.37],[1.52,1.48]].map(([x,y]) => ({x,y,phase:x*5}));
   modeTo('ready');
+  layoutChoices();
 }
 
 function showModePicker() {
-  if (mode === 'loading') return;
+  if (mode !== 'ready') return;
   unlockSound();
   modeTo('modes');
   modePicker.open(selectedMode);
@@ -169,6 +197,14 @@ function modeTo(value) {
   const choosing = value === 'choosing';
   const modal = value === 'paused' || choosing;
   $('intro').hidden = value !== 'ready';
+  $('weights').hidden = value === 'ready';
+  $('homeLevel').hidden = value !== 'ready';
+  if (value === 'ready') {
+    $('homeLevel').querySelector('span').textContent = selectedMode.name;
+    const label = '选择难度，当前为'+$('targetLabel').textContent;
+    difficulty.setAttribute('aria-label',label);
+    $('homeLevel').setAttribute('aria-label',label);
+  }
   pause.hidden = value !== 'running';
   $('hud').hidden = modal || value === 'over' || value === 'modes';
   $('gameInfo').hidden = value !== 'running';
@@ -179,7 +215,7 @@ function modeTo(value) {
     picker.hidden = !choosing;
     $('dialogTitle').textContent = choosing ? '选择角色' : '中场休息';
     $('quip').textContent = choosing ? state.runner.diet : '奶茶也在等红灯。';
-    again.querySelector('span').textContent = choosing ? '选她开跑' : '继续夜跑';
+    again.querySelector('span').textContent = choosing ? '确认角色' : '继续夜跑';
     (choosing ? runnerChoice : again).focus({preventScroll:true});
   } else if (value === 'over') {
     renderRun({
@@ -209,7 +245,9 @@ function updateProgress() {
   if ($('district').textContent !== district) $('district').textContent=district;
   const speedName = ['慢','中','快'][Math.round(s.tier)];
   const hint = s.nextGear ? ' · '+s.nextGear+'s 提速' : '';
-  const gear = s.pit > 0 ? '坐地哭泣…' : speedName+'速'+hint;
+  const gear = s.pit > 0
+    ? (stopTime-s.pit < respawnAt ? '掉进井里了！' : '坐地哭泣…')
+    : speedName+'速'+hint;
   if ($('gear').textContent !== gear) $('gear').textContent=gear;
   $('gear').classList.toggle('recovery', Boolean(s.pit || s.nextGear));
   const combo = s.multiplier > 0 ? s.multiplier+'×' : '';
@@ -255,8 +293,8 @@ function tap() {
   if (mode === 'loading' || mode === 'dying') return;
   unlockSound();
   if (mode === 'paused') { resume(); return; }
-  if (mode === 'ready' || mode === 'choosing') return showModePicker();
-  if (mode === 'over') return startRun(selectedMode);
+  if (mode === 'choosing') return returnHome();
+  if (mode === 'ready' || mode === 'over') return startRun(selectedMode);
   if (mode !== 'running' || state.pit>0) return;
   if (state.leap < 0) {
     takeOff();
@@ -338,7 +376,14 @@ function encounter(foe) {
   resetCombo(state);
   const hit= villains[foe.kind];
   state.sweets += hit.sugar || 0;
-  if (foe.kind === 'well') state.falls++;
+  if (foe.kind === 'well') {
+    state.falls++;
+    // In local track coordinates +x is always forwards, even on the return leg.
+    state.fall = {hole:foe.x, start:state.distance, air:state.air};
+    state.leap = -1;
+    state.queued = 0;
+    state.air = 0;
+  }
   state.culprit = foe.kind;
   state.reaction = 0;
   state.hurt = .75;
@@ -349,11 +394,9 @@ function encounter(foe) {
     state.invulnerable = gracePeriod;
     if (foe.kind === 'well') {
       state.pit = stopTime;
-      state.leap = -1;
-      state.queued = 0;
-      state.air = 0;
       state.recovery = 0;
-      say('呜呜…谁翻的井盖！', stopTime);
+      state.messageTime=0;
+      tone(610,60,sinkTime,0,'triangle',.16);
     } else {
       say(hit.pain + (hit.sugar ? ' −'+hit.sugar+'千卡' : ''), .95);
     }
@@ -401,9 +444,22 @@ function update(dt) {
   }
   if (s.pit>0) {
     s.time += dt;
+    const previous = stopTime-s.pit;
     s.pit=Math.max(0,s.pit-dt);
+    const elapsed = stopTime-s.pit;
+    if (previous<respawnAt && elapsed>=respawnAt) {
+      say('呜呜…谁翻的井盖！',s.pit);
+      tone(440,880,.15,0,'triangle',.14);
+    }
+    // Recenter on the safe side of the hole. This camera travel grants no
+    // meters, scores or calories, and the 10-second recovery starts afterward.
+    const u = clamp((elapsed-panStart)/(stopTime-panStart),0,1);
+    s.distance = s.fall.start + (landingPoint()-s.fall.start)*u*u*(3-2*u);
     if (s.pit<1e-7) {
       s.pit=0;
+      s.skipped = s.distance-s.meters/metersPerUnit;
+      s.fall=null;
+      refreshPace(s);
       s.invulnerable=gracePeriod;
       s.hurt=0;
       s.messageTime=0;
@@ -594,8 +650,53 @@ function drawWeights(t) {
     if (wave>0) sparkle(x-size*.34,y+size*.32,size*.10,'#fffbd4');
   }
 }
+function landingPoint() {
+  return state.fall.hole + 1.16*unit/stepX;
+}
+function drawFall(elapsed) {
+  const s=state, hole=heroX+(s.fall.hole-s.distance)*stepX;
+  const h=Math.round(unit*1.1), w=Math.round(unit*1.2);
+  if (elapsed < sinkTime) {
+    const phase=elapsed/sinkTime;
+    const x=heroX+(hole-heroX)*Math.min(1,phase*3);
+    const drop=(1.22+s.fall.air)*phase*phase-s.fall.air;
+    // Clip the falling pose to the oval inside the front lip of the manhole.
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.lineTo(width,0);
+    ctx.lineTo(width,floorY-unit*.04);
+    ctx.lineTo(hole+unit*.36,floorY-unit*.04);
+    ctx.quadraticCurveTo(hole,floorY+unit*.18,hole-unit*.36,floorY-unit*.04);
+    ctx.lineTo(0,floorY-unit*.04);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(art.jogger,192,528,192,176,Math.round(x-w*.5),
+      Math.round(floorY-h*168/176+unit*drop),w,h);
+    ctx.restore();
+    return;
+  }
+  if (elapsed < respawnAt || !s.lives) return;
+  const x=heroX+(landingPoint()-s.distance)*stepX;
+  const age=elapsed-respawnAt;
+  const y=floorY-unit*.12*Math.max(0,1-age/.16);
+  shadow(x,unit*.43);
+  if (!reduceMotion && age<.38) {
+    for (let i=0; i<8; i++) {
+      const angle=i*Math.PI/4;
+      const radius=unit*(.39+age*.73);
+      sparkle(x+Math.cos(angle)*radius,y-unit*.44+Math.sin(angle)*radius,
+        unit*.13*(1-age/.38),i%2 ? '#8bffff' : '#fff490');
+    }
+  }
+  const col=Math.floor(age*6)%4;
+  ctx.drawImage(art.cry,col*192,0,192,176,Math.round(x-w*.5),
+    Math.round(y-h*168/176+pixel*2),w,h);
+  speech(s.message,x,y-unit*1.09,'pain');
+}
 function drawHero(t) {
   const s = state;
+  if (s.fall) return drawFall(s.pit ? stopTime-s.pit : s.ko);
   const dying = mode==='dying' || mode==='over';
   let row = s.hurt>0?2:s.reaction>0?1:0;
   let col = Math.floor(t*(mode==='ready'?10:12+s.velocity))%8;
@@ -613,22 +714,10 @@ function drawHero(t) {
   shadow(x,unit*(dying ? .48 : .35-.08*s.air));
   const h = Math.round(unit*176/160);
   const w = Math.round(h*192/176);
-  const blinking = !s.pit && s.invulnerable > 0 && Math.floor(s.invulnerable*10)%2===0;
+  const blinking = s.invulnerable > 0 && Math.floor(s.invulnerable*10)%2===0;
   ctx.globalAlpha = blinking ? .30 : 1;
   const lifting = s.reaction>0 && !dying;
-  if (s.pit>0) {
-    const elapsed=stopTime-s.pit;
-    ctx.globalAlpha=1;
-    const fall=Math.max(0,1-elapsed/.38);
-    const sittingFrame=Math.floor(elapsed*5)%4;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0,0,width,floorY+pixel*4);
-    ctx.clip();
-    ctx.drawImage(art.cry,sittingFrame*192,0,192,176,Math.round(x-w*.5),
-      Math.round(y-h*168/176+pixel*2+Math.sin(fall*Math.PI)*unit*.47),w,h);
-    ctx.restore();
-  } else if (lifting) {
+  if (lifting) {
     const scale = unit/160;
     const elapsed = s.time - s.liftStart;
     let stage = 3;
@@ -734,9 +823,11 @@ dialog.addEventListener('click',event => {
 $('retry').addEventListener('click',tap);
 $('home').addEventListener('click',returnHome);
 again.addEventListener('click',tap);
+difficulty.addEventListener('click',showModePicker);
+$('homeLevel').addEventListener('click',showModePicker);
 start.addEventListener('click',tap);
 game.addEventListener('pointerdown',event => {
-  if (event.button !== 0 || !event.isPrimary || event.target.closest('button') || !dialog.hidden || !report.hidden) return;
+  if (mode!=='running' || event.button !== 0 || !event.isPrimary || event.target.closest('button') || !dialog.hidden || !report.hidden) return;
   event.preventDefault();
   tap();
 });
@@ -776,6 +867,8 @@ async function boot() {
   homePreview();
   start.disabled=false;
   choose.disabled=false;
+  difficulty.disabled=false;
+  document.fonts.ready.then(()=>{if (mode==='ready') layoutChoices();});
   start.querySelector('span').textContent='开始夜跑';
   lastTime=performance.now();
   requestAnimationFrame(frame);

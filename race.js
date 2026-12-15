@@ -56,7 +56,7 @@ export function addLift(s) {
 
 export function startCourse(s,course) {
   Object.assign(s, {
-    course, meters:0, recovery:Infinity, pit:0, falls:0, coffeeCount:0,
+    course, meters:0, skipped:0, recovery:Infinity, pit:0, fall:null, falls:0, coffeeCount:0,
     score:0, topCombo:0, calories:0, sweets:0, finished:false,
     nextWell:180+Math.random()*100, nextCoffee:350+Math.random()*150,
     nextFood:0, group:0, lastFood:-Infinity, lastWeight:-Infinity
@@ -80,7 +80,7 @@ function interval(tier,density) {
 function placeGroup(s) {
   const course=s.course;
   const x=s.nextX;
-  const at=x*metersPerUnit;
+  const at=(x-s.skipped)*metersPerUnit;
   const tier=courseTier(course,at);
   const ramping=course.id==='endless';
   let density = 0;
@@ -140,7 +140,7 @@ function placeGroup(s) {
   }
 }
 export function fillCourse(s) {
-  while (s.nextX < s.distance+5.5 && (s.course.target===null || s.nextX*metersPerUnit<s.course.target)) {
+  while (s.nextX < s.distance+5.5 && (s.course.target===null || (s.nextX-s.skipped)*metersPerUnit<s.course.target)) {
     placeGroup(s);
   }
 }
@@ -152,7 +152,7 @@ export function advanceRun(s,dt) {
   const traveled = Math.min(dt*s.velocity*metersPerUnit, remaining);
   const seconds = traveled/(s.velocity*metersPerUnit);
   s.meters += traveled;
-  s.distance = s.meters/metersPerUnit;
+  s.distance = s.meters/metersPerUnit + s.skipped;
   s.time += seconds;
   s.recovery += seconds;
   s.calories += traveled*(.052+.010*s.tier);

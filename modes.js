@@ -1,12 +1,12 @@
-import {comboLimit, presets, secondsPerTier} from './race.js?v=night5';
+import {comboLimit, presets, secondsPerTier} from './race.js?v=night6';
 
 const details = {
-  beginner: ['慢速 · 10 秒连击', '路上没有食物，轻松捡哑铃。'],
-  easy: ['慢速 · 10 秒连击', '少量食物和哑铃，慢慢找准跳跃时机。'],
-  medium: ['中速 · 5 秒连击', '半马开跑，夜市里多了几样新小吃。'],
-  hard: ['快速 · 5 秒连击 · 冰美式加血', '跳过井盖，从空中食物下方跑过。'],
-  endless: ['每 50 公里折返', '8–10 公里升至中等，18–20 公里升至困难。'],
-  custom: ['自由搭配', '设置距离、配速、食物、哑铃、井盖和咖啡。']
+  beginner: ['慢速 · 少量哑铃', '没有食物挡路，跳起来捡哑铃。'],
+  easy: ['慢速 · 少量哑铃', '偶尔有小吃挡路，瞄准时机起跳。'],
+  medium: ['中速 · 适量哑铃', '半马开跑，夜市里多了几样新小吃。'],
+  hard: ['快速 · 大量哑铃', '跳过井盖，从空中食物下跑过。冰美式加血。'],
+  endless: ['哑铃渐多', '8–10、18–20 km 提速，每 50 km 折返。'],
+  custom: ['哑铃数量可选', '自选距离、配速、食物、井盖和冰美式。']
 };
 const icons = {beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
 const fields = [
@@ -66,7 +66,7 @@ export function createModePicker(onStart, onBack) {
         <p id="modeNotes"></p>
       </div>
       <button id="modeStart" class="action" type="button">
-        <img src="./assets/play.png" alt=""><span>开始夜跑</span>
+        <i aria-hidden="true"></i><span>确认难度</span>
       </button>
     </div>`;
   document.body.append(modal);
@@ -86,9 +86,14 @@ export function createModePicker(onStart, onBack) {
   let selected;
   let custom = {...presets.find(mode => mode.id === 'custom')};
   let finiteKm = custom.target / 1000;
+  let beforeCustom;
 
   function setDescription(heading, note) {
-    get('modeSummary').textContent = heading;
+    const course = selected.id === 'custom' ? custom : selected;
+    const windowLabel = course.id === 'endless'
+      ? '10 公里后连击 10→5 秒'
+      : comboLimit({course}) + ' 秒连击';
+    get('modeSummary').textContent = start.disabled ? heading : heading + ' · ' + windowLabel;
     get('modeNotes').textContent = note;
   }
 
@@ -100,9 +105,9 @@ export function createModePicker(onStart, onBack) {
     for (const option of options) {
       option.setAttribute('aria-pressed',String(option.dataset.modeId === selected.id));
     }
-    setDescription(...details[selected.id]);
     start.disabled = false;
-    start.querySelector('span').textContent = selected.id === 'custom' ? '调整设置' : '开始夜跑';
+    setDescription(...details[selected.id]);
+    start.querySelector('span').textContent = '确认难度';
   }
 
   function updateSettings() {
@@ -129,9 +134,9 @@ export function createModePicker(onStart, onBack) {
       finiteKm = km;
       custom.target = km*1000;
     }
-    const combo = comboLimit({course:custom}) + ' 秒连击';
-    const heading = custom.coffee ? combo + ' · 冰美式加一颗心' : combo;
-    let note = '连续捡哑铃，得分最高可达 100 倍。';
+    const amount = custom.weights === 'many' ? '大量哑铃' : '少量哑铃';
+    const heading = custom.coffee ? amount + ' · 咖啡加血' : amount;
+    let note = custom.food === 'none' ? '没有食物挡路，跳起来捡哑铃。' : '连续捡哑铃，得分最高可达 100 倍。';
     if (custom.wells) {
       note = custom.pace === 'slow'
         ? '掉进井盖会停下哭一会儿，计时继续。'
@@ -143,12 +148,14 @@ export function createModePicker(onStart, onBack) {
   }
 
   function showCustom() {
+    beforeCustom = {selected, custom:{...custom}, finiteKm};
+    selected = custom;
     list.hidden = true;
     form.hidden = false;
     get('modeTitle').textContent = '自定义夜跑';
     back.setAttribute('aria-label','返回难度选择');
-    start.querySelector('span').textContent = '开始夜跑';
-    distance.value = finiteKm;
+    start.querySelector('span').textContent = '保存设置';
+    distance.value = custom.target === null ? '' : finiteKm;
     updateSettings();
     back.focus({preventScroll:true});
   }
@@ -159,6 +166,7 @@ export function createModePicker(onStart, onBack) {
 
   function goBack() {
     if (!form.hidden) {
+      ({selected,custom,finiteKm} = beforeCustom);
       showModes();
       modal.querySelector('[data-mode-id="custom"]').focus({preventScroll:true});
       return;
@@ -181,9 +189,9 @@ export function createModePicker(onStart, onBack) {
 
   for (const option of options) {
     option.addEventListener('click', () => {
+      if (option.dataset.modeId === 'custom') return showCustom();
       selected = presets.find(mode => mode.id === option.dataset.modeId);
-      if (selected.id === 'custom') showCustom();
-      else showModes();
+      showModes();
     });
   }
   for (const button of settings) {
@@ -213,8 +221,7 @@ export function createModePicker(onStart, onBack) {
   distance.addEventListener('input',updateSettings);
   back.addEventListener('click',goBack);
   start.addEventListener('click', () => {
-    if (list.hidden) selected = custom;
-    else if (selected.id === 'custom') return showCustom();
+    if (selected.id === 'custom') selected = custom;
     close();
     onStart({...selected});
   });
