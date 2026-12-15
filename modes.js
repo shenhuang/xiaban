@@ -106,6 +106,9 @@ export function createModePicker(onStart, onBack) {
     if (!start.disabled && runner?.power) {
       note=course.food==='none' ? '自动捡起高低两处的哑铃，井盖已封好。' :
         '点击出拳打飞小吃，每 1 秒补一拳。';
+    } else if (!start.disabled && runner?.noCoffee) {
+      if (course.id==='hard') note='跳过井盖，从空中食物下跑过。哪吒不能喝冰美式。';
+      if (course.id==='custom' && course.coffee) note='哪吒不能喝冰美式，路过咖啡不会回血。';
     }
     get('modeNotes').textContent = note;
   }
@@ -148,7 +151,7 @@ export function createModePicker(onStart, onBack) {
       custom.target = km*1000;
     }
     const amount = (custom.weights === 'many' ? '大量' : '少量') + (runner?.fortune ? '金币' : '哑铃');
-    const heading = custom.coffee ? amount + ' · 咖啡加血' : amount;
+    const heading = custom.coffee && !runner?.noCoffee ? amount + ' · 咖啡加血' : amount;
     const last = comboSteps[comboSteps.length-1];
     let note = custom.food === 'none' ? '没有食物挡路，跳起来捡哑铃。' :
       '连续捡到 '+last.count+' 个哑铃，得分升至 '+last.multiplier+' 倍。';

@@ -55,7 +55,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: 6px; }
   position: absolute; top: -3px; left: 50%; transform: translateX(-50%);
   flex-direction: column; gap: 5px; white-space: nowrap;
 }
-#score, #weights {
+#score, #weights, #lives span {
   text-shadow: -2px -2px 0 var(--ink), 0 -2px 0 var(--ink), 2px -2px 0 var(--ink),
     2px 0 0 var(--ink), 2px 3px 0 var(--ink), 0 3px 0 var(--ink), -2px 3px 0 var(--ink), -2px 0 0 var(--ink);
 }
@@ -175,7 +175,8 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 }
 .roster [aria-pressed="true"] b {display:block;}
 .roster .portrait {height:clamp(64px,13vh,119px);width:100%;object-fit:contain;}
-.lifePreview {display:flex; gap:1px;}
+.lifePreview {display:flex;align-items:center;gap:1px;}
+.lifePreview span {font-size:clamp(14px,4vw,20px);line-height:1;margin-left:2px;}
 .lifePreview img {width:clamp(11px,3.65vw,20px);}
 #trait {display:inline-flex; align-items:center; gap:7px; margin-top:12px; color:#17504b; font-size:clamp(18px,2.7vmin,22px);}
 #trait::before {
@@ -190,7 +191,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #game[data-mode="choosing"] #quip {margin-top:3px; font-size:clamp(15px,4.4vw,19px);}
 #lives:has(img:nth-child(4)) {gap:clamp(1px,.35vw,4px);}
 #lives:has(img:nth-child(4)) img {width:min(var(--heart),6.75vw);}
-#lives:has(img:nth-child(5)) img {width:min(var(--heart),5.4vw);}
+#lives span {font-size:calc(var(--heart)*.92);line-height:1;margin-left:2px;}
 #again { font-size: 23px; min-width: 70%; }
 #again img { width: .81em; }
 #game[data-mode="loading"] #track { background: #08104e; }

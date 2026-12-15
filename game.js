@@ -1,6 +1,6 @@
 import {createMusic} from './music.js?v=night10';
 import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor, punchInterval, punchCapacity} from './race.js?v=night10';
-import {createModePicker} from './modes.js?v=night10';
+import {createModePicker} from './modes.js?v=night11';
 import {renderRun} from './summary.js?v=night8';
 import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night10';
 
@@ -142,8 +142,8 @@ const runners = [
     trait:'配速不降', description:'掉井会扣心，起身后照原速跑。',
     lines:['一路跑向缅甸'],
     defeat:'昨天刚跑了100km越野跑，今天状态不太好。'},
-  {id:'nezha', name:'哪吒', prefix:'nezha-', maxLives:5,
-    trait:'五颗心', description:'开局自带五颗心，喝冰美式最多补到五颗。',
+  {id:'nezha', name:'哪吒', prefix:'nezha-', maxLives:8, noCoffee:true,
+    trait:'八颗心', description:'开局自带八颗心，不能喝冰美式回血。',
     lines:['孤立你们','创死！都创死！'],
     defeat:'当我意识到生命的缩写是SM，我的痛苦就全都说得通了'},
   {id:'cy', name:'CY', prefix:'cy-', maxLives:3, fortune:true, recoveryRate:2,
@@ -155,7 +155,7 @@ const variants = {
     lines:['我只是热个身，地怎么裂了？','一拳下去，奶茶变奶盖！','哑铃？这不是耳环吗？']},
   shiwu:{...runners.find(r=>r.id==='shiwu'),id:'flight',base:'shiwu',prefix:'flight-',flight:true,
     trait:'空中悬停',description:'长按飞行，松手落地，掉井不减速。'},
-  nezha:{...runners.find(r=>r.id==='nezha'),id:'duo',base:'nezha',prefix:'duo-',duo:true,maxLives:3,
+  nezha:{...runners.find(r=>r.id==='nezha'),id:'duo',base:'nezha',prefix:'duo-',duo:true,maxLives:3,noCoffee:false,
     trait:'同伴代吃',description:'同伴每 10 秒能代吃一次，咖啡也照喝。',
     lines:['I人是E人的玩具','有时候小狗会故意犯错想要得到惩罚',...runners.find(r=>r.id==='nezha').lines]}
 };
@@ -163,14 +163,25 @@ const allRunners=[...runners,...Object.values(variants)];
 const savedRunner=readPreference('runner','lufei');
 let selectedRunner = allRunners.find(r=>r.id===savedRunner) || runners[0];
 let pendingRunner = selectedRunner;
-function heartRow(row,count) {
-  if (row.childElementCount===count) return;
-  row.replaceChildren();
-  for (let i=0;i<count;i++) {
-    const icon = new Image();
-    icon.alt='';
-    icon.src='./assets/heart.png';
-    row.append(icon);
+function heartRow(row,lives,maximum=lives) {
+  const compact=lives>=5;
+  const slots=compact ? 1 : Math.min(maximum,4);
+  if (row.dataset.layout!==(compact ? 'count' : String(slots))) {
+    row.dataset.layout=compact ? 'count' : String(slots);
+    row.replaceChildren();
+    for (let i=0;i<slots;i++) {
+      const icon=new Image();
+      icon.alt='';
+      row.append(icon);
+    }
+    if (compact) row.append(document.createElement('span'));
+  }
+  if (compact) row.lastElementChild.textContent='×'+lives;
+  for (let i=0;i<slots;i++) {
+    const icon=row.children[i];
+    const src=i<lives ? './assets/heart.png' : './assets/heart-empty.png';
+    if (icon.getAttribute('src')!==src) icon.src=src;
+    icon.classList.toggle('lost',i>=lives);
   }
 }
 function previewRunner(runner) {
@@ -439,14 +450,8 @@ function updateHud() {
   updateLiftCount();
   $('recordTotal').textContent = km(best) + ' km';
   updateProgress();
-  heartRow(hearts,state.runner.maxLives);
+  heartRow(hearts,state.lives,state.runner.maxLives);
   hearts.setAttribute('aria-label',state.lives+' / '+state.runner.maxLives+' 颗心');
-  [...hearts.children].forEach((heart,i) => {
-    const alive = i < state.lives;
-    const src=alive ? './assets/heart.png' : './assets/heart-empty.png';
-    if (heart.getAttribute('src')!==src) heart.src=src;
-    heart.classList.toggle('lost', !alive);
-  });
 }
 function updateSoundButton() {
   sound.querySelector('img').src = soundOn ? './assets/audio.png' : './assets/muted.png';
@@ -536,6 +541,7 @@ function fortuneLine(message) {
   }
 }
 function reward(weight) {
+  if (weight.coffee && state.runner.noCoffee) return;
   weight.eaten = true;
   if (weight.coffee) {
     const healed=state.lives < state.runner.maxLives;
@@ -990,6 +996,13 @@ function drawWeights(t) {
     if (x < -size || x > width+size) continue;
     const wave = Math.sin(4*t + weight.phase);
     const y = Math.round(floorY-unit*weight.y+wave*unit*.028);
+    if (weight.coffee && state.runner.noCoffee) {
+      ctx.save();
+      ctx.globalAlpha=.52;
+      ctx.drawImage(art.coffee,x-size*.5,y-size*.5,size,size);
+      ctx.restore();
+      continue;
+    }
     const halo=ctx.createRadialGradient(x,y,1,x,y,size*.94);
     halo.addColorStop(0,coin || weight.coffee ? '#fffed5' : '#a1fff3eb');
     halo.addColorStop(.5,coin ? '#ffb1288a' : '#25f8fb4a');
