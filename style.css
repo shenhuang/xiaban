@@ -343,9 +343,24 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #raceInfo {color:#f8f0d0; line-height:1.35;}
 #gear {font-size:.93em; color:#7bf8e3;}
 #gear.recovery {color:#ffbc78;}
-#points {text-align:right; min-width:30%;}
+#points {text-align:right; min-width:30%; white-space:nowrap;}
 #scoreValue {color:#fff8df; font-size:1.25em;}
-#combo {color:#ffdc54; margin-right:.35em; font-size:1.55em;}
+#streak {color:#ffeeba;}
+#combo {color:#ffdc54; font-size:1.28em;}
+#combo:not(:empty) {margin-left:.48em;}
+#comboSteps {
+  display:grid; grid-template-columns:repeat(5,1fr); gap:2px;
+  padding:3px; color:#fff8e2; background:#19234e; margin:0 -9px 14px;
+  font-size:clamp(12px,3.3vw,16px); white-space:nowrap;
+}
+#comboSteps div {padding:7px 0; background:#2d3d79;}
+#comboSteps strong {display:block; margin-top:4px; color:#ffdc54; font-size:1.25em; font-weight:400;}
+#game[data-mode="paused"] #quip {font-size:clamp(14px,3.6vw,18px); line-height:1.35;}
+@media (max-height: 400px) {
+  #comboSteps {margin-bottom:7px; font-size:13px;}
+  #comboSteps div {padding:4px 0;}
+  #game[data-mode="paused"] #quip {font-size:15px;}
+}
 #timeBar {background:#1d2449;border:2px solid #0f1536; height:9px; margin:3px 0;}
 #timeBar i {display:block; height:100%; background:#75f9de;transform-origin:left;}
 #spare {font-size:clamp(15px,3vmin,24px);color:#ffaeae;text-shadow:2px 2px #1d1035;}

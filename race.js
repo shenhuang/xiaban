@@ -11,7 +11,14 @@ export const presets = [
 const tiers = {slow:0, medium:1, fast:2};
 const familiar = ['skewers','boba','tanghulu','squid','cake'];
 const extra = ['chicken','burger','ramen'];
-const comboSteps = [5,10,25,50,100];
+export const liftPoints = 10;
+export const comboSteps = [
+  {count:5, multiplier:1.1},
+  {count:10, multiplier:1.2},
+  {count:25, multiplier:1.5},
+  {count:50, multiplier:2},
+  {count:100, multiplier:3}
+];
 export const secondsPerTier = 10;
 export const stopTime = 1.95;
 export const paceScale = 300/36;
@@ -41,14 +48,16 @@ export function comboLimit(s) {
 }
 export function resetCombo(s) {
   s.streak = 0;
-  s.multiplier = 0;
+  s.multiplier = 1;
   s.comboRemaining = 0;
 }
 export function addLift(s) {
   s.lifts++;
   s.streak++;
-  s.multiplier = comboSteps[Math.min(s.streak,comboSteps.length)-1];
-  s.score += s.multiplier;
+  // The pickup that reaches a threshold earns the new rate. Earlier points stay put.
+  const step = comboSteps.find(tier => tier.count === s.streak);
+  if (step) s.multiplier = step.multiplier;
+  s.score += liftPoints * s.multiplier;
   s.topCombo = Math.max(s.topCombo,s.streak);
   s.comboDuration = comboLimit(s);
   s.comboRemaining = s.comboDuration;

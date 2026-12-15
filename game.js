@@ -1,5 +1,5 @@
-import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit} from './race.js?v=night6';
-import {createModePicker} from './modes.js?v=night6';
+import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit} from './race.js?v=night7';
+import {createModePicker} from './modes.js?v=night7';
 import {renderRun} from './summary.js?v=night6';
 import {drawRiver,drawTraffic,districtAt,loadRiver} from './scenery.js?v=night6';
 
@@ -18,6 +18,13 @@ const choose = $('choose');
 const difficulty = $('difficulty');
 const picker = $('picker');
 const runnerChoice = $('selectRunner');
+for (const {count,multiplier} of comboSteps) {
+  const step = document.createElement('div');
+  const rate = document.createElement('strong');
+  rate.textContent = multiplier+'×';
+  step.append(count+' 连击', rate);
+  $('comboSteps').append(step);
+}
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const art = {};
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
@@ -214,7 +221,9 @@ function modeTo(value) {
   if (modal) {
     picker.hidden = !choosing;
     $('dialogTitle').textContent = choosing ? '选择角色' : '中场休息';
-    $('quip').textContent = choosing ? state.runner.diet : '奶茶也在等红灯。';
+    $('comboSteps').hidden = choosing;
+    $('quip').textContent = choosing ? state.runner.diet :
+      '哑铃基础分 '+liftPoints+'，扣血或 '+comboLimit(state)+' 秒没捡就断连。';
     again.querySelector('span').textContent = choosing ? '确认角色' : '继续夜跑';
     (choosing ? runnerChoice : again).focus({preventScroll:true});
   } else if (value === 'over') {
@@ -250,12 +259,14 @@ function updateProgress() {
     : speedName+'速'+hint;
   if ($('gear').textContent !== gear) $('gear').textContent=gear;
   $('gear').classList.toggle('recovery', Boolean(s.pit || s.nextGear));
-  const combo = s.multiplier > 0 ? s.multiplier+'×' : '';
+  const streak = s.streak ? s.streak+' 连击' : '';
+  if ($('streak').textContent !== streak) $('streak').textContent=streak;
+  const combo = s.streak ? s.multiplier+'×' : '';
   if ($('combo').textContent !== combo) $('combo').textContent=combo;
   const score = s.score+' 分';
   if ($('scoreValue').textContent !== score) $('scoreValue').textContent=score;
-  $('timeBar').hidden=!s.multiplier;
-  if (s.multiplier) $('timeBar').firstElementChild.style.transform='scaleX('+s.comboRemaining/s.comboDuration+')';
+  $('timeBar').hidden=!s.streak;
+  if (s.streak) $('timeBar').firstElementChild.style.transform='scaleX('+s.comboRemaining/s.comboDuration+')';
 }
 
 function updateLiftCount() {
@@ -426,7 +437,7 @@ function update(dt) {
   for (const key of ['hurt','reaction','messageTime','invulnerable','shake','queued']) {
     s[key] = Math.max(0,s[key]-dt);
   }
-  if (s.multiplier) {
+  if (s.streak) {
     s.comboRemaining = Math.max(0,s.comboRemaining-dt);
     if (s.comboRemaining<1e-7) resetCombo(s);
   }

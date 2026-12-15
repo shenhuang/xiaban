@@ -1,4 +1,4 @@
-import {comboLimit, presets, secondsPerTier} from './race.js?v=night6';
+import {comboLimit, presets, secondsPerTier, comboSteps} from './race.js?v=night7';
 
 const details = {
   beginner: ['慢速 · 少量哑铃', '没有食物挡路，跳起来捡哑铃。'],
@@ -136,7 +136,9 @@ export function createModePicker(onStart, onBack) {
     }
     const amount = custom.weights === 'many' ? '大量哑铃' : '少量哑铃';
     const heading = custom.coffee ? amount + ' · 咖啡加血' : amount;
-    let note = custom.food === 'none' ? '没有食物挡路，跳起来捡哑铃。' : '连续捡哑铃，得分最高可达 100 倍。';
+    const last = comboSteps[comboSteps.length-1];
+    let note = custom.food === 'none' ? '没有食物挡路，跳起来捡哑铃。' :
+      '连续捡到 '+last.count+' 个哑铃，得分升至 '+last.multiplier+' 倍。';
     if (custom.wells) {
       note = custom.pace === 'slow'
         ? '掉进井盖会停下哭一会儿，计时继续。'
