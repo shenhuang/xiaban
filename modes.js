@@ -1,4 +1,4 @@
-import {comboLimit, presets, recoveryStep, sceneFor, isHoliday} from './race.js?v=night17';
+import {comboLimit, presets, recoveryStep, sceneFor, isHoliday} from './race.js?v=night18';
 import {spriteUrl} from './assets.js?v=night16';
 
 const details = {
@@ -154,10 +154,10 @@ export function createModePicker(onStart, onBack) {
     rewardRow.setAttribute('aria-label',reward);
     modal.classList.toggle('beachSettings',beach);
     danger.lastChild.textContent=beach ? runner.surf?'海胆水母':'海胆' : '井盖';
-    heal.lastChild.textContent=beach?'热带水果':'冰美式';
+    heal.lastChild.textContent=beach?'热带水果':scene==='christmas'?'平安果':'冰美式';
     heal.dataset.toggle=beach?'fruit':'coffee';
     const dangerIcon=beach?'urchin':runner.power?'lid':'well';
-    const healIcon=beach?'pineapple':'coffee';
+    const healIcon=beach?'pineapple':scene==='christmas'?'apple':'coffee';
     for (const [button,icon] of [[danger,dangerIcon],[heal,healIcon]]) {
       const image=button.querySelector('img'), src=spriteUrl(icon);
       if (image.getAttribute('src')!==src) image.src=src;
@@ -174,9 +174,9 @@ export function createModePicker(onStart, onBack) {
       return custom.fruit ? '沿海滩跑，吃海鲜管饱，热带水果补一心。' : '沿海滩跑，每 10 秒要吃一次海鲜。';
     }
     if (scene==='christmas') {
-      if (runner.duo) return '吃圣诞大餐续饭点。同伴代吃不管饱。';
-      if (runner.noCoffee && custom.coffee) return '吃圣诞美食续饭点。哪吒不能喝冰美式。';
-      return '吃圣诞美食续饭点，捡金币，躲雪球。';
+      return runner.steadyPace
+        ? '热红酒管饱 10 秒。十五冒星 3 秒，配速不变。'
+        : '热红酒管饱 10 秒。眩晕减速 3 秒后，从慢速逐档恢复。';
     }
     if (scene==='festival') {
       if (runner.duo) return '吃年货续饭点。同伴代吃不管饱，小心鞭炮！';
@@ -186,7 +186,7 @@ export function createModePicker(onStart, onBack) {
     const meal=scene==='tokyo'?'寿司和团子':'夜市小吃';
     if (runner.fortune) return '吃'+meal+'续饭点，沿途捡金币。';
     if (runner.power) return custom.food==='none' ? '沿途自动捡哑铃，井盖已封好。' : '出拳打飞'+meal+'，每秒补一拳。';
-    if (custom.wells && runner.steadyPace) return '十五掉井会扣一心，配速不变。';
+    if (custom.wells && runner.steadyPace) return '十五掉井起身后，保持原来的配速。';
     if (custom.wells) return custom.pace==='slow' ? '掉进井盖后停下哭一会儿，计时继续。' :
       '掉井后从慢速起步，每 '+recoveryStep(runner)+' 秒提一档。';
     return custom.food==='none' ? '没有食物挡路，跳起来捡哑铃。' : '跳过'+meal+'，沿途收集哑铃。';
@@ -221,7 +221,8 @@ export function createModePicker(onStart, onBack) {
     }
     const amount=(custom.weights==='many'?'大量':'少量')+reward;
     const coffee=custom.coffee && !beach;
-    const heading=coffee && !runner.noCoffee ? amount+' · 咖啡加血' : amount;
+    const healing=scene==='christmas' ? '平安果补心' : runner.noCoffee ? '' : '咖啡加血';
+    const heading=coffee && healing ? amount+' · '+healing : amount;
     const note=coffee && runner.noCoffee && !isHoliday(scene)
       ? '哪吒不能喝冰美式，路过咖啡不会回血。' : customNote(scene);
     setDescription(heading,note);

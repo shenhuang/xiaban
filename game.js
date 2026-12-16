@@ -1,12 +1,13 @@
-import {drawSnow,createSnowSteps} from './snow.js?v=night17';
-import {createProgress} from './progression.js?v=night15';
-import {createWaves} from './waves.js?v=night15';
-import {createMusic} from './music.js?v=night17';
+import {createSettings} from './settings.js?v=night18';
+import {drawSnow,createSnowSteps} from './snow.js?v=night18';
+import {createProgress} from './progression.js?v=night18';
+import {createWaves} from './waves.js?v=night18';
+import {createMusic} from './music.js?v=night18';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
 import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night15';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
-import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor, punchInterval, punchCapacity} from './race.js?v=night17';
-import {createModePicker} from './modes.js?v=night17';
+import {presets, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor, punchInterval, punchCapacity} from './race.js?v=night18';
+import {createModePicker} from './modes.js?v=night18';
 import {renderRun} from './summary.js?v=night17';
 import {drawRiver,drawTraffic,districtAt,openingScene,homeScenes} from './scenery.js?v=night17';
 
@@ -70,9 +71,9 @@ const selectMusic=createMusic(music,readPreference,storePreference,(recover=fals
   return synth;
 });
 function syncMusic(newRun=false) {
-  const active=soundOn && (newRun || mode==='running') && !document.hidden;
-  if (!active) {waves.stop();snowSteps.stop();}
-  selectMusic(selectedRunner,active,newRun,state?.scene);
+  const active=soundOn && (newRun || mode==='running' || previewMusic) && !document.hidden;
+  if (!active || levels.effects===0) {waves.stop();snowSteps.stop();}
+  selectMusic(selectedRunner,active && levels.music>0,newRun,state?.scene);
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 const ink = '#281e46';
@@ -94,18 +95,53 @@ const modePicker = createModePicker(course => {
   returnHome();
 },returnHome);
 let soundOn = readPreference('sound', 'on') === 'on';
-let synth;
+let synth, effectsBus, previewMusic=false;
+const levels=createSettings({
+  read:readPreference,store:storePreference,isEnabled:()=>soundOn,enable:()=>setSound(true),
+  onChange(musicLevel) {
+    selectMusic.setVolume(musicLevel);
+    setEffectsGain();
+    if (previewMusic) syncMusic();
+  },
+  onPreview(channel) {
+    unlockSound();
+    if (channel==='music') {
+      previewMusic=true;
+      syncMusic();
+    } else if (levels.effects>0) play('lift');
+  },
+  onClose() {
+    previewMusic=false;
+    syncMusic();
+  }
+});
+selectMusic.setVolume(levels.music);
+function setEffectsGain() {
+  if (!effectsBus || effectsBus.context.state==='closed') return;
+  const gain=effectsBus.gain, t=effectsBus.context.currentTime;
+  const level=soundOn ? levels.effects*1.35 : 0;
+  gain.cancelScheduledValues(t);
+  if (!level) gain.setValueAtTime(0,t);
+  else gain.setTargetAtTime(level,t,.008);
+}
 function unlockSound() {
   if (!soundOn) return;
   try {
     const Engine = window.AudioContext || window.webkitAudioContext;
     if (!Engine) return;
-    if (!synth || synth.state==='closed') {synth = new Engine();waves.prepare(synth);}
+    if (!synth || synth.state==='closed') {
+      synth=new Engine();
+      effectsBus=synth.createGain();
+      effectsBus.gain.value=0;
+      effectsBus.connect(synth.destination);
+      setEffectsGain();
+      waves.prepare(synth);
+    }
     if (synth.state==='suspended' || synth.state==='interrupted') synth.resume().catch(() => {});
   } catch { /* Play remains available when sound is disabled by the browser. */ }
 }
 function tone(startHz, endHz, duration, delay, type, volume) {
-  if (!soundOn || !synth || synth.state !== 'running') return;
+  if (!soundOn || !levels.effects || !synth || synth.state === 'closed' || (synth.state!=='running' && !$('audioSettings').open)) return;
   const osc = synth.createOscillator();
   const gain = synth.createGain();
   const t = synth.currentTime + delay;
@@ -114,17 +150,19 @@ function tone(startHz, endHz, duration, delay, type, volume) {
   osc.frequency.exponentialRampToValueAtTime(endHz, t + duration);
   gain.gain.setValueAtTime(.001, t);
   gain.gain.exponentialRampToValueAtTime(volume, t + .012);
+  // Hold the attack briefly so pickups and jumps cut through the beat.
+  gain.gain.setValueAtTime(volume,t+Math.min(.045,duration*.3));
   gain.gain.exponentialRampToValueAtTime(.001, t + duration);
   osc.connect(gain);
-  gain.connect(synth.destination);
+  gain.connect(effectsBus);
   osc.start(t);
   osc.stop(t + duration + .01);
 }
 function surfSound(kind) {
-  if (soundOn && synth && !document.hidden) waves.play(synth,kind);
+  if (soundOn && levels.effects && synth && !document.hidden) waves.play(synth,kind,effectsBus);
 }
 function popSound() {
-  if (!soundOn || !synth || synth.state!=='running') return;
+  if (!soundOn || !levels.effects || !synth || synth.state!=='running') return;
   const t=synth.currentTime;
   const noise=synth.createBuffer(1,Math.ceil(synth.sampleRate*.155),synth.sampleRate);
   const samples=noise.getChannelData(0);
@@ -135,7 +173,7 @@ function popSound() {
   const burst=synth.createBufferSource();
   const level=synth.createGain();
   level.gain.value=.46;
-  burst.buffer=noise;burst.connect(level);level.connect(synth.destination);burst.start(t);
+  burst.buffer=noise;burst.connect(level);level.connect(effectsBus);burst.start(t);
   tone(600,72,.074,0,'triangle',.21);
 }
 function play(kind) {
@@ -164,35 +202,35 @@ let mode = 'loading';
 let state, lastTime = 0, idle = 0;
 const runners = [
   {id:'lufei', name:'璐飞', prefix:'', maxLives:3,
-    trait:'不吃羊肉', description:'碰到羊肉串不扣心，也不吃香菜、芹菜和胡萝卜。',
+    trait:'不吃羊肉', description:'路过羊肉串不掉心，也不吃香菜、芹菜和胡萝卜。',
     immuneTo:'skewers', reply:'我不吃羊肉'},
   {id:'bao',name:'堡主',prefix:'bao-',maxLives:3,tokyo:true,
-    trait:'东京夜跑',description:'在东京夜跑，躲开寿司、团子和拉面。'},
+    trait:'东京夜跑',description:'自带东京夜景、日式小吃和专属配乐。掉井时草帽也会飞。'},
   {id:'shiwu', name:'十五', prefix:'shiwu-', maxLives:4, steadyPace:true,
-    trait:'配速不降', description:'掉井会扣心，起身后照原速跑。',
+    trait:'配速不降', description:'掉井起身照原速跑，喝热红酒也不减速。',
     lines:['一路跑向缅甸'],
     defeat:'昨天刚跑了100km越野跑，今天状态不太好。'},
   {id:'nezha', name:'哪吒', prefix:'nezha-', maxLives:8, noCoffee:true,
-    trait:'八颗心', description:'开局自带八颗心，不能喝冰美式回血。',
+    trait:'八颗心', description:'全队血量最高，喝不了冰美式。',
     lines:['孤立你们','创死！都创死！'],
     defeat:'当我意识到生命的缩写是SM，我的痛苦就全都说得通了'},
   {id:'cy', name:'CY', prefix:'cy-', maxLives:3, fortune:true, recoveryRate:2,
-    trait:'招财进宝', description:'捡金币赚钱，吃年货补到 10 秒，大餐补到 15 秒。'},
+    trait:'财迷', description:'哑铃变金币，掉井后恢复配速快一倍。'},
   {id:'sophia', name:'Sophia', prefix:'sophia-', maxLives:3, daydream:true,
-    trait:'想起前男友', description:'缺血跑 15～25 秒后冒心，3 秒不能跳。停下想他 3 秒补一心。'}
+    trait:'恋爱脑', description:'缺血跑 15～25 秒后冒心 3 秒，再停下想前男友 3 秒，补一心。'}
 ];
 const variants = {
   lufei:{id:'power', base:'lufei', name:'璐飞', prefix:'power-', maxLives:5, power:true,
-    trait:'交替出拳', description:'点击挥拳，每 1 秒补一拳，最多攒三拳。',
+    trait:'交替出拳', description:'出拳代替跳跃，能打飞食物。每秒攒一拳，最多三拳，井盖已封好。',
     lines:['我只是热个身，地怎么裂了？','一拳下去，奶茶变奶盖！','哑铃？这不是耳环吗？']},
   shiwu:{...runners.find(r=>r.id==='shiwu'),id:'flight',base:'shiwu',prefix:'flight-',flight:true,
-    trait:'空中悬停',description:'长按飞行，松手落地，掉井不减速。'},
+    trait:'空中悬停',description:'长按悬停，松手落地。掉井、喝热红酒都不减速。'},
   nezha:{...runners.find(r=>r.id==='nezha'),id:'duo',base:'nezha',prefix:'duo-',duo:true,maxLives:3,noCoffee:false,
-    trait:'同伴代吃',description:'同伴每 10 秒代吃一次，吃喝只算他的。',
+    trait:'同伴代吃',description:'同伴每 10 秒代吃一次，连海胆也吞。代吃只算他的。',
     lines:['I人是E人的玩具','有时候小狗会故意犯错想要得到惩罚',...runners.find(r=>r.id==='nezha').lines]}
 };
 const surfer={id:'surf',name:'大聪明',prefix:'surf-',maxLives:4,surf:true,
-  trait:'乘风破浪',description:'海岛美食和鱼管饱，水果补心。海里按住上浮，松开下潜。'};
+  trait:'乘风破浪',description:'自带海滩，浪来就下海游泳。按住上浮，松开下潜。'};
 let surfUnlocked=readPreference('unlocked-surf','')==='yes';
 let pendingSurf=readPreference('surf-found','')==='yes';
 const progress=createProgress(readPreference,storePreference,best);
@@ -248,7 +286,7 @@ const villains = {
   cocoa:{size:.64,line:'热可可暖手！'},
   'roast-turkey':{size:.69,line:'整只火鸡归我！'},
   'xmas-pudding':{size:.63,line:'布丁在跳舞！'},
-  snowball:{size:.68,line:'小心雪球！',over:'被雪球送回了家。'},
+  'mulled-wine':{size:.67,line:'热红酒，有后劲！'},
   jiaozi:{size:.62,line:'刚出锅的饺子！'},
   tangyuan:{size:.62,line:'芝麻馅儿的！'},
   niangao:{size:.63,line:'年年高！'},
@@ -274,6 +312,7 @@ const villains = {
 
 // CY's hand-held snacks use one row of the eating atlas per item.
 const menu = {
+  'mulled-wine':[18,'怎么有两座东方明珠？'],
   gingerbread:[12,'姜饼人，跑不过我！'],
   'candy-cane':[9,'拐杖糖，真甜！'],
   'xmas-pudding':[14,'布丁还能再来一个！'],
@@ -464,9 +503,9 @@ function modeTo(value) {
       $('quip').textContent='10 秒不吃扣一心，水果补心。'+hint;
     }
     else if (state.holiday) {
-      const hazard=state.scene==='christmas'?'雪球':'鞭炮';
+      const hint=state.scene==='christmas' ? (state.runner.steadyPace?'热红酒只冒星，不减速。':'热红酒减速 3 秒，再从慢速跑起。') : '捡金币，躲鞭炮。';
       const tip=state.runner.duo?'同伴代吃不续饭点。':state.runner.power?'打飞食物不续饭点。':'';
-      $('quip').textContent='捡金币，躲'+hazard+'。小吃管饱 10 秒，大餐 15 秒。'+tip;
+      $('quip').textContent=hint+'小吃管饱 10 秒，大餐 15 秒。'+tip;
     }
     else if (state.runner.daydream) $('quip').textContent='冒心时不能跳，吃到东西照常结算。掉井后重新跑 15～25 秒。';
     else if (state.runner.power || state.runner.flight || state.runner.duo) $('quip').textContent=state.runner.description;
@@ -553,7 +592,7 @@ function updateHud() {
 function updateSoundButton() {
   sound.querySelector('img').src = soundOn ? './assets/audio.png' : './assets/muted.png';
   sound.setAttribute('aria-pressed', String(soundOn));
-  sound.setAttribute('aria-label', soundOn ? '关闭音效' : '打开音效');
+  sound.setAttribute('aria-label', soundOn ? '关闭全部声音' : '打开全部声音');
 }
 
 function takeOff() {
@@ -628,13 +667,13 @@ function fortuneLine(message) {
   }
 }
 function reward(weight) {
-  if (weight.coffee && (state.runner.noCoffee || state.sea)) return;
+  if (weight.heal && (state.sea || (weight.heal==='coffee' && state.runner.noCoffee))) return;
   weight.eaten = true;
-  if (weight.coffee) {
+  if (weight.heal) {
     const healed=progress.heal(state);
-    state.coffeeCount++;
+    const name=weight.heal==='apple'?'平安果':'冰美式';
     state.queuedLine=null;
-    say(healed ? '冰美式 +1 心！' : '已经满血啦',1.1);
+    say(healed ? name+' +1 心！' : '已经满血啦',1.1);
     particles(.13,state.air+.8,healed ? 15 : 5,healed ? 'heart' : 'star');
     play('coffee');
     updateHud();
@@ -687,6 +726,7 @@ function eatFood(foe) {
   state.sweets+=calories;
   state.hurt=0;
   state.smile=.92;
+  const wine=foe.kind==='mulled-wine';
   if (pose!==undefined) {
     state.snack=foe.kind;
     state.snackTime=5;
@@ -695,7 +735,14 @@ function eatFood(foe) {
     say(state.runner.fortune || state.scene==='christmas'?line:villains[foe.kind].line,1.1);
   } else {
     if (state.hungerRemaining<=mealInterval) state.hungerRemaining=state.mealCapacity=mealInterval;
-    fortuneLine(state.runner.fortune || state.scene==='christmas'?line:villains[foe.kind].line);
+    if (wine) {
+      drinkWine(state);
+      state.snack=foe.kind;
+      state.snackTime=wineDuration;
+      state.queuedLine=null;
+      say(state.runner.steadyPace?'头在转，配速稳！':line,1.65);
+      [810,610,460,330].forEach((hz,i)=>tone(hz,hz*.67,.18,.11*i,'sine',.14));
+    } else fortuneLine(state.runner.fortune || state.scene==='christmas'?line:villains[foe.kind].line);
   }
   state.justAte=pose!==undefined || state.hungerRemaining<=mealInterval;
   particles(.16,state.air+.65,7,'heart');
@@ -753,7 +800,7 @@ function encounter(foe) {
     say(state.runner.reply, 1.2);
     return;
   }
-  const food=!['well','firecracker','snowball','urchin','jellyfish'].includes(foe.kind);
+  const food=!['well','firecracker','urchin','jellyfish'].includes(foe.kind);
   if (state.coins && food) return eatFood(foe);
   if (state.invulnerable > 0) return;
   if (food) {
@@ -764,7 +811,7 @@ function encounter(foe) {
 }
 function loseHeart(kind,foe) {
   state.lives--;
-  if (state.crush && (kind==='well' || kind==='urchin' || kind==='firecracker' || kind==='snowball' || !state.lives)) state.crush=newCrush();
+  if (state.crush && (kind==='well' || kind==='urchin' || kind==='firecracker' || !state.lives)) state.crush=newCrush();
   resetCombo(state);
   state.smile=0;
   state.queuedLine=null;
@@ -772,7 +819,7 @@ function loseHeart(kind,foe) {
   const calories=hit.sugar ?? (state.scene==='festival'?menu[kind]?.[0]:0) ?? 0;
   state.sweets+=calories;
   const spike=kind==='urchin';
-  const blast=kind==='firecracker' || kind==='snowball' || spike;
+  const blast=kind==='firecracker' || spike;
   if (kind==='jellyfish') {
     state.sea.stings++;
     for (let k=0;k<4;k++) tone(750,115,.06,k*.06,'sawtooth',.046);
@@ -787,10 +834,7 @@ function loseHeart(kind,foe) {
         tone(930,280,.17,.16,'square',.045);
       } else {
         state.blasts++;
-        if (kind==='snowball') {
-          if (soundOn) snowSteps.play(synth,true);
-          tone(370,64,.18,0,'triangle',.18);
-        } else popSound();
+        popSound();
       }
     } else state.falls++;
     // In local track coordinates +x is always forwards, even on the return leg.
@@ -808,6 +852,7 @@ function loseHeart(kind,foe) {
   if (state.lives > 0) {
     if (kind!=='hunger') state.invulnerable = gracePeriod;
     if (kind==='well' || blast) {
+      state.dizzy=0;
       state.pit = stopTime;
       if (!state.runner.steadyPace) state.recovery = 0;
       state.messageTime=0;
@@ -837,12 +882,12 @@ function finishRun() {
 }
 
 // The companion intercepts only the first edible item to reach him, including
-// coffee. This deliberately bypasses both reward() and encounter().
+// healing pickups. This deliberately bypasses both reward() and encounter().
 function intercept(s) {
   if (s.buddyCooldown>0) return;
   let first;
   for (const item of [...s.foes,...s.weights]) {
-    if (item.eaten || item.passed || item.kind==='well' || item.kind==='firecracker' || item.kind==='snowball' || (!item.kind && !item.coffee)) continue;
+    if (item.eaten || item.passed || item.kind==='well' || item.kind==='firecracker' || (!item.kind && !item.heal)) continue;
     // Beach meals and fruit belong to the runner. The companion guards against spines.
     if (s.sea && item.kind!=='urchin') continue;
     const dx=(item.x-s.distance)*stepX/unit;
@@ -951,7 +996,7 @@ function update(dt) {
     s.pit=Math.max(0,s.pit-dt);
     const elapsed = stopTime-s.pit;
     if (previous<respawnAt && elapsed>=respawnAt) {
-      say(s.fall.spike?(s.runner.surf?'腹肌防不住脚底板！':'谁往海滩撒图钉了！'):s.culprit==='snowball'?'我可没约打雪仗！':s.fall.blast ? '红包没抢到，抢到响儿了！' : s.runner.tokyo ? '什么东西？？？' : '呜呜…谁翻的井盖！',s.pit);
+      say(s.fall.spike?(s.runner.surf?'腹肌防不住脚底板！':'谁往海滩撒图钉了！'):s.fall.blast ? '红包没抢到，抢到响儿了！' : s.runner.tokyo ? '什么东西？？？' : '呜呜…谁翻的井盖！',s.pit);
       tone(440,880,.15,0,'triangle',.14);
     }
     // Recenter on the safe side of the hole. This camera travel grants no
@@ -986,6 +1031,7 @@ function update(dt) {
   s.reverse = s.course.target === null && Math.floor(s.meters/50000)%2===1;
   if (s.finished) return finishRun();
   if (s.runner.power) heavyStride(s,dt);
+  else if (!s.crush) s.stride+=dt*(12+s.velocity)*(s.dizzy && !s.runner.steadyPace ? .72 : 1);
   const wasAirborne=s.leap>=0;
   if (s.sea?.wet) swim(s,dt);
   else if (s.leap >= 0) {
@@ -1008,9 +1054,9 @@ function update(dt) {
     }
   }
   if (s.scene==='christmas') {
-    const step=Math.floor(runPhase(s,s.time)/4);
+    const step=Math.floor(runPhase(s)/4);
     if (s.leap<0 && (wasAirborne || step!==s.lastFootfall)) {
-      if (soundOn && !document.hidden) snowSteps.play(synth,wasAirborne || s.runner.power);
+      if (soundOn && levels.effects && !document.hidden) snowSteps.play(synth,wasAirborne || s.runner.power,effectsBus);
       particles(.04,.01,wasAirborne?8:3,'puff');
     }
     s.lastFootfall=step;
@@ -1194,30 +1240,30 @@ function drawFoes(t, foreground) {
 }
 function drawWeights(t) {
   for (const weight of state.weights) {
-    const coin = state.coins && !weight.coffee;
-    const size = Math.round(unit*(weight.coffee ? .58 : .385));
+    const coin = state.coins && !weight.heal;
+    const size = Math.round(unit*(weight.heal ? .58 : .385));
     const x = Math.round(heroX + (weight.x-state.distance)*stepX);
     if (x < -size || x > width+size) continue;
     const wave = Math.sin(4*t + weight.phase);
     const y = Math.round(floorY-unit*weight.y+wave*unit*.028);
-    if (weight.coffee && state.runner.noCoffee) {
+    if (weight.heal==='coffee' && state.runner.noCoffee) {
       ctx.save();
       ctx.globalAlpha=.52;
-      ctx.drawImage(art.coffee,x-size*.5,y-size*.5,size,size);
+      ctx.drawImage(art[weight.heal],x-size*.5,y-size*.5,size,size);
       ctx.restore();
       continue;
     }
     const halo=ctx.createRadialGradient(x,y,1,x,y,size*.94);
-    halo.addColorStop(0,coin || weight.coffee ? '#fffed5' : '#a1fff3eb');
+    halo.addColorStop(0,coin || weight.heal ? '#fffed5' : '#a1fff3eb');
     halo.addColorStop(.5,coin ? '#ffb1288a' : '#25f8fb4a');
     halo.addColorStop(1,'#45e1fc00');
     ctx.fillStyle=halo;
     ctx.fillRect(x-size,y-size,size*2,size*2);
-    if (weight.coffee) {
+    if (weight.heal) {
       ctx.save();
       ctx.shadowColor='#66ffd3';
       ctx.shadowBlur=12+4*wave;
-      ctx.drawImage(art.coffee,x-size*.5,y-size*.5,size,size);
+      ctx.drawImage(art[weight.heal],x-size*.5,y-size*.5,size,size);
       ctx.restore();
       const heartSize=Math.round(unit*(.22+wave*.015));
       ctx.drawImage(art.heart,x-heartSize/2,y-size*.82,heartSize,heartSize);
@@ -1271,7 +1317,6 @@ function drawBlast(elapsed) {
   const y=floorY-unit*(3.65*phase*(1-phase)+s.fall.air*(1-phase));
   const scale=unit/160;
   shadow(x,unit*.39);
-  const snowy=s.culprit==='snowball';
   if (elapsed<.5) {
     const burstX=heroX+unit*.39, burstY=floorY-unit*.27;
     const a=elapsed/.5;
@@ -1279,7 +1324,7 @@ function drawBlast(elapsed) {
     ctx.globalAlpha=1-a*a;
     for (let ring=0;ring<3;ring++) {
       const radius=unit*(.15+Math.sin(a*Math.PI)*.55)*(1-ring*.235);
-      ctx.fillStyle=(snowy?['#4f9ade','#b7e8ff','#fff']:['#b82236','#ff8b23','#fff594'])[ring];
+      ctx.fillStyle=['#b82236','#ff8b23','#fff594'][ring];
       ctx.beginPath();
       for (let k=0;k<24;k++) {
         const angle=k*Math.PI/12;
@@ -1291,10 +1336,10 @@ function drawBlast(elapsed) {
     for (let i=0;i<18;i++) {
       const angle=i*2.4;
       sparkle(burstX+Math.cos(angle)*unit*a*1.12,burstY+unit*(Math.sin(angle)*a-.52*a+.35*a*a),
-        unit*.067*(1-a),snowy?'#eefeff':i%2?'#ffe050':'#ff5f49');
+        unit*.067*(1-a),i%2?'#ffe050':'#ff5f49');
     }
     ctx.restore();
-    speech(snowy?'噗！':'啪！',burstX+unit*.32,burstY-unit*.67,'pain');
+    speech('啪！',burstX+unit*.32,burstY-unit*.67,'pain');
   }
   if (phase<1) {
     ctx.save();
@@ -1450,8 +1495,22 @@ function drawComboAura(t) {
   }
   ctx.restore();
 }
-function runPhase(s,t) {
-  return s.runner.power ? s.stride : s.crush ? s.crush.stride : t*(12+s.velocity);
+function runPhase(s) {
+  return s.crush ? s.crush.stride : s.stride;
+}
+function drawDizzy(x,y,body,remaining) {
+  const phase=wineDuration-remaining;
+  const spin=reduceMotion ? 0 : phase*5.8;
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,remaining*5);
+  for (let i=0;i<3;i++) {
+    const a=spin+i*2*Math.PI/3;
+    const radius=body*(.065+.013*Math.sin(a));
+    const dx=x+Math.cos(a)*body*.34,dy=y+Math.sin(a)*body*.062;
+    goldStar(dx,dy,radius);
+    sparkle(dx,dy,radius*.92,'#fffce6');
+  }
+  ctx.restore();
 }
 function drawHero(t) {
   const s = state;
@@ -1463,7 +1522,7 @@ function drawHero(t) {
   const starEyes=s.runner.fortune && s.streak>=100;
   const dying = mode==='dying' || mode==='over';
   let row = s.hurt>0?2:(starEyes || s.reaction>0 || s.smile>0)?1:0;
-  let col = Math.floor(mode==='ready'?t*10:runPhase(s,t))%8;
+  let col = Math.floor(mode==='ready'?t*10:runPhase(s))%8;
   const body=s.runner.power ? unit*(mode==='ready'?1.28:powerScale) : unit;
   const air = s.air * unit;
   let x = heroX;
@@ -1486,6 +1545,13 @@ function drawHero(t) {
   const snacking=s.snackTime>0 && !dying && !s.hurt && !punching && !soaring;
   const eating=snacking && s.runner.fortune && menu[s.snack][2]>=0;
   const lifting = !snacking && s.reaction>0 && (!s.coins || s.runner.fortune) && !dying && !punching && !soaring && !eating && !s.sea?.wet;
+  const dizzy=s.dizzy>0 && !dying && s.crush?.phase!=='thinking';
+  const wobble=dizzy && !reduceMotion && !punching && !soaring;
+  if (wobble) {
+    ctx.save();
+    const tilt=Math.sin((wineDuration-s.dizzy)*7.8)*.13*Math.min(1,s.dizzy*3);
+    ctx.translate(x,y);ctx.rotate(tilt);ctx.translate(-x,-y);
+  }
   let gripStage=-1;
   if (s.sea?.wet && !dying) {
     const k=Math.min(unit/160,heroX/121);
@@ -1538,6 +1604,8 @@ function drawHero(t) {
     const hand=x+body*(.39-.12*bite),top=y-body*(.48+.12*bite);
     ctx.drawImage(art[s.snack],Math.floor(t*6)%4*64,0,64,64,hand-side*.5,top,side,side);
   }
+  if (wobble) {ctx.restore();ctx.globalAlpha=1;}
+  if (dizzy) drawDizzy(x,y-body*(lifting || punching ? 1.46 : soaring ? .84 : 1.115),body,s.dizzy);
   if (s.runner.duo) drawBuddy(s,x,y,col,gripStage);
   if (s.coins && !s.runner.fortune && s.reaction>0 && !dying && !s.hurt && !snacking) {
     const rise=1-s.reaction/liftDuration;
@@ -1547,7 +1615,7 @@ function drawHero(t) {
   if (s.crush && s.crush.phase!=='waiting' && !dying) {
     drawCrush(ctx,s.crush,art.heart,x,y-(lifting ? body*.42 : 0),unit,width,height,s.reverse,reduceMotion);
   } else if (s.messageTime>0 && !dying) {
-    const bubbleY = y - body*(lifting || punching ? 1.51 : soaring ? .95 : 1.105);
+    const bubbleY = y - body*((lifting || punching ? 1.51 : soaring ? .95 : 1.105)+(dizzy ? .21 : 0));
     if (bubbleY > hudSize*2.4 + unit*.56) {
       speech(s.message,x+unit*.07,bubbleY,s.hurt>0?'pain':'note');
     }
@@ -1629,13 +1697,22 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-sound.addEventListener('click', () => {
-  soundOn = !soundOn;
+function setSound(enabled) {
+  soundOn = enabled;
   storePreference('sound',soundOn?'on':'off');
   updateSoundButton();
   if (soundOn) unlockSound();
+  setEffectsGain();
   syncMusic();
+}
+sound.addEventListener('click', () => {
+  setSound(!soundOn);
   if (soundOn) play('resume');
+});
+$('settings').addEventListener('click',()=>{
+  if (mode!=='ready') return;
+  unlockSound();
+  levels.open();
 });
 function returnHome() {
   homePreview();
@@ -1686,7 +1763,7 @@ for (const event of ['pointerup','pointercancel','lostpointercapture']) {
 window.addEventListener('keyup',e=>releaseInput(e.code));
 window.addEventListener('blur',()=>releaseInput());
 window.addEventListener('keydown',event => {
-  if (event.repeat || mode==='modes' || mode==='loading') return;
+  if (event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
   if (['Escape','KeyP'].includes(event.code)) {
     if (mode==='running') suspend();
     else if (mode==='paused') resume();
@@ -1731,16 +1808,16 @@ function prepareRun() {
   } else {
     images.push('taxi','coupe','bus',...foodFor(runner,course));
     if (runner.fortune) images.push('cy-snacks');
-    if (state.holiday) images.push(christmas?'snowball':'firecracker');
+    if (festival) images.push('firecracker');
     if (course.wells || course.id==='endless') {
       if (runner.power) images.push('lid');
       else images.push('well');
       if (runner.tokyo) images.push('bao-hat','bao-fall');
     }
-    if (state.holiday || (course.wells || course.id==='endless') && !runner.power) {
+    if (festival || (course.wells || course.id==='endless') && !runner.power) {
       images.push(runner.surf?'surf-sit':runner.power?'shore-hurt':runner.prefix+'cry');
     }
-    if (course.coffee || course.id==='endless') images.push('coffee');
+    if (course.coffee || course.id==='endless') images.push(christmas?'apple':'coffee');
   }
   syncMusic(true);
   prepare({label:runner.name+' · 准备开跑',images,scene:state.sea?null:openingScene(tokyo,festival,christmas),begin:beginLoading,

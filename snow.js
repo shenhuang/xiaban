@@ -50,14 +50,14 @@ export function createSnowSteps(){
       return buffer;
     });
   }
-  function play(ctx,heavy=false) {
+  function play(ctx,heavy=false,output=ctx?.destination) {
     if (!ctx || ctx.state!=='running') return;
     if (ctx!==context) prepare(ctx);
     const src=ctx.createBufferSource(),volume=ctx.createGain();
     src.buffer=bank[step++%bank.length];
     src.playbackRate.value=(heavy ? .85:1)+.04*(step%3);
     volume.gain.value=heavy ? .85:.57;
-    src.connect(volume).connect(ctx.destination);
+    src.connect(volume).connect(output);
     active.add(src);
     src.onended=()=>{active.delete(src);volume.disconnect();src.disconnect();};
     src.start();

@@ -663,3 +663,86 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 @media (orientation:landscape) and (max-height:530px) {
   #unlockNotice {top:auto;bottom:6px;font-size:13px;padding:3px 8px;}
 }
+
+/* Native range inputs keep drag, keyboard and accessibility semantics. */
+#game:not([data-mode="ready"]) #settings {display:none;}
+#settings svg {width:54%;height:54%;color:#fff6d4;filter:drop-shadow(0 2px #15194a);}
+#audioSettings {
+  --trim:#121339;--accent:#7af3de;
+  position:fixed;inset:0;
+  margin:auto;padding:0;border:0;
+  width:min(90vw,430px);
+  max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);
+  max-height:calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  overflow:auto;overscroll-behavior:contain;
+  background:transparent;color:var(--paper);font:inherit;
+  filter:drop-shadow(0 6px #0b0e34ac);scrollbar-width:thin;
+}
+#audioSettings::backdrop {background:#080d35b3;}
+.audio-panel {
+  position:relative;isolation:isolate;display:grid;gap:clamp(14px,2.6vmin,22px);
+  padding:clamp(20px,5.5vmin,30px);font-size:clamp(18px,4.4vmin,22px);
+}
+.audio-panel::before,.audio-panel::after {
+  content:"";position:absolute;z-index:-2;inset:0;clip-path:var(--cuts);background:var(--trim);
+}
+.audio-panel::after {
+  z-index:-1;inset:4px;background:#1c2452;
+  box-shadow:inset 0 0 0 3px #778bdb,inset 0 7px #b5ceff,inset 0 -8px #424a91;
+}
+#audioTitle {
+  text-align:center;color:#ffdd58;line-height:1.2;
+  font-size:clamp(26px,7vmin,35px);font-weight:400;
+  text-shadow:0 3px #ad4753,2px 5px #0c1436;-webkit-text-stroke:.5px;
+}
+.volume-row {
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px;
+  line-height:1.2;min-width:0;
+}
+.volume-row label,#enableSound {display:flex;align-items:center;gap:9px;}
+.volume-row label img,.volume-row label svg,#enableSound img {width:1.12em;height:1.12em;}
+.volume-row output {color:var(--accent);font-size:1.18em;text-shadow:0 2px #0e113a;}
+.volume-rail {
+  grid-column:1/-1;position:relative;
+  height:44px;display:flex;align-items:center;--knob:26px;
+}
+.volume-rail::before {
+  content:"";position:absolute;inset-inline:0;height:15px;
+  border:3px solid var(--trim);box-shadow:0 2px #43518c,inset 0 3px #ffffff30;
+  background:
+    repeating-linear-gradient(to right,transparent 0 calc(5% - 2px),#14214e 0 5%),
+    linear-gradient(to right,var(--accent) var(--level),#384678 var(--level));
+}
+.volume-rail input {
+  position:relative;appearance:none;-webkit-appearance:none;
+  cursor:pointer;touch-action:pan-y;border:0;background:transparent;
+  width:100%;height:100%;margin:0;padding:0;min-width:0;
+}
+.volume-rail input::-webkit-slider-thumb {
+  -webkit-appearance:none;appearance:none;width:var(--knob);height:32px;
+  border:3px solid var(--trim);background:#ffcc39;
+  box-shadow:inset 0 4px #fff68e,inset 0 -5px #ec8426,0 2px #0b113f;
+}
+.volume-rail input::-moz-range-thumb {
+  border-radius:0;width:calc(var(--knob) - 6px);height:26px;
+  border:3px solid var(--trim);background:#ffcc39;
+  box-shadow:inset 0 4px #fff68e,inset 0 -5px #ec8426,0 2px #0b113f;
+}
+.volume-rail input:active {filter:brightness(1.12);}
+.audio-actions {display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;}
+#audioDone {font-size:1.1em;min-height:48px;padding:.55em .5em .66em;}
+#resetAudio,#enableSound {
+  min-height:45px;padding:5px;border:3px solid var(--trim);background:#303f75;
+  box-shadow:inset 0 3px #4a5b99,inset 0 -4px #222d57;white-space:nowrap;
+}
+#enableSound {font-size:.9em;padding-inline:12px;justify-content:flex-start;color:#dde6ff;}
+#enableSound span {margin-left:auto;color:var(--accent);}
+#audioSettings button:active {filter:brightness(1.13);}
+#audioSettings :focus-visible {outline:2px solid #fff0a1;outline-offset:2px;}
+@media (orientation:landscape) and (max-height:460px) {
+  #audioSettings {width:min(94vw,580px);}
+  .audio-panel {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;padding:16px 22px 20px;}
+  #audioTitle,#enableSound,.audio-actions {grid-column:1/-1;}
+  #enableSound {min-height:36px;}
+  .audio-actions {width:min(100%,360px);justify-self:center;}
+}

@@ -37,7 +37,7 @@ export function createWaves() {
     bus.gain.linearRampToValueAtTime(0,now+.023);
     for(const src of sources) src.stop(now+.025);
   }
-  function play(ctx,kind='in') {
+  function play(ctx,kind='in',output=ctx?.destination) {
     if (!ctx || ctx.state==='closed') return;
     prepare(ctx);
     stop();
@@ -45,7 +45,7 @@ export function createWaves() {
     const peak=visitor?.18:leaving?.45:.61;
     const end=visitor?1.73:leaving?2.34:2.18;
     const bus=ctx.createGain(), sources=[];
-    bus.connect(ctx.destination);
+    bus.connect(output);
     playing={bus,sources};
     const now=ctx.currentTime;
     function layer(buffer,rate,offset,highpass,cutoff,envelope) {

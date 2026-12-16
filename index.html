@@ -10,8 +10,8 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night17">
-  <link rel="stylesheet" href="./modes.css?v=night17">
+  <link rel="stylesheet" href="./style.css?v=night18">
+  <link rel="stylesheet" href="./modes.css?v=night18">
 </head>
 <body>
   <main id="game" data-mode="loading">
@@ -43,7 +43,12 @@
         <div id="record"><img src="./assets/trophy.png" alt="最佳"><span id="recordTotal">0.00 km</span></div>
       </div>
       <div id="controls">
-        <button id="sound" class="control" type="button" aria-label="关闭音效" aria-pressed="true"><img src="./assets/audio.png" alt=""></button>
+        <button id="sound" class="control" type="button" aria-label="关闭全部声音" aria-pressed="true"><img src="./assets/audio.png" alt=""></button>
+        <button id="settings" class="control" type="button" aria-label="声音设置" aria-haspopup="dialog" aria-controls="audioSettings">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges">
+            <path fill-rule="evenodd" d="M9 1h6v3h2V3h3v2h2v4h-2v1h3v5h-3v2h2v3h-3v2h-3v-2h-1v3H9v-3H8v2H5v-2H2v-3h2v-2H1v-5h3V9H2V5h2V3h3v1h2V1ZM10 8v1H9v1H8v5h2v1h4v-1h2v-5h-1V9h-1V8Z"/>
+          </svg>
+        </button>
         <button id="pause" class="control" type="button" aria-label="暂停游戏" hidden><img src="./assets/pause.png" alt=""></button>
       </div>
     </header>
@@ -110,6 +115,36 @@
       </article>
     </section>
   </main>
+  <dialog id="audioSettings" aria-labelledby="audioTitle">
+    <div class="audio-panel">
+      <h2 id="audioTitle">声音设置</h2>
+      <button type="button" id="enableSound" hidden>
+        <img src="./assets/muted.png" alt="">已静音<span>打开声音</span>
+      </button>
+      <div class="volume-row">
+        <label for="effectsVolume"><img src="./assets/audio.png" alt="">音效音量</label>
+        <output id="effectsPercent" for="effectsVolume">90%</output>
+        <div class="volume-rail">
+          <input type="range" id="effectsVolume" min="0" max="100" step="1" value="90">
+        </div>
+      </div>
+      <div class="volume-row">
+        <label for="musicVolume">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" shape-rendering="crispEdges">
+            <path d="M6 4h5V3h5V2h3v13h-1v2h-5v-1h-1v-3h1v-1h3V7h-5v1H9v9H8v1H7v1H2v-1H1v-4h2v-1h3Z"/>
+          </svg>音乐音量
+        </label>
+        <output id="musicPercent" for="musicVolume">30%</output>
+        <div class="volume-rail">
+          <input type="range" id="musicVolume" min="0" max="100" step="1" value="30">
+        </div>
+      </div>
+      <div class="audio-actions">
+        <button type="button" id="resetAudio">恢复默认</button>
+        <button type="button" id="audioDone" class="action">完成</button>
+      </div>
+    </div>
+  </dialog>
   <script>
     // A missing module would otherwise leave the very first screen stuck at 0%.
     (() => {
@@ -130,6 +165,6 @@
       window.setTimeout(recover,12000);
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.js?v=night17"></script>
+  <script id="gameModule" type="module" src="./game.js?v=night18"></script>
 </body>
 </html>

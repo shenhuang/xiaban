@@ -1,4 +1,5 @@
-// Only request the active runner's preview when sound is enabled.
+// Remote tracks 0–2 form the festival playlist. Bao's vocal is track 3.
+// A new run only requests the selected soundtrack, never the whole library.
 const songs = [
   {label:'张平福 · 恭喜恭喜',
    file:'211/v4/1c/c0/3d/1cc03da1-93a8-7965-0617-3962924de115/mzaf_14884351494821060925.plus.aac.p.m4a'},
@@ -13,7 +14,6 @@ const preview=i=>'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview'
 // Eight bars in the 90-second preview, just before the two vocal pickups.
 const chorusStart=60.96, chorusEnd=78.676;
 const chorusUrl=preview(3)+'#t='+chorusStart;
-const musicVolume=.58;
 
 async function chorusBuffer(ctx) {
   const abort=new AbortController();
@@ -53,11 +53,26 @@ export function chooseFestival(previous,random=Math.random,fortune=true) {
   return roll<.1 ? 2 : roll<.55 ? 0 : 1;
 }
 
-const christmasUrl=new URL('./assets/christmas.mp3',import.meta.url).href;
+const local = {
+  bells:    ['铃儿响叮当','jingle-bells'],
+  merry:    ['祝你圣诞快乐','merry-christmas'],
+  chimes:   ['圣诞铃声','christmas'],
+  shanghai: ['上海夜色','shanghai-night'],
+  tokyo:    ['海风到站','tokyo-groove'],
+  beach:    ['海滩律动','beach-groove']
+};
+function localUrl(id) {
+  return new URL('./assets/'+local[id][1]+'.mp3',import.meta.url).href;
+}
 function themeFor(runner,scene) {
   if (scene==='christmas') return 'christmas';
   if (scene==='festival' || runner?.fortune) return 'festival';
-  return runner?.tokyo ? 'tokyo' : '';
+  if (runner?.tokyo) return 'vocal';
+  return scene==='beach' || scene==='tokyo' ? scene : 'shanghai';
+}
+function holidayOrder(previous) {
+  const first=previous==='bells'?'merry':previous==='merry'?'bells':Math.random()<.5?'bells':'merry';
+  return [first,first==='bells'?'merry':'bells','chimes'];
 }
 
 // An original four-stroke drum pickup with a rising gong and a cymbal splash.
@@ -100,16 +115,64 @@ function festivalBeat(ctx) {
 export function createMusic(player,read,store,getContext) {
   let active=false, theme='', fortune=false, current=-1, last=Number(read('last-festival-song',-1));
   let beat, burst, pendingBeat=false;
+  let holiday=[], lastChristmas=read('last-christmas-song','');
+  let interruptedSong=null;
+  const playlist=()=>theme==='christmas' || theme==='festival';
+  const remote=()=>typeof current==='number' && current>=0;
+  const selected=()=>current!==-1;
   let clip, decoding, source, started=0, offset=0, decodeAfter=0;
   let generation=0, retryTimer, loopTimer, decodeTimer, watchdog, attempts=0;
   let watched, resuming, stale, clock=0, clockAt=0, mediaTime=0, movedAt=0;
   let wantSeek=false, reloadOnReturn=false, resumeOnTap=false;
-  const audible=()=>active && !document.hidden;
+  const audible=()=>active && volume>0 && !document.hidden;
   const vocal=()=>player.src===chorusUrl;
-  const streamUrl=()=>current===4 ? christmasUrl : current===3 ? chorusUrl : preview(current);
+  const streamUrl=()=>remote() ? (current===3?chorusUrl:preview(current)) : localUrl(current);
   const now=()=>performance.now();
   const onApple=/iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+
+  // On iOS the hardware can own HTMLMediaElement.volume. Only route the
+  // element through Web Audio when native software volume really is absent.
+  let volume=.30, musicBus, mediaNode;
+  let needsGain=false;
+  try {
+    player.volume=volume;
+    needsGain=Math.abs(player.volume-volume)>.001;
+  } catch { needsGain=true; }
+  if(needsGain) player.crossOrigin='anonymous';
+
+  function setVolume(value) {
+    if (!Number.isFinite(value)) return;
+    volume=Math.max(0,Math.min(1,value));
+    player.muted=volume===0;
+    if (!needsGain) player.volume=volume;
+    if (musicBus) musicBus.gain.value=volume;
+  }
+  function bus(ctx) {
+    if (musicBus?.context===ctx) return musicBus;
+    musicBus=ctx.createGain();
+    musicBus.gain.value=volume;
+    musicBus.connect(ctx.destination);
+    return musicBus;
+  }
+  function routeMedia(ctx) {
+    if(!needsGain || !ctx?.createMediaElementSource || ctx.state==='closed' || mediaNode?.context===ctx) return;
+    // An element can only be associated with one AudioContext. On recovery
+    // replace that one hidden element, preserving the same song and offset.
+    if(mediaNode) {
+      remember();
+      const old=player;
+      old.pause();
+      mediaNode.disconnect();
+      player=old.cloneNode(false);
+      player.removeAttribute('src');
+      old.replaceWith(player);
+      bindMedia();
+      wantSeek=true;
+    }
+    mediaNode=ctx.createMediaElementSource(player);
+    mediaNode.connect(bus(ctx));
+  }
 
   function session(type) {
     try { if(navigator.audioSession) navigator.audioSession.type=type; } catch {}
@@ -117,7 +180,7 @@ export function createMusic(player,read,store,getContext) {
   function remember() {
     if (source) {
       offset=Math.max(0,source.context.currentTime-started)%source.buffer.duration;
-    } else if (current>=0 && player.src===streamUrl() && !wantSeek && !player.seeking) {
+    } else if (selected() && player.src===streamUrl() && !wantSeek && !player.seeking) {
       const value=player.currentTime-(current===3?chorusStart:0);
       if (value>=0 && Number.isFinite(value)) offset=value;
     }
@@ -142,7 +205,7 @@ export function createMusic(player,read,store,getContext) {
     player.pause();
   }
   function seek() {
-    if(!wantSeek || current<0 || player.src!==streamUrl()) return;
+    if(!wantSeek || !selected() || player.src!==streamUrl()) return;
     const target=(current===3?chorusStart:0)+offset;
     try {
       if(Math.abs(player.currentTime-target)>.012) player.currentTime=target;
@@ -153,23 +216,20 @@ export function createMusic(player,read,store,getContext) {
     generation++;
     clearTimeout(retryTimer);retryTimer=null;clearTimeout(loopTimer);
     player.pause();
-    player.loop=url===christmasUrl;
+    player.loop=!playlist() && url!==chorusUrl && !interruptedSong;
     player.preload='auto';
     player.playsInline=true;
-    player.volume=url===chorusUrl?musicVolume:.35;
+    setVolume(volume);
     player.src=url;
     wantSeek=true;
     player.load();
     movedAt=now();mediaTime=-1;
   }
   function prime(runner,enabled,scene) {
-    if (!enabled || document.hidden || audible()) return;
-    const next=themeFor(runner,scene);
-    if(next==='christmas') {
-      if(player.src!==christmasUrl || player.error) load(christmasUrl);
-      return;
-    }
-    if(next!=='tokyo' || clip) return;
+    if (!enabled || !volume || document.hidden || audible()) return;
+    // Only the remote vocal needs a head start. Choosing a local theme
+    // or entering the menu must not spend a playlist slot or fetch a song.
+    if(themeFor(runner,scene)!=='vocal' || clip) return;
     if(!vocal() || player.error) load(chorusUrl);
     try {player.currentTime=chorusStart;} catch {}
   }
@@ -180,9 +240,9 @@ export function createMusic(player,read,store,getContext) {
     node.buffer=clip;
     node.loop=true;
     node.loopStart=0;node.loopEnd=clip.duration;
-    node.connect(level).connect(ctx.destination);
+    node.connect(level).connect(bus(ctx));
     level.gain.setValueAtTime(0,ctx.currentTime);
-    level.gain.linearRampToValueAtTime(musicVolume,ctx.currentTime+.018);
+    level.gain.linearRampToValueAtTime(1,ctx.currentTime+.018);
     node.onended=()=>level.disconnect();
     started=ctx.currentTime-offset;
     player.pause();
@@ -219,11 +279,15 @@ export function createMusic(player,read,store,getContext) {
     retryTimer=setTimeout(()=>{
       retryTimer=null;
       if(!audible() || source) return;
-      if (player.error || player.paused || reload) play(reload);
+      if (player.error || player.paused || reload) {
+        if(reload && remote() && (player.error || attempts>1) && !(current===3 && clip)) {
+          useLocal();
+        } else play(reload);
+      }
     },delay);
   }
   function play(reload=false) {
-    if (!audible() || current<0 || source) return;
+    if (!audible() || !selected() || source) return;
     clearTimeout(retryTimer);retryTimer=null;
     const ctx=getContext?.();
     if (current===3 && (reload || player.paused) && runLoop(ctx)) return;
@@ -245,10 +309,33 @@ export function createMusic(player,read,store,getContext) {
   }
   function advance() {
     stopBeat();
-    current=chooseFestival(last,Math.random,fortune);
-    offset=0;attempts=0;pendingBeat=true;wantSeek=true;
-    player.dataset.track=songs[current].label;
+    if(theme==='christmas') {
+      if(!holiday.length) holiday=holidayOrder(lastChristmas);
+      current=holiday.shift();
+    } else current=chooseFestival(last,Math.random,fortune);
+    offset=0;attempts=0;pendingBeat=theme==='festival';wantSeek=true;
+    player.dataset.track=remote()?songs[current].label:local[current][0];
     load(streamUrl());play();
+  }
+  // Keep the network track and its position separate from fallback playback.
+  // Retry on reconnect or at the musical boundary, never on every tap.
+  function useLocal() {
+    if (!audible() || !remote() || source) return;
+    stopBeat();
+    interruptedSong={id:current,offset};
+    current=theme==='vocal'?'tokyo':'shanghai';
+    offset=0;wantSeek=true;attempts=0;pendingBeat=false;
+    player.dataset.track=local[current][0];
+    load(streamUrl());play();
+  }
+  function retrySong() {
+    if(!audible() || !interruptedSong) return;
+    ({id:current,offset}=interruptedSong);
+    interruptedSong=null;
+    player.pause();
+    wantSeek=true;
+    player.dataset.track=songs[current].label;
+    play(true);
   }
   function renewContext(gesture=false) {
     if (!audible()) return;
@@ -259,6 +346,7 @@ export function createMusic(player,read,store,getContext) {
       watched=ctx;stale=null;resuming=null;
       clock=ctx?.currentTime||0;clockAt=now();
       ctx?.addEventListener('statechange',onState);
+      routeMedia(ctx);
     }
     if (!ctx || (ctx.state!=='interrupted' && ctx.state!=='suspended')) return;
     if(resuming && !gesture) return;
@@ -311,7 +399,8 @@ export function createMusic(player,read,store,getContext) {
     renewContext(gesture);
     const reload=reloadOnReturn || (resumeOnTap && gesture);reloadOnReturn=false;if(gesture) resumeOnTap=false;
     if(!source && (reload || player.paused || player.error)) {
-      if(current<3 && player.ended) advance();
+      if(interruptedSong && player.ended) retrySong();
+      else if(playlist() && player.ended) advance();
       else play(reload);
     }
     if(!watchdog) {
@@ -332,69 +421,87 @@ export function createMusic(player,read,store,getContext) {
   }
   document.addEventListener('visibilitychange',()=>document.hidden?interrupt():foreground());
   window.addEventListener('pagehide',interrupt);
-  for(const event of ['pageshow','online','focus'])window.addEventListener(event,foreground);
+  for(const event of ['pageshow','focus'])window.addEventListener(event,foreground);
+  window.addEventListener('online',()=>interruptedSong ? retrySong() : foreground());
 
-  player.addEventListener('loadedmetadata',seek);
-  player.addEventListener('timeupdate',checkLoop);
-  player.addEventListener('pause',()=>{
-    if(!audible() || source || player.ended || !player.paused || current<0) return;
-    remember();
-    if(onApple) resumeOnTap=true;
-    retry(onApple);
-  });
-  player.addEventListener('playing',()=>{
-    if(!audible() || source || current<0 || player.src!==streamUrl()) {player.pause();return;}
-    clearTimeout(retryTimer);retryTimer=null;movedAt=now();resumeOnTap=false;
-    if (current===3) {
-      if(player.currentTime<chorusStart-.035 || player.currentTime>=chorusEnd) {wantSeek=true;seek();}
-      checkLoop();
-      return;
+  function bindMedia() {
+    const bound=player;
+    function on(event,handler) {
+      bound.addEventListener(event,()=>{if(player===bound)handler();});
     }
-    if(player.paused || current===4) return;
-    if(last!==current){last=current;store('last-festival-song',last);}
-    if(!pendingBeat) return;
-    pendingBeat=false;
-    const ctx=getContext?.();
-    if (!ctx || ctx.state!=='running' || player.muted) return;
-    beat ||= festivalBeat(ctx);
-    const node=ctx.createBufferSource();
-    node.buffer=beat;node.connect(ctx.destination);
-    node.onended=()=>{node.disconnect();if(burst===node)burst=null;};
-    node.start();burst=node;
-  });
-  player.addEventListener('ended',()=>{
-    if(!audible() || source || !player.ended) return;
-    if(current>=3){offset=0;wantSeek=true;play();}
-    else advance();
-  });
-  player.addEventListener('error',()=>{
-    if(!audible() || source || !player.error) return;
-    if(current===3)decode(getContext?.());
-    retry(true);
-  });
+    on('loadedmetadata',seek);
+    on('timeupdate',checkLoop);
+    on('pause',()=>{
+      if(!audible() || source || player.ended || !player.paused || !selected()) return;
+      remember();
+      if(onApple) resumeOnTap=true;
+      retry(onApple);
+    });
+    on('playing',()=>{
+      if(!audible() || source || !selected() || player.src!==streamUrl()) {player.pause();return;}
+      clearTimeout(retryTimer);retryTimer=null;movedAt=now();resumeOnTap=false;
+      if (current===3) {
+        if(player.currentTime<chorusStart-.035 || player.currentTime>=chorusEnd) {wantSeek=true;seek();}
+        checkLoop();
+        return;
+      }
+      if (player.paused) return;
+      if (!remote()) {
+        if(theme==='christmas' && current!==lastChristmas) {
+          lastChristmas=current;
+          store('last-christmas-song',current);
+        }
+        return;
+      }
+      if(last!==current){last=current;store('last-festival-song',last);}
+      if(!pendingBeat) return;
+      pendingBeat=false;
+      const ctx=getContext?.();
+      if (!ctx || ctx.state!=='running' || player.muted) return;
+      beat ||= festivalBeat(ctx);
+      const node=ctx.createBufferSource();
+      node.buffer=beat;node.connect(bus(ctx));
+      node.onended=()=>{node.disconnect();if(burst===node)burst=null;};
+      node.start();burst=node;
+    });
+    on('ended',()=>{
+      if(!audible() || source || !player.ended) return;
+      if(interruptedSong) retrySong();
+      else if(playlist()) advance();
+      else {offset=0;wantSeek=true;play();}
+    });
+    on('error',()=>{
+      if(!audible() || source || !player.error) return;
+      if(current===3)decode(getContext?.());
+      retry(true);
+    });
+  }
+  bindMedia();
   function select(runner,enabled,newRun=false,scene) {
     const next=themeFor(runner,scene), cy=Boolean(runner?.fortune);
     const reset=newRun || next!==theme || cy!==fortune;
-    active=Boolean(next && enabled);
+    active=Boolean(next && enabled && volume>0);
     if(reset || !active) {
       stop();
       if(reset) {
         current=-1;offset=0;attempts=0;reloadOnReturn=resumeOnTap=false;
+        holiday=[];interruptedSong=null;
         theme=next;fortune=cy;pendingBeat=false;wantSeek=true;
       }
     }
     if(!active){session('auto');return;}
-    if(current<0) {
-      if(next==='festival'){
+    if(!selected()) {
+      if(playlist()){
         session('playback');renewContext();
         advance();
       } else {
-        current=next==='christmas'?4:3;offset=0;wantSeek=true;
-        player.dataset.track=next==='christmas'?'圣诞铃声':songs[3].label;
+        current=next==='vocal'?3:next;offset=0;wantSeek=true;
+        player.dataset.track=remote()?songs[current].label:local[current][0];
       }
     }
     resume(true);
   }
   select.prime=prime;
+  select.setVolume=setVolume;
   return select;
 }

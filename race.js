@@ -12,7 +12,9 @@ const tiers = {slow:0, medium:1, fast:2};
 const familiar = ['skewers','boba','tanghulu','squid','cake'];
 export const tokyoFood=['sushi','dango','ramen','onigiri','takoyaki'];
 const festivalFood=['jiaozi','boba','tangyuan','fish','chicken','orange','icecream','niangao','durian','tanghulu'];
-export const christmasFood=['gingerbread','cocoa','candy-cane','roast-turkey','xmas-pudding','xmas-cake'];
+const christmasMeals=['gingerbread','cocoa','candy-cane','roast-turkey','xmas-pudding','xmas-cake'];
+export const christmasFood=[...christmasMeals,'mulled-wine'];
+export const wineDuration=3;
 export const isHoliday=scene=>scene==='festival'||scene==='christmas';
 export function sceneFor(runner,course) {
   if (course.id==='custom' && ['shanghai','tokyo','festival','christmas','beach'].includes(course.scene)) return course.scene;
@@ -67,6 +69,15 @@ export function refreshPace(s) {
   s.tier = Math.min(top,limit);
   s.velocity = speed(s.tier);
   s.nextGear = top > limit ? Math.ceil((limit+1)*step-s.recovery-1e-7) : 0;
+  if (s.dizzy>0 && !s.runner.steadyPace) {
+    s.tier=0;
+    s.velocity=speed(0)*.76;
+  }
+}
+export function drinkWine(s) {
+  s.dizzy=wineDuration;
+  if (!s.runner.steadyPace) s.recovery=0;
+  refreshPace(s);
 }
 
 export function comboLimit(s) {
@@ -112,7 +123,8 @@ export function startCourse(s,course) {
   Object.assign(s, {
     meals:0, hungerRemaining:mealInterval, mealCapacity:mealInterval,
     snack:null,snackTime:0,blasts:0,lastBlast:-Infinity,lastHazard:-Infinity,lastGround:-Infinity,
-    course, meters:0, skipped:0, recovery:Infinity, pit:0, fall:null, falls:0, coffeeCount:0,
+    course, meters:0, skipped:0, recovery:Infinity, pit:0, fall:null, falls:0,
+    dizzy:0, wineZoneEnd:0, nextWine:s.scene==='christmas' ? 3+Math.floor(Math.random()*2) : Infinity,
     score:0, topCombo:0, calories:0, sweets:0, finished:false,
     nextWell:180+Math.random()*100, nextCoffee:coffeeGap(course,0,true),
     nextFood:0, group:0, rewardGroups:0, lastFood:-Infinity, lastWeight:-Infinity
@@ -150,8 +162,12 @@ function placeGroup(s) {
   // The companion takes the first meal and may take another every 10 s.
   // Keep room for a second personal meal even around a hazard on sparse routes.
   const shared=s.holiday && s.runner.duo;
-  const gap=shared && course.food==='few' ? maxSpeed*(2.61+Math.random()*.28) :
+  let gap=shared && course.food==='few' ? maxSpeed*(2.61+Math.random()*.28) :
     Math.max(interval(tier,density),maxSpeed*minimum);
+  // Generate by distance, allowing for the slowest possible run after a cup.
+  // The companion may take the next serving and a well may occupy another.
+  const wineZone=shared && s.scene==='christmas' && (x<s.wineZoneEnd || s.nextFood>=s.nextWine);
+  if (wineZone) gap=Math.min(gap,speed(0)*(course.food==='few'?2.86:2.42));
   s.nextX += gap;
   const first=s.group++ === 0;
   const clearFinish = course.target !== null && course.target-at < 3.27*metersPerUnit;
@@ -164,12 +180,12 @@ function placeGroup(s) {
   const room = !feast || (extraRoom && x-s.lastHazard>speed(tier)*3.8 && x-s.lastGround<speed(tier)*4.1);
   const well = mayPlace && !clearLane && room && hasWells && at>=s.nextWell;
   // Keep hazards separate and always leave a chance to eat after a setback.
-  const blast = s.holiday && !first && !well && mayPlace && room &&
+  const blast = s.scene==='festival' && !first && !well && mayPlace && room &&
     x>speed(tier)*12 && x-s.lastBlast>speed(tier)*28 && Math.random()<.043;
-  const wantFood = !clearLane && course.food!=='none' && (ramping || course.food!=='few' || x-s.lastFood>=speed(tier)*2.55);
+  const wantFood = !clearLane && course.food!=='none' && (ramping || shared || course.food!=='few' || x-s.lastFood>=speed(tier)*2.55);
   let high = false;
   if (well || blast) {
-    s.foes.push({kind:well?'well':s.scene==='christmas'?'snowball':'firecracker',x,air:false});
+    s.foes.push({kind:well?'well':'firecracker',x,air:false});
     s.lastHazard=x;
     if (well) s.nextWell = at + 450 + Math.random()*340;
     else s.lastBlast=x;
@@ -179,10 +195,18 @@ function placeGroup(s) {
     if (!first && Math.random()<.45*variety) kind = extra[s.nextFood%extra.length];
     if (s.scene==='tokyo') kind=tokyoFood[s.nextFood%tokyoFood.length];
     if (s.scene==='festival') kind=festivalFood[s.nextFood%festivalFood.length];
-    if (s.scene==='christmas') kind=christmasFood[s.nextFood%christmasFood.length];
+    if (s.scene==='christmas') {
+      kind=christmasMeals[s.nextFood%christmasMeals.length];
+      // Keep each cup far enough apart to let even a fast runner recover.
+      if (s.nextFood>=s.nextWine) {
+        kind='mulled-wine';
+        s.wineZoneEnd=x+wineDuration*speed(0)+secondsPerTier*(speed(0)+(tier>1?speed(1):0));
+        s.nextWine=s.nextFood+13+Math.floor(Math.random()*5);
+      }
+    }
     const flying = ramping ? Math.max(0,tier-1) : Number(course.food==='many');
     high = !first && Math.random()<flying*.31;
-    if (feast && (s.lastHazard>s.lastFood || x-s.lastGround>speed(tier)*3.5 || (shared && s.nextFood===1))) high=false;
+    if (feast && (s.lastHazard>s.lastFood || x-s.lastGround>speed(tier)*3.5 || (shared && s.nextFood===1) || gap<maxSpeed*minimum)) high=false;
     if (!high) s.lastGround=x;
     s.foes.push({kind,x,air:high});
     s.nextFood++;
@@ -225,7 +249,8 @@ function placeGroup(s) {
     const offset=hasWeights ? Math.min(.95,gap*.27) : 0;
     const coffeeX=between && !feast ? x+.49 : center+offset;
     if (coffeeX<finish-.1) {
-      s.weights.push({x:coffeeX, y:overhead || (between && !feast) ? 1.31 : .48, phase:x, coffee:true});
+      s.weights.push({x:coffeeX, y:overhead || (between && !feast) ? 1.31 : .48, phase:x,
+        heal:s.scene==='christmas'?'apple':'coffee'});
       s.nextCoffee = at+coffeeGap(course,at);
     }
   }
@@ -248,7 +273,13 @@ export function advanceRun(s,dt,speedScale=1) {
   s.meters += traveled;
   s.distance = s.meters/metersPerUnit + s.skipped;
   s.time += seconds;
-  s.recovery += seconds;
+  if (s.dizzy>0) {
+    s.dizzy=Math.max(0,s.dizzy-seconds);
+    if (s.dizzy<1e-7) {
+      s.dizzy=0;
+      refreshPace(s);
+    }
+  } else s.recovery += seconds;
   s.calories += traveled*(.052+.010*s.tier);
   if (traveled>=remaining) {
     s.meters=s.course.target;

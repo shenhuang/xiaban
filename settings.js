@@ -1,0 +1,69 @@
+// The range controls use whole percentages. Audio gains and preferences use 0..1.
+export function createSettings({read,store,onChange,onPreview,onClose,isEnabled,enable}) {
+  const byId=id=>document.getElementById(id);
+  const dialog=byId('audioSettings');
+  const unmute=byId('enableSound');
+  const defaults={music:30,effects:90};
+  const levels={};
+  const lastPreview={music:-Infinity,effects:-Infinity};
+  function render(key,percent) {
+    const slider=byId(key+'Volume');
+    levels[key]=percent/100;
+    slider.value=String(percent);
+    slider.setAttribute('aria-valuetext',percent+'%');
+    slider.parentElement.style.setProperty('--level',percent+'%');
+    byId(key+'Percent').value=percent+'%';
+  }
+  function save(key,percent) {
+    render(key,percent);
+    store(key+'-volume',levels[key]);
+  }
+  function sample(key) {
+    const now=performance.now();
+    if (!dialog.open || !isEnabled() || now-lastPreview[key]<180) return;
+    lastPreview[key]=now;
+    onPreview(key);
+  }
+  for (const key of Object.keys(defaults)) {
+    const saved=Number(read(key+'-volume',defaults[key]/100));
+    render(key,Number.isFinite(saved) && saved>=0 && saved<=1 ? Math.round(saved*100) : defaults[key]);
+    const slider=byId(key+'Volume');
+    slider.addEventListener('input',()=>{
+      save(key,slider.valueAsNumber);
+      onChange(levels.music,levels.effects);
+      sample(key);
+    });
+    // Tapping the current value should also allow a fresh sound check.
+    slider.addEventListener('click',()=>sample(key));
+  }
+  unmute.addEventListener('click',()=>{
+    enable();
+    unmute.hidden=isEnabled();
+    if (unmute.hidden) {
+      byId('effectsVolume').focus({preventScroll:true});
+      sample(levels.effects?'effects':'music');
+    }
+  });
+  byId('resetAudio').addEventListener('click',()=>{
+    for(const key of Object.keys(defaults)) save(key,defaults[key]);
+    onChange(levels.music,levels.effects);
+    sample('effects');
+  });
+  byId('audioDone').addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('keydown',event=>event.stopPropagation());
+  dialog.addEventListener('close',()=>{
+    onClose();
+    byId('settings').focus({preventScroll:true});
+  });
+  return {
+    get music(){return levels.music;},
+    get effects(){return levels.effects;},
+    open(){
+      if (dialog.open) return;
+      unmute.hidden=isEnabled();
+      lastPreview.music=lastPreview.effects=-Infinity;
+      dialog.showModal();
+      dialog.scrollTop=0;
+    }
+  };
+}

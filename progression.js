@@ -7,7 +7,8 @@ export function createProgress(read,store,best) {
   if (best>0 || yes('completed-run') || yes('finished-run')) unlocked.add('nezha');
   if (yes('unlocked-cy')) unlocked.add('cy');
   let heals=Math.max(0,Math.floor(Number(read('heals','0'))||0));
-  if (heals>=10) unlocked.add('sophia');
+  const sophiaThreshold=3;
+  if (heals>=sophiaThreshold) unlocked.add('sophia');
   const additions=[];
   function unlock(id,key) {
     if (unlocked.has(id)) return;
@@ -24,10 +25,10 @@ export function createProgress(read,store,best) {
     heal(s){
       if (s.lives>=s.runner.maxLives || s.lives<=0) return false;
       s.lives++;
-      if (heals<10) {
+      if (heals<sophiaThreshold) {
         heals++;
         store('heals',heals);
-        if (heals===10) unlock('sophia');
+        if (heals===sophiaThreshold) unlock('sophia');
       }
       return true;
     },
