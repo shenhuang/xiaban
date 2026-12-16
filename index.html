@@ -223,16 +223,17 @@
         retry.onclick=refresh;
         hint.textContent=navigator.onLine?'游戏还没启动，可重新连接':'网络已断开，恢复后自动连接';
       }
-      // A failed import is cached for this document. Reload once with the
+      // A failed import is cached for this document. Retry twice with the
       // original invitation intact, even if the browser never went offline.
       window.addEventListener('error',e=>{
         if (e.target?.id!=='gameModule' || !booting()) return;
         recover();
-        if (!navigator.onLine || history.state?.nightRetry) return;
-        try {history.replaceState({...history.state,nightRetry:true},'');}
+        const attempts=Number(history.state?.nightRetry) || 0;
+        if (!navigator.onLine || attempts>=2) return;
+        try {history.replaceState({...history.state,nightRetry:attempts+1},'');}
         catch {return;} // Some webviews disallow history updates. Keep manual retry.
         hint.textContent='连接中断，正在自动重试…';
-        window.setTimeout(()=>{if (booting() && navigator.onLine) refresh();},700);
+        window.setTimeout(()=>{if (booting() && navigator.onLine) refresh();},attempts ? 2200 : 700);
       },true);
       window.addEventListener('load',()=>{
         if (!booting() && history.state?.nightRetry) {
