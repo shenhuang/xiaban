@@ -20,13 +20,14 @@ export function sceneFor(runner,course) {
   if (course.id==='custom' && ['shanghai','tokyo','festival','christmas','beach'].includes(course.scene)) return course.scene;
   return runner?.surf?'beach':runner?.fortune?'festival':runner?.tokyo?'tokyo':'shanghai';
 }
-export function foodFor(runner,course) {
+export function foodFor(runner,course,day=new Date().getDay()) {
   const scene=sceneFor(runner,course);
   if (scene==='christmas') return christmasFood;
   if (course.food==='none' && !runner?.fortune && !isHoliday(scene)) return [];
   if (scene==='festival') return festivalFood;
   if (scene==='tokyo') return tokyoFood;
-  return course.food==='few' && course.id!=='endless' ? familiar : [...familiar,...extra];
+  const meals=course.food==='few' && course.id!=='endless' ? familiar : [...familiar,...extra];
+  return scene==='shanghai' && day===4 ? [...meals,'kfc-bucket'] : meals;
 }
 const extra = ['chicken','burger','ramen'];
 export const punchInterval = 1;
@@ -111,7 +112,7 @@ function coffeeGap(course,meters,first=false) {
   return spacing*(first ? 350+Math.random()*150 : 680+Math.random()*440);
 }
 
-export function startCourse(s,course) {
+export function startCourse(s,course,day=new Date().getDay()) {
   s.scene=sceneFor(s.runner,course);
   s.holiday=isHoliday(s.scene);
   s.coins=Boolean(s.runner?.fortune || s.holiday);
@@ -128,6 +129,7 @@ export function startCourse(s,course) {
     snack:null,snackTime:0,blasts:0,lastBlast:-Infinity,lastHazard:-Infinity,lastGround:-Infinity,
     course, meters:0, skipped:0, recovery:Infinity, pit:0, fall:null, falls:0,
     speedFactor:s.runner.speedFactor || 1, slowed:false,
+    bucketDay:s.scene==='shanghai' && day===4 && course.food!=='none',
     dizzy:0, nextWine:s.scene==='christmas' ? 3+Math.floor(Math.random()*2) : Infinity,
     score:0, topCombo:0, calories:0, sweets:0, finished:false,
     nextWell:180+Math.random()*100, nextCoffee:coffeeGap(course,0,true),
@@ -193,6 +195,7 @@ function placeGroup(s) {
     const variety = ramping ? Math.min(1,tier) : Number(course.food !== 'few');
     let kind = familiar[s.nextFood%familiar.length];
     if (!first && Math.random()<.45*variety) kind = extra[s.nextFood%extra.length];
+    if (s.bucketDay && s.nextFood%7===2) kind='kfc-bucket';
     if (s.scene==='tokyo') kind=tokyoFood[s.nextFood%tokyoFood.length];
     if (s.scene==='festival') kind=festivalFood[s.nextFood%festivalFood.length];
     if (s.scene==='christmas') {

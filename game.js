@@ -305,6 +305,7 @@ const villains = {
   dango:{size:.64,sugar:10,line:'三色团子！',pain:'糯米粘鞋！',over:'被三色团子黏在了东京。'},
   onigiri:{size:.62,line:'饭团驾到！',pain:'梅子好酸！',over:'今天跑成了三角饭团。'},
   takoyaki:{size:.66,line:'现烤章鱼烧！',pain:'烫烫烫！',over:'章鱼烧是烫的，腿是软的。'},
+  'kfc-bucket':{size:.70,line:'疯狂星期四！',sugar:48,pain:'谁点的全家桶！',over:'说好只吃一块，结果连桶都没放过。'},
   chicken: {size: .64, line:'加个鸡腿！', pain:'外酥里嫩！', over:'鸡腿跑得比人腿快。'},
   ramen: {size: .65, line:'加辣吗？', pain:'面条缠腿！', over:'跑完只想嗦碗面。'},
   burger: {size: .64, line:'双层快乐！', pain:'芝士暴击！', over:'多跑两步，还是被夹住了。'},
@@ -332,6 +333,7 @@ const menu = {
   orange:[7,'大吉大利，再来一筐！'],
   tanghulu:[8,'酸酸甜甜，再来一串！'],
   boba:[36,'奶茶嘻嘻嘻',0],
+  'kfc-bucket':[48,'全家桶！全归我！',-1],
   chicken:[48,'炸鸡嘻嘻嘻',1],
   durian:[52,'烤榴莲嘻嘻嘻',2],
   icecream:[40,'冰淇淋嘻嘻嘻',3]
@@ -374,7 +376,7 @@ function resize() {
   if (state && mode!=='loading') paint();
 }
 
-function newRound() {
+function newRound(day) {
   state = {
     runner:selectedRunner, lineIndex:0, nextLine:2, smile:0, queuedLine:null,
     crush:selectedRunner.daydream ? newCrush() : null,
@@ -386,7 +388,7 @@ function newRound() {
     reverse:false, effects:[], input:null, hovering:false,
     punches:0, punch:null, charges:0, recharge:0, burstTime:0, flying:[], stride:0, stomp:0, buddyCooldown:0, buddyBite:0
   };
-  startCourse(state,selectedMode);
+  startCourse(state,selectedMode,day);
   if (state.scene==='beach') state.sea=newSea(Boolean(selectedRunner.surf));
   const item = state.coins ? 'coin' : 'dumbbell';
   for (const icon of document.querySelectorAll('#homeLevel img,#weights img')) {
@@ -453,12 +455,12 @@ function showModePicker() {
   modePicker.open(selectedMode,selectedRunner,surfUnlocked);
 }
 
-function startRun(course) {
+function startRun(course,day) {
   selectedMode = {...course};
   unlockSound();
   accumulated = 0;
   lastTime = performance.now();
-  newRound();
+  newRound(day);
   if (!surfUnlocked && !pendingSurf && !state.sea && ['medium','hard','endless'].includes(course.id)) {
     scheduleVisit(state,0);
   }
@@ -1799,6 +1801,8 @@ function beginLoading() {
   accumulated=0;
 }
 function prepareRun() {
+  // Freeze the device weekday for this run, even if loading crosses midnight.
+  const day=new Date().getDay();
   const runner=selectedRunner, course=state.course;
   const festival=state.scene==='festival', tokyo=state.scene==='tokyo', christmas=state.scene==='christmas';
   const images=['heart-empty',runner.prefix+'jogger'];
@@ -1813,7 +1817,7 @@ function prepareRun() {
       if (runner.duo) images.push('duo-urchin');
     }
   } else {
-    images.push('taxi','coupe','bus',...foodFor(runner,course));
+    images.push('taxi','coupe','bus',...foodFor(runner,course,day));
     if (runner.fortune) images.push('cy-snacks');
     if (festival) images.push('firecracker');
     if (course.wells || course.id==='endless') {
@@ -1828,7 +1832,7 @@ function prepareRun() {
   }
   syncMusic(true);
   prepare({label:runner.name+' · 准备开跑',images,scene:state.sea?null:openingScene(tokyo,festival,christmas),begin:beginLoading,
-    complete:()=>startRun(selectedMode), back:returnHome});
+    complete:()=>startRun(selectedMode,day), back:returnHome});
 }
 function boot() {
   game.dataset.booted='true';
