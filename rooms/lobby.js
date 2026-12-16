@@ -111,14 +111,13 @@ function connect(a){
   const ws=a.ws=new WebSocket(urls[a.route]+a.code);
   let welcomed=false;
   const active=()=>a===current&&ws===a.ws;
-  a.timeout=setTimeout(()=>{if(active()&&!welcomed)ws.close()},a.route?3200:5200);
+  a.timeout=setTimeout(()=>{if(!welcomed)disconnect()},a.route?3200:5200);
   ws.onopen=()=>{
     if(active())send(a,{t:'join',role:a.role,key:a.key,create:a.create,scene:a.scene,target:a.target});
   };
   ws.onmessage=e=>{
     if(!active())return;
     const m=JSON.parse(e.data);
-    a.pulse=Date.now();
     if(m.t==='error'){
       if(m.code==='exists'&&a.create&&a.tries++<2){
         a.code=newCode();ws.close();clearTimeout(a.timeout);connect(a);return;
@@ -130,11 +129,13 @@ function connect(a){
     }
     if(m.t==='pong'){
       const now=Date.now(),rtt=now-m.n;
+      a.lastPong=Math.max(a.lastPong,m.n);
       if(!a.started&&rtt<a.rtt){a.rtt=rtt;a.offset=m.now-(now+m.n)/2}
       return;
     }
     if(m.t==='welcome'){
       clearTimeout(a.timeout);a.connected=welcomed=true;a.create=false;
+      a.lastPong=a.lastPing=Date.now();
       a.id=m.id;a.fails=0;remember(a);text('');
       for(const ms of [0,160,400])setTimeout(()=>{if(active())send(a,{t:'ping',n:Date.now()})},ms);
     }
@@ -149,10 +150,14 @@ function connect(a){
       if(p&&!p.finished)p.last=m;
     }
   };
-  ws.onclose=()=>{
+  // A silent mobile connection can spend many seconds waiting for the
+  // closing handshake. Retire it now and ignore any messages that arrive late.
+  function disconnect(){
     if(!active())return;
+    a.ws=null;
     clearTimeout(a.timeout);
     a.connected=false;
+    if(ws.readyState<2)ws.close();
     if(a.result&&a.state.players.every(p=>p.finished))return;
     if(!welcomed){
       a.route=(a.route+1)%urls.length;
@@ -162,7 +167,8 @@ function connect(a){
     $('connected').textContent='重连中';
     text(a.id?'网络中断，正在重连…':'正在尝试重新连接…');
     a.retry=setTimeout(()=>connect(a),welcomed?400:350*a.fails);
-  };
+  }
+  a.disconnect=ws.onclose=disconnect;
 }
 function enter(code,create=false,restore=null){
   if(current)return;
@@ -175,9 +181,14 @@ function enter(code,create=false,restore=null){
   connect(a);
   a.watch=setInterval(()=>{
     if(!a.connected||a.result&&a.state.players.every(p=>p.finished))return;
-    if(Date.now()-a.pulse>19000)a.ws.close();
-    else if(a.state?.startAt||document.visibilityState==='visible')send(a,{t:'ping',n:Date.now()});
-  },7500);
+    const now=Date.now(),race=!!a.state?.startAt;
+    if(!race&&document.visibilityState!=='visible')return;
+    if(now-a.lastPong>(race?4900:19000))return a.disconnect();
+    if(now-a.lastPing>=(race?1750:7400)){
+      a.lastPing=now;
+      send(a,{t:'ping',n:now});
+    }
+  },1000);
 }
 function update(a){
   const s=a.state,p=me(a);
@@ -244,6 +255,8 @@ async function prepare(a){
 function begin(a){
   a.started=true;
   const at=a.state.startAt-a.offset;
+  a.lastPong=a.lastPing=Date.now();
+  send(a,{t:'ping',n:a.lastPing});
   $('trackName').textContent=sceneName(a.state.course)+' '+a.state.course.target/1000+' km';
   $('leader').classList.toggle('coast',a.state.course.scene==='beach');
   phase('countdown');text('');
@@ -254,17 +267,21 @@ function begin(a){
 function draw(a){
   const s=a.state;
   const playing=s.players.filter(p=>!p.finished&&p.online);
-  // Align the five samples per second on a common physics tick. A slow
-  // connection never holds the other lanes still for more than 3 samples.
+  // Rank runners only at the same physics tick. Keep two seconds of
+  // history for jitter. If someone falls further behind, label the gap
+  // instead of telling both runners that they are in first place.
   const ticks=playing.map(p=>p.last?.seq||0);
-  const at=Math.max(0,Math.min(...ticks),Math.max(...ticks)-72);
+  const latest=Math.max(0,...ticks);
+  const delayed=p=>!p.finished&&(!p.online||latest-(p.last?.seq||0)>240);
+  const syncing=!a.connected||s.players.some(delayed);
+  const at=Math.min(latest,...ticks.filter(t=>latest-t<=240));
   if(!a.tracks)a.tracks=new Map();
   const meters=new Map();
   for(const p of s.players){
     const f=p.last;
     let q=a.tracks.get(p.id);
     if(!q){q=[{seq:0,meters:0}];a.tracks.set(p.id,q)}
-    if(f&&f.seq>q.at(-1).seq){q.push(f);if(q.length>7)q.shift()}
+    if(f&&f.seq>q.at(-1).seq){q.push(f);if(q.length>13)q.shift()}
     const i=q.findIndex(x=>x.seq>=at);
     let m=f?.meters||0;
     if(!p.finished&&p.online&&i>0){
@@ -286,11 +303,11 @@ function draw(a){
     const c=$('board').children[i],m=meters.get(p.id);
     const ahead=x=>!x.dnf&&meters.get(x.id)>m;
     const pos=s.players.filter(ahead).length+1;
-    c.children[1].textContent=p.dnf?'–':pos;
-    c.children[2].textContent=p.dnf?'退出':p.finished?'结束':p.online?m+'m':'离线';
+    c.children[1].textContent=p.dnf||syncing?'–':pos;
+    c.children[2].textContent=p.dnf?'退出':p.finished?'结束':!p.online?'离线':delayed(p)?'延迟':m+'m';
     c.lastChild.style.transform='scaleX('+Math.min(1,m/s.course.target)+')';
     c.dataset.pose=p.last?.pose||'run';
-    if(p.id===a.id)$('place').textContent=(s.players.some(x=>x!==p&&!x.dnf&&meters.get(x.id)===m)?'并列第 ':'第 ')+pos+' 名';
+    if(p.id===a.id)$('place').textContent=syncing?'同步中':(s.players.some(x=>x!==p&&!x.dnf&&meters.get(x.id)===m)?'并列第 ':'第 ')+pos+' 名';
   });
   $('connected').textContent=a.connected?s.players.filter(p=>p.online).length+'/'+s.players.length+' 在线':'重连中';
 }
