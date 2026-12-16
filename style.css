@@ -374,7 +374,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 .reportActions {display:flex;gap:5px;padding:0 var(--gap) 23px;}
 .reportActions .action {flex:1; min-height:44px; font-size:clamp(15px,4.45vw,20px); padding-inline:.3em;}
 .reportActions #retry {flex:1.3;}
-#makeRecap::after,#recap a::after {background:#73e8d5;box-shadow:inset 0 4px #bcfff0,inset 0 -6px #2c999e;}
+#makeRecap::after,#recap a::after,#recap .savePhoto::after {background:#73e8d5;box-shadow:inset 0 4px #bcfff0,inset 0 -6px #2c999e;}
 #makeRecap:disabled {opacity:.7;}
 #retry img {width:.8em}
 #home { color:var(--paper); -webkit-text-stroke-width:0; }
@@ -869,3 +869,10 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   #acceptDuel {min-height:40px;}
 }
 #recap .copyLink {color:#88ffdf;text-decoration:underline;min-height:30px;padding-inline:4px;font-size:15px;}
+
+#recap .savePhoto {white-space:nowrap;}
+#recap:has(.savePhoto:not([hidden])) img {max-height:min(63vh,660px);}
+#recap:has(.savePhoto:not([hidden])) p {padding-block:6px 4px;}
+@media (orientation:landscape) and (max-height:540px) {
+  #recap:has(.savePhoto:not([hidden])) img {max-height:calc(100vh - 60px);}
+}

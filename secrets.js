@@ -1,9 +1,26 @@
 // One card per runner. Secret forms replace the artwork on that same card.
-export function createRoster({roster,runners,available,variants,art,preview,heartRow,read,store,sound,reduced}) {
+export function createRoster({roster,runners,available,variants,art,preview,heartRow,read,store,sound,reduced,progress}) {
   let chosen, lastCard, count=0, lastTime=0;
   const options=new Map(), faces=new Map(), unlocked=new Set();
   const baseId=r=>r.base || r.id;
   const active=r=>faces.get(baseId(r));
+  function sort() {
+    // Stable ties keep the original roster order for legacy saves. Sort the
+    // base cards, leaving the displayed forms and their event handlers intact.
+    const cards=runners.filter(r=>options.has(r.id)).map(r=>({
+      card:options.get(r.id),hidden:Boolean(r.hidden),order:progress.order(r.id)
+    }));
+    cards.sort((a,b)=>a.hidden-b.hidden || a.order-b.order);
+    const focused=document.activeElement;
+    let changed=false;
+    cards.forEach(({card},i)=>{
+      if (roster.children[i]===card) return;
+      roster.insertBefore(card,roster.children[i] || null);
+      if (focused===card) card.focus({preventScroll:true});
+      changed=true;
+    });
+    if (changed && chosen) reveal();
+  }
   function reveal() {
     const card=options.get(baseId(chosen));
     if (!card || roster.scrollHeight<=roster.clientHeight) return;
@@ -84,8 +101,7 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
     const saved=unlocked.has(base.id) && read('form-'+base.id,'')===secret.id;
     display(card,saved ? secret : base);
     options.set(base.id,card);
-    const next=runners.slice(runners.indexOf(base)+1).find(r=>options.has(r.id));
-    roster.insertBefore(card,next?options.get(next.id):null);
+    sort();
     card.addEventListener('click',()=>{
       sound('menu');
       const now=performance.now();
@@ -120,8 +136,10 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
   runners.filter(available).forEach(add);
   return {
     add,
+    sort,
     reveal,
     open(current) {
+      sort();
       count=0;
       lastCard=null;
       for (const [id,card] of options) {

@@ -115,7 +115,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const suffix='?v=night22'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night23'+(exportAttempt ? '&retry='+exportAttempt : '');
   return Promise.all([import('./recap.js'+suffix),import('./vendor/qrcode-generator.js'+suffix)]).catch(error=>{
     exportAttempt++;
     throw error;

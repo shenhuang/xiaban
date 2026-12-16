@@ -1,8 +1,8 @@
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost} from './challenge.js?v=night22';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost} from './challenge.js?v=night23';
 import {recordGhost} from './ghost.js?v=night22';
 import {createSettings} from './settings.js?v=night19';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
-import {createProgress} from './progression.js?v=night21';
+import {createProgress} from './progression.js?v=night23';
 import {createPersistence} from './persistence.js?v=night22';
 import {createWaves} from './waves.js?v=night18';
 import {createMusic} from './music.js?v=night18';
@@ -11,11 +11,11 @@ import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounter
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {presets, sceneFor, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night22';
 import {createModePicker} from './modes.js?v=night22';
-import {renderRun} from './summary.js?v=night22';
+import {renderRun} from './summary.js?v=night23';
 import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night21';
 
 import {createLoader,spriteUrl} from './assets.js?v=night21';
-import {createRoster} from './secrets.js?v=night21';
+import {createRoster} from './secrets.js?v=night23';
 
 const $ = id => document.getElementById(id);
 const game = $('game');
@@ -243,7 +243,7 @@ const variants = {
     trait:'同伴代吃',description:'同伴每 10 秒代吃一次，连海胆也吞。代吃只算他的。',
     lines:['I人是E人的玩具','有时候小狗会故意犯错想要得到惩罚',...runners.find(r=>r.id==='nezha').lines]}
 };
-const surfer={id:'surf',name:'大聪明',prefix:'surf-',maxLives:4,surf:true,
+const surfer={id:'surf',hidden:true,name:'大聪明',prefix:'surf-',maxLives:4,surf:true,
   trait:'乘风破浪',description:'自带海滩，浪来就下海游泳。按住上浮，松开下潜。'};
 let surfUnlocked=readPreference('unlocked-surf','')==='yes';
 let pendingSurf=readPreference('surf-found','')==='yes';
@@ -289,7 +289,7 @@ function previewRunner(runner) {
   $('trait').dataset.icon=runner.fortune ? 'coin' : (runner.steadyPace || runner.speedFactor) ? 'speed' : runner.immuneTo || 'heart';
   $('quip').textContent=runner.description;
 }
-const rosterControl=createRoster({roster,runners,available,variants,art,preview:previewRunner,
+const rosterControl=createRoster({roster,runners,available,variants,art,progress,preview:previewRunner,
   heartRow,read:readPreference,store:storePreference,sound:play,reduced:reduceMotion});
 const villains = {
   ...Object.fromEntries(Object.entries(seafoodMenu).map(([kind,[,line]])=>[kind,{size:.63,line}])),
@@ -444,11 +444,12 @@ function homePreview() {
     pendingSurf=false;
     surfUnlocked=true;
     storePreference('surf-found','');
+    progress.acquired('surf');
     storePreference('unlocked-surf','yes');
     newIds.push('surf');
   }
   if (newIds.length) {
-    const arrivals=runners.filter(r=>newIds.includes(r.id));
+    const arrivals=newIds.map(id=>runners.find(r=>r.id===id));
     for (const runner of arrivals) rosterControl.add(runner);
     const banner=$('unlockNotice');
     banner.textContent='新角色解锁！ '+arrivals.map(r=>r.name).join('、');
@@ -770,8 +771,15 @@ function setRival(next) {
   rival=next;
   selectedMode=next?.course ?? regularMode;
 }
+function challengeCode() {
+  // Keep night22 posters usable, including when a scanner adds extra parameters.
+  return new URLSearchParams(location.hash.slice(1)).get('c') ?? new URLSearchParams(location.search).get('c');
+}
 function clearInviteUrl() {
-  if (location.hash.startsWith('#c=')) history.replaceState(null,'',location.pathname+location.search);
+  const url=new URL(location.href);
+  url.searchParams.delete('c');
+  if (url.hash.startsWith('#c=')) url.hash='';
+  if (url.href!==location.href) history.replaceState(null,'',url.href);
 }
 function leaveDuel() {
   invite.close();
@@ -797,8 +805,8 @@ invite.addEventListener('cancel',e=>{
 });
 function offerRun(scan=false) {
   offer=saves.restore(allRunners,available);
-  if (scan && location.hash.startsWith('#c=')) {
-    const code=location.hash.slice(3);
+  const code=scan?challengeCode():null;
+  if (code!==null) {
     const race=opponent(code);
     if (!race) {
       clearInviteUrl();
@@ -863,6 +871,7 @@ function syncProgress() {
     if (state) state.visitor=null;
   }
   for (const id of added) rosterControl.add(runners.find(r=>r.id===id));
+  rosterControl.sort();
   if (state) $('recordTotal').textContent=km(best)+' km';
 }
 saves.onChange(syncProgress);

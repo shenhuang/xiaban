@@ -159,6 +159,9 @@ function copyLink(button,link) {
 export function openRecap(run,qrcode) {
   const link=run.challengeUrl;
   const picture=poster(run,qrcode,link);
+  const apple=/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (/Mac/i.test(navigator.platform) && navigator.maxTouchPoints>1);
+  const wechat=/MicroMessenger/i.test(navigator.userAgent);
   const popup=document.createElement('dialog');
   popup.id='recap';
   popup.setAttribute('aria-label','本局夜跑战报');
@@ -168,10 +171,13 @@ export function openRecap(run,qrcode) {
     <div>
       <button type="button" class="action back">返回</button>
       <a class="action" hidden>保存图片</a>
+      <button type="button" class="action savePhoto" hidden>存到相册</button>
       <button type="button" class="action share" hidden>分享</button>
     </div>`;
   const img=popup.querySelector('img'),status=popup.querySelector('[role=status]');
   const save=popup.querySelector('a'),share=popup.querySelector('.share');
+  const photo=popup.querySelector('.savePhoto');
+  if (apple) save.remove();
   let url;
   popup.querySelector('.back').onclick=()=>popup.close();
   // Keep global game shortcuts and its context-menu suppression outside the sheet.
@@ -183,28 +189,54 @@ export function openRecap(run,qrcode) {
   document.body.append(popup);
   popup.showModal();
   if (link) copyLink(popup.querySelector('.copyLink'),link);
-  const tip=matchMedia('(pointer:coarse)').matches?'可长按保存图片':'战报已生成';
+  const longPress=wechat?'长按上方战报，选择「保存图片」':'长按上方战报，选择「存储到照片」';
+  let tip=apple?longPress:matchMedia('(pointer:coarse)').matches?'可长按保存图片':'战报已生成';
   picture.toBlob(blob=>{
     if (!popup.open) return;
     if (!blob) {
       status.textContent='图片生成失败，请返回重试';
       return;
     }
-    url=URL.createObjectURL(blob);
-    save.download='漫游家夜跑-'+run.runner.name+'-'+value('finalKm')+'km.png';
+    const name='漫游家夜跑-'+run.runner.name+'-'+value('finalKm')+'km.png';
     img.alt=run.runner.name+'，'+value('runTitle')+' '+value('finalKm')+' 公里。'+value('comment');
-    img.src=save.href=url;
-    img.hidden=save.hidden=false;
+    if (apple) {
+      // Keep a real, long-pressable PNG in the webview. An anchor with
+      // download would send a file to Downloads, bypassing Photos.
+      const reader=new FileReader();
+      reader.onload=()=>{if (popup.open) img.src=reader.result;};
+      reader.onerror=()=>{if (popup.open) img.src=url=URL.createObjectURL(blob);};
+      reader.readAsDataURL(blob);
+    } else {
+      save.download=name;
+      img.src=save.href=url=URL.createObjectURL(blob);
+      save.hidden=false;
+    }
+    img.hidden=false;
     status.textContent=tip;
     if (!navigator.share) return;
     const offer=link && {title:'漫游家夜跑 · 扫码挑战我',url:link};
-    const files=window.File && [new File([blob],save.download,{type:blob.type})];
+    const files=window.File && [new File([blob],name,{type:blob.type})];
     const supported=data=>{
       try {return navigator.canShare ? navigator.canShare(data) : !data.files;}
       catch {return false;}
     };
+    if (apple && !wechat && files && supported({files})) {
+      // A single image, with no URL or text attachment, exposes the system
+      // Save Image action. Opening the sheet does not confirm a save.
+      tip='点「存到相册」后选「存储图像」，也可长按战报';
+      status.textContent=tip;
+      photo.hidden=false;
+      photo.onclick=async()=>{
+        photo.disabled=true;
+        status.textContent=tip;
+        try {await navigator.share({files});}
+        catch (error) {
+          if (error.name!=='AbortError') status.textContent=longPress;
+        } finally {photo.disabled=false;}
+      };
+    }
     const data=[offer && files && {...offer,files},files && {files},offer].find(x=>x && supported(x));
-    if (!data) return;
+    if (!data || (apple && !photo.hidden && !data.url)) return;
     if (!data.files) share.textContent='分享链接';
     share.hidden=false;
     share.onclick=async()=>{
@@ -212,7 +244,7 @@ export function openRecap(run,qrcode) {
       try {
         await navigator.share(data);
       } catch (error) {
-        status.textContent=error.name==='AbortError'?tip:'分享未成功，可以先保存图片';
+        status.textContent=error.name==='AbortError'?tip:apple?longPress:'分享未成功，可以先保存图片';
       } finally {
         share.disabled=false;
       }

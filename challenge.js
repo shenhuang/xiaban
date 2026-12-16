@@ -1,9 +1,9 @@
-// A versioned, self-contained race. The fragment stays on the device. Never
-// put a saved run, local identifiers, preferences or unlocks in the link.
+// Use a query parameter so the invitation survives scanners that drop fragments.
+// Never put a saved run, local identifiers, preferences or unlocks in the link.
 import {presets,paceScale,metersPerUnit} from './race.js?v=night22';
 import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night22';
 
-const base='https://shenhuang.github.io/xiaban/?v=night22#c=';
+const base='https://shenhuang.github.io/xiaban/?v=night23&c=';
 // Stay below 500 ASCII characters, including the URL, header and checksum.
 const header=40, maxTrace=293;
 const maxCodeLength=Math.ceil((header+maxTrace+4)*4/3);
@@ -138,8 +138,8 @@ export function drawGhost(ctx,art,rival,s,view,status) {
   if (hidden) return;
   const delta=s.meters-(end?rival.meters:g.meters);
   const gap=Math.round(Math.abs(delta));
-  const text=(end?(rival.course.target===rival.meters?'对手完赛':'对手止步'):'幽灵 · '+rival.runner.name)
-    +'  '+(gap?(delta>0?'我领先 ':'我落后 ')+gap+' m':'并肩');
+  const who=rival.runner.name;
+  const text=gap ? (delta>0?'我领先':'我落后')+who+' '+gap+'m' : '我和'+who+'并肩';
   if (status.textContent!==text) status.textContent=text;
   if (s.sea && !underwater && rival.runner.surf && (g.wet || g.transition)) {
     return drawSurfaceGhost(ctx,art,rival,view,s,g,delta,end);

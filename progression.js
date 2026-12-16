@@ -25,7 +25,22 @@ export function createProgress(read,store,best) {
     return found;
   }
   sync(best);
+  // Older saves have unlock flags but no chronology. Leave those cards in
+  // the original order ahead of any new arrivals, even on a repeat unlock.
+  const recorded=new Set(unlocked);
+  const order=id=>count(read('acquired-'+id,0));
+  function acquired(id) {
+    if (recorded.has(id)) return;
+    recorded.add(id);
+    // Separate keys keep simultaneous unlocks from replacing another tab's
+    // list. A sequence also distinguishes several rewards in a single frame.
+    if (order(id)) return;
+    const next=count(read('acquired-count',0))+1;
+    store('acquired-count',next);
+    store('acquired-'+id,next);
+  }
   function unlock(id,key) {
+    acquired(id);
     if (unlocked.has(id)) return;
     unlocked.add(id);
     if (key) store(key,'yes');
@@ -33,6 +48,8 @@ export function createProgress(read,store,best) {
   }
   return {
     sync,
+    acquired,
+    order,
     available(id){return unlocked.has(id);},
     meal(s){
       s.meals++;
