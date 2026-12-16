@@ -1,5 +1,5 @@
 import {comboLimit, presets, recoveryStep, sceneFor, isHoliday} from './race.js?v=night19';
-import {spriteUrl} from './assets.js?v=night16';
+import {spriteUrl} from './assets.js?v=night21';
 
 const details = {
   beginner: ['慢速 · 少量哑铃', '没有食物挡路，跳起来捡哑铃。'],

@@ -13,7 +13,7 @@ function revision(headers) {
   const tag=headers.get('etag');
   return tag?.startsWith('"') ? tag : headers.get('last-modified');
 }
-async function transfer(url,notify,reload) {
+async function transfer(url,notify,reload,priority) {
   const prior=partial.get(url);
   const headers=prior ? {Range:'bytes='+prior.size+'-','If-Range':prior.revision} : {};
   const request=new AbortController();
@@ -26,7 +26,7 @@ async function transfer(url,notify,reload) {
   window.addEventListener('offline',stop);
   try {
     pulse();
-    const response=await fetch(url,{headers,signal:request.signal,cache:prior?'no-store':reload?'reload':'default'});
+    const response=await fetch(url,{headers,priority,signal:request.signal,cache:prior?'no-store':reload?'reload':'default'});
     pulse();
     const h=response.headers, rev=revision(h);
     const encoding=h.get('content-encoding');
@@ -73,8 +73,8 @@ async function transfer(url,notify,reload) {
     clearTimeout(timer);
   }
 }
-async function loadImage(url,notify,reload) {
-  const blob=await transfer(url,notify,reload);
+async function loadImage(url,notify,reload,priority) {
+  const blob=await transfer(url,notify,reload,priority);
   const src=URL.createObjectURL(blob);
   let timer;
   try {
@@ -90,9 +90,9 @@ async function loadImage(url,notify,reload) {
   }
 }
 
-export function decodeImage(url,notify=()=>{},reload=false) {
+export function decodeImage(url,notify=()=>{},reload=false,priority='auto') {
   if (!pending.has(url)) {
-    const task=loadImage(url,notify,reload).finally(()=>pending.delete(url));
+    const task=loadImage(url,notify,reload,priority).finally(()=>pending.delete(url));
     pending.set(url,task);
   }
   return pending.get(url);
@@ -102,17 +102,21 @@ export function createLoader(art) {
   const el=id=>document.getElementById(id);
   const screen=el('loadingScreen'), retry=el('loadRetry'), home=el('loadHome'), info=el('loadingInfo');
   let current=null;
-  return function prepare({label,images,scene,scenes=[],begin,complete,back}) {
+  return function prepare({label,images,scene,begin,complete,back}) {
     current?.();
     const jobs=[];
+    let closed=false;
     function add(run) {jobs.push({run,progress:0,attempts:0,status:'queued',bytes:0,total:0});}
     for (const name of new Set(images)) if (!art[name]) {
-      add(async (notify,reload)=>{art[name]=await decodeImage(spriteUrl(name),notify,reload);});
+      add(async (notify,reload)=>{
+        const image=await decodeImage(spriteUrl(name),notify,reload);
+        if (!closed) art[name]=image;
+      });
     }
-    for (const item of scene?[scene]:scenes) if (!item.ready()) add(item.load);
+    if (scene && !scene.ready()) add(scene.load);
     if (!jobs.length) {screen.hidden=true;complete();return;}
     begin();
-    let closed=false,active=0,done=0,percent=0,offline=!navigator.onLine;
+    let active=0,done=0,percent=0,offline=!navigator.onLine;
     let lastByte=performance.now(),hint='';
     const showTimer=setTimeout(()=>{screen.hidden=false;},160);
     const clock=setInterval(render,450);

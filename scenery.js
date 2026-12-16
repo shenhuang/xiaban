@@ -1,4 +1,4 @@
-import {decodeImage} from './assets.js?v=night16';
+import {decodeImage} from './assets.js?v=night21';
 // All distances in this module are simulated meters, including between restarts.
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
 const legLength = 10000;
@@ -61,36 +61,81 @@ function windowLights(image) {
 const inFlight=new Map();
 const retryAfter=new Map();
 let lastShanghai='';
-function loadPanorama(name,notify,reload) {
+function loadPanorama(name,notify,reload,priority='auto') {
   if (scenes.has(name)) return Promise.resolve();
   if (!inFlight.has(name)) {
-    const task=decodeImage('./assets/'+name+'.webp',notify,reload).then(image=>{
+    // If the player starts during a prefetch, hand byte progress over to the
+    // loading screen without starting another transfer.
+    const request={};
+    const report=(bytes,total)=>request.notify?.(bytes,total);
+    request.task=decodeImage('./assets/'+name+'.webp',report,reload,priority).then(image=>{
       scenes.set(name,{image,lights:windowLights(image)});
       retryAfter.delete(name);
     }).finally(()=>inFlight.delete(name));
-    inFlight.set(name,task);
+    inFlight.set(name,request);
   }
-  return inFlight.get(name);
+  const request=inFlight.get(name);
+  if (notify) request.notify=notify;
+  return request.task;
 }
-export function homeScenes() {
-  return ['qiantan-tall','qiantan-wide','shanghai-festival','shanghai-christmas','tokyo'].map(name=>({
-    ready:()=>scenes.has(name),load:(notify,reload)=>loadPanorama(name,notify,reload)
-  }));
+const special={tokyo:'tokyo',festival:'shanghai-festival',christmas:'shanghai-christmas'};
+const alternate={'qiantan-tall':'qiantan-wide','qiantan-wide':'qiantan-tall'};
+function imageName(index) {
+  return index===0 ? openingImage() : route[index].image;
 }
-export function openingScene(tokyo,festival,christmas=false) {
-  const name=christmas?'shanghai-christmas':festival?'shanghai-festival':tokyo?'tokyo':openingImage();
-  return {ready:()=>scenes.has(name),load:(notify,reload)=>loadPanorama(name,notify,reload)};
+export function openingScene(scene,meters=0,shuttle=false) {
+  if (scene==='beach') return null;
+  const name=special[scene] || imageName(routePosition(meters,shuttle).index);
+  return {ready:()=>scenes.has(name)||scenes.has(alternate[name]),load:(notify,reload)=>loadPanorama(name,notify,reload),
+    prefetch:()=>prefetch(name)};
 }
-function prefetch(name) {
-  if (inFlight.has(name)||scenes.has(name)||performance.now()<(retryAfter.get(name)||0)) return;
-  loadPanorama(name).catch(()=>retryAfter.set(name,performance.now()+4000));
+function prefetch(name,priority='auto') {
+  if (!navigator.onLine || inFlight.has(name) || scenes.has(name) || performance.now()<(retryAfter.get(name)||0)) return;
+  loadPanorama(name,null,false,priority).catch(()=>retryAfter.set(name,performance.now()+4000));
+}
+let warmTimer;
+export function warmHomeScenes(atHome) {
+  // Stagger optional requests. Never queue a batch behind a slow connection,
+  // or start another one when the player is already running.
+  clearTimeout(warmTimer);
+  const names=[openingImage(),...Object.values(special)].filter(name=>!scenes.has(name));
+  function next() {
+    const net=navigator.connection;
+    if (!atHome() || document.hidden || !navigator.onLine || net?.saveData ||
+        (net?.effectiveType && net.effectiveType!=='4g')) return;
+    if (!inFlight.size) prefetch(names.shift(),'low');
+    if (names.length) warmTimer=setTimeout(next,4000);
+  }
+  if (names.length) warmTimer=setTimeout(next,4000);
+}
+
+// A small pixel skyline keeps the newly confirmed runner visible immediately,
+// including on connections where the destination panorama is still in flight.
+function previewSky(ctx,w,h,name) {
+  const festive=name===special.festival, snow=name===special.christmas;
+  const y=Math.round(h*waterY/720), step=Math.max(2,Math.round(h/160));
+  const sky=ctx.createLinearGradient(0,0,0,y);
+  sky.addColorStop(0,'#060d46');
+  sky.addColorStop(.65,snow?'#2777c9':'#412aad');
+  sky.addColorStop(1,festive?'#ff7223':snow?'#caefff':name==='tokyo'?'#e763b9':'#ff9a77');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,w,y);
+  ctx.fillStyle='#1a1e6d';ctx.fillRect(0,y,w,h-y);
+  for (let x=0,i=1;x<w;x+=step*6,i++) {
+    const top=y-step*(5+(i*13%19));
+    ctx.fillStyle=i%2?'#16215a':'#21195d';
+    ctx.fillRect(x,top,step*6,y-top);
+    ctx.fillStyle=i%3?'#79bbff':'#ffcc73';
+    for(let j=top+step;j<y-step;j+=step*3) ctx.fillRect(x+step,j,step*3,step);
+    for(let j=0;j<4;j++) ctx.fillRect(x+step*((i+j)%3),y+step*(i%11+3*j),step*(4-j),1);
+  }
 }
 
 function panorama(ctx, screenWidth, screenHeight, name, progress, time) {
-  const scene = scenes.get(name) || scenes.get(lastShanghai) ||
-    scenes.get('qiantan-wide') || scenes.get('qiantan-tall');
-  if (!scene) return;
-  if (name!=='tokyo' && !name.startsWith('shanghai-') && scenes.has(name)) lastShanghai=name;
+  const city=name!=='tokyo' && !name.startsWith('shanghai-');
+  const fallback=alternate[name] || lastShanghai;
+  const scene = scenes.get(name) || (city && scenes.get(fallback));
+  if (!scene) return previewSky(ctx,screenWidth,screenHeight,name);
+  if (city && scenes.has(name)) lastShanghai=name;
   const {image, lights} = scene;
   const scale = Math.max(screenHeight/image.height, 1.55*screenWidth/image.width);
   const slice = screenWidth / scale;
@@ -184,7 +229,6 @@ function drawFerry(ctx, image, width, floor, time, unit) {
 
 export function drawRiver(ctx, ferry, width, floor, time, meters, unit, shuttle=false,tokyo=false,target=null,festival=false,christmas=false) {
   const {leg,index,progress,local,reverse} = routePosition(meters,shuttle);
-  const imageName = n => n === 0 ? openingImage() : route[n].image;
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   const transition = .015;
@@ -199,12 +243,16 @@ export function drawRiver(ctx, ferry, width, floor, time, meters, unit, shuttle=
   }
   if (!festival && !christmas && !tokyo && leg && !turning && local < transition && !lowMotion) {
     const previous = (index+(reverse ? 1 : -1)+route.length)%route.length;
-    panorama(ctx,width,floor,imageName(previous),reverse ? 0 : 1,time);
-    ctx.globalAlpha = local/transition;
+    if (scenes.has(imageName(previous))) {
+      panorama(ctx,width,floor,imageName(previous),reverse ? 0 : 1,time);
+      ctx.globalAlpha = local/transition;
+    }
   }
   if (tokyo || festival || christmas) {
     // Traverse the continuous panorama, then smoothly return at its far end.
-    panorama(ctx,width,floor,christmas ? 'shanghai-christmas' : festival ? 'shanghai-festival' : 'tokyo',leg%2===0 ? local : 1-local,time);
+    const name=christmas ? special.christmas : festival ? special.festival : special.tokyo;
+    prefetch(name);
+    panorama(ctx,width,floor,name,leg%2===0 ? local : 1-local,time);
   } else {
     panorama(ctx,width,floor,imageName(index),progress,time);
   }

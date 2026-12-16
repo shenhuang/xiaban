@@ -1,7 +1,5 @@
-import {spriteUrl} from './assets.js?v=night16';
-
 // One card per runner. Secret forms replace the artwork on that same card.
-export function createRoster({roster,runners,available,variants,preview,heartRow,read,store,sound,reduced}) {
+export function createRoster({roster,runners,available,variants,art,preview,heartRow,read,store,sound,reduced}) {
   let chosen, lastCard, count=0, lastTime=0;
   const options=new Map(), faces=new Map(), unlocked=new Set();
   const baseId=r=>r.base || r.id;
@@ -13,11 +11,29 @@ export function createRoster({roster,runners,available,variants,preview,heartRow
     if (a.top<b.top+3) roster.scrollTop+=a.top-b.top-3;
     if (a.bottom>b.bottom-5) roster.scrollTop+=a.bottom-b.bottom+5;
   }
+  // The same decoded sprites are used on the card and the track. Swapping
+  // forms must not trigger an asynchronous image fetch or show the old face.
+  function portrait(card,runner) {
+    const image=art[runner.prefix+'avatar'], canvas=card.querySelector('.portrait');
+    if (!image || canvas.dataset.runnerId===runner.id) return;
+    if (runner.surf) {
+      // drawSurfCard uses the original portrait to animate a separate rider.
+      image.className='portrait';
+      image.alt='';
+      image.dataset.runnerId=runner.id;
+      canvas.replaceWith(image);
+      return;
+    }
+    canvas.width=image.naturalWidth;
+    canvas.height=image.naturalHeight;
+    canvas.getContext('2d').drawImage(image,0,0);
+    canvas.dataset.runnerId=runner.id;
+  }
   function display(card,runner) {
     faces.set(baseId(runner),runner);
     card.classList.toggle('awakened',Boolean(runner.base));
     card.setAttribute('aria-label','选择'+runner.name+'，'+runner.maxLives+'颗心，'+runner.trait);
-    card.querySelector('.portrait').src=spriteUrl(runner.prefix+'avatar');
+    portrait(card,runner);
     card.querySelector('.runnerName').textContent=runner.name;
     heartRow(card.querySelector('.lifePreview'),runner.maxLives);
   }
@@ -37,6 +53,7 @@ export function createRoster({roster,runners,available,variants,preview,heartRow
     for(let i=0;i<rim.length;i++) {
       const [x,y]=rim[i], [u,v]=rim[(i+1)%rim.length];
       const piece=source.cloneNode(true);
+      piece.querySelector('.portrait').getContext('2d').drawImage(source.querySelector('.portrait'),0,0);
       piece.style.clipPath='polygon(47% 47%,'+x+'% '+y+'%,'+u+'% '+v+'%)';
       piece.style.setProperty('--dx',((x+u)/2-47)*2.45+'%');
       piece.style.setProperty('--dy',((y+v)/2-47)*1.75+'%');
@@ -51,7 +68,7 @@ export function createRoster({roster,runners,available,variants,preview,heartRow
     const card=document.createElement('button');
     card.type='button';
     card.dataset.runner=base.id;
-    card.innerHTML='<div class="runnerFace"><img class="portrait" alt=""><span class="runnerName"></span><div class="lifePreview"></div><b aria-hidden="true">✓</b></div>';
+    card.innerHTML='<div class="runnerFace"><canvas class="portrait" aria-hidden="true" style="image-rendering:pixelated"></canvas><span class="runnerName"></span><div class="lifePreview"></div><b aria-hidden="true">✓</b></div>';
     if (base.surf) {
       roster.classList.add('withSurf');
       for (const [cls,w,h] of [['rider',132,126],['breakers',96,144]]) {
@@ -75,6 +92,7 @@ export function createRoster({roster,runners,available,variants,preview,heartRow
       count=lastCard===base.id && now-lastTime<1400 ? count+1 : 1;
       lastCard=base.id;
       lastTime=now;
+      if (secret && read('unlocked-'+base.id,'')==='yes') unlocked.add(base.id);
       if (secret && !unlocked.has(base.id)) {
         if (count<10) {
           card.dataset.rumble=count>=3 ? 'heavy' : 'light';
@@ -110,6 +128,7 @@ export function createRoster({roster,runners,available,variants,preview,heartRow
         delete card.dataset.rumble;
         card.querySelector('.shards')?.remove();
         if (id===baseId(current)) display(card,current);
+        else portrait(card,faces.get(id));
       }
       select(current);
     },

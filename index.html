@@ -10,7 +10,7 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night19">
+  <link rel="stylesheet" href="./style.css?v=night21">
   <link rel="stylesheet" href="./modes.css?v=night19">
 </head>
 <body>
@@ -84,6 +84,11 @@
         <button class="action" id="again" type="button"><img src="./assets/play.png" alt=""><span>继续夜跑</span></button>
       </div>
     </section>
+    <div id="countdown" role="status" aria-live="assertive" hidden>
+      <div class="race-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+      <strong id="countDigit"></strong>
+    </div>
+    <div id="saveNotice" role="status" hidden></div>
     <section id="report" role="dialog" aria-modal="true" hidden aria-label="本局运动记录">
       <article id="summary">
         <header class="summaryHeader">
@@ -110,11 +115,29 @@
         <p id="energyDetails"></p>
         <div class="reportActions">
           <button type="button" class="action" id="home">回到首页</button>
+          <button type="button" class="action" id="makeRecap">晒战报</button>
           <button type="button" class="action" id="retry"><img src="./assets/play.png" alt="">再跑一次</button>
         </div>
       </article>
     </section>
   </main>
+  <dialog id="resumeRun" aria-labelledby="resumeTitle" aria-describedby="resumeDetails">
+    <div class="resume-panel">
+      <h2 id="resumeTitle">上次夜跑还没结束</h2>
+      <div class="saved-run">
+        <img id="resumeAvatar" alt="">
+        <div id="resumeDetails">
+          <p id="resumeWho"></p>
+          <strong id="resumeKm"></strong>
+          <p id="resumeMeta"></p>
+        </div>
+      </div>
+      <div class="resume-actions">
+        <button type="button" id="discardRun">放弃本局</button>
+        <button type="button" class="action" id="continueRun" autofocus><img src="./assets/play.png" alt="">继续夜跑</button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="audioSettings" aria-labelledby="audioTitle">
     <div class="audio-panel">
       <h2 id="audioTitle">声音设置</h2>
@@ -165,6 +188,6 @@
       window.setTimeout(recover,12000);
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.js?v=night20"></script>
+  <script id="gameModule" type="module" src="./game.js?v=night21"></script>
 </body>
 </html>

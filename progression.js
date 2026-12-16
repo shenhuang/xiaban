@@ -1,16 +1,30 @@
-// Roster progress belongs to this browser. A prior personal best proves that a
-// run ended, but the old save format didn't record whether it crossed the line.
+// Only the first three real heals matter. Older saves may have larger totals.
+const threshold=3;
+const count=value=>Number.isFinite(+value) ? Math.max(0,Math.floor(+value)) : 0;
+
 export function createProgress(read,store,best) {
   const yes=key=>read(key,'')==='yes';
   const unlocked=new Set(['lufei','bao']);
-  if (yes('finished-run')) unlocked.add('shiwu');
-  if (best>0 || yes('completed-run') || yes('finished-run')) unlocked.add('nezha');
-  if (yes('unlocked-cy')) unlocked.add('cy');
-  if (yes('unlocked-chen')) unlocked.add('chen');
-  let heals=Math.max(0,Math.floor(Number(read('heals','0'))||0));
-  const sophiaThreshold=3;
-  if (heals>=sophiaThreshold) unlocked.add('sophia');
   const additions=[];
+  let heals=0;
+  function sync(record) {
+    const found=[];
+    function add(id) {
+      if (!unlocked.has(id)) {
+        unlocked.add(id);
+        found.push(id);
+      }
+    }
+    // A prior best proves a run ended, but not necessarily at the finish line.
+    if (yes('finished-run')) add('shiwu');
+    if (record>0 || yes('completed-run') || yes('finished-run')) add('nezha');
+    if (yes('unlocked-cy')) add('cy');
+    if (yes('unlocked-chen')) add('chen');
+    heals=Math.max(heals,count(read('heals',0)));
+    if (heals>=threshold) add('sophia');
+    return found;
+  }
+  sync(best);
   function unlock(id,key) {
     if (unlocked.has(id)) return;
     unlocked.add(id);
@@ -18,6 +32,7 @@ export function createProgress(read,store,best) {
     additions.push(id);
   }
   return {
+    sync,
     available(id){return unlocked.has(id);},
     meal(s){
       s.meals++;
@@ -26,10 +41,17 @@ export function createProgress(read,store,best) {
     heal(s){
       if (s.lives>=s.runner.maxLives || s.lives<=0) return false;
       s.lives++;
-      if (heals<sophiaThreshold) {
-        heals++;
-        store('heals',heals);
-        if (heals===sophiaThreshold) unlock('sophia');
+      s.healSequence=(s.healSequence||0)+1;
+      // Read again at the point of use, even if another tab's storage event
+      // has not arrived. Replaying an older checkpoint must not count twice.
+      if (heals<threshold) {
+        heals=Math.max(heals,count(read('heals',0)));
+        const marker=s.runId && 'healed-'+s.runId;
+        if (heals<threshold && (!marker || count(read(marker,0))<s.healSequence)) {
+          if (marker) store(marker,s.healSequence);
+          store('heals',++heals);
+        }
+        if (heals>=threshold) unlock('sophia');
       }
       return true;
     },

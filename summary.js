@@ -34,10 +34,11 @@ function drawCourse(distance,district,tokyo,sea) {
   path(river,67,'#3a6884');
   path(river,61,'#1c6262');
   path(river,47,'#102b65');
+  const riverPixels=ctx.getImageData(0,0,width,height).data;
   for (let i=0; i<80; i++) {
     const x=(i*47+3)%303;
     const y=(i*29+7)%105;
-    if (ctx.getImageData(x,y,1,1).data[0] === 16) {
+    if (riverPixels[(y*width+x)*4] === 16) {
       block(x,y,i%5+2,1,i%3===0?'#4675b5':'#224587');
     }
   }
@@ -111,8 +112,63 @@ function drawCourse(distance,district,tokyo,sea) {
 
 function pad(value) { return String(value).padStart(2,'0'); }
 
-export function renderRun({district,distance,best,lifts,jumps,duration,startedAt,comment,
-                           course,finished,score,topCombo,calories,sweets,falls,speedFactor=1,fortune=false,coins=fortune,meals=0,punches=null,tokyo=false,sea=null}) {
+// A failed module request can remain cached for the document's lifetime.
+let exportAttempt=0;
+function loadRecap() {
+  const url='./recap.js?v=night21';
+  return import(exportAttempt ? url+'&retry='+exportAttempt : url).catch(error=>{
+    exportAttempt++;
+    throw error;
+  });
+}
+
+// The same line goes on the result screen and the exported picture. Only
+// describe things that happened to the player, never undiscovered characters.
+function runQuip(r,km) {
+  const {runner,finished,culprit,sea,falls,lifts,meals,topCombo,score,thoughtHeals,scene}=r;
+  if (!runner) return r.comment;
+  const who=runner.name;
+  if (!finished) {
+    if (culprit==='kfc-bucket') return who+'跑了 '+km+' 公里，还是没跑过全家桶。';
+    if (culprit==='hunger') return score && r.coins ? '揣着 ¥'+score+'，竟然饿倒在路边。' :
+      meals ? '吃了 '+meals+' 份，还是没撑到下一摊。' : '一路跑过了饭点，肚子先打卡下班了。';
+    if (culprit==='well') return '第 '+falls+' 次掉井。'+who+'决定改练跳水。';
+    if (culprit==='urchin') return '海胆扎了 '+sea.spikes+' 次，脚底按摩到此结束。';
+    if (culprit==='jellyfish') return '水母给我充了 '+sea.stings+' 次电，怎么还关机了？';
+    if (culprit==='firecracker') return '鞭炮一响，'+who+'原地放假。';
+    if (runner.id==='nezha') return '出门八颗心，吃了 '+meals+' 份，空着血条回家。';
+    if (runner.id==='chen') return '小陈跑了 '+km+' 公里。人快，夜宵扣心更快。';
+    if (runner.daydream && thoughtHeals) return '想他 '+thoughtHeals+' 次都挺过来了，没挺过这一口。';
+    if (runner.steadyPace) return '配速没掉，心掉光了。十五申请加餐。';
+    if (runner.power && r.punches) return '出了 '+r.punches+' 拳，最后一口还是自己吃了。';
+    if (runner.duo) return '说好一起跑，怎么 '+meals+' 份都算我账上？';
+    if (culprit==='boba') return '跑了 '+km+' 公里，奶茶追上来只用了三分糖。';
+    if (culprit==='cake') return '第 '+meals+' 份夜宵，蛋糕给我画了个句号。';
+    if (scene==='tokyo') return '跑了 '+km+' 公里，还是绕回了东京小吃街。';
+    return '跑到 '+km+' 公里，'+r.comment;
+  }
+  if (runner.daydream && thoughtHeals) return '想了前男友 '+thoughtHeals+' 次，回了 '+thoughtHeals+' 颗心。值了。';
+  if (runner.steadyPace && falls) return '掉井 '+falls+' 次，配速照旧。井盖先服了。';
+  if (runner.fortune && score) return 'CY 这一趟赚了 ¥'+score+'，夜宵我请！';
+  if (runner.power && r.punches) return '打完 '+r.punches+' 拳，差点忘了今天报的是跑步。';
+  if (sea?.fish) return '游了一圈，海里少了 '+sea.fish+' 条鱼。';
+  if (sea?.fruit) return '捡了 '+sea.fruit+' 份水果，海风负责吹干汗。';
+  if (sea) return '海边吃了 '+meals+' 份，顺路跑了 '+km+' 公里。';
+  if (scene==='christmas' && meals) return '雪地里吃了 '+meals+' 份，圣诞老人说我挺能装。';
+  if (scene==='festival' && score) return '红包到手 ¥'+score+'，这趟拜年没白跑！';
+  if (runner.id==='chen') return '小陈跑完 '+km+' 公里，风还在找停车位。';
+  if (falls) return '掉了 '+falls+' 次井，顺便考察了地下路线。';
+  if (topCombo>=25) return topCombo+' 连击！'+who+'的手比腿先练出了肌肉。';
+  if (runner.id==='bao' && scene==='tokyo') return '堡主跑完东京湾，旋转寿司还在原地转。';
+  if (r.lives===1) return '就剩一颗心，省着用还真跑完了！';
+  if (lifts && !r.coins) return '举了 '+lifts+' 次哑铃，健身卡又白办了。';
+  if (meals) return '吃了 '+meals+' 份夜宵，终点居然没有打包盒。';
+  return r.comment;
+}
+
+export function renderRun(run) {
+  const {district,distance,best,lifts,jumps,duration,startedAt,course,finished,score,topCombo,calories,
+    sweets,falls,speedFactor=1,fortune=false,coins=fortune,meals=0,punches=null,tokyo=false,sea=null}=run;
   const total = Math.round(duration);
   const pace = Math.max(Math.round(300/speedFactor), Math.round(duration / (Math.max(1,distance)/1000)));
   const write = (id,value) => { document.getElementById(id).textContent=value; };
@@ -125,7 +181,7 @@ export function renderRun({district,distance,best,lifts,jumps,duration,startedAt
   write('finishState',course.name+' · '+(finished ? '完赛' : '结束'));
   write('resultScore',coins ? '收入 ¥'+score : score+' 分');
   write('comboBest',fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
-  write('comment',comment);
+  write('comment',runQuip(run,formatKm(distance)));
   write('duration',[Math.floor(total/3600), Math.floor(total/60)%60, total%60].map(pad).join(':'));
   write('pace',Math.floor(pace/60) + '′' + pad(pace%60) + '″');
   const burned = Math.round(calories);
@@ -144,4 +200,22 @@ export function renderRun({district,distance,best,lifts,jumps,duration,startedAt
   write('personalBest',formatKm(best));
   write('runTitle',sea?(sea.canSwim?'海岛跑泳':'海滩跑步'):district+'夜跑');
   drawCourse(distance,district,tokyo,sea);
+  const button=document.getElementById('makeRecap');
+  button.disabled=false;
+  button.textContent='晒战报';
+  button.onclick=async function open(){
+    button.disabled=true;
+    button.textContent='生成中';
+    try {
+      const {openRecap}=await loadRecap();
+      if (button.onclick===open && !document.getElementById('report').hidden) openRecap(run);
+    } catch {
+      if (button.onclick===open) button.textContent='重试战报';
+    } finally {
+      if (button.onclick===open) {
+        button.disabled=false;
+        if (button.textContent==='生成中') button.textContent='晒战报';
+      }
+    }
+  };
 }
