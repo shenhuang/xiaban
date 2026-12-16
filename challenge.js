@@ -3,7 +3,7 @@
 import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds} from './race.js?v=night24';
 import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night22';
 
-const base='https://shenhuang.github.io/xiaban/?v=night25&c=';
+const base='https://shenhuang.github.io/xiaban/?c=';
 // Stay below 500 ASCII characters, including the URL, header and checksum.
 const header=40, maxTrace=293;
 const maxCodeLength=Math.ceil((header+maxTrace+4)*4/3);
@@ -32,6 +32,8 @@ function checksum(bytes) {
   for (const byte of bytes.subarray(0,-4)) h=Math.imul(h^byte,16777619);
   return h>>>0;
 }
+// Version 2 packs menu indices and small integers, without trimming any
+// replay samples. A preset already defines its goal and a finish its distance.
 export function makeChallengeUrl(s) {
   const c=s.course, d=c.duel;
   if (!d || s.traceUnavailable || !s.trace || !(s.time>0 && s.meters>0) || s.time>4294967) return null;
@@ -39,40 +41,85 @@ export function makeChallengeUrl(s) {
     const trace=encodeGhost(s,maxTrace);
     const data=new Uint8Array(header+trace.length+4), view=new DataView(data.buffer);
     const lastHit=s.finished || !s.fall ? null : s.fall.spike?'spike':s.fall.blast?'blast':'well';
-    data.set([1,roles.indexOf(s.runner.id),roles.indexOf(d.ownerId),maps.indexOf(d.scene),
-      modes.indexOf(c.id),d.day,paces.indexOf(c.pace) | amounts.indexOf(c.food)<<2 | amounts.indexOf(c.weights)<<4,
-      Number(c.wells) | Number(c.coffee)<<1 | Number(c.fruit!==false)<<2 | outcomes.indexOf(lastHit)<<3]);
-    view.setUint32(8,d.seed);
-    // Keep the original 40-byte header and full ghost budget. Positive values
-    // are meters, zero means unlimited and negative values encode seconds.
-    view.setFloat64(12,c.timeLimit ? -c.timeLimit : c.target??0);
-    view.setUint32(20,Math.round(s.time*1000));
-    view.setFloat64(24,s.meters);
-    view.setUint32(32,duration(s));
-    view.setUint32(36,s.score);
-    data.set(trace,header);
-    view.setUint32(data.length-4,checksum(data));
-    const code=base64(data);
+    const finished=s.meters===c.target;
+    const customTime=c.id==='custom' && !!c.timeLimit;
+    data.set([2,roles.indexOf(s.runner.id) | roles.indexOf(d.ownerId)<<4,
+      maps.indexOf(d.scene) | modes.indexOf(c.id)<<3 | Number(finished)<<6 | Number(customTime)<<7,
+      paces.indexOf(c.pace) | amounts.indexOf(c.food)<<2 | amounts.indexOf(c.weights)<<4,
+      Number(c.wells) | Number(c.coffee)<<1 | Number(c.fruit!==false)<<2 | outcomes.indexOf(lastHit)<<3 | d.day<<5]);
+    view.setUint32(5,d.seed);
+    let pos=9;
+    function write(n) {
+      if (!Number.isSafeInteger(n) || n<0) throw Error('Invalid challenge number');
+      while (n>=128) {data[pos++]=(n&127)|128;n=Math.floor(n/128);}
+      data[pos++]=n;
+    }
+    if (c.id==='custom') write(customTime ? c.timeLimit/60 : (c.target??0)/1000);
+    write(Math.round(s.time*1000));
+    write(duration(s));
+    write(s.score);
+    if (!finished) {view.setFloat64(pos,s.meters);pos+=8;}
+    data.set(trace,pos);
+    const packet=data.subarray(0,pos+trace.length+4);
+    view.setUint32(packet.length-4,checksum(packet));
+    const code=base64(packet);
     return readChallenge(code) ? base+code : null;
   } catch {return null;} // Older local saves can still export an ordinary poster.
+}
+
+function unpack(data,view) {
+  if (data[0]===1 && data.length>header+4) {
+    const target=view.getFloat64(12);
+    return {id:roles[data[1]],ownerId:roles[data[2]],scene:maps[data[3]],mode:modes[data[4]],
+      day:data[5],settings:data[6],flags:data[7],seed:view.getUint32(8),
+      goal:target<0 ? {target:null,timeLimit:-target} : {target:target===0?null:target},
+      seconds:view.getUint32(20)/1000,meters:view.getFloat64(24),total:view.getUint32(32),
+      score:view.getUint32(36),offset:header};
+  }
+  if (data[0]!==2 || data[3]>63) return null;
+  const mode=modes[(data[2]>>3)&7], preset=presets.find(p=>p.id===mode);
+  const customTime=data[2]&128;
+  if (!preset || (customTime && mode!=='custom')) return null;
+  let pos=9;
+  function read(max=0xffffffff) {
+    let n=0;
+    for (let factor=1;factor<=max;factor*=128) {
+      if (pos>=data.length-4) break;
+      const b=data[pos++];
+      n+=(b&127)*factor;
+      if (n>max || (factor>1 && !b)) break;
+      if (b<128) return n;
+    }
+    throw Error('Invalid challenge number');
+  }
+  const goal={target:preset.target};
+  if (preset.timeLimit) goal.timeLimit=preset.timeLimit;
+  if (mode==='custom') {
+    if (customTime) {goal.target=null;goal.timeLimit=read(maxMinutes)*60;}
+    else goal.target=read(Math.floor(Number.MAX_SAFE_INTEGER/1000))*1000 || null;
+  }
+  const seconds=read()/1000, total=read(), score=read();
+  let meters=goal.target;
+  if (!(data[2]&64)) {meters=view.getFloat64(pos);pos+=8;}
+  return {id:roles[data[1]&15],ownerId:roles[data[1]>>4],scene:maps[data[2]&7],mode,
+    day:data[4]>>5,settings:data[3],flags:data[4]&31,seed:view.getUint32(5),
+    goal,seconds,meters,total,score,offset:pos};
 }
 
 export function readChallenge(code) {
   if (typeof code!=='string' || code.length>maxCodeLength || !/^[\w-]+$/.test(code)) return null;
   try {
     const data=Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
-    if (data.length<=header+4 || data[0]!==1 || base64(data)!==code) return null;
+    if (data.length<20 || base64(data)!==code) return null;
     const view=new DataView(data.buffer);
     if (view.getUint32(data.length-4)!==checksum(data)) return null;
-    const id=roles[data[1]], ownerId=roles[data[2]], scene=maps[data[3]], day=data[5];
-    const preset=presets.find(p=>p.id===modes[data[4]]);
-    const pace=paces[data[6]&3], food=amounts[(data[6]>>2)&3], weights=amounts[data[6]>>4];
-    if (!id || !ownerId || !scene || !preset || day>6 || !pace || !weights || data[7]>31) return null;
-    const rawTarget=view.getFloat64(12);
-    const goal=rawTarget<0 ? {target:null,timeLimit:-rawTarget} : {target:rawTarget===0?null:rawTarget};
-    if (!validGoal(goal,preset)) return null;
-    const seconds=view.getUint32(20)/1000, meters=view.getFloat64(24);
-    const total=view.getUint32(32), score=view.getUint32(36);
+    const fields=unpack(data,view);
+    if (!fields) return null;
+    const {id,ownerId,scene,mode,day,settings,flags,seed,goal,seconds,meters,total,score,offset}=fields;
+    const preset=presets.find(p=>p.id===mode);
+    const pace=paces[settings&3], food=amounts[(settings>>2)&3], weights=amounts[settings>>4];
+    if (!id || !ownerId || !scene || !preset || day>6 || !pace || !weights || flags>31) return null;
+    if (!validGoal(goal,preset) || data.length-offset-4>maxTrace) return null;
     if (!seconds || !Number.isFinite(meters) || meters<=0 || meters>seconds*70+1 ||
         (goal.target!==null && meters>goal.target) || total>Math.ceil(seconds*paceScale)+1 || !total) return null;
     // The replay clock rounds to milliseconds, the report to whole seconds.
@@ -82,11 +129,11 @@ export function readChallenge(code) {
       if (seconds>limit || (seconds===limit ? total!==limit :
           total!==timedSeconds(seconds,limit) && total!==timedSeconds(seconds-.0005,limit))) return null;
     }
-    const duel={seed:view.getUint32(8),ownerId,scene,day,code,locked:true};
+    const duel={seed,ownerId,scene,day,code,locked:true};
     const course={...preset,...goal,duel,scene,pace,food,weights,
-      wells:Boolean(data[7]&1),coffee:Boolean(data[7]&2),fruit:Boolean(data[7]&4)};
-    const trace=decodeGhost(data.subarray(header,data.length-4),seconds,meters);
-    return {id,course,trace,seconds,meters,total,score,lastHit:outcomes[data[7]>>3]};
+      wells:Boolean(flags&1),coffee:Boolean(flags&2),fruit:Boolean(flags&4)};
+    const trace=decodeGhost(data.subarray(offset,data.length-4),seconds,meters);
+    return {id,course,trace,seconds,meters,total,score,lastHit:outcomes[flags>>3]};
   } catch {return null;}
 }
 

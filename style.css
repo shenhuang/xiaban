@@ -828,17 +828,17 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #countdown.go .lit {background:#59f79d;box-shadow:inset 0 4px #dbff8e,inset 0 -4px #14a589;}
 #game[data-mode=countdown] #hud {pointer-events:none;}
 #game[data-mode=countdown] #controls {visibility:hidden;}
-:is(#resumeRun,#challengeInvite) {
+:is(#resumeRun,#challengeInvite,#joinDialog) {
   border:0; padding:0; margin:auto; background:transparent; color:var(--ink);
   width:min(92vw,410px); max-width:96vw; max-height:96dvh;
   overflow:auto; text-align:center; filter:drop-shadow(0 7px #17133166);
 }
-:is(#resumeRun,#challengeInvite)::backdrop {background:#25233399;}
+:is(#resumeRun,#challengeInvite,#joinDialog)::backdrop {background:#25233399;}
 .resume-panel {
   padding:clamp(17px,5vmin,27px); border:5px solid var(--ink); background:var(--paper);
   box-shadow:inset 0 0 0 4px #ffc887; clip-path:var(--cuts);
 }
-:is(#resumeTitle,#duelTitle) {font-size:clamp(22px,6vmin,29px);font-weight:400;color:#df304b;text-shadow:0 1px #882442;}
+:is(#resumeTitle,#duelTitle,#joinTitle) {font-size:clamp(22px,6vmin,29px);font-weight:400;color:#df304b;text-shadow:0 1px #882442;}
 .saved-run {
   display:flex; align-items:center; justify-content:center; gap:clamp(12px,4vw,21px);
   background:#232358; color:#fff8d7; padding:14px 9px; margin:17px auto;
@@ -849,9 +849,9 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 :is(#resumeKm,#rivalKm) {font-weight:400;display:block; color:#ffd750;font-size:1.65em;}
 :is(#resumeMeta,#rivalStats) {font-size:.91em;color:#bcd8ff;}
 .resume-actions {display:flex;justify-content:space-evenly;align-items:center;gap:12px;}
-:is(#resumeRun,#challengeInvite) button:focus-visible {outline:2px dashed #574896;outline-offset:3px;}
-:is(#discardRun,#leaveDuel) {min-height:44px;color:#514a70;text-decoration:underline;font-size:clamp(15px,4vmin,18px);}
-:is(#continueRun,#acceptDuel) {font-size:clamp(18px,5vmin,22px);min-height:48px;padding-inline:.8em;}
+:is(#resumeRun,#challengeInvite,#joinDialog) button:focus-visible {outline:2px dashed #574896;outline-offset:3px;}
+:is(#discardRun,#leaveDuel,#joinCancel) {min-height:44px;color:#514a70;text-decoration:underline;font-size:clamp(15px,4vmin,18px);}
+:is(#continueRun,#acceptDuel,#joinSubmit) {font-size:clamp(18px,5vmin,22px);min-height:48px;padding-inline:.8em;}
 #saveNotice {
   position:absolute; z-index:15; left:50%; transform:translateX(-50%); top:21%;
   padding:10px 15px; width:max-content; max-width:94%; color:#fff3a1;
@@ -885,3 +885,29 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 @media (orientation:landscape) and (max-height:540px) {
   #recap:has(.savePhoto:not([hidden])) img {max-height:calc(100vh - 60px);}
 }
+
+/* Short challenge codes. The form also accepts a pasted legacy invitation. */
+#joinRace {
+  font-size:clamp(16px,2.95vmin,26px); padding-inline:.95em; color:#16204a;
+  -webkit-text-stroke-color:#16204a;
+}
+#joinRace::after {background:#81f3e0;box-shadow:inset 0 4px #c4fff1,inset 0 -6px #289baf;}
+#joinRace:active {transform:translateY(3px);}
+#joinCode {
+  display:block; width:100%; padding:12px 5px; margin:18px 0 12px;
+  border:3px solid #434988; border-radius:0; background:#202052;
+  color:#ffdc67; font:bold clamp(20px,6.6vmin,28px) ui-monospace,monospace;
+  letter-spacing:.14em; text-align:center; text-transform:uppercase;
+  -webkit-user-select:text; user-select:text; -webkit-touch-callout:default;
+}
+#joinCode:focus {outline:3px solid #5287cf;outline-offset:1px;}
+#joinCode::placeholder {color:#a7a9cf;}
+#joinInfo {margin-bottom:12px;line-height:1.4;font-size:15px;color:#504974;min-height:2.8em;text-wrap:balance;}
+#joinSubmit:disabled {opacity:.7;}
+@media (max-width:365px) {
+  #launch {gap:4px;}
+  #joinRace {font-size:14px;padding-inline:.8em;}
+}
+#recap .shortUnavailable {display:block;margin-block:5px;font-size:13px;color:#ffd969;}
+#recap .copyCode {color:#ffda62;text-decoration:underline;min-height:30px;padding-inline:4px;margin-right:8px;font-size:15px;}
+#recap p:has(.copyCode:not([hidden])) [role=status] {display:block;}

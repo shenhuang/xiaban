@@ -1,9 +1,10 @@
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night25';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night26';
+import {createJoin} from './invites.js?v=night26';
 import {recordGhost} from './ghost.js?v=night22';
 import {createSettings} from './settings.js?v=night19';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
-import {createPersistence} from './persistence.js?v=night25';
+import {createPersistence} from './persistence.js?v=night26';
 import {createWaves} from './waves.js?v=night18';
 import {createMusic} from './music.js?v=night24';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
@@ -11,7 +12,7 @@ import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounter
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {presets, sceneFor, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night24';
 import {createModePicker} from './modes.js?v=night24';
-import {renderRun} from './summary.js?v=night24';
+import {renderRun} from './summary.js?v=night26';
 import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night21';
 
 import {createLoader,spriteUrl} from './assets.js?v=night21';
@@ -530,6 +531,7 @@ function modeTo(value) {
     selectMusic.prime?.(selectedRunner,soundOn,state.scene);
     choose.setAttribute('aria-label','选择角色，当前角色'+state.runner.name);
     $('homeLevel').querySelector('span').textContent = rival ? '退出挑战' : selectedMode.name;
+    $('joinRace').hidden=!!rival;
     start.querySelector('span').textContent=rival?'开始挑战':'开始夜跑';
     difficulty.querySelector('span').textContent=rival?'挑战详情':'选择难度';
     const target=state.course.timeLimit ? state.course.timeLimit/60+' 分钟' : state.course.target===null ? '无限' : state.course.target/1000+' 公里';
@@ -796,8 +798,11 @@ function challengeCode() {
 function clearInviteUrl() {
   const url=new URL(location.href);
   url.searchParams.delete('c');
+  url.searchParams.delete('r');
   if (url.hash.startsWith('#c=')) url.hash='';
-  if (url.href!==location.href) history.replaceState(null,'',url.href);
+  if (url.href!==location.href) {
+    try {history.replaceState(null,'',url.href);} catch {}
+  }
 }
 function leaveDuel() {
   invite.close();
@@ -821,11 +826,18 @@ invite.addEventListener('cancel',e=>{
   if (invitation===rival) {invite.close();invitation=null;}
   else leaveDuel();
 });
-function offerRun(scan=false) {
+const join=createJoin({
+  opponent,
+  ready:race=>offerRun(false,race),
+  cancel:()=>{clearInviteUrl();offerRun();}
+});
+function offerRun(scan=false,resolved=null) {
+  const id=scan?new URLSearchParams(location.search).get('r'):null;
+  const code=resolved?.course.duel.code ?? (scan?challengeCode():null);
+  if (code===null && id!==null) return join.open(id);
   offer=saves.restore(allRunners,available);
-  const code=scan?challengeCode():null;
   if (code!==null) {
-    const race=opponent(code);
+    const race=resolved || opponent(code);
     if (!race) {
       clearInviteUrl();
       saveNotice('挑战链接不完整，仍可自由夜跑');
@@ -1976,7 +1988,7 @@ function frame(now) {
   }
   if (mode==='ready') {
     // Only the showcase is capped, never the course, its physics or input.
-    if (!restoreDialog.open && !invite.open && !$('audioSettings').open && now-homePaintAt>=1000/30-1) {
+    if (!join.dialog.open && !restoreDialog.open && !invite.open && !$('audioSettings').open && now-homePaintAt>=1000/30-1) {
       homePaintAt=now;
       paint();
     }
@@ -2054,7 +2066,7 @@ for (const event of ['pointerup','pointercancel','lostpointercapture']) {
 window.addEventListener('keyup',e=>releaseInput(e.code));
 window.addEventListener('blur',()=>releaseInput());
 window.addEventListener('keydown',event => {
-  if (invite.open || restoreDialog.open || event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
+  if (join.dialog.open || invite.open || restoreDialog.open || event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
   if (['Escape','KeyP'].includes(event.code)) {
     if (mode==='running' || mode==='countdown') suspend();
     else if (mode==='paused') resume();
@@ -2076,7 +2088,7 @@ window.addEventListener('pagehide',suspend);
 window.addEventListener('resize',resize);
 window.addEventListener('hashchange',()=>{
   if (!location.hash.startsWith('#c=')) return;
-  if (mode==='ready' && !restoreDialog.open && !invite.open && !$('audioSettings').open) return offerRun(true);
+  if (mode==='ready' && !join.dialog.open && !restoreDialog.open && !invite.open && !$('audioSettings').open) return offerRun(true);
   // Opening a second invitation can be a same-document navigation. Give the
   // current run its own checkpoint before the invitation takes over the tab.
   if (mode==='running' || mode==='countdown') suspend();

@@ -1,5 +1,5 @@
 // Loaded on the first tap of 晒战报. Draw from the same scene, portrait and
-// formatted results as the game. Nothing leaves the device during generation.
+// formatted results as the game. Only the replay is shared, never the PNG.
 const $=id=>document.getElementById(id);
 const value=id=>$(id).textContent;
 const paper='#fff7dc', navy='#10173e', gold='#ffda62', mint='#88ffdf', lilac='#bdccf9';
@@ -8,18 +8,19 @@ const paper='#fff7dc', navy='#10173e', gold='#ffda62', mint='#88ffdf', lilac='#b
 // page in a poster: it could contain a debug flag or a previous challenge.
 const home='https://shenhuang.github.io/xiaban/';
 
-function poster(run,qrcode,link) {
-  const qr=qrcode(0,'M');
+function poster(run,qrcode,link,code) {
+  // The 46-byte invitation fits the same 33×33 grid at Q as it does at M.
+  const qr=qrcode(0,code?'Q':'M');
   qr.addData(link || home,'Byte');
   qr.make();
   const count=qr.getModuleCount();
   // Four quiet modules on each side, no interpolation. Longer races get
   // a full-width footer instead of shrinking individual modules to fit.
   const centered=count>53, scale=3;
-  const pixels=centered ? Math.min(11,Math.floor(960/(count+8))) : link ? 10 : 9;
+  const pixels=centered ? Math.min(10,Math.floor(910/(count+8))) : code ? 10 : 9;
   const size=(count+8)*pixels;
   const units=Math.ceil(size/scale);
-  const w=360,h=558+units+(centered ? 82 : 11);
+  const w=360,h=558+units+(centered ? 82 : code ? 38 : 11);
   const canvas=document.createElement('canvas');
   canvas.width=w*scale;
   canvas.height=h*scale;
@@ -110,9 +111,20 @@ function poster(run,qrcode,link) {
   for (let i=20;i<338;i+=8) rect(i,546,4,2,'#475394');
   const action=link?'扫码挑战我':'扫码一起跑';
   const note=run.course.timeLimit ? '限时 '+run.course.timeLimit/60+' 分钟 · 比距离' : '同款赛道 · 自由选角';
-  if (centered) {
-    text(action,20,579,24,gold,146,'left',true);
-    text(note,340,579,16,mint,158,'right');
+  if (code || centered) {
+    if (code) {
+      text(action,20,582,24,gold,171,'left',true);
+      text(note,20,614,15,mint,171);
+      panel(20,640,171,44,'#475394');
+      panel(20,637,171,44,mint);
+      text('挑战码',28,659,14,navy,42);
+      rect(75,646,2,26,'#46b7ad');
+      text(code.slice(0,4),83,659,24,navy,46);
+      text(code.slice(4),137,659,24,navy,46);
+    } else {
+      text(action,20,579,24,gold,146,'left',true);
+      text(note,340,579,16,mint,158,'right');
+    }
     text(value('runDate'),20,h-20,13,paper,174);
     text('游戏战报 · 模拟数据',340,h-20,13,lilac,138,'right');
   } else {
@@ -134,31 +146,37 @@ function poster(run,qrcode,link) {
   return canvas;
 }
 
-function copyLink(button,link) {
+function copyText(button,content,kind) {
   button.hidden=false;
+  button.dataset.caption=button.textContent;
+  const row=button.parentElement;
   button.onclick=async()=>{
+    // Only one item can be on the clipboard. Clear the previous selection.
+    for (const item of row.querySelectorAll('[data-caption]')) item.textContent=item.dataset.caption;
+    row.querySelector('input')?.remove();
     try {
-      await navigator.clipboard.writeText(link);
-      button.textContent='链接已复制';
+      await navigator.clipboard.writeText(content);
+      button.textContent=kind+'已复制';
     } catch {
       // In webviews without Clipboard access, let the player use the
       // system selection menu. No redirect or upload is involved.
       const field=document.createElement('input');
       field.readOnly=true;
-      field.setAttribute('aria-label','长按复制挑战链接');
-      field.value=link;
+      button.textContent='长按'+button.dataset.caption;
+      field.setAttribute('aria-label',button.textContent);
+      field.value=content;
       field.style.cssText='width:100%;font-size:16px;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default';
-      button.textContent='长按复制挑战链接';
-      button.after(field);
-      button.onclick=field.onclick=()=>{field.focus();field.select();};
-      button.onclick();
+      row.append(field);
+      field.onclick=()=>{field.focus();field.select();};
+      field.onclick();
     }
   };
 }
 
 export function openRecap(run,qrcode) {
   const link=run.challengeUrl;
-  const picture=poster(run,qrcode,link);
+  const code=link?.match(/[?&]r=([A-Z0-9]{8})(?:[&#]|$)/)?.[1];
+  const picture=poster(run,qrcode,link,code);
   const apple=/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (/Mac/i.test(navigator.platform) && navigator.maxTouchPoints>1);
   const wechat=/MicroMessenger/i.test(navigator.userAgent);
@@ -167,7 +185,9 @@ export function openRecap(run,qrcode) {
   popup.setAttribute('aria-label','本局夜跑战报');
   popup.innerHTML=`
     <img alt="本局夜跑战报" hidden>
-    <p><span role="status">正在生成战报…</span> <button type="button" class="copyLink" hidden>复制挑战链接</button></p>
+    <p><span role="status">正在生成战报…</span>
+      <button type="button" class="copyCode" hidden>复制挑战码</button>
+      <button type="button" class="copyLink" hidden>复制挑战链接</button></p>
     <div>
       <button type="button" class="action back">返回</button>
       <a class="action" hidden>保存图片</a>
@@ -188,7 +208,8 @@ export function openRecap(run,qrcode) {
   };
   document.body.append(popup);
   popup.showModal();
-  if (link) copyLink(popup.querySelector('.copyLink'),link);
+  if (code) copyText(popup.querySelector('.copyCode'),code,'挑战码');
+  if (link) copyText(popup.querySelector('.copyLink'),link,'链接');
   const longPress=wechat?'长按上方战报，选择「保存图片」':'长按上方战报，选择「存储到照片」';
   let tip=apple?longPress:matchMedia('(pointer:coarse)').matches?'可长按保存图片':'战报已生成';
   picture.toBlob(blob=>{
@@ -199,6 +220,7 @@ export function openRecap(run,qrcode) {
     }
     const name='漫游家夜跑-'+run.runner.name+'-'+value('finalKm')+'km.png';
     img.alt=run.runner.name+'，'+value('runTitle')+' '+value('finalKm')+' 公里。'+value('comment');
+    if (code) img.alt+=' 挑战码 '+code.slice(0,4)+' '+code.slice(4);
     if (apple) {
       // Keep a real, long-pressable PNG in the webview. An anchor with
       // download would send a file to Downloads, bypassing Photos.

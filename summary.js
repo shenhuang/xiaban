@@ -1,3 +1,4 @@
+import {shortLink} from './invites.js?v=night26';
 import {timedSeconds} from './race.js?v=night24';
 
 // Illustrated course for this game's accelerated evening run.
@@ -117,7 +118,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const suffix='?v=night24'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night26'+(exportAttempt ? '&retry='+exportAttempt : '');
   return Promise.all([import('./recap.js'+suffix),import('./vendor/qrcode-generator.js'+suffix)]).catch(error=>{
     exportAttempt++;
     throw error;
@@ -210,12 +211,23 @@ export function renderRun(run) {
   const button=document.getElementById('makeRecap');
   button.disabled=false;
   button.textContent='晒战报';
+  let sharedLink;
   button.onclick=async function open(){
     button.disabled=true;
     button.textContent='生成中';
     try {
-      const [{openRecap},{qrcode}]=await loadRecap();
-      if (button.onclick===open && !document.getElementById('report').hidden) openRecap(run,qrcode);
+      const [[{openRecap},{qrcode}],link]=await Promise.all([
+        loadRecap(),sharedLink || shortLink(run.challengeUrl).catch(()=>null)
+      ]);
+      if (button.onclick!==open || document.getElementById('report').hidden) return;
+      sharedLink=link;
+      openRecap({...run,challengeUrl:link || run.challengeUrl},qrcode);
+      if (!link && run.challengeUrl) {
+        const notice=document.createElement('span');
+        notice.className='shortUnavailable';
+        notice.textContent='短码服务暂时连不上，已使用完整挑战链接。返回后可重试。';
+        document.querySelector('#recap [role=status]').after(notice);
+      }
     } catch {
       if (button.onclick===open) button.textContent='重试战报';
     } finally {

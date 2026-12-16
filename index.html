@@ -11,7 +11,7 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night24">
+  <link rel="stylesheet" href="./style.css?v=night26">
   <link rel="stylesheet" href="./modes.css?v=night24">
 </head>
 <body>
@@ -78,6 +78,7 @@
       <time id="publishedAt" aria-label="上次发布时间（北京时间）"></time>
       <div id="launch">
         <button class="action" id="start" type="button" disabled><img src="./assets/hand.png" alt=""><span>准备中…</span></button>
+        <button class="action" id="joinRace" type="button" aria-haspopup="dialog">输入挑战码</button>
       </div>
     </div>
     <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
@@ -130,6 +131,18 @@
       </article>
     </section>
   </main>
+  <dialog id="joinDialog" aria-labelledby="joinTitle" aria-describedby="joinInfo">
+    <form class="resume-panel" id="joinForm">
+      <h2 id="joinTitle">加入夜跑挑战</h2>
+      <input id="joinCode" maxlength="1024" type="text" autocapitalize="characters" spellcheck="false"
+        autocomplete="off" autocorrect="off" enterkeyhint="go" aria-label="挑战码或挑战链接" placeholder="XXXX XXXX">
+      <p id="joinInfo" role="status"></p>
+      <div class="resume-actions">
+        <button type="button" id="joinCancel">返回</button>
+        <button type="submit" class="action" id="joinSubmit">查看挑战</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="challengeInvite" aria-labelledby="duelTitle" aria-describedby="duelRules">
     <div class="resume-panel">
       <h2 id="duelTitle">收到夜跑挑战！</h2>
@@ -210,12 +223,28 @@
         retry.onclick=refresh;
         hint.textContent=navigator.onLine?'游戏还没启动，可重新连接':'网络已断开，恢复后自动连接';
       }
-      window.addEventListener('error',e=>{if(e.target?.id==='gameModule') recover();},true);
+      // A failed import is cached for this document. Reload once with the
+      // original invitation intact, even if the browser never went offline.
+      window.addEventListener('error',e=>{
+        if (e.target?.id!=='gameModule' || !booting()) return;
+        recover();
+        if (!navigator.onLine || history.state?.nightRetry) return;
+        try {history.replaceState({...history.state,nightRetry:true},'');}
+        catch {return;} // Some webviews disallow history updates. Keep manual retry.
+        hint.textContent='连接中断，正在自动重试…';
+        window.setTimeout(()=>{if (booting() && navigator.onLine) refresh();},700);
+      },true);
+      window.addEventListener('load',()=>{
+        if (!booting() && history.state?.nightRetry) {
+          const {nightRetry,...rest}=history.state;
+          try {history.replaceState(rest,'');} catch {}
+        }
+      });
       window.addEventListener('online',()=>{if(booting() && !retry.hidden) refresh();});
       window.addEventListener('offline',recover);
       window.setTimeout(recover,12000);
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.js?v=night25"></script>
+  <script id="gameModule" type="module" src="./game.js?v=night26"></script>
 </body>
 </html>

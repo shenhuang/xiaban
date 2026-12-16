@@ -1,0 +1,17 @@
+{
+  "name": "xiaban-challenges",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "xiaban-challenges",
+    "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+  }],
+  "ratelimits": [
+    { "name": "CREATE_LIMIT", "namespace_id": "260101", "simple": { "limit": 30, "period": 60 } },
+    { "name": "LOOKUP_LIMIT", "namespace_id": "260102", "simple": { "limit": 120, "period": 60 } }
+  ]
+}
