@@ -1,18 +1,19 @@
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night26';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night27';
+import {drinks,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night27';
 import {createJoin} from './invites.js?v=night26';
-import {recordGhost} from './ghost.js?v=night22';
+import {recordGhost} from './ghost.js?v=night27';
 import {createSettings} from './settings.js?v=night19';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
-import {createPersistence} from './persistence.js?v=night26';
+import {createPersistence} from './persistence.js?v=night27';
 import {createWaves} from './waves.js?v=night18';
 import {createMusic} from './music.js?v=night24';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
-import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night24';
+import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night27';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
-import {presets, sceneFor, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night24';
-import {createModePicker} from './modes.js?v=night24';
-import {renderRun} from './summary.js?v=night26';
+import {presets, sceneFor, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night27';
+import {createModePicker} from './modes.js?v=night27';
+import {renderRun} from './summary.js?v=night27';
 import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night21';
 
 import {createLoader,spriteUrl} from './assets.js?v=night21';
@@ -70,7 +71,8 @@ function saveNotice(text) {
 function validateChallenge(course) {
   const original=readChallenge(course.duel.code)?.course;
   return original && ['seed','ownerId','day','scene'].every(k=>course.duel[k]===original.duel[k]) &&
-    ['id','target','timeLimit','pace','food','weights','wells','coffee','fruit','scene'].every(k=>course[k]===original[k]);
+    ['id','target','timeLimit','pace','food','weights','wells','coffee','fruit','scene'].every(k=>course[k]===original[k]) &&
+    ['sport','energy'].every(k=>!!course[k]===!!original[k]);
 }
 const saves=createPersistence({testSave,validateChallenge,onError:()=>saveNotice('当前浏览器无法保存进度，仍可继续游戏')});
 const {read:readPreference,store:storePreference}=saves;
@@ -136,7 +138,7 @@ function setEffectsGain() {
   const gain=effectsBus.gain, t=effectsBus.context.currentTime;
   const level=soundOn ? effectsGain(levels.effects) : 0;
   gain.cancelScheduledValues(t);
-  if (!level) gain.setValueAtTime(0,t);
+  if (!level) {gain.setValueAtTime(0,t);stopCues();}
   else gain.setTargetAtTime(level,t,.008);
 }
 function unlockSound() {
@@ -156,59 +158,153 @@ function unlockSound() {
   } catch { /* Play remains available when sound is disabled by the browser. */ }
 }
 function tone(startHz, endHz, duration, delay, type, volume) {
-  if (!soundOn || !levels.effects || !synth || synth.state === 'closed' || (synth.state!=='running' && !$('audioSettings').open)) return;
-  const osc = synth.createOscillator();
-  const gain = synth.createGain();
-  const t = synth.currentTime + delay;
-  osc.type = type;
-  osc.frequency.setValueAtTime(startHz, t);
-  osc.frequency.exponentialRampToValueAtTime(endHz, t + duration);
-  gain.gain.setValueAtTime(.001, t);
-  gain.gain.exponentialRampToValueAtTime(volume, t + .012);
-  // Hold the attack briefly so pickups and jumps cut through the beat.
-  gain.gain.setValueAtTime(volume,t+Math.min(.045,duration*.3));
-  gain.gain.exponentialRampToValueAtTime(.001, t + duration);
-  osc.connect(gain);
-  gain.connect(effectsBus);
-  osc.start(t);
-  osc.stop(t + duration + .01);
+  if (!canPlayCue()) return;
+  const osc=synth.createOscillator(), level=synth.createGain();
+  const t=synth.currentTime+delay;
+  osc.type=type;
+  osc.frequency.setValueAtTime(startHz,t);
+  osc.frequency.exponentialRampToValueAtTime(endHz,t+duration);
+  level.gain.setValueAtTime(0,t);
+  level.gain.linearRampToValueAtTime(volume,t+Math.min(.006,duration*.12));
+  level.gain.setValueAtTime(volume,t+Math.min(.04,duration*.28));
+  level.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  osc.connect(level);
+  startCue(osc,level,t,duration);
+}
+const voices=new Set(), liftNotes=[880,988,1175,988], coinNotes=[1319,1175,988,1175];
+let noiseBuffer, lastPickup=-Infinity, lastDrink=-Infinity, pickupStep=0;
+function canPlayCue() {
+  return soundOn && levels.effects && !document.hidden && synth && synth.state!=='closed' &&
+    (synth.state==='running' || $('audioSettings').open);
+}
+function startCue(source,level,t,duration) {
+  level.connect(effectsBus);
+  voices.add(source);
+  source.onended=()=>{
+    voices.delete(source);
+    source.disconnect();
+    level.disconnect();
+  };
+  source.start(t);
+  source.stop(t+duration);
+}
+function stopCues() {
+  // Cancel delayed notes too, so a backgrounded tab never replays the chord.
+  for (const voice of voices) {
+    voice.disconnect();
+    if (voice.context.state!=='closed') voice.stop();
+  }
+  voices.clear();
+  lastPickup=lastDrink=-Infinity;
+}
+document.addEventListener('visibilitychange',()=>{if (document.hidden) stopCues();});
+window.addEventListener('pagehide',stopCues);
+
+// Reuse one short strip of noise for caps, fizz, wind and the firecracker.
+// Its private sequence never consumes randomness from this race.
+function sweep(from,to,duration,delay,attack,volume) {
+  if (!noiseBuffer) {
+    const rate=24000;
+    noiseBuffer=synth.createBuffer(1,rate/2,rate);
+    const data=noiseBuffer.getChannelData(0);
+    let seed=12345;
+    for(let i=0;i<data.length;i++) {
+      seed=Math.imul(seed,1664525)+1013904223>>>0;
+      data[i]=seed/2147483648-1;
+    }
+  }
+  const burst=synth.createBufferSource(), band=synth.createBiquadFilter(), level=synth.createGain();
+  const t=synth.currentTime+delay;
+  burst.buffer=noiseBuffer;
+  band.type='bandpass';
+  band.Q.value=.85;
+  band.frequency.setValueAtTime(from,t);
+  band.frequency.exponentialRampToValueAtTime(to,t+duration);
+  level.gain.setValueAtTime(0,t);
+  level.gain.linearRampToValueAtTime(volume,t+attack);
+  level.gain.exponentialRampToValueAtTime(.001,t+duration);
+  burst.connect(band).connect(level);
+  startCue(burst,level,t,duration);
 }
 function surfSound(kind) {
   if (soundOn && levels.effects && synth && !document.hidden) waves.play(synth,kind,effectsBus);
 }
 function popSound() {
-  if (!soundOn || !levels.effects || !synth || synth.state!=='running') return;
-  const t=synth.currentTime;
-  const noise=synth.createBuffer(1,Math.ceil(synth.sampleRate*.155),synth.sampleRate);
-  const samples=noise.getChannelData(0);
-  for (let i=0;i<samples.length;i++) {
-    const seconds=i/synth.sampleRate;
-    samples[i]=(2*Math.random()-1)*(.82*Math.exp(-104*seconds)+.18*Math.exp(-29*seconds));
-  }
-  const burst=synth.createBufferSource();
-  const level=synth.createGain();
-  level.gain.value=.46;
-  burst.buffer=noise;burst.connect(level);level.connect(effectsBus);burst.start(t);
-  tone(600,72,.074,0,'triangle',.21);
+  if (!canPlayCue()) return;
+  sweep(3500,850,.14,0,.0015,.20);
+  tone(330,72,.13,0,'triangle',.145);
+  sweep(2300,460,.11,.064,.002,.085);
 }
 function play(kind) {
-  if (!soundOn) return;
-  if (kind === 'jump') {
-    tone(190, 780, .19, 0, 'square', .045);
-    tone(290, 575, .14, .065, 'triangle', .10);
-  } else if (kind === 'lift') {
-    tone(790, 800, .09, 0, 'square', .035);
-    tone(1175, 1500, .14, .06, 'sine', .12);
-  } else if (kind === 'coffee' || kind === 'finish') {
-    [523,659,784,1047].forEach((f,i) => tone(f,f*1.01,.23,i*.085,'triangle',.15));
-  } else if (kind === 'hurt') {
-    tone(186, 47, .28, 0, 'sawtooth', .084);
-    tone(410, 71, .23, .06, 'square', .04);
-  } else if (kind === 'knockout') {
-    [410,325,272,200,104].forEach((f,i) => tone(f, f*.86, .21, i*.14, 'square', .065));
-    tone(155, 41, .47, .7, 'triangle', .14);
+  if (!canPlayCue()) return;
+  const now=synth.currentTime;
+  if (kind==='lift' || kind==='coin') {
+    // A cluster gets one full attack, then softer notes instead of overlapping attacks.
+    const gap=now-lastPickup;
+    if (gap>=0 && gap<.075) return;
+    const chain=gap>=0 && gap<.19;
+    pickupStep=chain ? (pickupStep+1)%4 : 0;
+    lastPickup=now;
+    if (kind==='coin') {
+      const f=coinNotes[pickupStep];
+      if (!chain) tone(988,997,.075,0,'triangle',.11);
+      tone(f,f,.16,chain?0:.05,'sine',chain ? .075 : .103);
+      tone(f*2,f*2,.064,chain?0:.05,'sine',.019);
+    } else {
+      const f=liftNotes[pickupStep];
+      if (!chain) {
+        tone(350,202,.065,0,'triangle',.09);
+        tone(660,654,.081,0,'sine',.07);
+      }
+      tone(f,f*1.006,.135,chain?0:.054,'triangle',chain ? .096 : .133);
+    }
+  } else if (kind==='sport' || kind==='energy') {
+    if (now>=lastDrink && now-lastDrink<.09) return;
+    lastDrink=now;
+    const can=kind==='energy';
+    // Metal tab or bottle cap, a short hiss, two bubbles and a rising rush.
+    if (can) {
+      tone(1630,1150,.041,0,'triangle',.12);
+      tone(1976,1880,.068,.026,'sine',.075);
+      sweep(5400,2100,.21,.017,.004,.175);
+      sweep(260,3200,.31,.045,.105,.22);
+      tone(165,360,.16,.046,'triangle',.11);
+      [740,988,1480].forEach((f,i)=>tone(f,f*1.025,.145,.074+i*.058,'triangle',.106));
+    } else {
+      tone(760,310,.057,0,'triangle',.095);
+      sweep(3000,1900,.14,0,.003,.077);
+      tone(310,580,.098,.045,'sine',.14);
+      tone(460,910,.092,.136,'sine',.124);
+      sweep(260,1800,.4,.045,.14,.17);
+      tone(659,880,.19,.214,'triangle',.094);
+    }
+  } else if (kind==='full') {
+    tone(660,550,.115,0,'sine',.09);
+  } else if (kind==='coffee') {
+    [392,494,659].forEach((f,i)=>tone(f,f*1.015,.225,i*.073,'triangle',.139));
+  } else if (kind==='fruit') {
+    tone(370,660,.094,0,'sine',.131);
+    tone(555,880,.11,.065,'sine',.128);
+    tone(988,994,.18,.141,'triangle',.13);
+  } else if (kind==='finish') {
+    [523,659,784,988,1047].forEach((f,i)=>tone(f,f,i===4 ? .44 : .225,i*.09,'triangle',.136));
+    tone(392,392,.22,.18,'sine',.075);
+    tone(523,523,.46,.36,'triangle',.112);
+  } else if (kind==='well') {
+    tone(730,115,.445,0,'triangle',.128);
+    tone(250,63,.185,.31,'triangle',.16);
+    tone(180,305,.108,.406,'sine',.085);
+  } else if (kind==='hurt') {
+    tone(311,98,.215,0,'triangle',.145);
+    tone(196,74,.17,.083,'square',.031);
+  } else if (kind==='knockout') {
+    [410,325,272,200,104].forEach((f,i)=>tone(f,f*.86,.21,i*.14,'triangle',.125));
+    tone(155,41,.47,.7,'triangle',.14);
+  } else if (kind==='jump') {
+    tone(190,780,.19,0,'square',.045);
+    tone(290,575,.14,.065,'triangle',.10);
   } else {
-    tone(587, 880, .14, 0, 'square', .036);
+    tone(587,880,.14,0,'square',.036);
   }
 }
 
@@ -616,6 +712,19 @@ function remainingTime(s) {
 }
 function updateProgress() {
   const s = state;
+  const gauge=$('boostGauge');
+  const boost=s.boost;
+  if (gauge.hidden===Boolean(boost)) gauge.hidden=!boost;
+  if (boost) {
+    const spec=drinks[boost.kind];
+    if (gauge.dataset.kind!==boost.kind) {
+      gauge.dataset.kind=boost.kind;
+      gauge.querySelector('img').src=drinkIcon(boost.kind);
+      gauge.querySelector('span').textContent='+'+Math.round(spec.extra*100)+'%';
+      gauge.setAttribute('aria-label',spec.name+'加速中');
+    }
+    gauge.lastElementChild.style.transform='scaleX('+Math.max(0,1-boost.elapsed/spec.seconds)+')';
+  }
   if (s.course.timeLimit) {
     const clock=$('raceClock'), label=$('remainingTime');
     const remaining=remainingTime(s);
@@ -728,6 +837,7 @@ function suspend() {
   if (mode!=='running' && mode!=='countdown') return;
   releaseInput();
   checkpoint(true);
+  stopCues();
   modeTo('paused');
   paint();
 }
@@ -935,13 +1045,22 @@ function fortuneLine(message) {
 function reward(weight) {
   if (weight.heal && (state.sea || (weight.heal==='coffee' && state.runner.noCoffee))) return;
   weight.eaten = true;
+  if (weight.drink) {
+    const kind=weight.drink;
+    takeDrink(state,kind);
+    state.queuedLine=null;
+    say(drinks[kind].name+' +'+Math.round(drinks[kind].extra*100)+'%！',1.15);
+    particles(.08,state.air+.67,9,kind==='sport'?'prism':'gold');
+    play(kind);
+    return;
+  }
   if (weight.heal) {
     const healed=progress.heal(state);
     const name=weight.heal==='apple'?'平安果':'冰美式';
     state.queuedLine=null;
     say(healed ? name+' +1 心！' : '已经满血啦',1.1);
     particles(.13,state.air+.8,healed ? 15 : 5,healed ? 'heart' : 'star');
-    play('coffee');
+    play(healed ? (weight.heal==='apple'?'fruit':'coffee') : 'full');
     updateHud();
     return;
   }
@@ -980,10 +1099,7 @@ function reward(weight) {
   void counter.offsetWidth;
   counter.classList.add('pop');
   updateLiftCount();
-  if (state.coins) {
-    tone(988,988,.085,0,'square',.035);
-    tone(1568,1568,.15,.065,'triangle',.14);
-  } else play('lift');
+  if (!milestone) play(state.coins?'coin':'lift');
 }
 function eatFood(foe) {
   const [calories,line,pose]=menu[foe.kind] || [villains[foe.kind].sugar || 12,villains[foe.kind].line];
@@ -1040,7 +1156,7 @@ function encounter(foe) {
       s.smile=1;
       say(healed ? fruitNames[foe.kind]+' +1 心！':'已经满血啦',1.15);
       particles(.1,.91,11,'heart');
-      play('coffee');updateHud();
+      play(healed?'fruit':'full');updateHud();
       return;
     }
     if (seafoodMenu[foe.kind]) {
@@ -1104,6 +1220,7 @@ function loseHeart(kind,foe,damage=1) {
       }
     } else state.falls++;
     // In local track coordinates +x is always forwards, even on the return leg.
+    state.boost=null;
     state.fall = {hole:foe.x, start:state.distance, air:state.air,blast,spike};
     state.leap = -1;
     state.queued = 0;
@@ -1122,11 +1239,10 @@ function loseHeart(kind,foe,damage=1) {
       state.pit = stopTime;
       if (!state.runner.steadyPace) {state.recovery=0;state.slowed=true;}
       state.messageTime=0;
-      if (!blast) tone(610,60,sinkTime,0,'triangle',.16);
     } else {
       say((hit.pain || hit.line) + (damage>1 ? ' −2 心' : calories ? ' −'+calories+'千卡' : ''), .95);
     }
-    if (!blast) play('hurt');
+    if (!blast) play(kind==='well'?'well':'hurt');
   } else {
     state.messageTime = 0;
     if (kind==='hunger') {state.fall=null;state.pit=0;}
@@ -1300,7 +1416,7 @@ function stepRun(dt) {
       s.smile=1.2;
       say(healed ? '想他一次，回一颗心！' : '已经满血啦',1.15);
       particles(.1,.95,14,'heart');
-      play('coffee');
+      play(healed?'coffee':'full');
       updateHud();
     }
     return;
@@ -1519,12 +1635,16 @@ function drawFoes(t, foreground) {
 }
 function drawWeights(t) {
   for (const weight of state.weights) {
-    const coin = state.coins && !weight.heal;
-    const size = Math.round(unit*(weight.heal ? .58 : .385));
+    const coin = state.coins && !weight.heal && !weight.drink;
+    const size = Math.round(unit*(weight.drink ? .65 : weight.heal ? .58 : .385));
     const x = Math.round(heroX + (weight.x-state.distance)*stepX);
     if (x < -size || x > width+size) continue;
     const wave = Math.sin(4*t + weight.phase);
     const y = Math.round(floorY-unit*weight.y+wave*unit*.028);
+    if (weight.drink) {
+      drawDrink(ctx,weight.drink,x,y,size,reduceMotion ? 0 : t);
+      continue;
+    }
     if (weight.heal==='coffee' && state.runner.noCoffee) {
       ctx.save();
       ctx.globalAlpha=.52;
@@ -1792,6 +1912,19 @@ function drawDizzy(x,y,body,remaining) {
   }
   ctx.restore();
 }
+// Snapshot only the current sprite, so afterimages follow the actual jump,
+// punch or swim pose and never duplicate foreground items or the whole canvas.
+function drawPose(image,sx,sy,sw,sh,x,y,w,h) {
+  if (state.boost?.kind==='energy' && !reduceMotion && mode==='running') {
+    const opacity=ctx.globalAlpha;
+    ctx.globalAlpha=opacity*.18;
+    ctx.drawImage(image,sx,sy,sw,sh,x-Math.round(.38*unit),y,w,h);
+    ctx.globalAlpha=opacity*.33;
+    ctx.drawImage(image,sx,sy,sw,sh,x-Math.round(.19*unit),y,w,h);
+    ctx.globalAlpha=opacity;
+  }
+  ctx.drawImage(image,sx,sy,sw,sh,x,y,w,h);
+}
 function drawHero(t) {
   const s = state;
   if (s.sea?.canSwim && mode==='ready') {
@@ -1818,6 +1951,9 @@ function drawHero(t) {
   if (!s.sea?.wet) shadow(x,body*(dying ? .48 : .35-.08*s.air));
   const h = Math.round(body*176/160);
   const w = Math.round(h*192/176);
+  if (s.boost && !dying && s.crush?.phase!=='thinking') {
+    drawBoost(ctx,s.boost.kind,x,y-body*.48,body,t,reduceMotion);
+  }
   const blinking = s.invulnerable > 0 && Math.floor(s.invulnerable*10)%2===0;
   ctx.globalAlpha = blinking ? .30 : 1;
   const punching=s.punch && !dying;
@@ -1835,23 +1971,23 @@ function drawHero(t) {
   let gripStage=-1;
   if (s.sea?.wet && !dying) {
     const beat=Math.floor(t*(s.input?12:8))%8;
-    ctx.drawImage(art['surf-swim'],beat*256,s.hurt>0?176:0,256,176,
+    drawPose(art['surf-swim'],beat*256,s.hurt>0?176:0,256,176,
       ...swimPose(x,y,unit,heroX,pixel));
   } else if (s.crush?.phase==='thinking') {
     const bob=reduceMotion ? 0 : Math.round(Math.sin(s.crush.elapsed*4)*pixel);
     ctx.drawImage(art['sophia-think'],Math.round(x-w/2),Math.round(y-h*168/176+pixel*2)+bob,w,h-bob);
   } else if (eating) {
     const snackRow=menu[s.snack][2];
-    ctx.drawImage(art['cy-snacks'],col*192,snackRow*176,192,176,Math.round(x-w/2),
+    drawPose(art['cy-snacks'],col*192,snackRow*176,192,176,Math.round(x-w/2),
       Math.round(y-h*168/176+pixel*2),w,h);
   } else if (punching) {
     const scale=body/160;
     const step=Math.min(5,Math.floor(s.punch.age/.046));
-    ctx.drawImage(art['power-punch'],step*256,s.punch.kind==='upper' ? 0 : 240,256,240,
+    drawPose(art['power-punch'],step*256,s.punch.kind==='upper' ? 0 : 240,256,240,
       Math.round(x-128*scale),Math.round(y-232*scale+pixel*2),Math.round(256*scale),Math.round(240*scale));
   } else if (soaring) {
     const scale=unit/160;
-    ctx.drawImage(art['flight-flight'],Math.floor(t*9)%4*256,0,256,176,
+    drawPose(art['flight-flight'],Math.floor(t*9)%4*256,0,256,176,
       Math.round(x-128*scale),Math.round(y-168*scale),Math.round(256*scale),Math.round(176*scale));
   } else if (lifting) {
     const scale = body/160;
@@ -1861,12 +1997,12 @@ function drawHero(t) {
     else if (s.reaction < .22) stage = Math.floor(s.reaction/.075);
     else if (s.reaction < .5 && s.reaction > .38) stage = 2;
     gripStage=stage;
-    ctx.drawImage(art[s.runner.prefix+'dumbbell-lift'],col*256,stage*240,256,240,Math.round(x-128*scale),
+    drawPose(art[s.runner.prefix+'dumbbell-lift'],col*256,stage*240,256,240,Math.round(x-128*scale),
       Math.round(y-232*scale+pixel*2),Math.round(256*scale),Math.round(240*scale));
   } else {
     const preview=['ready','choosing','modes'].includes(mode);
     const sheet=preview ? art['home-runners'] : art[s.runner.prefix+'jogger'];
-    ctx.drawImage(sheet,col*192,(preview?homeRows.indexOf(s.runner.id):row)*176,192,176,Math.round(x-w/2),
+    drawPose(sheet,col*192,(preview?homeRows.indexOf(s.runner.id):row)*176,192,176,Math.round(x-w/2),
       Math.round(y-h*168/176+pixel*2),w,h);
   }
   ctx.globalAlpha = 1;

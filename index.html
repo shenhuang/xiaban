@@ -11,8 +11,8 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night26">
-  <link rel="stylesheet" href="./modes.css?v=night24">
+  <link rel="stylesheet" href="./style.css?v=night27">
+  <link rel="stylesheet" href="./modes.css?v=night27">
 </head>
 <body>
   <main id="game" data-mode="loading">
@@ -50,6 +50,7 @@
         </div>
         <div id="record"><img src="./assets/trophy.png" alt="最佳"><span id="recordTotal">0.00 km</span></div>
       </div>
+      <div id="boostGauge" hidden><img alt=""><span></span><i></i></div>
       <div id="controls">
         <button id="sound" class="control" type="button" aria-label="关闭全部声音" aria-pressed="true"><img src="./assets/audio.png" alt=""></button>
         <button id="settings" class="control" type="button" aria-label="声音设置" aria-haspopup="dialog" aria-controls="audioSettings">
@@ -246,6 +247,6 @@
       window.setTimeout(recover,12000);
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.js?v=night26"></script>
+  <script id="gameModule" type="module" src="./game.js?v=night27"></script>
 </body>
 </html>

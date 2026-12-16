@@ -1,4 +1,4 @@
-import {courseRandom,courseTier,layoutSpeed,metersPerUnit} from './race.js?v=night24';
+import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night27';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
@@ -43,12 +43,15 @@ export function fillSea(s,metersPerUnit) {
     ? Math.min(s.distance+6,a.breakMeters/metersPerUnit-.25*layoutSpeed(s,a.breakMeters))
     : s.distance+Math.min(6,(a.duration-a.clock-.25)*Math.max(2.475,s.velocity));
   const safe=course.id==='beginner' || course.id==='warmup';
+  if (s.drinkAt<end*metersPerUnit) placeDrink(s,s.drinkAt/metersPerUnit);
   while (s.nextX<end && s.nextX<finish-.55) {
     const x=s.nextX, n=s.group++;
     // Plan from the route's nominal pace at each slot, independent of
     // the current player's speed after a slowdown.
     const tier=course.duel ? courseTier(course,x*metersPerUnit) : s.tier;
     const speed=course.duel ? layoutSpeed(s,x*metersPerUnit) : Math.max(2.475,s.velocity);
+    const nearDrink=Math.abs(s.drinkAt/metersPerUnit-x)<1.4 ||
+      s.weights.some(w=>w.drink && Math.abs(w.x-x)<1.4);
     const density=course.id==='endless' ? tier : course.food==='few'?0:course.food==='normal'?1:2;
     const interval=(1.64-.24*density)*(.976+courseRandom(s)*.048);
     const arrival=course.duel ? (a.slotTime ?? x/speed) : a.shoreTime+(x-s.distance)/speed;
@@ -60,21 +63,21 @@ export function fillSea(s,metersPerUnit) {
       const kind=choices[s.nextFood++%choices.length];
       // Alternate accessible low meals and higher ones. Full stops and missed
       // jumps never leave the following meal hidden inside a hazard.
-      const air=!safe && n%6===2;
+      const air=!safe && !nearDrink && n%6===2;
       s.foes.push({x,kind,air});
       continue;
     }
-    const fruit=!a.wet && arrival>=a.nextFruit && course.fruit!==false;
+    const fruit=!nearDrink && !a.wet && arrival>=a.nextFruit && course.fruit!==false;
     if (fruit) {
       s.foes.push({x,kind:fruits[Math.floor(courseRandom(s)*fruits.length)],air:courseRandom(s)<.5});
       a.nextFruit=arrival+31+courseRandom(s)*24;
     }
     const hazard=!safe && !fruit && (n===3 || (n>3 && n%4===3 && courseRandom(s)<.58+density*.18));
     // A custom run can explicitly turn off sea hazards.
-    const danger=hazard && (course.id!=='custom' || course.wells);
+    const danger=!nearDrink && hazard && (course.id!=='custom' || course.wells);
     const high=danger && a.wet && courseRandom(s)<.48;
     if (danger) s.foes.push({x,kind:a.wet?'jellyfish':'urchin',air:high});
-    const elevated=danger ? !high : s.rewardGroups%2===1;
+    const elevated=!nearDrink && (danger ? !high : s.rewardGroups%2===1);
     // A fruit replaces a bonus slot, keeping both lanes unobstructed.
     if (!fruit) {
       const count=extra?3:1;

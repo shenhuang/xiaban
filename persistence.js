@@ -1,7 +1,8 @@
-import {foodFor,isHoliday,presets,sceneFor,scenes} from './race.js?v=night24';
-import {fruits,seafoodMenu} from './surf.js?v=night24';
-import {validTrace} from './ghost.js?v=night22';
-import {validGoal} from './challenge.js?v=night26';
+import {foodFor,isHoliday,presets,sceneFor,scenes} from './race.js?v=night27';
+import {fruits,seafoodMenu} from './surf.js?v=night27';
+import {validTrace} from './ghost.js?v=night27';
+import {validGoal} from './challenge.js?v=night27';
+import {drinks} from './drinks.js?v=night27';
 
 const namespace='xiaban:', runs=namespace+'run:';
 const version=1;
@@ -25,10 +26,30 @@ function decode(key,value) {
 
 function validCourse(c) {
   return c && presets.some(p=>p.id===c.id && p.name===c.name && validGoal(c,p)) &&
+    typeof c.sport==='boolean' && typeof c.energy==='boolean' &&
     ['slow','medium','fast'].includes(c.pace) &&
     ['none','few','normal','many'].includes(c.food) &&
     ['none','few','normal','many'].includes(c.weights);
 }
+
+// An old race must keep its original layout even if today's preset has drinks.
+function restoreDrinks(s,course) {
+  for (const key of ['sport','energy']) {
+    if (course[key]===undefined) course[key]=false;
+    if (s.course[key]===undefined) s.course[key]=false;
+    if (course[key]!==s.course[key]) return false;
+  }
+  if (!course.sport && !course.energy) {
+    if (s.drinkIndex===undefined) s.drinkIndex=0;
+    if (s.drinkAt===undefined) s.drinkAt=Infinity;
+  }
+  if (!Number.isSafeInteger(s.drinkIndex) || s.drinkIndex<0 ||
+      (s.drinkAt!==undefined && !nonnegative(s.drinkAt) && s.drinkAt!==Infinity)) return false;
+  const b=s.boost;
+  return b==null || (allowedDrink(course,b.kind) && nonnegative(b.elapsed) &&
+    b.elapsed<=drinks[b.kind].seconds && nonnegative(b.from) && b.from<=.35);
+}
+const allowedDrink=(course,kind)=>(kind==='sport' || kind==='energy') && course[kind]===true;
 
 const uint32=n=>Number.isInteger(n) && n>=0 && n<=0xffffffff;
 function validLayout(s,course,day,runners) {
@@ -74,6 +95,7 @@ function validState(s,runner,course,day,runners) {
     Array.isArray(s.flying) && s.flying.every(item) &&
     Array.isArray(s.effects) && s.effects.every(p=>finite(p?.age)) &&
     Array.isArray(s.weights) && s.weights.every(w=>finite(w?.x) && finite(w.y) &&
+      (w.drink===undefined || (allowedDrink(course,w.drink) && !w.heal && finite(w.phase))) &&
       (!w.heal || w.heal===(s.scene==='christmas'?'apple':'coffee'))) &&
     (!s.snack || kinds.has(s.snack));
 }
@@ -161,7 +183,8 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
               !Number.isInteger(day) || day<0 || day>6 || !finite(savedAt) ||
               (latest && latest.savedAt>=savedAt)) continue;
           const runner=runners.find(r=>r.id===state?.runner);
-          if (!runner || !available(runner) || !validState(state,runner,course,day,runners)) continue;
+          if (!runner || !available(runner) || !restoreDrinks(state,course) ||
+              !validState(state,runner,course,day,runners)) continue;
           if (course.duel?.locked && !validateChallenge(course)) continue;
           state.runner=runner;
           if (course.duel && (state.trace!=null || state.time>0) && !validTrace(state)) {

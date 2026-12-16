@@ -1,7 +1,8 @@
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds} from './race.js?v=night24';
-import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night22';
+import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds} from './race.js?v=night27';
+import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night27';
+import {drawBoost} from './drinks.js?v=night27';
 
 const base='https://shenhuang.github.io/xiaban/?c=';
 // Stay below 500 ASCII characters, including the URL, header and checksum.
@@ -43,9 +44,12 @@ export function makeChallengeUrl(s) {
     const lastHit=s.finished || !s.fall ? null : s.fall.spike?'spike':s.fall.blast?'blast':'well';
     const finished=s.meters===c.target;
     const customTime=c.id==='custom' && !!c.timeLimit;
-    data.set([2,roles.indexOf(s.runner.id) | roles.indexOf(d.ownerId)<<4,
+    // Only opt into v3 when a drink is enabled. A legacy course can still
+    // be reshared with its original rules and v2 decoder.
+    const drinks=(c.sport?64:0) | (c.energy?128:0);
+    data.set([drinks?3:2,roles.indexOf(s.runner.id) | roles.indexOf(d.ownerId)<<4,
       maps.indexOf(d.scene) | modes.indexOf(c.id)<<3 | Number(finished)<<6 | Number(customTime)<<7,
-      paces.indexOf(c.pace) | amounts.indexOf(c.food)<<2 | amounts.indexOf(c.weights)<<4,
+      paces.indexOf(c.pace) | amounts.indexOf(c.food)<<2 | amounts.indexOf(c.weights)<<4 | drinks,
       Number(c.wells) | Number(c.coffee)<<1 | Number(c.fruit!==false)<<2 | outcomes.indexOf(lastHit)<<3 | d.day<<5]);
     view.setUint32(5,d.seed);
     let pos=9;
@@ -76,7 +80,7 @@ function unpack(data,view) {
       seconds:view.getUint32(20)/1000,meters:view.getFloat64(24),total:view.getUint32(32),
       score:view.getUint32(36),offset:header};
   }
-  if (data[0]!==2 || data[3]>63) return null;
+  if (data[0]!==2 && data[0]!==3) return null;
   const mode=modes[(data[2]>>3)&7], preset=presets.find(p=>p.id===mode);
   const customTime=data[2]&128;
   if (!preset || (customTime && mode!=='custom')) return null;
@@ -117,10 +121,14 @@ export function readChallenge(code) {
     if (!fields) return null;
     const {id,ownerId,scene,mode,day,settings,flags,seed,goal,seconds,meters,total,score,offset}=fields;
     const preset=presets.find(p=>p.id===mode);
-    const pace=paces[settings&3], food=amounts[(settings>>2)&3], weights=amounts[settings>>4];
+    // Never inherit a new preset's drinks when opening an older invitation.
+    if (data[0]<3 && settings>63) return null;
+    const sport=Boolean(settings&64), energy=Boolean(settings&128);
+    const pace=paces[settings&3], food=amounts[(settings>>2)&3], weights=amounts[(settings>>4)&3];
     if (!id || !ownerId || !scene || !preset || day>6 || !pace || !weights || flags>31) return null;
     if (!validGoal(goal,preset) || data.length-offset-4>maxTrace) return null;
-    if (!seconds || !Number.isFinite(meters) || meters<=0 || meters>seconds*70+1 ||
+    const maxSpeed=energy?90:sport?80:70;
+    if (!seconds || !Number.isFinite(meters) || meters<=0 || meters>seconds*maxSpeed+1 ||
         (goal.target!==null && meters>goal.target) || total>Math.ceil(seconds*paceScale)+1 || !total) return null;
     // The replay clock rounds to milliseconds, the report to whole seconds.
     if (goal.timeLimit) {
@@ -130,9 +138,10 @@ export function readChallenge(code) {
           total!==timedSeconds(seconds,limit) && total!==timedSeconds(seconds-.0005,limit))) return null;
     }
     const duel={seed,ownerId,scene,day,code,locked:true};
-    const course={...preset,...goal,duel,scene,pace,food,weights,
+    const course={...preset,...goal,duel,scene,pace,food,weights,sport,energy,
       wells:Boolean(flags&1),coffee:Boolean(flags&2),fruit:Boolean(flags&4)};
     const trace=decodeGhost(data.subarray(offset,data.length-4),seconds,meters);
+    if (trace.boosts.some(([,,kind])=>!course[kind])) return null;
     return {id,course,trace,seconds,meters,total,score,lastHit:outcomes[flags>>3]};
   } catch {return null;}
 }
@@ -259,6 +268,8 @@ export function drawGhost(ctx,art,rival,s,view,status) {
     ctx.fillRect(Math.round(x-half*.8),Math.round(floorY+pixel),Math.round(half*1.6),pixel);
   }
   ctx.globalAlpha=end||g.transition ? .36 : .68;
+  if (g.boost) drawBoost(ctx,g.boost,center,pose?pose[1]+pose[3]/2:y-body*.48,
+    pose?pose[3]*160/176:body,t,view.reduceMotion);
   if (pose) {
     ctx.drawImage(frame,...pose);
   } else {
@@ -379,6 +390,7 @@ function drawSurfaceGhost(ctx,art,rival,view,s,g,roadX,gap,end) {
     ctx.fillRect(x-size*.84,surfaceY-size*.035,size*1.64,size*.07);
   }
   ctx.globalAlpha=end ? .35 : .82;
+  if (g.boost) drawBoost(ctx,g.boost,x,y,size,t,reduceMotion);
   if (stroke) {
     // Clip at the chest, leaving a faint refracted silhouette below the foam.
     const visible=clamp(Math.round(surfaceY)-top,1,h);

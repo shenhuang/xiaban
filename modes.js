@@ -1,5 +1,19 @@
-import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, maxMinutes} from './race.js?v=night24';
+import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, maxMinutes} from './race.js?v=night27';
+import {drinks, drinkIcon} from './drinks.js?v=night27';
 import {spriteUrl} from './assets.js?v=night21';
+
+const drinkRule='全角色可捡 · 不回血 · 加速不叠加';
+const drinkAmounts={
+  easy:{sport:'2～3 瓶'},
+  timed:{sport:'2 瓶',energy:'1 罐'},
+  medium:{sport:'常见',energy:'稀少'},
+  endless:{energy:'10 km 后'}
+};
+function drinkLabel(kind,amount='') {
+  const {name,seconds,extra}=drinks[kind];
+  return `<img src="${drinkIcon(kind)}" alt=""><span>${name}${amount?' <b>'+amount+'</b>':''}
+    <small>+${Math.round(extra*100)}% · ${seconds} 秒</small></span>`;
+}
 
 const timedNote='比谁跑得远！心用完提前结束，暂停不计时。';
 const details = {
@@ -51,7 +65,7 @@ const quickIcons = {
     <path fill="#172459" d="M9 8h1v3h2v1h1v1h-2v-1H9z"/>`
 };
 const fields = [
-  ['scene','背景',[['shanghai','上海'],['tokyo','东京'],['festival','上海<small>（新年限定）</small>'],['christmas','上海<small>（圣诞限定）</small>'],['beach','海滩']]],
+  ['scene','背景',[['shanghai','上海'],['tokyo','东京'],['festival','上海<small><span>（</span>新年<span>限定）</span></small>'],['christmas','上海<small><span>（</span>圣诞<span>限定）</span></small>'],['beach','海滩']]],
   ['pace','配速',[['slow','慢'],['medium','中'],['fast','快']]],
   ['food','食物',[['none','无'],['few','少'],['many','多']]],
   ['weights','哑铃',[['few','少'],['many','多']]]
@@ -108,10 +122,16 @@ export function createModePicker(onStart, onBack) {
           <button type="button" data-toggle="wells"><img src="./assets/well.png" alt="">井盖</button>
           <button type="button" data-toggle="coffee"><img src="./assets/coffee.png" alt="">冰美式</button>
         </div>
+        <div class="mode-switches mode-drinks" role="group" aria-describedby="modeDrinkRule" aria-label="加速饮料">
+          <button type="button" data-toggle="sport">${drinkLabel('sport')}</button>
+          <button type="button" data-toggle="energy">${drinkLabel('energy')}</button>
+        </div>
+        <p class="mode-rule" id="modeDrinkRule">${drinkRule}</p>
       </div>
       <div id="modeDetails" aria-live="polite">
         <strong id="modeSummary"></strong>
         <p id="modeNotes"></p>
+        <div id="modeSupply"></div>
       </div>
       <button id="modeStart" class="action" type="button">
         <i aria-hidden="true"></i><span>确认难度</span>
@@ -160,6 +180,13 @@ export function createModePicker(onStart, onBack) {
     }
     get('modeNotes').textContent = note;
     get('modeNotes').scrollTop=0;
+    if (form.hidden) {
+      const supplies=['sport','energy'].filter(kind=>course[kind]).map(kind=>
+        `<span class="mode-${kind}">${drinkLabel(kind,drinkAmounts[course.id]?.[kind])}</span>`);
+      get('modeSupply').innerHTML=supplies.length
+        ? supplies.join('')+'<p class="mode-rule">'+drinkRule+'</p>'
+        : '<p class="mode-rule">'+(course.id==='custom'?'加速饮料未开启':'本模式没有加速饮料')+'</p>';
+    }
   }
 
   function showModes() {
@@ -335,7 +362,8 @@ export function createModePicker(onStart, onBack) {
       'url(./assets/'+(fortune ? 'coin' : 'dumbbell')+'.png)';
     selected = presets.find(mode => mode.id === initial?.id) || presets[0];
     if (initial?.id === 'custom') {
-      custom = {...initial};
+      // Pre-drink saved runs have neither flag. Keep their original route.
+      custom = {sport:false,energy:false,...initial};
       if (custom.timeLimit) minutes=custom.timeLimit/60;
       else if (custom.target !== null) finiteKm = custom.target / 1000;
     }

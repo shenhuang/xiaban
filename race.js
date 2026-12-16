@@ -1,3 +1,5 @@
+import {drinks,boostExtra} from './drinks.js?v=night27';
+
 // Distance targets use meters. The timed goal uses active seconds, stored
 // as milliseconds in the challenge's unsigned 32-bit elapsed time field.
 export const maxMinutes=Math.floor(0xffffffff/60000);
@@ -6,14 +8,14 @@ export function timedSeconds(elapsed,limit) {
   return elapsed>=limit ? limit : Math.min(limit-1,Math.round(elapsed));
 }
 export const presets = [
-  {id:'warmup', name:'热身', target:1000, pace:'slow', food:'none', weights:'few', wells:false, coffee:false},
-  {id:'timed', name:'限时', target:null, timeLimit:60, pace:'medium', food:'few', weights:'many', wells:false, coffee:true},
-  {id:'beginner', name:'小白', target:5000, pace:'slow', food:'none', weights:'few', wells:false, coffee:false},
-  {id:'easy', name:'简单', target:10000, pace:'slow', food:'few', weights:'few', wells:false, coffee:true},
-  {id:'medium', name:'中等', target:21097.5, pace:'medium', food:'normal', weights:'normal', wells:false, coffee:true},
-  {id:'hard', name:'困难', target:42195, pace:'fast', food:'many', weights:'many', wells:true, coffee:true},
-  {id:'endless', name:'无尽', target:null, pace:'slow', food:'few', weights:'few', wells:false, coffee:true},
-  {id:'custom', name:'自定义', target:5000, pace:'medium', food:'few', weights:'many', wells:false, coffee:false}
+  {id:'warmup', sport:false, energy:false, name:'热身', target:1000, pace:'slow', food:'none', weights:'few', wells:false, coffee:false},
+  {id:'timed', sport:true, energy:true, name:'限时', target:null, timeLimit:60, pace:'medium', food:'few', weights:'many', wells:false, coffee:true},
+  {id:'beginner', sport:false, energy:false, name:'小白', target:5000, pace:'slow', food:'none', weights:'few', wells:false, coffee:false},
+  {id:'easy', sport:true, energy:false, name:'简单', target:10000, pace:'slow', food:'few', weights:'few', wells:false, coffee:true},
+  {id:'medium', sport:true, energy:true, name:'中等', target:21097.5, pace:'medium', food:'normal', weights:'normal', wells:false, coffee:true},
+  {id:'hard', sport:true, energy:true, name:'困难', target:42195, pace:'fast', food:'many', weights:'many', wells:true, coffee:true},
+  {id:'endless', sport:true, energy:true, name:'无尽', target:null, pace:'slow', food:'few', weights:'few', wells:false, coffee:true},
+  {id:'custom', sport:false, energy:false, name:'自定义', target:5000, pace:'medium', food:'few', weights:'many', wells:false, coffee:false}
 ];
 
 const tiers = {slow:0, medium:1, fast:2};
@@ -109,9 +111,11 @@ export function refreshPace(s) {
     s.tier=0;
     s.velocity=speed(0)*.76*s.speedFactor;
   }
+  if (s.boost) s.velocity*=1+boostExtra(s.boost);
 }
 export function drinkWine(s) {
   s.dizzy=wineDuration;
+  if (!s.runner.steadyPace) s.boost=null;
   if (!s.runner.steadyPace) {s.recovery=0;s.slowed=true;}
   refreshPace(s);
 }
@@ -145,6 +149,57 @@ function coffeeGap(s,meters,first=false) {
   return spacing*(first ? 350+courseRandom(s)*150 : 680+courseRandom(s)*440);
 }
 
+// Drinks use a separate seeded sequence. Missing a bottle or changing
+// characters must never move later pickups or consume the food RNG.
+function nextDrink(s) {
+  const c=s.course,i=s.drinkIndex;
+  if (!c.sport && !c.energy) return Infinity;
+  const jitter=courseRandom({layoutRng:(c.duel?.seed^Math.imul(i+1,0x517cc1b7))>>>0})-.5;
+  let at;
+  switch (c.id) {
+    case 'timed': at=([380,1040,1850][i] ?? Infinity)+jitter*80;break;
+    case 'easy':
+      if (i===2 && jitter<-.15) return Infinity;
+      at=([1100,4340,7850][i] ?? Infinity)+jitter*540;
+      break;
+    case 'medium': at=680+i*1360+jitter*390;break;
+    case 'hard': at=530+i*1030+jitter*280;break;
+    case 'endless':
+      at=850+Math.min(i,6)*1600+Math.min(8,Math.max(0,i-6))*1200+Math.max(0,i-14)*980+jitter*300;
+      break;
+    case 'custom':
+      if (c.target===1000) at=([260,625][i] ?? Infinity)+jitter*40;
+      else at=365+i*(c.timeLimit?710:1030)+jitter*135;
+      break;
+    default: return Infinity;
+  }
+  if (at>=(c.target??Infinity)-95) return Infinity;
+  if (s.scene!=='beach') return at;
+  // Reserve the same meter on the shore and reef. Match the swimmer's
+  // 15 s / 12 s breaks even for a challenger who stays on the beach.
+  let meters=0, seconds=0;
+  if (c.id==='endless') {
+    while (meters<20000 && meters+speed(courseTier(c,meters))*metersPerUnit<=at) {
+      meters+=speed(courseTier(c,meters))*metersPerUnit;
+      seconds++;
+    }
+  }
+  const rate=speed(courseTier(c,meters))*metersPerUnit;
+  const phase=(seconds+(at-meters)/rate)%27;
+  const shift=phase<2 ? 2-phase : phase>25 ? 25-phase :
+    phase>13 && phase<15 ? 13-phase : phase>=15 && phase<17 ? 17-phase : 0;
+  return Math.min(at+shift*rate,(c.target??Infinity)-95);
+}
+
+export function placeDrink(s,x,y=1.65) {
+  const {id,sport,energy}=s.course, i=s.drinkIndex;
+  const gold=energy && (!sport || (id==='timed' ? i===2 :
+    id==='medium' ? i%4===3 : id==='endless' ? s.drinkAt>=10000 && i%2===1 : i%2===1));
+  s.weights.push({x,y,phase:i,drink:gold?'energy':'sport'});
+  s.drinkIndex++;
+  s.drinkAt=nextDrink(s);
+}
+
 export function startCourse(s,course,day=new Date().getDay()) {
   day=course.duel?.day ?? day;
   s.layoutRng=course.duel?.seed;
@@ -166,6 +221,7 @@ export function startCourse(s,course,day=new Date().getDay()) {
   Object.assign(s, {
     meals:0, hungerRemaining:mealInterval, mealCapacity:mealInterval,
     snack:null,snackTime:0,blasts:0,lastBlast:-Infinity,lastHazard:-Infinity,lastGround:-Infinity,
+    boost:null, drinkIndex:0,
     meters:0, skipped:0, recovery:Infinity, pit:0, fall:null, falls:0,
     speedFactor:s.runner.speedFactor || 1, slowed:false,
     bucketDay:s.scene==='shanghai' && day===4 && course.food!=='none',
@@ -174,6 +230,7 @@ export function startCourse(s,course,day=new Date().getDay()) {
     nextWell:180+courseRandom(s)*100, nextCoffee:coffeeGap(s,0,true),
     nextFood:0, group:0, rewardGroups:0, lastFood:-Infinity, lastWeight:-Infinity
   });
+  s.drinkAt=nextDrink(s);
   resetCombo(s);
   refreshPace(s);
   // The first three seconds stay empty, including the visible approach.
@@ -223,6 +280,9 @@ function placeGroup(s) {
   // Keep hazards separate and always leave a chance to eat after a setback.
   const blast = s.scene==='festival' && !first && !well && mayPlace && room &&
     x>speed(tier)*12 && x-s.lastBlast>speed(tier)*28 && courseRandom(s)<.043;
+  // A bottle gets an open upper lane, never on a hole or a firecracker.
+  // Preserve meals even on a regular route: a hungry runner may join it.
+  const bottle=mayPlace && !well && !blast && at>=s.drinkAt;
   const wantFood = !clearLane && course.food!=='none' && (ramping || course.food!=='few' || x-s.lastFood>=speed(tier)*2.55);
   let high = false;
   if (well || blast) {
@@ -246,7 +306,7 @@ function placeGroup(s) {
       }
     }
     const flying = ramping ? Math.max(0,tier-1) : Number(course.food==='many');
-    high = !first && courseRandom(s)<flying*.31;
+    high = !bottle && !first && courseRandom(s)<flying*.31;
     if (feast && (s.lastHazard>s.lastFood || x-s.lastGround>speed(tier)*3.5 || (shared && s.nextFood===1))) high=false;
     if (!high) s.lastGround=x;
     s.foes.push({kind,x:x+s.layoutOffset,air:high});
@@ -266,21 +326,25 @@ function placeGroup(s) {
   const center=between ? x+gap*.5 : x;
   // When shifting a pickup toward the middle of a gap, retain one on the
   // safe arc if the preceding pickup would otherwise be out of combo range.
-  if (!feast && between && hasWeights && center-s.lastWeight>safeGap) {
-    s.weights.push({x:x+s.layoutOffset,y:1.68,phase:0});
+  const bridge=!feast && between && hasWeights && center-s.lastWeight>safeGap;
+  if (bridge) {
+    s.weights.push({x:x+s.layoutOffset,y:bottle?1.54:1.68,phase:0});
     s.lastWeight=x;
   }
   const roomForTrail=center<finish;
   const rewardLane=feast ? s.rewardGroups%2===1 : (well || blast || (!high && wantFood));
-  const overhead=feast ? rewardLane : between ? false : (well || blast || wantFood ? rewardLane : s.rewardGroups%2===1);
-  const wantsCoffee=course.coffee && at>=s.nextCoffee && !well && !blast && !clearFinish && !nearTurn;
+  const overhead=feast ? rewardLane : between ? false : (well || blast || wantFood ? rewardLane : !bottle && s.rewardGroups%2===1);
+  // Leave a gap between the drink and a trail following the same jump.
+  const stacked=bottle && (bridge || (overhead && hasWeights && !between));
+  if (bottle) placeDrink(s,x+s.layoutOffset,stacked?2.2:1.65);
+  const wantsCoffee=!bottle && course.coffee && at>=s.nextCoffee && !well && !blast && !clearFinish && !nearTurn;
   if (hasWeights && roomForTrail) {
     let count=sparse || density<.5 ? 1 : density<1.5 ? 3 : 4;
     if (clearFinish || finish-center<.8) count=1;
     const spacing=feast ? Math.min(.36,(gap-2.1)/Math.max(1,count-1)) : .37;
     for(let i=0;i<count;i++) {
       const offset=(i-(count-1)/2)*spacing;
-      const y=overhead ? 1.68-.48*Math.abs(offset) : .48;
+      const y=overhead ? (stacked?1.54:1.68)-.48*Math.abs(offset) : .48;
       s.weights.push({x:center+offset+s.layoutOffset, y, phase:i*1.2});
     }
     s.rewardGroups++;
@@ -332,6 +396,10 @@ export function advanceRun(s,dt,speedScale=1) {
   s.meters += traveled;
   s.distance = s.meters/metersPerUnit + s.skipped;
   s.time += seconds;
+  if (s.boost) {
+    s.boost.elapsed+=seconds;
+    if (s.boost.elapsed+1e-7>=drinks[s.boost.kind].seconds) s.boost=null;
+  }
   if (s.dizzy>0) {
     s.dizzy=Math.max(0,s.dizzy-seconds);
     if (s.dizzy<1e-7) {

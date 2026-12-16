@@ -1,5 +1,5 @@
 import {shortLink} from './invites.js?v=night26';
-import {timedSeconds} from './race.js?v=night24';
+import {timedSeconds} from './race.js?v=night27';
 
 // Illustrated course for this game's accelerated evening run.
 function drawCourse(distance,district,tokyo,sea) {
@@ -175,7 +175,8 @@ export function renderRun(run) {
     sweets,falls,speedFactor=1,fortune=false,coins=fortune,meals=0,punches=null,tokyo=false,sea=null}=run;
   const timed=Boolean(course.timeLimit);
   const total = timed ? timedSeconds(run.elapsed,course.timeLimit) : Math.round(duration);
-  const pace = Math.max(Math.round(300/speedFactor), Math.round(duration / (Math.max(1,distance)/1000)));
+  const fastest=course.energy ? 1.35 : course.sport ? 1.2 : 1;
+  const pace = Math.max(Math.round(300/(speedFactor*fastest)), Math.round(duration / (Math.max(1,distance)/1000)));
   const write = (id,value) => { document.getElementById(id).textContent=value; };
   const stamp = document.getElementById('runDate');
   stamp.dateTime = startedAt.toISOString();
