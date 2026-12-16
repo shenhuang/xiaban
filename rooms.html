@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0b1242">
+  <title>好友夜跑 · 漫游家夜跑</title>
+  <link rel="icon" href="./assets/night-icon.png">
+  <link rel="stylesheet" href="./rooms/lobby.css?v=1">
+</head>
+<body data-phase="home">
+  <div id="raceRoot" hidden></div>
+  <main id="front">
+    <div class="wrap">
+      <header><a href="./" aria-label="回到单人夜跑">‹ 单人夜跑</a><span>联机内测</span></header>
+      <img class="logo" src="./assets/night-title.webp" alt="漫游家夜跑">
+      <div class="panel">
+        <section id="entry">
+          <h1>好友夜跑</h1>
+          <p class="caption">2–8 人 · 同一条赛道，一起出发</p>
+          <h2>选择角色</h2><div id="roles"></div>
+          <div id="hostOptions">
+            <div class="options" id="scene"><h2>赛道</h2><button data-value="shanghai" aria-pressed="true">上海</button><button data-value="beach" aria-pressed="false">海滩</button></div>
+            <div class="options" id="length"><h2>距离</h2><button data-value="1000" aria-pressed="true">1 公里</button><button data-value="2000" aria-pressed="false">2 公里</button></div>
+            <button class="primary" id="createRoom" disabled>创建房间</button>
+            <div class="divider">已有房间号</div>
+          </div>
+          <form id="joinForm">
+            <input id="roomInput" type="text" aria-label="六位房间号" placeholder="输入 6 位房间号" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" enterkeyhint="go">
+            <button id="joinRoom" class="mint" disabled>加入房间</button>
+          </form>
+          <button id="instead" class="quiet" hidden>我也要创建房间</button>
+          <noscript>需启用 JavaScript 才能进入好友房。</noscript>
+        </section>
+        <section id="lobby" hidden>
+          <div class="heading"><h2>房间号</h2><button id="copy" class="chip">复制邀请链接</button></div>
+          <strong id="roomCode"></strong>
+          <p class="caption" id="courseDetail"></p>
+          <div class="heading"><h2 id="roomSize">队员</h2><span id="progress"></span></div>
+          <div id="players"></div>
+          <button class="primary" id="startRoom" disabled>等待好友加入</button>
+        </section>
+        <section id="results" hidden>
+          <h1 id="finishTitle">本局成绩</h1>
+          <p class="caption" id="resultNote"></p>
+          <div id="ranking"></div>
+        </section>
+        <p id="status" role="status" aria-live="polite">正在准备好友房…</p>
+        <button id="exitRoom" class="quiet" hidden>退出房间</button>
+      </div>
+    </div>
+  </main>
+  <aside id="leader" hidden>
+    <div><span id="trackName"></span><b id="place"></b><span id="connected"></span></div>
+    <div id="board"></div>
+  </aside>
+  <button id="quit" aria-label="退出比赛" hidden>退出</button>
+  <dialog id="confirm"><p>退出本场比赛？</p><small>本局将记为未完赛。</small><div><button id="stay" class="mint">继续跑</button><button id="leave">退出</button></div></dialog>
+  <script type="module" src="./rooms/lobby.js?v=1" onerror="document.getElementById('status').textContent='加载失败，请刷新页面重试'"></script>
+</body>
+</html>

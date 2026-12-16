@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="225" viewBox="0 0 560 225" shape-rendering="crispEdges">
+<defs><pattern id="w" width="13" height="15" patternUnits="userSpaceOnUse"><rect width="13" height="15" fill="#111b52"/><path fill="#494faa" d="M3 2h3v6H3z"/><path fill="#ffa969" d="M8 2h2v4H8z"/></pattern><pattern id="water" width="115" height="17" patternUnits="userSpaceOnUse"><path fill="#545abe" d="M8 1h40v3H8zM65 9h16v2H65z"/><path fill="#eca971" d="M16 9h16v3H16zM72 4h25v2H72z"/></pattern></defs>
+<path fill="#403a94" d="M0 146V90h55V42h21v48h30V70h24v-7h40v31h45V69h70v10h62V42h31v41h49V57h19v40h54V67h31v23h29v56z"/>
+<path fill="url(#w)" d="M0 153v-49h20V64h31v65h25V83h38v31h40V90h115v23h81V77h41v44h72V73h22V36h10V25h12v11h8v74h26v-6h19v49z"/>
+<path fill="#181948" d="M408 152l25-78V33h5v41l26 78h-9l-19-57-19 57zM0 147h560v17H0z"/>
+<path fill="#f8879f" d="M434 3h3v33h-3zM427 36h17v14h-17zM421 75h30v23h-30zM0 155h560v3H0z"/>
+<path fill="#fdc960" d="M424 87h24v4h-24zM428 39h15v5h-15z"/>
+<path fill="#1b2675" d="M0 164h560v61H0z"/><path fill="url(#water)" d="M0 164h560v61H0z"/>
+</svg>

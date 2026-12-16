@@ -1,0 +1,11 @@
+#game { font-family:Arcade,"PingFang SC","Microsoft YaHei",sans-serif; color:#fff8e2; background:#08104e; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+#hud { pointer-events:none; }
+#controls { pointer-events:auto; }
+.coastal #points {background:#102552a6;padding:4px 9px;}
+@media(max-width:400px) { .meters {font-size:26px} }
+@media(max-width:345px) { .meters {font-size:22px} #gameInfo {font-size:14px} }
+@media(orientation:landscape) and (max-height:530px) {
+  #gameInfo {bottom:max(2.5%,env(safe-area-inset-bottom));font-size:14px;}
+  #points {display:flex; align-items:center; justify-content:flex-end; gap:6px;}
+  #timeBar {width:55px;}
+}
