@@ -1,15 +1,20 @@
-import {comboLimit, presets, recoveryStep, sceneFor, isHoliday} from './race.js?v=night22';
+import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, maxMinutes} from './race.js?v=night24';
 import {spriteUrl} from './assets.js?v=night21';
 
+const timedNote='比谁跑得远！心用完提前结束，暂停不计时。';
 const details = {
+  warmup: ['慢速 · 少量哑铃', '先跑 1 公里热热身，跳起来捡哑铃。'],
+  timed: ['中速 · 大量哑铃', timedNote],
   beginner: ['慢速 · 少量哑铃', '没有食物挡路，跳起来捡哑铃。'],
   easy: ['慢速 · 少量哑铃', '跳过小吃，偶尔能捡到冰美式补一心。'],
   medium: ['中速 · 适量哑铃', '半马夜市小吃更多，冰美式能补一心。'],
   hard: ['快速 · 大量哑铃', '跳过井盖，从空中食物下跑过。冰美式加血。'],
   endless: ['哑铃渐多', '8–10、18–20 km 提速，每 50 km 折返。'],
-  custom: ['自由设置', '自选背景、距离、配速、食物和奖励。']
+  custom: ['自由设置', '按距离或时间跑，背景和配速由你选。']
 };
 const fortuneDetails = {
+  warmup:['慢速 · 有小吃，无金币','先跑 1 公里，吃年货补充体力。'],
+  timed:['中速 · 大量金币',timedNote],
   beginner:['慢速 · 有小吃，无金币','年货补到 10 秒，大餐补到 15 秒。'],
   easy:['慢速 · 少量金币','吃年货，跳过鞭炮，偶尔有冰美式补一心。'],
   medium:['中速 · 适量金币','年货管饱，冰美式补一心，金币要捡齐！'],
@@ -18,6 +23,8 @@ const fortuneDetails = {
   custom:['金币数量可选','给财神留点吃的，至少要有少量食物。']
 };
 const coastDetails = {
+  warmup:['慢速 · 少量哑铃','沙滩吃美食，入海吃鱼。热身没有海胆和水母。'],
+  timed:details.timed,
   beginner:['慢速 · 少量哑铃','沙滩吃美食，入海吃鱼。小白没有海胆和水母。'],
   easy:['慢速 · 少量哑铃','避开海胆和水母，沙滩上的热带水果补一心。'],
   medium:['中速 · 适量哑铃','10 秒不吃扣一心。沙滩吃美食，海里吃鱼。'],
@@ -26,6 +33,23 @@ const coastDetails = {
   custom:['自由设置','选海滩可以下海游泳，选城市就专心跑步。']
 };
 const icons = {beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
+// A running shoe and a stopwatch on the same 20px grid.
+const quickIcons = {
+  warmup:`
+    <path fill="#ffdc55" d="M1 4h5v1H1zM0 7h4v1H0zM1 10h2v1H1z"/>
+    <path fill="#15153d" d="M5 6h2v1h2V6h2V5h2v3h1v1h2v1h2v1h1v1h1v3h-2v1H9v-1H6v-1H3V9h1V7h1z"/>
+    <path fill="#fc4960" d="M6 7h1v1h3V7h1V6h1v3h1v1h2v1h2v2H9v-1H6v-1H4v-1h1V8h1z"/>
+    <path fill="#ff9255" d="M6 8h1v1h3v1H6zM4 11h3v1H4z"/>
+    <path fill="#fff9d0" d="M4 12h3v1h3v1h7v-1h-1v-2h2v1h1v2h-2v1h-7v-1H7v-1H4zM11 8h1v1h-1zm2 2h1v1h-1zM6 10h2v1H6z"/>
+    <path fill="#77e8eb" d="M9 11h2v1h2v1H9zM4 13h3v1H4zM7 14h3v1H7z"/>`,
+  timed:`
+    <path fill="#15153d" d="M7 1h6v3h-1v1h2V4h1V3h2v1h1v2h-1v1h-1v1h1v2h1v4h-1v2h-2v2h-2v1H7v-1H5v-2H3v-2H2v-4h1V8h1V7h1V6h2V5h1V4H7z"/>
+    <path fill="#ffb12a" d="M8 2h4v1H8zM15 5h2v1h-2zM9 4h2v2h2v1h2v1h1v2h1v4h-1v2h-2v1h-2v1H8v-1H6v-1H4v-2H3v-4h1V8h1V7h2V6h2z"/>
+    <path fill="#fff2a3" d="M8 2h3v1H8zM3 10h1V8h1V7h2V6h5v1H8v1H6v1H5v2H3z"/>
+    <path fill="#165682" d="M8 7h4v1h2v1h1v5h-1v1h-2v1H8v-1H6v-1H5V9h1V8h2z"/>
+    <path fill="#75f7ef" d="M8 8h4v1h2v5h-2v1H8v-1H6V9h2z"/>
+    <path fill="#172459" d="M9 8h1v3h2v1h1v1h-2v-1H9z"/>`
+};
 const fields = [
   ['scene','背景',[['shanghai','上海'],['tokyo','东京'],['festival','上海<small>（新年限定）</small>'],['christmas','上海<small>（圣诞限定）</small>'],['beach','海滩']]],
   ['pace','配速',[['slow','慢'],['medium','中'],['fast','快']]],
@@ -35,11 +59,12 @@ const fields = [
 
 function modeButton(preset) {
   const icon = icons[preset.id];
-  const glyph = icon
+  const drawing = quickIcons[preset.id];
+  const glyph = drawing ? '<svg class="mode-icon" viewBox="0 0 20 20" shape-rendering="crispEdges">'+drawing+'</svg>' : icon
     ? '<span class="mode-icon" style="background-image:url(./assets/' + icon + '.png)"></span>'
     : '<span class="mode-sliders"><i></i><i></i><i></i></span>';
-  const distance = preset.target === null ? '无限' : (preset.target/1000) + ' km';
-  const label = preset.id === 'custom' ? '自由设置' : distance;
+  const label = preset.id === 'custom' ? '自由设置' : preset.timeLimit ? preset.timeLimit/60+' 分钟' :
+    preset.target === null ? '无限' : preset.target/1000+' km';
   return '<button type="button" class="mode-option" data-mode-id="' + preset.id + '">' +
     '<span aria-hidden="true">' + glyph + '</span>' +
     '<span><b>' + preset.name + '</b><small>' + label + '</small></span></button>';
@@ -65,13 +90,18 @@ export function createModePicker(onStart, onBack) {
         ${presets.map(modeButton).join('')}
       </div>
       <div id="modeForm" hidden>
+        <div class="mode-row" role="group" aria-label="跑步目标">
+          <span>目标</span>
+          <button type="button" id="modeByDistance">距离</button>
+          <button type="button" id="modeByTime">时间</button>
+          <button type="button" id="modeInfinity">无限</button>
+        </div>
         <div class="mode-row mode-distance">
-          <label for="modeDistance">公里</label>
+          <label id="modeUnit" for="modeDistance">公里</label>
           <button type="button" id="modeMinus" aria-label="减少一公里">−</button>
           <input id="modeDistance" aria-label="自定义公里数" type="number" inputmode="numeric"
                  autocomplete="off" min="1" step="1" required>
           <button type="button" id="modePlus" aria-label="增加一公里">+</button>
-          <button type="button" id="modeInfinity">无限</button>
         </div>
         ${fields.map(settingRow).join('')}
         <div class="mode-switches">
@@ -94,7 +124,9 @@ export function createModePicker(onStart, onBack) {
   const start = get('modeStart');
   const list = get('modeList');
   const form = get('modeForm');
-  const distance = get('modeDistance');
+  const quantity = get('modeDistance');
+  const byDistance = get('modeByDistance');
+  const byTime = get('modeByTime');
   const infinity = get('modeInfinity');
   const minus = get('modeMinus');
   const plus = get('modePlus');
@@ -109,6 +141,7 @@ export function createModePicker(onStart, onBack) {
   let runner;
   let custom = {...presets.find(mode => mode.id === 'custom')};
   let finiteKm = custom.target / 1000;
+  let minutes = 1;
   let beforeCustom;
 
   function setDescription(heading, note) {
@@ -116,11 +149,12 @@ export function createModePicker(onStart, onBack) {
     const windowLabel = course.id === 'endless'
       ? '10 公里后连击 10→5 秒'
       : comboLimit({course}) + ' 秒连击';
-    get('modeSummary').textContent = start.disabled || (runner?.fortune && course.id==='beginner') ? heading : heading + ' · ' + windowLabel;
-    if (form.hidden && !start.disabled && runner?.power) {
+    const noCoins=runner?.fortune && (course.id==='warmup' || course.id==='beginner');
+    get('modeSummary').textContent = start.disabled || noCoins ? heading : heading + ' · ' + windowLabel;
+    if (form.hidden && !course.timeLimit && runner?.power) {
       note=course.food==='none' ? '自动捡起高低两处的哑铃，井盖已封好。' :
         '点击出拳打飞小吃，每 1 秒补一拳。';
-    } else if (form.hidden && !start.disabled && runner?.noCoffee) {
+    } else if (form.hidden && !course.timeLimit && runner?.noCoffee) {
       if (course.id==='hard') note='跳过井盖，从空中食物下跑过。哪吒不能喝冰美式。';
       else if (course.coffee && course.id!=='endless') note='哪吒不能喝冰美式，路过咖啡不会回血。';
     }
@@ -192,16 +226,36 @@ export function createModePicker(onStart, onBack) {
     return custom.food==='none' ? '没有食物挡路，跳起来捡哑铃。' : '跳过'+meal+'，沿途收集哑铃。';
   }
 
+  // Keep both quantities so switching goals never reinterprets km as minutes.
+  function showGoal() {
+    const timed=Boolean(custom.timeLimit);
+    const unlimited=!timed && custom.target===null;
+    const unit=timed?'分钟':'公里';
+    byDistance.setAttribute('aria-pressed',String(!timed && !unlimited));
+    byTime.setAttribute('aria-pressed',String(timed));
+    infinity.setAttribute('aria-pressed',String(unlimited));
+    get('modeUnit').textContent=unit;
+    minus.setAttribute('aria-label','减少一'+unit);
+    plus.setAttribute('aria-label','增加一'+unit);
+    quantity.setAttribute('aria-label','自定义'+unit+'数');
+    quantity.disabled=unlimited;
+    quantity.placeholder=unlimited?'不限':'';
+    if (timed) quantity.max=maxMinutes;
+    else quantity.removeAttribute('max');
+    quantity.value=timed?minutes:unlimited?'':finiteKm;
+    updateSettings();
+  }
+
   function updateSettings() {
     const {scene,beach,reward}=syncScene();
-    const unlimited = custom.target === null;
-    const km = distance.valueAsNumber;
-    const valid = unlimited || (km >= 1 && Number.isInteger(km) && Number.isSafeInteger(km*1000));
-    distance.disabled = unlimited;
-    distance.setAttribute('aria-invalid',String(!valid));
-    minus.disabled = unlimited || km <= 1;
-    plus.disabled = unlimited;
-    infinity.setAttribute('aria-pressed',String(unlimited));
+    const timed=Boolean(custom.timeLimit);
+    const unlimited=quantity.disabled;
+    const value=quantity.valueAsNumber;
+    const valid=unlimited || (value>=1 && Number.isInteger(value) &&
+      (timed ? value<=maxMinutes : Number.isSafeInteger(value*1000)));
+    quantity.setAttribute('aria-invalid',String(!valid));
+    minus.disabled = unlimited || value<=1;
+    plus.disabled = unlimited || (timed && value>=maxMinutes);
     for (const button of settings) {
       const key=button.dataset.setting;
       const value=key==='scene' ? scene : key==='food' && noFood.disabled && custom.food==='none' ? 'few' : custom[key];
@@ -212,12 +266,19 @@ export function createModePicker(onStart, onBack) {
     }
     start.disabled = !valid;
     if (!valid) {
-      setDescription('检查公里数', '请输入大于 0 的整数公里数。');
+      if (timed) setDescription('检查分钟数','请输入 1 到 '+maxMinutes+' 之间的整数分钟数。');
+      else setDescription('检查公里数', '请输入大于 0 的整数公里数。');
+      return;
+    }
+    if (timed) {
+      minutes=value;
+      custom.timeLimit=minutes*60;
+      setDescription('限时 '+minutes+' 分钟',timedNote);
       return;
     }
     if (!unlimited) {
-      finiteKm = km;
-      custom.target = km*1000;
+      finiteKm=value;
+      custom.target=finiteKm*1000;
     }
     const amount=(custom.weights==='many'?'大量':'少量')+reward;
     const coffee=custom.coffee && !beach;
@@ -229,7 +290,7 @@ export function createModePicker(onStart, onBack) {
   }
 
   function showCustom() {
-    beforeCustom = {selected, custom:{...custom}, finiteKm};
+    beforeCustom = {selected, custom:{...custom}, finiteKm, minutes};
     selected = custom;
     list.hidden = true;
     modal.classList.add('editing');
@@ -238,8 +299,7 @@ export function createModePicker(onStart, onBack) {
     get('modeTitle').textContent = '自定义夜跑';
     back.setAttribute('aria-label','返回难度选择');
     start.querySelector('span').textContent = '保存设置';
-    distance.value = custom.target === null ? '' : finiteKm;
-    updateSettings();
+    showGoal();
     back.focus({preventScroll:true});
   }
 
@@ -250,7 +310,7 @@ export function createModePicker(onStart, onBack) {
   function goBack() {
     if (!form.hidden) {
       modal.scrollTop=0;
-      ({selected,custom,finiteKm} = beforeCustom);
+      ({selected,custom,finiteKm,minutes} = beforeCustom);
       showModes();
       modal.querySelector('[data-mode-id="custom"]').focus({preventScroll:true});
       return;
@@ -276,7 +336,8 @@ export function createModePicker(onStart, onBack) {
     selected = presets.find(mode => mode.id === initial?.id) || presets[0];
     if (initial?.id === 'custom') {
       custom = {...initial};
-      if (custom.target !== null) finiteKm = custom.target / 1000;
+      if (custom.timeLimit) minutes=custom.timeLimit/60;
+      else if (custom.target !== null) finiteKm = custom.target / 1000;
     }
     if (initial?.id!=='custom' || (custom.scene==='beach' && beachButton.hidden)) delete custom.scene;
     showModes();
@@ -305,18 +366,28 @@ export function createModePicker(onStart, onBack) {
       updateSettings();
     });
   }
-  function changeKm(delta) {
-    distance.value = Math.max(1, finiteKm + delta);
+  function changeQuantity(delta) {
+    quantity.value=Math.max(1,(custom.timeLimit?minutes:finiteKm)+delta);
     updateSettings();
   }
-  minus.addEventListener('click',()=>changeKm(-1));
-  plus.addEventListener('click',()=>changeKm(1));
-  infinity.addEventListener('click', () => {
-    custom.target = custom.target === null ? finiteKm*1000 : null;
-    distance.value = custom.target === null ? '' : finiteKm;
-    updateSettings();
+  minus.addEventListener('click',()=>changeQuantity(-1));
+  plus.addEventListener('click',()=>changeQuantity(1));
+  byDistance.addEventListener('click',()=>{
+    delete custom.timeLimit;
+    custom.target=finiteKm*1000;
+    showGoal();
   });
-  distance.addEventListener('input',updateSettings);
+  byTime.addEventListener('click',()=>{
+    custom.target=null;
+    custom.timeLimit=minutes*60;
+    showGoal();
+  });
+  infinity.addEventListener('click', () => {
+    custom.target = quantity.disabled ? finiteKm*1000 : null;
+    delete custom.timeLimit;
+    showGoal();
+  });
+  quantity.addEventListener('input',updateSettings);
   back.addEventListener('click',goBack);
   start.addEventListener('click', () => {
     if (selected.id === 'custom') {
@@ -335,9 +406,9 @@ export function createModePicker(onStart, onBack) {
   });
   modal.addEventListener('keydown', event => {
     event.stopPropagation();
-    if (event.target === distance && event.key === 'Enter') {
+    if (event.target === quantity && event.key === 'Enter') {
       event.preventDefault();
-      distance.blur();
+      quantity.blur();
     }
   });
   return {open, close};

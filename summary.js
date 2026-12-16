@@ -1,3 +1,5 @@
+import {timedSeconds} from './race.js?v=night24';
+
 // Illustrated course for this game's accelerated evening run.
 function drawCourse(distance,district,tokyo,sea) {
   const canvas = document.getElementById('route');
@@ -115,7 +117,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const suffix='?v=night23'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night24'+(exportAttempt ? '&retry='+exportAttempt : '');
   return Promise.all([import('./recap.js'+suffix),import('./vendor/qrcode-generator.js'+suffix)]).catch(error=>{
     exportAttempt++;
     throw error;
@@ -147,6 +149,7 @@ function runQuip(r,km) {
     if (scene==='tokyo') return '跑了 '+km+' 公里，还是绕回了东京小吃街。';
     return '跑到 '+km+' 公里，'+r.comment;
   }
+  if (r.course.timeLimit) return '时间到！'+who+'在 '+r.course.timeLimit/60+' 分钟里跑了 '+km+' 公里。';
   if (runner.daydream && thoughtHeals) return '想了前男友 '+thoughtHeals+' 次，回了 '+thoughtHeals+' 颗心。值了。';
   if (runner.steadyPace && falls) return '掉井 '+falls+' 次，配速照旧。井盖先服了。';
   if (runner.fortune && score) return 'CY 这一趟赚了 ¥'+score+'，夜宵我请！';
@@ -169,7 +172,8 @@ function runQuip(r,km) {
 export function renderRun(run) {
   const {district,distance,best,lifts,jumps,duration,startedAt,course,finished,score,topCombo,calories,
     sweets,falls,speedFactor=1,fortune=false,coins=fortune,meals=0,punches=null,tokyo=false,sea=null}=run;
-  const total = Math.round(duration);
+  const timed=Boolean(course.timeLimit);
+  const total = timed ? timedSeconds(run.elapsed,course.timeLimit) : Math.round(duration);
   const pace = Math.max(Math.round(300/speedFactor), Math.round(duration / (Math.max(1,distance)/1000)));
   const write = (id,value) => { document.getElementById(id).textContent=value; };
   const stamp = document.getElementById('runDate');
@@ -178,10 +182,13 @@ export function renderRun(run) {
     startedAt.getDate() + '日  ' + pad(startedAt.getHours()) + ':' + pad(startedAt.getMinutes());
   const formatKm = m => [42195,21097.5].includes(m) ? String(m/1000) : (m/1000).toFixed(2);
   write('finalKm',formatKm(distance));
-  write('finishState',run.duelResult?.title ?? (course.name+' · '+(finished ? '完赛' : '结束')));
+  const mode=timed ? '限时 '+course.timeLimit/60+' 分钟' : course.name;
+  write('finishState',run.duelResult?.title ?? (mode+' · '+(finished ? '完赛' : '结束')));
   write('resultScore',coins ? '收入 ¥'+score : score+' 分');
   write('comboBest',fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
   write('comment',run.duelResult?.detail ?? runQuip(run,formatKm(distance)));
+  write('durationLabel',timed?'实跑时长':'运动时长');
+  write('paceLabel',timed?'模拟配速':'平均配速');
   write('duration',[Math.floor(total/3600), Math.floor(total/60)%60, total%60].map(pad).join(':'));
   write('pace',Math.floor(pace/60) + '′' + pad(pace%60) + '″');
   const burned = Math.round(calories);

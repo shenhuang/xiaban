@@ -1,5 +1,13 @@
-// Targets are in meters. Timeouts and recovery are always in active game seconds.
+// Distance targets use meters. The timed goal uses active seconds, stored
+// as milliseconds in the challenge's unsigned 32-bit elapsed time field.
+export const maxMinutes=Math.floor(0xffffffff/60000);
+// Keep a knockout just before the buzzer distinct from a full-length run.
+export function timedSeconds(elapsed,limit) {
+  return elapsed>=limit ? limit : Math.min(limit-1,Math.round(elapsed));
+}
 export const presets = [
+  {id:'warmup', name:'热身', target:1000, pace:'slow', food:'none', weights:'few', wells:false, coffee:false},
+  {id:'timed', name:'限时', target:null, timeLimit:60, pace:'medium', food:'few', weights:'many', wells:false, coffee:true},
   {id:'beginner', name:'小白', target:5000, pace:'slow', food:'none', weights:'few', wells:false, coffee:false},
   {id:'easy', name:'简单', target:10000, pace:'slow', food:'few', weights:'few', wells:false, coffee:true},
   {id:'medium', name:'中等', target:21097.5, pace:'medium', food:'normal', weights:'normal', wells:false, coffee:true},
@@ -149,7 +157,7 @@ export function startCourse(s,course,day=new Date().getDay()) {
   if (s.holiday || fortuneRoute(s.runner,course)) {
     course={...course};
     if (course.food==='none') course.food='few';
-    if (course.id==='beginner') course.weights='none';
+    if (course.id==='beginner' || course.id==='warmup') course.weights='none';
   }
   // CY can still collect coins when joining a no-food course; it would
   // be impossible to refill a hunger timer on that course.

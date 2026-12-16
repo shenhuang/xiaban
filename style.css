@@ -67,6 +67,15 @@ button:focus-visible { outline: 3px solid white; outline-offset: 6px; }
 .unit { font-size: .5em; }
 #record { gap: 5px; font-size: clamp(17px,3vmin,28px); line-height: 1; color: #ffe36e; }
 #record img { width: 1.02em; }
+#raceClock {
+  display:flex; align-items:center; gap:.28em; color:#88ffdf;
+  font-size:clamp(18px,4vmin,34px); line-height:1.05;
+  background:#0b134abf; padding:.14em .4em .18em; border-radius:4px;
+  text-shadow:0 2px #141033;
+}
+#raceClock svg { width:.86em; height:.86em; }
+#raceClock.urgent {color:#ffdb73; background:#800e36e8;}
+#raceClock.long {font-size:clamp(14px,3vmin,23px);}
 #controls { pointer-events: auto; gap: clamp(8px,1.2vmin,16px); }
 .control {
   position: relative; width: var(--control); height: var(--control); isolation: isolate;
@@ -343,7 +352,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   box-shadow:inset 0 0 0 3px #778bdb, inset 0 7px #b5ceff, inset 0 -8px #424a91;
 }
 .summaryHeader {
-  padding:var(--gap); display:flex; align-items:center; gap:11px;
+  padding:var(--gap); display:flex; align-items:center; flex-wrap:wrap; gap:3px 11px;
 }
 .summaryHeader img {
   width:52px; height:52px; object-fit:cover; background:#353c82;

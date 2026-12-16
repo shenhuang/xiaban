@@ -1,6 +1,7 @@
-import {foodFor,isHoliday,presets,sceneFor,scenes} from './race.js?v=night22';
-import {fruits,seafoodMenu} from './surf.js?v=night22';
+import {foodFor,isHoliday,presets,sceneFor,scenes} from './race.js?v=night24';
+import {fruits,seafoodMenu} from './surf.js?v=night24';
 import {validTrace} from './ghost.js?v=night22';
+import {validGoal} from './challenge.js?v=night24';
 
 const namespace='xiaban:', runs=namespace+'run:';
 const version=1;
@@ -23,8 +24,7 @@ function decode(key,value) {
 }
 
 function validCourse(c) {
-  return c && presets.some(p=>p.id===c.id && p.name===c.name) &&
-    (c.target===null || (finite(c.target) && c.target>0)) &&
+  return c && presets.some(p=>p.id===c.id && p.name===c.name && validGoal(c,p)) &&
     ['slow','medium','fast'].includes(c.pace) &&
     ['none','few','normal','many'].includes(c.food) &&
     ['none','few','normal','many'].includes(c.weights);
@@ -47,12 +47,13 @@ function validLayout(s,course,day,runners) {
 function validState(s,runner,course,day,runners) {
   if (!s || s.finished!==false || !validCourse(course) || !validCourse(s.course) ||
       !validLayout(s,course,day,runners) ||
-      s.course.id!==course.id || s.course.target!==course.target ||
+      s.course.id!==course.id || s.course.target!==course.target || s.course.timeLimit!==course.timeLimit ||
       s.scene!==sceneFor(runner,course) || s.scene!==sceneFor(runner,s.course) ||
       !Number.isInteger(s.lives) || s.lives<1 || s.lives>runner.maxLives ||
       ![s.meters,s.distance,s.time,s.score,s.lifts,s.jumps,s.pit,s.meals,s.velocity,s.streak].every(nonnegative) ||
       s.nextX+(course.duel?s.layoutOffset:0)<s.distance-20 || ![s.nextX,s.recovery].every(v=>nonnegative(v)||v===Infinity) ||
-      (course.target!==null && s.meters>=course.target) || !finite(Date.parse(s.startedAt))) return false;
+      (course.target!==null && s.meters>=course.target) || (course.timeLimit && s.time>=course.timeLimit) ||
+      !finite(Date.parse(s.startedAt))) return false;
   const coast=s.scene==='beach';
   if (Boolean(s.sea)!==coast || (coast && (s.sea.canSwim!==Boolean(runner.surf) ||
       ![s.sea.clock,s.sea.transition,s.sea.shoreTime].every(nonnegative) ||

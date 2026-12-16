@@ -1,9 +1,9 @@
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {presets,paceScale,metersPerUnit} from './race.js?v=night22';
+import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds} from './race.js?v=night24';
 import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night22';
 
-const base='https://shenhuang.github.io/xiaban/?v=night23&c=';
+const base='https://shenhuang.github.io/xiaban/?v=night24&c=';
 // Stay below 500 ASCII characters, including the URL, header and checksum.
 const header=40, maxTrace=293;
 const maxCodeLength=Math.ceil((header+maxTrace+4)*4/3);
@@ -11,10 +11,19 @@ const maxCodeLength=Math.ceil((header+maxTrace+4)*4/3);
 const roles=['lufei','bao','shiwu','nezha','cy','sophia','surf','chen','power','flight','duo'];
 const maps=['shanghai','tokyo','festival','christmas','beach'];
 const outcomes=[null,'well','spike','blast'];
-const modes=['beginner','easy','medium','hard','endless','custom'];
+const modes=['beginner','easy','medium','hard','endless','custom','warmup','timed'];
 const paces=['slow','medium','fast'], amounts=['none','few','normal','many'];
-const duration=s=>Math.round((s.time-s.protectedStop)*paceScale);
+const duration=s=>s.course.timeLimit ? timedSeconds(s.time,s.course.timeLimit) : Math.round((s.time-s.protectedStop)*paceScale);
+const completed=({course,seconds,meters})=>course.timeLimit ? seconds===course.timeLimit : meters===course.target;
 const base64=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+
+// Invitations and checkpoints accept exactly the same goals as the picker.
+export function validGoal({target,timeLimit},preset) {
+  if (preset.id!=='custom') return target===preset.target && timeLimit===preset.timeLimit;
+  if (timeLimit!==undefined) return target===null && Number.isInteger(timeLimit) &&
+    timeLimit>0 && timeLimit%60===0 && timeLimit<=maxMinutes*60;
+  return target===null || (Number.isSafeInteger(target) && target>0 && target%1000===0);
+}
 
 // Detect a truncated or damaged scan. This is a friendly race, not verification
 // of scores for a public leaderboard.
@@ -34,7 +43,9 @@ export function makeChallengeUrl(s) {
       modes.indexOf(c.id),d.day,paces.indexOf(c.pace) | amounts.indexOf(c.food)<<2 | amounts.indexOf(c.weights)<<4,
       Number(c.wells) | Number(c.coffee)<<1 | Number(c.fruit!==false)<<2 | outcomes.indexOf(lastHit)<<3]);
     view.setUint32(8,d.seed);
-    view.setFloat64(12,c.target??0);
+    // Keep the original 40-byte header and full ghost budget. Positive values
+    // are meters, zero means unlimited and negative values encode seconds.
+    view.setFloat64(12,c.timeLimit ? -c.timeLimit : c.target??0);
     view.setUint32(20,Math.round(s.time*1000));
     view.setFloat64(24,s.meters);
     view.setUint32(32,duration(s));
@@ -57,15 +68,22 @@ export function readChallenge(code) {
     const preset=presets.find(p=>p.id===modes[data[4]]);
     const pace=paces[data[6]&3], food=amounts[(data[6]>>2)&3], weights=amounts[data[6]>>4];
     if (!id || !ownerId || !scene || !preset || day>6 || !pace || !weights || data[7]>31) return null;
-    const rawTarget=view.getFloat64(12), target=rawTarget===0?null:rawTarget;
-    if (preset.id==='custom' ? (target!==null && (!Number.isSafeInteger(target) || target<=0 || target%1000))
-      : target!==preset.target) return null;
+    const rawTarget=view.getFloat64(12);
+    const goal=rawTarget<0 ? {target:null,timeLimit:-rawTarget} : {target:rawTarget===0?null:rawTarget};
+    if (!validGoal(goal,preset)) return null;
     const seconds=view.getUint32(20)/1000, meters=view.getFloat64(24);
     const total=view.getUint32(32), score=view.getUint32(36);
     if (!seconds || !Number.isFinite(meters) || meters<=0 || meters>seconds*70+1 ||
-        (target!==null && meters>target) || total>Math.ceil(seconds*paceScale)+1 || !total) return null;
+        (goal.target!==null && meters>goal.target) || total>Math.ceil(seconds*paceScale)+1 || !total) return null;
+    // The replay clock rounds to milliseconds, the report to whole seconds.
+    if (goal.timeLimit) {
+      const limit=goal.timeLimit;
+      // A half-second tick can be just below .500 before encoding.
+      if (seconds>limit || (seconds===limit ? total!==limit :
+          total!==timedSeconds(seconds,limit) && total!==timedSeconds(seconds-.0005,limit))) return null;
+    }
     const duel={seed:view.getUint32(8),ownerId,scene,day,code,locked:true};
-    const course={...preset,duel,scene,target,pace,food,weights,
+    const course={...preset,...goal,duel,scene,pace,food,weights,
       wells:Boolean(data[7]&1),coffee:Boolean(data[7]&2),fruit:Boolean(data[7]&4)};
     const trace=decodeGhost(data.subarray(header,data.length-4),seconds,meters);
     return {id,course,trace,seconds,meters,total,score,lastHit:outcomes[data[7]>>3]};
@@ -75,12 +93,13 @@ export function readChallenge(code) {
 export function resultAgainst(s,rival) {
   if (!rival) return null;
   const distance=Math.round(s.meters*10)-Math.round(rival.meters*10);
-  const time=rival.total-duration(s), score=s.score-rival.score;
+  const time=s.course.timeLimit ? 0 : rival.total-duration(s), score=s.score-rival.score;
   const lead=distance || time || score;
   const title=lead>0?'挑战成功':lead<0?'挑战惜败':'挑战平局';
   const detail=distance ? (distance>0?'多跑了 ':'少跑了 ')+Math.abs(distance)/10+' 米' :
     time ? (time>0?'快了 ':'慢了 ')+Math.abs(time)+' 秒' :
-    score ? (score>0?'多拿了 ':'少拿了 ')+Math.abs(score)+' 分' : '距离、用时和得分都相同！';
+    score ? (score>0?'多拿了 ':'少拿了 ')+Math.abs(score)+' 分' :
+    s.course.timeLimit ? '距离和得分都相同！' : '距离、用时和得分都相同！';
   return {title,detail:'对阵'+rival.runner.name+'，'+detail};
 }
 
@@ -89,14 +108,15 @@ export function showInvitation(rival,avatar,km) {
   const c=rival.course;
   const scene={shanghai:'上海',tokyo:'东京',festival:'新年上海',christmas:'圣诞上海',beach:'海滩'}[c.scene];
   const pace=c.id==='endless'?'逐级提速':{slow:'慢速',medium:'中速',fast:'快速'}[c.pace];
-  const target=c.target===null?'无限':c.target/1000+' km';
+  const target=c.timeLimit ? c.timeLimit/60+' 分钟' : c.target===null?'无限':c.target/1000+' km';
   const duration=[Math.floor(rival.total/3600),Math.floor(rival.total/60)%60,rival.total%60]
     .map(n=>String(n).padStart(2,'0')).join(':');
   el('rivalAvatar').src=avatar;
-  el('rivalName').textContent=rival.runner.name+' · '+(c.target===rival.meters?'已完赛':'本局成绩');
+  el('rivalName').textContent=rival.runner.name+' · '+(completed(rival)?'已完赛':'本局成绩');
   el('rivalKm').textContent=km+' km';
   el('rivalStats').textContent=duration+' · '+rival.score+' 分';
   el('duelCourse').textContent=[scene,c.name,target,pace].join(' · ');
+  el('duelTiebreak').textContent=c.timeLimit?'距离相同再比得分。':'距离相同先比用时，再比得分。';
   el('challengeInvite').showModal();
 }
 
@@ -125,10 +145,10 @@ function ghostFrame(rival,art,name,col,w,h,row=0) {
   }
   return rival.frame;
 }
-// Both runners use the same floor. A horizontal offset keeps a tie visible.
+// Both runners use the same floor and the same meters-to-screen conversion.
 // Nothing drawn here is fed back to hit tests or to the random layout stream.
 export function drawGhost(ctx,art,rival,s,view,status) {
-  const {unit,width,stepX,heroX,floorY,pixel}=view;
+  const {unit,stepX,heroX,floorY,pixel}=view;
   const end=s.time>=rival.seconds;
   const g=sampleGhost(rival.trace,Math.min(s.time,rival.seconds));
   // A submerged player can only see another swimmer, never a runner on land.
@@ -141,19 +161,19 @@ export function drawGhost(ctx,art,rival,s,view,status) {
   const who=rival.runner.name;
   const text=gap ? (delta>0?'我领先':'我落后')+who+' '+gap+'m' : '我和'+who+'并肩';
   if (status.textContent!==text) status.textContent=text;
+  // Only stagger overlapping sprites while the displayed gap rounds to zero.
+  const x=heroX-delta/metersPerUnit*stepX+unit*.16*Math.max(0,1-2*Math.abs(delta));
   if (s.sea && !underwater && rival.runner.surf && (g.wet || g.transition)) {
-    return drawSurfaceGhost(ctx,art,rival,view,s,g,delta,end);
+    return drawSurfaceGhost(ctx,art,rival,view,s,g,x,gap,end);
   }
-  const rawX=heroX-delta/metersPerUnit*stepX+unit*.55;
-  const x=clamp(rawX,unit*.38,width-unit*.38);
-  const edge=x!==rawX;
   const y=floorY-unit*(end?0:g.air);
   const body=(rival.runner.power?view.powerScale:1)*unit;
   const hit=end ? rival.lastHit : g.fallKind;
   if (hit && (end || g.fall)) {
     const at=end?rival.seconds:g.fall[0];
-    return drawGhostFall(ctx,art,rival,view,rawX,body,hit,at,s.time-at,end);
+    return drawGhostFall(ctx,art,rival,view,x,body,hit,at,s.time-at,end,gap,s);
   }
+  if (offTrack(ctx,art,rival,view,x,body*(g.wet || g.punch || g.hovering ? .8 : .6),gap,s)) return;
   const z=body/160;
   const t=Math.min(s.time,rival.seconds);
   let name=rival.runner.prefix+'jogger', w=192,h=176;
@@ -164,7 +184,7 @@ export function drawGhost(ctx,art,rival,s,view,status) {
     col=g.moveAge<.32?8:g.moveAge<.55+hold?9:10;
   }
   let row=0;
-  if (end && rival.meters!==rival.course.target) {
+  if (end && !completed(rival)) {
     row=3;
     col=Math.min(5,Math.floor((s.time-rival.seconds)*8.5));
   } else if (g.wet && rival.runner.surf && art['surf-swim']) {
@@ -187,45 +207,114 @@ export function drawGhost(ctx,art,rival,s,view,status) {
     ctx.fillStyle='#94faff94';
     ctx.fillRect(Math.round(x-half*.8),Math.round(floorY+pixel),Math.round(half*1.6),pixel);
   }
-  ctx.translate(Math.round(x),Math.round(y));
   ctx.globalAlpha=end||g.transition ? .36 : .68;
-  const height=Math.round(h*z), span=Math.round(height*w/h);
-  ctx.drawImage(frame,Math.round(-span/2),Math.round(-height*(h-8)/h+pixel*2),span,height);
-  ctx.globalAlpha=.93;
-  ctx.translate(0,-height-9*z);
-  if (edge) ctx.rotate(rawX<x?Math.PI/2:-Math.PI/2);
-  for (let i=0;i<3;i++) {
-    ctx.fillStyle=i===0?'#1d295c':'#8bffff';
-    ctx.fillRect((-10+i*2)*z,(i*4-2)*z,(20-i*4)*z,4*z);
+  if (name==='surf-swim') {
+    ctx.drawImage(frame,...swimPose(x,y,unit,heroX,pixel));
+  } else {
+    const height=Math.round(h*z), span=Math.round(height*w/h);
+    ctx.drawImage(frame,Math.round(x-span/2),Math.round(y-height*(h-8)/h+pixel*2),span,height);
   }
   ctx.restore();
+}
+
+// The extended stroke covers about 12% more opaque pixels than a running
+// frame. Match the average silhouette area while keeping the torso centered.
+const swimScale=.95;
+export function swimPose(x,y,unit,heroX,pixel) {
+  const h=Math.round(unit*176/160*swimScale), w=Math.round(h*256/176);
+  // The trailing foot starts at x=6, with a 3px outline on the replay.
+  // Shift both anchors together on near-square screens, never shrink to fit.
+  const origin=Math.min(w/2,heroX+3*w/256-pixel);
+  return [Math.round(x-origin),Math.round(y-unit*.5-h*.5+2*pixel),w,h];
+}
+
+// Replace an offscreen runner with a HUD marker. The road is mirrored on
+// return legs, but neither the portrait nor the distance should be backwards.
+function offTrack(ctx,art,rival,view,x,half,gap,s) {
+  const {width,floorY}=view;
+  if (x+half>0 && x-half<width) return false;
+  const left=s.reverse ? x>0 : x<0;
+  const r=Math.round(clamp(Math.min(width,floorY)*.06,15,32));
+  const u=Math.max(1.5,Math.round(r/10));
+  // Reuse the HUD's safe-area margins and clear extra rows such as hunger
+  // and punch charges. Only read layout on first use, rotation or role change.
+  let layout=rival.marker;
+  if (!layout || layout.width!==width || layout.floorY!==floorY || layout.runner!==s.runner) {
+    const hud=document.getElementById('hud')?.getBoundingClientRect();
+    layout={width,floorY,runner:s.runner,side:9,bottom:98};
+    if (hud?.width) {
+      layout.side=Math.max(hud.left,width-hud.right);
+      layout.bottom=hud.bottom;
+      rival.marker=layout;
+    }
+  }
+  const margin=Math.round(r+8*u+layout.side), cx=left?margin:width-margin;
+  const cy=Math.round(Math.max(layout.bottom+10+r,floorY*.405));
+  const ink='#161640', glow='#80ffff';
+  ctx.save();
+  if (s.reverse) {ctx.translate(width,0);ctx.scale(-1,1);}
+  ctx.translate(cx,cy);
+  ctx.fillStyle='#214479';
+  ctx.beginPath();
+  ctx.arc(0,0,r,0,2*Math.PI);
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  const face=art[rival.runner.prefix+'avatar'];
+  if (face) ctx.drawImage(face,44,0,104,104,-r,-r,2*r,2*r);
+  ctx.restore();
+  ctx.lineWidth=3*u;ctx.strokeStyle=ink;ctx.stroke();
+  ctx.lineWidth=u;ctx.strokeStyle=glow;ctx.stroke();
+  // Pixel arrow points outwards, independently of the character's pose.
+  ctx.save();
+  ctx.scale(left?-u:u,u);
+  ctx.translate(r/u+1,0);
+  ctx.beginPath();
+  ctx.moveTo(-1,-2);ctx.lineTo(2,-2);ctx.lineTo(2,-5);
+  ctx.lineTo(7,0);ctx.lineTo(2,5);ctx.lineTo(2,2);ctx.lineTo(-1,2);
+  ctx.closePath();
+  ctx.lineJoin='round';ctx.lineWidth=2;ctx.strokeStyle=ink;ctx.stroke();
+  ctx.fillStyle=glow;ctx.fill();
+  ctx.restore();
+  const label=gap+'m', font=Math.max(14,Math.round(r*.72));
+  ctx.font=font+'px Arcade, monospace';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  const w=Math.max(r,Math.ceil(ctx.measureText(label).width/2)+6);
+  const tx=clamp(cx,5+w,width-5-w)-cx, ty=r-2;
+  ctx.fillStyle=ink;
+  ctx.fillRect(tx-w,ty+2,w*2,font+2);
+  ctx.fillRect(tx-w+2,ty,w*2-4,font+6);
+  ctx.fillStyle=glow;
+  ctx.fillText(label,tx,ty+font/2+3);
+  ctx.restore();
+  return true;
 }
 
 // In the beach camera the recorded dive is seen from shore. Keep the swimmer
 // between the horizon (0.573 of floorY) and the moving surf (0.865).
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const mix=(a,b,p)=>a+(b-a)*p;
-function drawSurfaceGhost(ctx,art,rival,view,s,g,delta,end) {
-  const {unit,width,heroX,stepX,floorY,pixel,reduceMotion}=view;
+function drawSurfaceGhost(ctx,art,rival,view,s,g,roadX,gap,end) {
+  const {unit,width,floorY,pixel,reduceMotion}=view;
   const t=Math.min(s.time,rival.seconds);
   const [start,finish,kind]=g.tide;
   const entering=kind===2, duration=finish-start, elapsed=t-start;
   const phase=clamp(elapsed/duration);
   const p=entering ? clamp(phase/.67) : clamp((phase-.16)/.79);
-  const depth=entering?p:1-p;
-  // During a wave the recording stands still while the shore runner keeps
-  // moving. Take off from the last road position, land at the current one.
-  const gap=delta-(entering?s.velocity*metersPerUnit*elapsed:0);
-  const raw=heroX-gap/metersPerUnit*stepX+unit*.55;
-  const landX=clamp(raw,unit*.38,width-unit*.38);
-  const waterX=width*(.54-clamp(delta/600,-.21,.19));
-  const x=mix(landX,waterX,depth);
-  const size=unit;
+  const depth=entering?p*(2-p):1-p*p;
+  // Project the actual road coordinate towards the horizon. The far lane
+  // still moves with the recorded gap and can leave either side of the view.
+  const lane=.26, horizon=.573;
+  // Less headroom in landscape places the far lane beside a raised dumbbell.
+  const vanishingX=width*(width>floorY*1.36 ? .60 : .74);
+  const x=mix(roadX,vanishingX,depth*(1-lane));
+  const size=unit*mix(1,.64*swimScale,depth);
+  const stroke=depth>.71;
+  if (offTrack(ctx,art,rival,view,x,size*(stroke ? .8 : .6),gap,s)) return;
   const clock=reduceMotion?t*.35:t;
-  const surfaceY=floorY*.748+unit*.025*Math.sin(clock*4.3);
+  const surfaceY=floorY*mix(horizon,1,lane)+size*.025*Math.sin(clock*4.3);
   const leap=4*p*(1-p)*unit*(reduceMotion ? .24 : .73);
   const y=mix(floorY-unit*.5+pixel*2,surfaceY-size*.094,depth)-leap;
-  const stroke=depth>.71;
   const col=stroke ? Math.floor(t*9)%8 : p<.28?8:p<.63?9:10;
   const frame=ghostFrame(rival,art,stroke?'surf-swim':'surf-jogger',col,stroke?256:192,176);
   const z=size/160, w=Math.round(frame.width*z), h=Math.round(176*z);
@@ -236,7 +325,7 @@ function drawSurfaceGhost(ctx,art,rival,view,s,g,delta,end) {
   ctx.save();
   if (foam) {
     ctx.fillStyle='#026c9bb3';
-    ctx.fillRect(waterX-size*.84,surfaceY-2*pixel,size*1.64,4*pixel);
+    ctx.fillRect(x-size*.84,surfaceY-size*.035,size*1.64,size*.07);
   }
   ctx.globalAlpha=end ? .35 : .82;
   if (stroke) {
@@ -249,7 +338,7 @@ function drawSurfaceGhost(ctx,art,rival,view,s,g,delta,end) {
       ctx.drawImage(frame,0,cut,frame.width,frame.height-cut,left-2,top+visible,w,h-visible);
     }
   } else ctx.drawImage(frame,left,top,w,h);
-  if (foam) drawWake(ctx,waterX,surfaceY,unit,clock,foam,burst,reduceMotion);
+  if (foam) drawWake(ctx,x,surfaceY,size,clock,foam,burst,reduceMotion);
   ctx.restore();
 }
 
@@ -283,8 +372,8 @@ function drawWake(ctx,x,y,size,t,foam,burst,reduced) {
 
 // Reuse the original falling, seated and recoil poses. Only clip the sprite
 // below the road on a fall. The recovery pose has the normal body scale.
-function drawGhostFall(ctx,art,rival,view,rawX,body,hit,at,age,terminal) {
-  const {floorY,width,unit,pixel,shoreRows,sinkTime,respawnAt,reduceMotion,panStart,stopTime}=view;
+function drawGhostFall(ctx,art,rival,view,rawX,body,hit,at,age,terminal,gap,s) {
+  const {floorY,unit,pixel,shoreRows,sinkTime,respawnAt,reduceMotion,panStart,stopTime}=view;
   const runner=rival.runner, well=hit==='well', spike=hit==='spike';
   const k=body/160, w=Math.round(192*k), h=Math.round(176*k);
   const air=sampleGhost(rival.trace,Math.max(0,at-1/120)).air;
@@ -292,7 +381,8 @@ function drawGhostFall(ctx,art,rival,view,rawX,body,hit,at,age,terminal) {
   // Set the runner down on the far side of the opening, as on the live track.
   const pan=clamp((age-panStart)/(stopTime-panStart));
   const offset=well && age>=seatedAt ? 1.16*unit*(1-pan*pan*(3-2*pan)) : 0;
-  const x=clamp(rawX+offset,unit*.38,width-unit*.38);
+  const x=rawX+offset;
+  if (offTrack(ctx,art,rival,view,x,w/2,gap,s)) return;
   ctx.save();
   ctx.translate(Math.round(x),floorY);
   ctx.globalAlpha=terminal ? .48 : .76;

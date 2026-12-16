@@ -57,9 +57,9 @@ const local = {
   bells:    ['铃儿响叮当','jingle-bells'],
   merry:    ['祝你圣诞快乐','merry-christmas'],
   chimes:   ['圣诞铃声','christmas'],
-  shanghai: ['上海夜色','shanghai-night'],
+  shanghai: ['外滩霓虹','bund-lights'],
   tokyo:    ['海风到站','tokyo-groove'],
-  beach:    ['海滩律动','beach-groove']
+  beach:    ['椰风假日','island-sway']
 };
 function localUrl(id) {
   return new URL('./assets/'+local[id][1]+'.mp3',import.meta.url).href;

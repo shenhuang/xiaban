@@ -98,7 +98,7 @@ function poster(run,qrcode,link) {
   rect(17,324,326,118,'#7186ca');
   c.drawImage($('route'),20,327,320,112);
   const fields=[
-    ['运动时长',value('duration')],['配速 /km',value('pace')],['净消耗 /千卡',value('calories')],
+    [value('durationLabel'),value('duration')],[run.course.timeLimit?'模拟配速 /km':'配速 /km',value('pace')],['净消耗 /千卡',value('calories')],
     [value('liftLabel'),value('finalLifts')+value('liftUnit')],[value('actionType'),value('jumps')+'次'],
     [$('pitCount').hidden?'最佳 /km':'意外记录',$('pitCount').hidden?value('personalBest'):value('pitCount')]
   ];
@@ -109,7 +109,7 @@ function poster(run,qrcode,link) {
   });
   for (let i=20;i<338;i+=8) rect(i,546,4,2,'#475394');
   const action=link?'扫码挑战我':'扫码一起跑';
-  const note='同款赛道 · 自由选角';
+  const note=run.course.timeLimit ? '限时 '+run.course.timeLimit/60+' 分钟 · 比距离' : '同款赛道 · 自由选角';
   if (centered) {
     text(action,20,579,24,gold,146,'left',true);
     text(note,340,579,16,mint,158,'right');

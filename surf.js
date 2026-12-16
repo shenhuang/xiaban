@@ -1,4 +1,4 @@
-import {courseRandom,courseTier,layoutSpeed,metersPerUnit} from './race.js?v=night22';
+import {courseRandom,courseTier,layoutSpeed,metersPerUnit} from './race.js?v=night24';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
@@ -42,7 +42,7 @@ export function fillSea(s,metersPerUnit) {
   const end=a.breakMeters!=null
     ? Math.min(s.distance+6,a.breakMeters/metersPerUnit-.25*layoutSpeed(s,a.breakMeters))
     : s.distance+Math.min(6,(a.duration-a.clock-.25)*Math.max(2.475,s.velocity));
-  const safe=course.id==='beginner';
+  const safe=course.id==='beginner' || course.id==='warmup';
   while (s.nextX<end && s.nextX<finish-.55) {
     const x=s.nextX, n=s.group++;
     // Plan from the route's nominal pace at each slot, independent of
@@ -123,7 +123,7 @@ export function advanceTide(s,dt,release,splash,say) {
   }
   if (a.transition>=breakerTime-1e-7) {
     a.transition=0;
-    say(a.wet?'按住上浮，松开下潜！':s.course.id==='beginner'||(s.course.id==='custom'&&!s.course.wells)?'上岸开饭！':'上岸！当心海胆！',1.65);
+    say(a.wet?'按住上浮，松开下潜！':s.course.id==='beginner'||s.course.id==='warmup'||(s.course.id==='custom'&&!s.course.wells)?'上岸开饭！':'上岸！当心海胆！',1.65);
   }
   return true;
 }
