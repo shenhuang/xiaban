@@ -277,7 +277,6 @@ function previewRunner(runner) {
   $('trait').textContent=runner.trait;
   $('trait').dataset.icon=runner.fortune ? 'coin' : (runner.steadyPace || runner.speedFactor) ? 'speed' : runner.immuneTo || 'heart';
   $('quip').textContent=runner.description;
-  if (debugMode && variants[runner.base || runner.id]) $('quip').textContent+=' 再点切换形态。';
 }
 const rosterControl=createRoster({roster,runners,available,variants,preview:previewRunner,
   heartRow,read:readPreference,store:storePreference,sound:play,reduced:reduceMotion});
