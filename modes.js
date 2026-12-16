@@ -1,4 +1,4 @@
-import {comboLimit, presets, recoveryStep, sceneFor, isHoliday} from './race.js?v=night19';
+import {comboLimit, presets, recoveryStep, sceneFor, isHoliday} from './race.js?v=night22';
 import {spriteUrl} from './assets.js?v=night21';
 
 const details = {

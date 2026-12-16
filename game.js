@@ -1,15 +1,17 @@
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost} from './challenge.js?v=night22';
+import {recordGhost} from './ghost.js?v=night22';
 import {createSettings} from './settings.js?v=night19';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night21';
-import {createPersistence} from './persistence.js?v=night21';
+import {createPersistence} from './persistence.js?v=night22';
 import {createWaves} from './waves.js?v=night18';
 import {createMusic} from './music.js?v=night18';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
-import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night15';
+import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night22';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
-import {presets, sceneFor, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night19';
-import {createModePicker} from './modes.js?v=night21';
-import {renderRun} from './summary.js?v=night21';
+import {presets, sceneFor, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night22';
+import {createModePicker} from './modes.js?v=night22';
+import {renderRun} from './summary.js?v=night22';
 import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night21';
 
 import {createLoader,spriteUrl} from './assets.js?v=night21';
@@ -64,7 +66,12 @@ function saveNotice(text) {
   clearTimeout(noticeTimer);
   noticeTimer=setTimeout(()=>{notice.hidden=true;},4500);
 }
-const saves=createPersistence({testSave,onError:()=>saveNotice('当前浏览器无法保存进度，仍可继续游戏')});
+function validateChallenge(course) {
+  const original=readChallenge(course.duel.code)?.course;
+  return original && ['seed','ownerId','day','scene'].every(k=>course.duel[k]===original.duel[k]) &&
+    ['id','target','pace','food','weights','wells','coffee','fruit','scene'].every(k=>course[k]===original[k]);
+}
+const saves=createPersistence({testSave,validateChallenge,onError:()=>saveNotice('当前浏览器无法保存进度，仍可继续游戏')});
 const {read:readPreference,store:storePreference}=saves;
 const art = {};
 const prepare=createLoader(art);
@@ -91,6 +98,8 @@ const ink = '#281e46';
 
 let best=saves.best();
 let selectedMode = presets.find(item => item.id === 'medium');
+let regularMode=selectedMode, rival=null;
+const invite=$('challengeInvite'), ghostPace=$('ghostPace');
 const modePicker = createModePicker(course => {
   selectedMode={...course};
   returnHome();
@@ -377,7 +386,7 @@ function resize() {
   if (state && mode!=='loading') paint();
 }
 
-function newRound(day) {
+function newRound(day,course=selectedMode) {
   state = {
     runner:selectedRunner, lineIndex:0, nextLine:2, smile:0, queuedLine:null,
     crush:selectedRunner.daydream ? newCrush() : null,
@@ -389,8 +398,8 @@ function newRound(day) {
     reverse:false, effects:[], input:null, hovering:false,
     punches:0, punch:null, charges:0, recharge:0, burstTime:0, flying:[], stride:0, stomp:0, buddyCooldown:0, buddyBite:0
   };
-  startCourse(state,selectedMode,day);
-  if (state.scene==='beach') state.sea=newSea(Boolean(selectedRunner.surf));
+  startCourse(state,course,day);
+  if (state.scene==='beach') state.sea=newSea(Boolean(selectedRunner.surf),state);
   syncRoundHud();
 }
 
@@ -457,6 +466,7 @@ function homePreview() {
 function showModePicker() {
   if (mode !== 'ready') return;
   unlockSound();
+  if (rival) return inviteToRace(rival);
   modeTo('modes');
   modePicker.open(selectedMode,selectedRunner,surfUnlocked);
 }
@@ -466,7 +476,11 @@ function startRun(course,day) {
   unlockSound();
   accumulated = 0;
   lastTime = performance.now();
-  newRound(day);
+  const duel=course.duel?.locked ? course.duel : {
+    seed:crypto.getRandomValues(new Uint32Array(1))[0],day,
+    scene:sceneFor(selectedRunner,course),ownerId:selectedRunner.id
+  };
+  newRound(day,{...course,duel});
   state.runId=saves.begin(day);
   if (!surfUnlocked && !pendingSurf && !state.sea && ['medium','hard','endless'].includes(course.id)) {
     scheduleVisit(state,0);
@@ -484,7 +498,7 @@ function keepActionSheets(runner) {
   recentRunners.unshift(runner.prefix);
   recentRunners.length=Math.min(2,recentRunners.length);
   for (const other of allRunners) {
-    if (!recentRunners.includes(other.prefix)) {
+    if (!recentRunners.includes(other.prefix) && other!==rival?.runner) {
       delete art[other.prefix+'jogger'];
       delete art[other.prefix+'dumbbell-lift'];
     }
@@ -512,17 +526,21 @@ function modeTo(value) {
   if (value === 'ready') {
     selectMusic.prime?.(selectedRunner,soundOn,state.scene);
     choose.setAttribute('aria-label','选择角色，当前角色'+state.runner.name);
-    $('homeLevel').querySelector('span').textContent = selectedMode.name;
+    $('homeLevel').querySelector('span').textContent = rival ? '退出挑战' : selectedMode.name;
+    start.querySelector('span').textContent=rival?'开始挑战':'开始夜跑';
+    difficulty.querySelector('span').textContent=rival?'挑战详情':'选择难度';
     const target=state.course.target===null ? '无限' : state.course.target/1000+' 公里';
-    const label='选择难度，当前为'+state.course.name+'，'+target;
+    const label=(rival?'挑战详情，':'选择难度，当前为')+state.course.name+'，'+target;
     canvas.setAttribute('aria-label',state.runner.name+'。'+state.runner.description+
       (state.runner.power ? (state.sea?'出拳打飞海胆，直接吃美食能填饱肚子。':'井盖已封好，点击打飞地面和空中食物。') : '点击屏幕或按空格跳跃。'));
     difficulty.setAttribute('aria-label',label);
-    $('homeLevel').setAttribute('aria-label',label);
+    $('homeLevel').setAttribute('aria-label',rival?'退出挑战':label);
+    $('homeLevel').setAttribute('aria-haspopup',rival?'false':'dialog');
   }
   pause.hidden = value !== 'running';
   $('hud').hidden = modal || value === 'over' || value === 'modes';
   $('gameInfo').hidden = !onTrack;
+  ghostPace.hidden=!onTrack || !rival;
   $('pauseHome').hidden = value !== 'paused';
   dialog.hidden = !modal;
   report.hidden = value !== 'over';
@@ -532,9 +550,10 @@ function modeTo(value) {
     $('comboSteps').hidden = choosing || state.course.weights==='none';
     if (choosing) rosterControl.open(selectedRunner);
     else if (state.sea) {
-      const hint=state.runner.power?'出拳能打飞海胆和食物，直接吃才管饱。':
+      const hint=state.sea.canSwim?'海里吃鱼，按住上浮，松开下潜。':
+        state.runner.power?'出拳能打飞海胆和食物，直接吃才管饱。':
         state.runner.duo?'同伴能代吞海胆，带刺的肚子要消化 10 秒。':
-        state.sea.canSwim?'海里吃鱼，按住上浮，松开下潜。':'沿海滩跑，跳过海胆。';
+        '沿海滩跑，跳过海胆。';
       $('quip').textContent='10 秒不吃扣一心，水果补心。'+hint;
     }
     else if (state.holiday) {
@@ -544,7 +563,7 @@ function modeTo(value) {
     }
     else if (state.runner.daydream) $('quip').textContent='冒心时不能跳，吃到东西照常结算。掉井后重新跑 15～25 秒。';
     else if (state.runner.power || state.runner.flight || state.runner.duo) $('quip').textContent=state.runner.description;
-    else if (state.runner.fortune) {
+    else if (state.runner.fortune && state.hungry) {
       const money=state.course.weights!=='none' ? '每枚金币 ¥'+liftPoints+'，连捡有加成。' : '';
       $('quip').textContent=money+'吃东西续饭点，倒计时归零扣一心。掉井后每 5 秒提一档。';
     } else $('quip').textContent = '哑铃基础分 '+liftPoints+'，扣血或 '+comboLimit(state)+' 秒没捡就断连。';
@@ -555,6 +574,7 @@ function modeTo(value) {
     $('reportAvatar').src=spriteUrl(state.runner.prefix+'avatar');
     $('reportAvatar').alt=state.runner.name;
     renderRun({
+      challengeUrl:makeChallengeUrl(state),duelResult:resultAgainst(state,rival),
       district: state.sea?'海岛':districtAt(meters(),state.course.target===null,state.scene==='tokyo',state.scene==='festival',state.scene==='christmas'), distance:meters(), best,
       runner:state.runner, scene:state.scene, culprit:state.culprit, lives:state.lives, thoughtHeals:state.thoughtHeals,
       avatar:art[state.runner.prefix+'avatar'],
@@ -678,7 +698,7 @@ function checkpoint(force=false) {
   lastCheckpoint=state;
   checkpointTime=state.time;
   checkpointHeals=state.healSequence||0;
-  saves.save(state,selectedMode);
+  saves.save(state,{...selectedMode,duel:state.course.duel});
 }
 const countdown=$('countdown'), digit=$('countDigit');
 const lights=[...countdown.querySelectorAll('i')];
@@ -731,15 +751,68 @@ function countFrame(now) {
 
 const restoreDialog=$('resumeRun');
 let offer=null;
-function offerRun() {
+function opponent(code) {
+  const race=readChallenge(code);
+  if (race) race.runner=allRunners.find(r=>r.id===race.id);
+  return race?.runner ? race : null;
+}
+let invitation=null;
+function inviteToRace(race) {
+  invitation=race;
+  const details=race===rival;
+  $('duelTitle').textContent=details?'夜跑挑战':'收到夜跑挑战！';
+  $('acceptDuel').querySelector('span').textContent=details?'返回挑战':'接受挑战';
+  $('leaveDuel').textContent=details?'退出挑战':'自由夜跑';
+  showInvitation(race,spriteUrl(race.runner.prefix+'avatar'),km(race.meters));
+}
+function setRival(next) {
+  if (!rival && next) regularMode=selectedMode;
+  rival=next;
+  selectedMode=next?.course ?? regularMode;
+}
+function clearInviteUrl() {
+  if (location.hash.startsWith('#c=')) history.replaceState(null,'',location.pathname+location.search);
+}
+function leaveDuel() {
+  invite.close();
+  invitation=null;
+  clearInviteUrl();
+  setRival(null);
+  returnHome();
+  offerRun();
+}
+$('acceptDuel').addEventListener('click',()=>{
+  if (!invitation) return;
+  invite.close();
+  setRival(invitation);
+  invitation=null;
+  openingScene(selectedMode.scene)?.prefetch();
+  returnHome();
+});
+$('leaveDuel').addEventListener('click',leaveDuel);
+invite.addEventListener('cancel',e=>{
+  e.preventDefault();
+  if (invitation===rival) {invite.close();invitation=null;}
+  else leaveDuel();
+});
+function offerRun(scan=false) {
   offer=saves.restore(allRunners,available);
+  if (scan && location.hash.startsWith('#c=')) {
+    const code=location.hash.slice(3);
+    const race=opponent(code);
+    if (!race) {
+      clearInviteUrl();
+      saveNotice('挑战链接不完整，仍可自由夜跑');
+    } else if (offer?.course.duel?.code!==code) return inviteToRace(race);
+    else setRival(race);
+  }
   if (!offer) return;
   const {runner,state:s,course}=offer;
   const map={shanghai:'上海',festival:'新年上海',christmas:'圣诞上海',tokyo:'东京',beach:'海滩'};
   $('resumeAvatar').src=spriteUrl(runner.prefix+'avatar');
   $('resumeWho').textContent=runner.name+' · '+map[s.scene];
   $('resumeKm').textContent=km(s.meters)+' km';
-  $('resumeMeta').textContent=course.name+' · 剩余 '+s.lives+' 颗心';
+  $('resumeMeta').textContent=(course.duel?.locked?'幽灵挑战':course.name)+' · 剩余 '+s.lives+' 颗心';
   restoreDialog.showModal();
 }
 function cancelRestore() {
@@ -752,7 +825,11 @@ function restoreReady(snapshot) {
     return cancelRestore();
   }
   selectedRunner=pendingRunner=snapshot.runner;
-  selectedMode={...snapshot.course};
+  setRival(snapshot.course.duel?.locked?opponent(snapshot.course.duel.code):null);
+  if (!rival) {
+    selectedMode={...snapshot.course};
+    delete selectedMode.duel;
+  }
   state=snapshot.state;
   if (surfUnlocked || pendingSurf) state.visitor=null;
   syncRoundHud();
@@ -772,6 +849,7 @@ $('discardRun').addEventListener('click',()=>{
   const removed=saves.clear(offer);
   offer=null;
   restoreDialog.close();
+  if (rival) returnHome();
   if (!removed) saveNotice('上次进度已变更，本次未删除');
   start.focus({preventScroll:true});
 });
@@ -1087,6 +1165,10 @@ function scheduleVisit(s,minute) {
   s.visitor=encounterRoll(s.course,minute);
 }
 function update(dt) {
+  stepRun(dt);
+  if (state.course.duel && mode==='running') recordGhost(state);
+}
+function stepRun(dt) {
   const s = state;
   if (mode==='running' && !pendingSurf && !surfUnlocked && s.time+1e-7>=s.nextVisitRoll) {
     scheduleVisit(s,s.nextVisitRoll/60);
@@ -1792,6 +1874,9 @@ function paint() {
   landscape(t, s.distance);
   if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,s.distance,false,reduceMotion);
   drawFinish();
+  if (rival && ['running','paused','countdown','dying'].includes(mode)) {
+    drawGhost(ctx,art,rival,s,{unit,width,stepX,heroX,floorY,pixel,reduceMotion,powerScale,shoreRows,sinkTime,respawnAt,panStart,stopTime},ghostPace);
+  }
   drawWeights(t);
   drawFoes(t, false);
   drawComboAura(t);
@@ -1853,7 +1938,7 @@ function frame(now) {
   }
   if (mode==='ready') {
     // Only the showcase is capped, never the course, its physics or input.
-    if (!restoreDialog.open && !$('audioSettings').open && now-homePaintAt>=1000/30-1) {
+    if (!restoreDialog.open && !invite.open && !$('audioSettings').open && now-homePaintAt>=1000/30-1) {
       homePaintAt=now;
       paint();
     }
@@ -1900,7 +1985,7 @@ $('retry').addEventListener('click',tap);
 $('home').addEventListener('click',returnHome);
 again.addEventListener('click',tap);
 difficulty.addEventListener('click',showModePicker);
-$('homeLevel').addEventListener('click',showModePicker);
+$('homeLevel').addEventListener('click',()=>rival?leaveDuel():showModePicker());
 start.addEventListener('click',tap);
 game.addEventListener('pointerdown',event => {
   if (mode!=='running' || event.button !== 0 || !event.isPrimary || event.target.closest('button') || !dialog.hidden || !report.hidden) return;
@@ -1931,7 +2016,7 @@ for (const event of ['pointerup','pointercancel','lostpointercapture']) {
 window.addEventListener('keyup',e=>releaseInput(e.code));
 window.addEventListener('blur',()=>releaseInput());
 window.addEventListener('keydown',event => {
-  if (restoreDialog.open || event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
+  if (invite.open || restoreDialog.open || event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
   if (['Escape','KeyP'].includes(event.code)) {
     if (mode==='running' || mode==='countdown') suspend();
     else if (mode==='paused') resume();
@@ -1951,6 +2036,14 @@ document.addEventListener('visibilitychange',() => {
 });
 window.addEventListener('pagehide',suspend);
 window.addEventListener('resize',resize);
+window.addEventListener('hashchange',()=>{
+  if (!location.hash.startsWith('#c=')) return;
+  if (mode==='ready' && !restoreDialog.open && !invite.open && !$('audioSettings').open) return offerRun(true);
+  // Opening a second invitation can be a same-document navigation. Give the
+  // current run its own checkpoint before the invitation takes over the tab.
+  if (mode==='running' || mode==='countdown') suspend();
+  location.reload();
+});
 window.addEventListener('contextmenu',e=>e.preventDefault());
 game.tabIndex=-1;
 
@@ -1962,11 +2055,25 @@ function beginLoading() {
 }
 function prepareRun(snapshot=null) {
   // Freeze the device weekday for this run, even if loading crosses midnight.
-  const day=snapshot?.day ?? new Date().getDay();
+  const day=snapshot?.day ?? selectedMode.duel?.day ?? new Date().getDay();
   const source=snapshot?.state ?? state;
   const runner=snapshot?.runner ?? selectedRunner, course=source.course;
   const festival=source.scene==='festival', christmas=source.scene==='christmas';
   const images=['heart-empty',runner.prefix+'jogger'];
+  const recorded=snapshot?opponent(course.duel?.code):rival;
+  const other=recorded?.runner;
+  if (other) {
+    images.push(other.prefix+'jogger');
+    if (recorded.lastHit || recorded.trace.stops.some(stop=>stop[2]===1)) {
+      images.push(source.sea ? (other.surf?'surf-cry':'shore-hurt') :
+        other.surf?'surf-sit':other.power?'shore-hurt':other.prefix+'cry');
+      if (other.tokyo) images.push('bao-hat','bao-fall');
+    }
+    if (other.surf && source.sea) images.push('surf-swim');
+    if (other.power) images.push('power-punch');
+    if (other.flight) images.push('flight-flight');
+    if (other.daydream) images.push('sophia-think');
+  }
   if (course.weights!=='none' && (!source.coins || runner.fortune)) images.push(runner.prefix+'dumbbell-lift');
   if (runner.power) images.push('power-punch');
   if (runner.flight) images.push('flight-flight');
@@ -2013,11 +2120,10 @@ function boot() {
     choose.disabled=false;
     difficulty.disabled=false;
     document.fonts.ready.then(()=>{if (mode==='ready') layoutChoices();});
-    start.querySelector('span').textContent='开始夜跑';
     lastTime=performance.now();
     paint();
     requestAnimationFrame(frame);
-    offerRun();
+    offerRun(true);
   }});
 }
 boot();

@@ -4,20 +4,23 @@ const $=id=>document.getElementById(id);
 const value=id=>$(id).textContent;
 const paper='#fff7dc', navy='#10173e', gold='#ffda62', mint='#88ffdf', lilac='#bdccf9';
 
-// Fixed QR (v3-M) for https://shenhuang.github.io/xiaban/ only. The 29
-// modules in each row run left to right from bit 28. Never encode the
-// current location, which may contain debug options or be a local preview.
-const gameCode=[
-  0x1fcb337f,0x10490041,0x175e505d,0x17570a5d,0x175de75d,0x105afc41,
-  0x1fd5557f,0x001a9500,0x17ce4d7c,0x15ac0ff1,0x157a29c0,0x19b954aa,
-  0x09c70a0c,0x0b2ddf71,0x0ad8f53c,0x02afa332,0x0ae5680c,0x190a1ff5,
-  0x134d2894,0x129a4302,0x15c62ff7,0x0018dd1f,0x1fccfb5c,0x105fa111,
-  0x175c69f6,0x17589b0f,0x175af6fe,0x104be56a,0x1fd50adc
-];
+// Legacy saves have no recording. Never put the address of the current
+// page in a poster: it could contain a debug flag or a previous challenge.
+const home='https://shenhuang.github.io/xiaban/';
 
-function poster(run) {
+function poster(run,qrcode,link) {
+  const qr=qrcode(0,'M');
+  qr.addData(link || home,'Byte');
+  qr.make();
+  const count=qr.getModuleCount();
+  // Four quiet modules on each side, no interpolation. Longer races get
+  // a full-width footer instead of shrinking individual modules to fit.
+  const centered=count>53, scale=3;
+  const pixels=centered ? Math.min(11,Math.floor(960/(count+8))) : link ? 10 : 9;
+  const size=(count+8)*pixels;
+  const units=Math.ceil(size/scale);
+  const w=360,h=558+units+(centered ? 82 : 11);
   const canvas=document.createElement('canvas');
-  const w=360,h=680,scale=3;
   canvas.width=w*scale;
   canvas.height=h*scale;
   const c=canvas.getContext('2d',{alpha:false});
@@ -105,32 +108,69 @@ function poster(run) {
     text(n,x,y+20,19,i===3?mint:paper,100,'center');
   });
   for (let i=20;i<338;i+=8) rect(i,546,4,2,'#475394');
-  text('扫码一起跑',20,586,26,gold,148,'left',true);
-  for (const x of [174,188]) for (let i=-2;i<=2;i++) rect(x-Math.abs(i)*4,584+i*4,6,4,mint);
-  text(value('runDate'),20,620,14,paper,192);
-  text('游戏战报 · 模拟数据',20,643,13,lilac,192);
-  // Exactly 9 output pixels per module and a four-module quiet zone.
-  rect(229,558,111,111,'#fff');
-  gameCode.forEach((row,y)=>{
-    for (let x=0;x<29;x++) if ((row>>>(28-x))&1) rect(241+x*3,570+y*3,3,3,navy);
-  });
+  const action=link?'扫码挑战我':'扫码一起跑';
+  const note='同款赛道 · 自由选角';
+  if (centered) {
+    text(action,20,579,24,gold,146,'left',true);
+    text(note,340,579,16,mint,158,'right');
+    text(value('runDate'),20,h-20,13,paper,174);
+    text('游戏战报 · 模拟数据',340,h-20,13,lilac,138,'right');
+  } else {
+    const room=308-units, mid=558+units/2;
+    text(action,20,mid-33,24,gold,room,'left',true);
+    if (link) text(note,20,mid-3,14,mint,room);
+    text(value('runDate'),20,mid+(link?25:6),13,paper,room);
+    text('游戏战报 · 模拟数据',20,mid+(link?46:30),12,lilac,room);
+  }
+  const x=centered ? Math.floor((canvas.width-size)/2) : 340*scale-size;
+  const y=(centered?600:558)*scale;
+  c.resetTransform();
+  rect(x,y,size,size,'#fff');
+  for(let row=0;row<count;row++) {
+    for(let col=0;col<count;col++) {
+      if (qr.isDark(row,col)) rect(x+(col+4)*pixels,y+(row+4)*pixels,pixels,pixels,navy);
+    }
+  }
   return canvas;
 }
 
-export function openRecap(run) {
-  const picture=poster(run);
+function copyLink(button,link) {
+  button.hidden=false;
+  button.onclick=async()=>{
+    try {
+      await navigator.clipboard.writeText(link);
+      button.textContent='链接已复制';
+    } catch {
+      // In webviews without Clipboard access, let the player use the
+      // system selection menu. No redirect or upload is involved.
+      const field=document.createElement('input');
+      field.readOnly=true;
+      field.setAttribute('aria-label','长按复制挑战链接');
+      field.value=link;
+      field.style.cssText='width:100%;font-size:16px;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default';
+      button.textContent='长按复制挑战链接';
+      button.after(field);
+      button.onclick=field.onclick=()=>{field.focus();field.select();};
+      button.onclick();
+    }
+  };
+}
+
+export function openRecap(run,qrcode) {
+  const link=run.challengeUrl;
+  const picture=poster(run,qrcode,link);
   const popup=document.createElement('dialog');
   popup.id='recap';
   popup.setAttribute('aria-label','本局夜跑战报');
   popup.innerHTML=`
     <img alt="本局夜跑战报" hidden>
-    <p role="status">正在生成战报…</p>
+    <p><span role="status">正在生成战报…</span> <button type="button" class="copyLink" hidden>复制挑战链接</button></p>
     <div>
       <button type="button" class="action back">返回</button>
       <a class="action" hidden>保存图片</a>
       <button type="button" class="action share" hidden>分享</button>
     </div>`;
-  const img=popup.querySelector('img'),status=popup.querySelector('p');
+  const img=popup.querySelector('img'),status=popup.querySelector('[role=status]');
   const save=popup.querySelector('a'),share=popup.querySelector('.share');
   let url;
   popup.querySelector('.back').onclick=()=>popup.close();
@@ -142,7 +182,8 @@ export function openRecap(run) {
   };
   document.body.append(popup);
   popup.showModal();
-  const tip=matchMedia('(pointer:coarse)').matches?'也可以长按战报保存图片':'图片已生成，可保存到本机';
+  if (link) copyLink(popup.querySelector('.copyLink'),link);
+  const tip=matchMedia('(pointer:coarse)').matches?'可长按保存图片':'战报已生成';
   picture.toBlob(blob=>{
     if (!popup.open) return;
     if (!blob) {
@@ -155,9 +196,16 @@ export function openRecap(run) {
     img.src=save.href=url;
     img.hidden=save.hidden=false;
     status.textContent=tip;
-    if (!navigator.share || !navigator.canShare || !window.File) return;
-    const data={files:[new File([blob],save.download,{type:blob.type})]};
-    if (!navigator.canShare(data)) return;
+    if (!navigator.share) return;
+    const offer=link && {title:'漫游家夜跑 · 扫码挑战我',url:link};
+    const files=window.File && [new File([blob],save.download,{type:blob.type})];
+    const supported=data=>{
+      try {return navigator.canShare ? navigator.canShare(data) : !data.files;}
+      catch {return false;}
+    };
+    const data=[offer && files && {...offer,files},files && {files},offer].find(x=>x && supported(x));
+    if (!data) return;
+    if (!data.files) share.textContent='分享链接';
     share.hidden=false;
     share.onclick=async()=>{
       share.disabled=true;

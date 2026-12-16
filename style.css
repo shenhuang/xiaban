@@ -819,30 +819,30 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #countdown.go .lit {background:#59f79d;box-shadow:inset 0 4px #dbff8e,inset 0 -4px #14a589;}
 #game[data-mode=countdown] #hud {pointer-events:none;}
 #game[data-mode=countdown] #controls {visibility:hidden;}
-#resumeRun {
+:is(#resumeRun,#challengeInvite) {
   border:0; padding:0; margin:auto; background:transparent; color:var(--ink);
   width:min(92vw,410px); max-width:96vw; max-height:96dvh;
   overflow:auto; text-align:center; filter:drop-shadow(0 7px #17133166);
 }
-#resumeRun::backdrop {background:#25233399;}
+:is(#resumeRun,#challengeInvite)::backdrop {background:#25233399;}
 .resume-panel {
   padding:clamp(17px,5vmin,27px); border:5px solid var(--ink); background:var(--paper);
   box-shadow:inset 0 0 0 4px #ffc887; clip-path:var(--cuts);
 }
-#resumeTitle {font-size:clamp(22px,6vmin,29px);font-weight:400;color:#df304b;text-shadow:0 1px #882442;}
+:is(#resumeTitle,#duelTitle) {font-size:clamp(22px,6vmin,29px);font-weight:400;color:#df304b;text-shadow:0 1px #882442;}
 .saved-run {
   display:flex; align-items:center; justify-content:center; gap:clamp(12px,4vw,21px);
   background:#232358; color:#fff8d7; padding:14px 9px; margin:17px auto;
   box-shadow:inset 0 0 0 3px #373974; clip-path:var(--cuts);
 }
-#resumeAvatar {width:clamp(60px,17vmin,83px);aspect-ratio:1;object-fit:contain;}
-#resumeDetails {text-align:left; font-size:clamp(14px,3.8vmin,18px);line-height:1.4;}
-#resumeKm {font-weight:400;display:block; color:#ffd750;font-size:1.65em;}
-#resumeMeta {font-size:.91em;color:#bcd8ff;}
+:is(#resumeAvatar,#rivalAvatar) {width:clamp(60px,17vmin,83px);aspect-ratio:1;object-fit:contain;}
+:is(#resumeDetails,#rivalDetails) {text-align:left; font-size:clamp(14px,3.8vmin,18px);line-height:1.4;}
+:is(#resumeKm,#rivalKm) {font-weight:400;display:block; color:#ffd750;font-size:1.65em;}
+:is(#resumeMeta,#rivalStats) {font-size:.91em;color:#bcd8ff;}
 .resume-actions {display:flex;justify-content:space-evenly;align-items:center;gap:12px;}
-#resumeRun button:focus-visible {outline:2px dashed #574896;outline-offset:3px;}
-#discardRun {min-height:44px;color:#514a70;text-decoration:underline;font-size:clamp(15px,4vmin,18px);}
-#continueRun {font-size:clamp(18px,5vmin,22px);min-height:48px;padding-inline:.8em;}
+:is(#resumeRun,#challengeInvite) button:focus-visible {outline:2px dashed #574896;outline-offset:3px;}
+:is(#discardRun,#leaveDuel) {min-height:44px;color:#514a70;text-decoration:underline;font-size:clamp(15px,4vmin,18px);}
+:is(#continueRun,#acceptDuel) {font-size:clamp(18px,5vmin,22px);min-height:48px;padding-inline:.8em;}
 #saveNotice {
   position:absolute; z-index:15; left:50%; transform:translateX(-50%); top:21%;
   padding:10px 15px; width:max-content; max-width:94%; color:#fff3a1;
@@ -852,3 +852,20 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   .resume-panel {padding:14px;}
   .saved-run {margin:9px auto;padding:7px;}
 }
+
+#duelCourse {color:#543779;font-size:clamp(15px,4.2vmin,19px);overflow-wrap:anywhere;}
+#duelRules {color:#49436b;font-size:clamp(14px,3.7vmin,17px);line-height:1.5;margin:10px auto 17px;}
+#ghostPace {
+  margin-right:auto; padding:6px 9px; clip-path:var(--cuts); background:#171945e6;
+  box-shadow:inset 0 0 0 2px #6de9ff; color:#97faff; font-size:clamp(14px,3.6vmin,21px);
+  line-height:1.3; white-space:pre-wrap; text-align:center;
+}
+@media(max-height:410px) {
+  #challengeInvite .saved-run {margin:7px auto;padding:6px;}
+  #challengeInvite .resume-panel {padding:12px;}
+  #duelRules {margin:4px auto 7px;line-height:1.25;}
+  #rivalKm {font-size:1.28em;}
+  #rivalAvatar {width:56px;}
+  #acceptDuel {min-height:40px;}
+}
+#recap .copyLink {color:#88ffdf;text-decoration:underline;min-height:30px;padding-inline:4px;font-size:15px;}

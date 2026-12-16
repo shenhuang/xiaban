@@ -115,8 +115,8 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const url='./recap.js?v=night21';
-  return import(exportAttempt ? url+'&retry='+exportAttempt : url).catch(error=>{
+  const suffix='?v=night22'+(exportAttempt ? '&retry='+exportAttempt : '');
+  return Promise.all([import('./recap.js'+suffix),import('./vendor/qrcode-generator.js'+suffix)]).catch(error=>{
     exportAttempt++;
     throw error;
   });
@@ -178,10 +178,10 @@ export function renderRun(run) {
     startedAt.getDate() + '日  ' + pad(startedAt.getHours()) + ':' + pad(startedAt.getMinutes());
   const formatKm = m => [42195,21097.5].includes(m) ? String(m/1000) : (m/1000).toFixed(2);
   write('finalKm',formatKm(distance));
-  write('finishState',course.name+' · '+(finished ? '完赛' : '结束'));
+  write('finishState',run.duelResult?.title ?? (course.name+' · '+(finished ? '完赛' : '结束')));
   write('resultScore',coins ? '收入 ¥'+score : score+' 分');
   write('comboBest',fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
-  write('comment',runQuip(run,formatKm(distance)));
+  write('comment',run.duelResult?.detail ?? runQuip(run,formatKm(distance)));
   write('duration',[Math.floor(total/3600), Math.floor(total/60)%60, total%60].map(pad).join(':'));
   write('pace',Math.floor(pace/60) + '′' + pad(pace%60) + '″');
   const burned = Math.round(calories);
@@ -207,8 +207,8 @@ export function renderRun(run) {
     button.disabled=true;
     button.textContent='生成中';
     try {
-      const {openRecap}=await loadRecap();
-      if (button.onclick===open && !document.getElementById('report').hidden) openRecap(run);
+      const [{openRecap},{qrcode}]=await loadRecap();
+      if (button.onclick===open && !document.getElementById('report').hidden) openRecap(run,qrcode);
     } catch {
       if (button.onclick===open) button.textContent='重试战报';
     } finally {

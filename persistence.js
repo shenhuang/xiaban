@@ -1,5 +1,6 @@
-import {foodFor,isHoliday,presets,sceneFor} from './race.js?v=night19';
-import {fruits,seafoodMenu} from './surf.js?v=night15';
+import {foodFor,isHoliday,presets,sceneFor,scenes} from './race.js?v=night22';
+import {fruits,seafoodMenu} from './surf.js?v=night22';
+import {validTrace} from './ghost.js?v=night22';
 
 const namespace='xiaban:', runs=namespace+'run:';
 const version=1;
@@ -29,24 +30,41 @@ function validCourse(c) {
     ['none','few','normal','many'].includes(c.weights);
 }
 
+const uint32=n=>Number.isInteger(n) && n>=0 && n<=0xffffffff;
+function validLayout(s,course,day,runners) {
+  const duel=course.duel, copy=s.course.duel;
+  if (duel===undefined && copy===undefined) return true; // night21 saves
+  if (!duel || !copy || !uint32(duel.seed) || !uint32(s.layoutRng) ||
+      !nonnegative(s.layoutOffset) || !nonnegative(s.skipped) ||
+      duel.day!==day || !scenes.includes(duel.scene) ||
+      !runners.some(r=>r.id===duel.ownerId) ||
+      !['seed','scene','day','ownerId','locked','code'].every(k=>duel[k]===copy[k])) return false;
+  if (duel.locked===true) return typeof duel.code==='string' && /^[A-Za-z0-9_-]{1,450}$/.test(duel.code) &&
+    ['scene','pace','food','weights','wells','coffee','fruit'].every(k=>course[k]===s.course[k]);
+  return duel.locked===undefined && duel.code===undefined;
+}
 // A stale or damaged entry must not put the player into an unrenderable run.
-function validState(s,runner,course,day) {
+function validState(s,runner,course,day,runners) {
   if (!s || s.finished!==false || !validCourse(course) || !validCourse(s.course) ||
+      !validLayout(s,course,day,runners) ||
       s.course.id!==course.id || s.course.target!==course.target ||
       s.scene!==sceneFor(runner,course) || s.scene!==sceneFor(runner,s.course) ||
       !Number.isInteger(s.lives) || s.lives<1 || s.lives>runner.maxLives ||
       ![s.meters,s.distance,s.time,s.score,s.lifts,s.jumps,s.pit,s.meals,s.velocity,s.streak].every(nonnegative) ||
-      s.nextX<s.distance-20 || ![s.nextX,s.recovery].every(v=>nonnegative(v)||v===Infinity) ||
+      s.nextX+(course.duel?s.layoutOffset:0)<s.distance-20 || ![s.nextX,s.recovery].every(v=>nonnegative(v)||v===Infinity) ||
       (course.target!==null && s.meters>=course.target) || !finite(Date.parse(s.startedAt))) return false;
   const coast=s.scene==='beach';
   if (Boolean(s.sea)!==coast || (coast && (s.sea.canSwim!==Boolean(runner.surf) ||
       ![s.sea.clock,s.sea.transition,s.sea.shoreTime].every(nonnegative) ||
-      ![12,15,Infinity].includes(s.sea.duration)))) return false;
+      (!s.sea.canSwim && (s.sea.wet || s.sea.entering || s.sea.transition || s.sea.stage)) ||
+      (course.duel && (!nonnegative(s.sea.nextFruit) || (s.sea.slotTime!=null && !nonnegative(s.sea.slotTime)))) ||
+      (course.duel && s.sea.canSwim ? !finite(s.sea.breakMeters) || s.sea.breakMeters<s.meters : s.sea.breakMeters!=null) ||
+      s.sea.duration!==(s.sea.canSwim ? (s.sea.wet?12:15) : Infinity)))) return false;
   if (Boolean(s.crush)!==Boolean(runner.daydream) ||
       (s.crush && !['waiting','hearts','thinking'].includes(s.crush.phase)) ||
       Boolean(s.fall)!==(s.pit>0) || (s.fall && ![s.fall.start,s.fall.hole,s.fall.air].every(finite))) return false;
   if (s.holiday!==isHoliday(s.scene) || s.coins!==Boolean(runner.fortune||s.holiday) ||
-      s.hungry!==(s.coins||coast) || s.bucketDay!==(s.scene==='shanghai' && day===4 && s.course.food!=='none')) return false;
+      s.hungry!==((s.coins&&s.course.food!=='none')||coast) || s.bucketDay!==(s.scene==='shanghai' && day===4 && s.course.food!=='none')) return false;
   const kinds=new Set(coast ? [...fruits,...Object.keys(seafoodMenu),'urchin','jellyfish'] : foodFor(runner,s.course,day));
   if (!coast && (s.course.wells || s.course.id==='endless')) kinds.add('well');
   if (s.scene==='festival') kinds.add('firecracker');
@@ -59,7 +77,7 @@ function validState(s,runner,course,day) {
     (!s.snack || kinds.has(s.snack));
 }
 
-export function createPersistence({testSave=null,onError=()=>{}}={}) {
+export function createPersistence({testSave=null,onError=()=>{},validateChallenge=()=>true}={}) {
   let warned=false, active=null;
   const pending=new Map();
   function unavailable() {
@@ -142,8 +160,13 @@ export function createPersistence({testSave=null,onError=()=>{}}={}) {
               !Number.isInteger(day) || day<0 || day>6 || !finite(savedAt) ||
               (latest && latest.savedAt>=savedAt)) continue;
           const runner=runners.find(r=>r.id===state?.runner);
-          if (!runner || !available(runner) || !validState(state,runner,course,day)) continue;
+          if (!runner || !available(runner) || !validState(state,runner,course,day,runners)) continue;
+          if (course.duel?.locked && !validateChallenge(course)) continue;
           state.runner=runner;
+          if (course.duel && (state.trace!=null || state.time>0) && !validTrace(state)) {
+            state.trace=null;
+            state.traceUnavailable=true;
+          }
           state.runId=id;
           state.startedAt=new Date(state.startedAt);
           state.input=null;

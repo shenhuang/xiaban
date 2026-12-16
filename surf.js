@@ -1,3 +1,5 @@
+import {courseRandom,courseTier,layoutSpeed,metersPerUnit} from './race.js?v=night22';
+
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
 export const reefMeals=['reef-fish','blue-fish'];
@@ -10,15 +12,26 @@ export const seafoodMenu={
   'reef-fish':[9,'生鱼片自己游来了！'],'blue-fish':[8,'比我游得慢吧！']
 };
 export function encounterRoll(course,minute=0) {
+  const roll=course.duel ? {layoutRng:(course.duel.seed^Math.imul(minute+1,0x9e3779b1))>>>0} : null;
   const chance=Math.min(25,10+minute*5)/100;
-  if (!['medium','hard','endless'].includes(course.id) || Math.random()>=chance) return null;
-  return {at:minute*60+8+42*Math.random(),age:0,claimed:false,hit:null};
+  if (!['medium','hard','endless'].includes(course.id) || courseRandom(roll)>=chance) return null;
+  return {at:minute*60+8+42*courseRandom(roll),age:0,claimed:false,hit:null};
 }
 
 export const breakerTime=1.4;
-export function newSea(canSwim=true) {
+function nextBreak(s,seconds) {
+  // Follow the surfer's undisturbed 15 s shore / 12 s reef cycle.
+  // Re-evaluate pace during endless mode's gradual acceleration.
+  let meters=s.meters;
+  for (let i=0;i<seconds;i++) meters+=layoutSpeed(s,meters)*metersPerUnit;
+  return meters;
+}
+export function newSea(canSwim=true,s) {
+  // Sharing the beach does not confer the surfer's swimming ability.
+  if (s?.runner) canSwim=s.scene==='beach' && Boolean(s.runner.surf);
+  const breakMeters=s?.course?.duel && canSwim ? nextBreak(s,15) : undefined;
   return {canSwim,wet:false, clock:0, duration:canSwim?15:Infinity, transition:0, entering:false, swimSpeed:0,
-    stage:0, shoreTime:0, nextFruit:20+Math.random()*26, fish:0, fruit:0, stings:0, spikes:0};
+    stage:0, breakMeters, shoreTime:0, nextFruit:20+courseRandom(s)*26, fish:0, fruit:0, stings:0, spikes:0};
 }
 
 // Food and hazards use separate slots. On either side of a hazard there is
@@ -26,16 +39,22 @@ export function newSea(canSwim=true) {
 export function fillSea(s,metersPerUnit) {
   const a=s.sea, course=s.course;
   const finish=course.target===null ? Infinity : course.target/metersPerUnit;
-  const density=course.id==='endless' ? s.tier : course.food==='few'?0:course.food==='normal'?1:2;
-  const speed=Math.max(2.475,s.velocity);
-  const interval=1.64-.24*density;
-  const end=s.distance+Math.min(6,(a.duration-a.clock-.25)*speed);
+  const end=a.breakMeters!=null
+    ? Math.min(s.distance+6,a.breakMeters/metersPerUnit-.25*layoutSpeed(s,a.breakMeters))
+    : s.distance+Math.min(6,(a.duration-a.clock-.25)*Math.max(2.475,s.velocity));
   const safe=course.id==='beginner';
   while (s.nextX<end && s.nextX<finish-.55) {
     const x=s.nextX, n=s.group++;
-    s.nextX+=speed*interval*(.976+Math.random()*.048);
-    const lead=(x-s.distance)/speed;
-    const extra=course.weights==='many' || course.weights==='normal' || course.id==='endless' && s.tier>.5;
+    // Plan from the route's nominal pace at each slot, independent of
+    // the current player's speed after a slowdown.
+    const tier=course.duel ? courseTier(course,x*metersPerUnit) : s.tier;
+    const speed=course.duel ? layoutSpeed(s,x*metersPerUnit) : Math.max(2.475,s.velocity);
+    const density=course.id==='endless' ? tier : course.food==='few'?0:course.food==='normal'?1:2;
+    const interval=(1.64-.24*density)*(.976+courseRandom(s)*.048);
+    const arrival=course.duel ? (a.slotTime ?? x/speed) : a.shoreTime+(x-s.distance)/speed;
+    if (course.duel) a.slotTime=arrival+interval;
+    s.nextX+=speed*interval;
+    const extra=course.weights==='many' || course.weights==='normal' || course.id==='endless' && tier>.5;
     if (n%2===0) {
       const choices=a.wet?reefMeals:beachMeals;
       const kind=choices[s.nextFood++%choices.length];
@@ -45,15 +64,15 @@ export function fillSea(s,metersPerUnit) {
       s.foes.push({x,kind,air});
       continue;
     }
-    const fruit=!a.wet && a.shoreTime+lead>=a.nextFruit && course.fruit!==false;
+    const fruit=!a.wet && arrival>=a.nextFruit && course.fruit!==false;
     if (fruit) {
-      s.foes.push({x,kind:fruits[Math.floor(Math.random()*fruits.length)],air:Math.random()<.5});
-      a.nextFruit=a.shoreTime+lead+31+Math.random()*24;
+      s.foes.push({x,kind:fruits[Math.floor(courseRandom(s)*fruits.length)],air:courseRandom(s)<.5});
+      a.nextFruit=arrival+31+courseRandom(s)*24;
     }
-    const hazard=!safe && !fruit && (n===3 || (n>3 && n%4===3 && Math.random()<.58+density*.18));
+    const hazard=!safe && !fruit && (n===3 || (n>3 && n%4===3 && courseRandom(s)<.58+density*.18));
     // A custom run can explicitly turn off sea hazards.
     const danger=hazard && (course.id!=='custom' || course.wells);
-    const high=danger && a.wet && Math.random()<.48;
+    const high=danger && a.wet && courseRandom(s)<.48;
     if (danger) s.foes.push({x,kind:a.wet?'jellyfish':'urchin',air:high});
     const elevated=danger ? !high : s.rewardGroups%2===1;
     // A fruit replaces a bonus slot, keeping both lanes unobstructed.
@@ -76,9 +95,10 @@ export function advanceTide(s,dt,release,splash,say) {
   const a=s.sea;
   if (!a.transition) {
     a.clock+=dt;
-    if (!a.wet) a.shoreTime+=dt;
+    if (!a.wet && a.breakMeters==null) a.shoreTime+=dt;
     if (!a.canSwim) return false;
-    if (a.clock+1e-7<a.duration) return false;
+    if (a.breakMeters!=null ? s.meters<a.breakMeters : a.clock+1e-7<a.duration) return false;
+    if (!a.wet && a.breakMeters!=null) a.shoreTime+=a.duration;
     a.entering=!a.wet;
     a.transition=dt;
     release();
@@ -91,10 +111,12 @@ export function advanceTide(s,dt,release,splash,say) {
     a.clock=0;
     a.stage++;
     a.duration=a.wet ? 12 : 15;
+    if (a.breakMeters!=null) a.breakMeters=nextBreak(s,a.duration);
     a.swimSpeed=0;
     s.air=0; s.leap=-1; s.hurt=s.reaction=s.smile=0;
     s.foes=[];s.weights=[];s.effects=[];s.group=0;
-    s.nextX=s.distance+1.38*s.velocity;
+    s.nextX=s.distance+1.38*(s.course.duel ? layoutSpeed(s,s.meters) : s.velocity);
+    if (s.course.duel) a.slotTime=a.shoreTime+1.38;
     // A wave can remove the last pickup of a stage just before it arrives.
     // Spare the current combo until the first new trail is reachable.
     if (s.streak) s.comboRemaining=s.comboDuration;

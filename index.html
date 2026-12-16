@@ -10,7 +10,7 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night21">
+  <link rel="stylesheet" href="./style.css?v=night22">
   <link rel="stylesheet" href="./modes.css?v=night19">
 </head>
 <body>
@@ -53,6 +53,7 @@
       </div>
     </header>
     <div id="gameInfo" hidden>
+      <div id="ghostPace" hidden></div>
       <div id="points"><div><span id="streak"></span><span id="combo"></span></div><span id="scoreValue"></span>
         <div id="timeBar"><i></i></div>
       </div>
@@ -121,6 +122,25 @@
       </article>
     </section>
   </main>
+  <dialog id="challengeInvite" aria-labelledby="duelTitle" aria-describedby="duelRules">
+    <div class="resume-panel">
+      <h2 id="duelTitle">收到夜跑挑战！</h2>
+      <div class="saved-run">
+        <img id="rivalAvatar" alt="">
+        <div id="rivalDetails">
+          <p id="rivalName"></p>
+          <strong id="rivalKm"></strong>
+          <p id="rivalStats"></p>
+        </div>
+      </div>
+      <p id="duelCourse"></p>
+      <p id="duelRules">同一条赛道，角色自由选。<br>追上蓝色幽灵，跑得更远就赢！<br>距离相同先比用时，再比得分。</p>
+      <div class="resume-actions">
+        <button type="button" id="leaveDuel">自由夜跑</button>
+        <button type="button" class="action" id="acceptDuel" autofocus><img src="./assets/play.png" alt=""><span>接受挑战</span></button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="resumeRun" aria-labelledby="resumeTitle" aria-describedby="resumeDetails">
     <div class="resume-panel">
       <h2 id="resumeTitle">上次夜跑还没结束</h2>
@@ -188,6 +208,6 @@
       window.setTimeout(recover,12000);
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.js?v=night21"></script>
+  <script id="gameModule" type="module" src="./game.js?v=night22"></script>
 </body>
 </html>
