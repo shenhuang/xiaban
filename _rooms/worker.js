@@ -16,9 +16,17 @@ const compare = (a,b) => Number(a.dnf)-Number(b.dnf)
   || (a.last?.ms??Infinity)-(b.last?.ms??Infinity)
   || (b.last?.score||0)-(a.last?.score||0) || a.id-b.id;
 const integer = (n,max) => Number.isSafeInteger(n) && n>0 && n<=max;
-const send = (ws,data) => { if (ws.readyState===1) ws.send(JSON.stringify(data)); };
+const open = ws => ws?.readyState===1;
+const close = ws => {
+  if (open(ws)) try { ws.close(1000,'bye'); } catch { /* Already disconnected */ }
+};
+// A broken connection must not interrupt delivery to the other runners.
+const write = (ws,raw) => {
+  if (!open(ws)) return;
+  try { ws.send(raw); } catch { close(ws); }
+};
+const send = (ws,data) => write(ws,JSON.stringify(data));
 const error = (ws,code) => send(ws,{t:'error',code});
-const close = ws => { if (ws.readyState===1) ws.close(1000,'bye'); };
 
 export default {
   fetch(request,env) {
@@ -49,6 +57,7 @@ export class Rooms extends DurableObject {
       this.nextAlarm=alarm;
       this.rooms=new Map(stored||[]);
       for (const ws of ctx.getWebSockets()) {
+        if (!open(ws)) continue;
         const saved=ws.deserializeAttachment();
         if (!saved) continue;
         if (saved.until) {
@@ -63,12 +72,7 @@ export class Rooms extends DurableObject {
       // A worker restart may lose a connection without a close event.
       // Give only those missing players the normal reconnect window.
       for (const room of this.rooms.values()) {
-        const missing=room.players.filter(p=>p.connection && !this.links.has(p));
-        for (const p of missing) {
-          delete p.connection;
-          p.until=Date.now()+reconnectWindow;
-        }
-        if (missing.length) this.changed(room);
+        if (room.players.some(p=>p.connection && !open(this.links.get(p)))) this.changed(room);
       }
     });
   }
@@ -107,7 +111,7 @@ export class Rooms extends DurableObject {
     return {
       room:room.code,host:room.host,course:room.course,startAt:room.startAt,
       players:room.players.map(p=>({
-        id:p.id,role:p.role,ready:p.ready,online:this.links.has(p),finished:p.finished,dnf:p.dnf,last:p.last
+        id:p.id,role:p.role,ready:p.ready,online:open(this.links.get(p)),finished:p.finished,dnf:p.dnf,last:p.last
       })),
       ranking:room.players.slice().sort(compare).map(p=>p.id)
     };
@@ -116,11 +120,17 @@ export class Rooms extends DurableObject {
     const raw=JSON.stringify(data);
     for (const p of room.players) {
       const ws=this.links.get(p);
-      if (ws && ws!==except && ws.readyState===1) ws.send(raw);
+      if (ws!==except) write(ws,raw);
     }
   }
   changed(room,welcome) {
-    const online=room.players.filter(p=>this.links.has(p));
+    // A socket may already be closing before its close event arrives.
+    for (const p of room.players) if (p.connection && !open(this.links.get(p))) {
+      this.links.delete(p);
+      delete p.connection;
+      p.until=Date.now()+reconnectWindow;
+    }
+    const online=room.players.filter(p=>open(this.links.get(p)));
     if (!online.some(p=>p.id===room.host)) room.host=online[0]?.id??null;
     if (!online.length && !room.players.some(p=>p.until)) {
       this.rooms.delete(room.code);
@@ -255,7 +265,7 @@ export class Rooms extends DurableObject {
       if (p.id!==room.host) return error(ws,'host');
       if (room.startAt) return error(ws,'started');
       if (room.players.length<2) return error(ws,'players');
-      if (!room.players.every(x=>x.ready && this.links.has(x))) return error(ws,'ready');
+      if (!room.players.every(x=>x.ready && open(this.links.get(x)))) return error(ws,'ready');
       room.startAt=Date.now()+3000;
       room.expires=room.startAt+raceLifetime;
       return this.changed(room);
