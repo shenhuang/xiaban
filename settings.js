@@ -3,7 +3,7 @@ export function createSettings({read,store,onChange,onPreview,onClose,isEnabled,
   const byId=id=>document.getElementById(id);
   const dialog=byId('audioSettings');
   const unmute=byId('enableSound');
-  const defaults={music:30,effects:90};
+  const defaults={music:70,effects:70};
   const levels={};
   const lastPreview={music:-Infinity,effects:-Infinity};
   function render(key,percent) {

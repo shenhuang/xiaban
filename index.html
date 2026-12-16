@@ -10,8 +10,8 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night18">
-  <link rel="stylesheet" href="./modes.css?v=night18">
+  <link rel="stylesheet" href="./style.css?v=night19">
+  <link rel="stylesheet" href="./modes.css?v=night19">
 </head>
 <body>
   <main id="game" data-mode="loading">
@@ -123,9 +123,9 @@
       </button>
       <div class="volume-row">
         <label for="effectsVolume"><img src="./assets/audio.png" alt="">音效音量</label>
-        <output id="effectsPercent" for="effectsVolume">90%</output>
+        <output id="effectsPercent" for="effectsVolume">70%</output>
         <div class="volume-rail">
-          <input type="range" id="effectsVolume" min="0" max="100" step="1" value="90">
+          <input type="range" id="effectsVolume" min="0" max="100" step="1" value="70">
         </div>
       </div>
       <div class="volume-row">
@@ -134,9 +134,9 @@
             <path d="M6 4h5V3h5V2h3v13h-1v2h-5v-1h-1v-3h1v-1h3V7h-5v1H9v9H8v1H7v1H2v-1H1v-4h2v-1h3Z"/>
           </svg>音乐音量
         </label>
-        <output id="musicPercent" for="musicVolume">30%</output>
+        <output id="musicPercent" for="musicVolume">70%</output>
         <div class="volume-rail">
-          <input type="range" id="musicVolume" min="0" max="100" step="1" value="30">
+          <input type="range" id="musicVolume" min="0" max="100" step="1" value="70">
         </div>
       </div>
       <div class="audio-actions">
@@ -165,6 +165,6 @@
       window.setTimeout(recover,12000);
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.js?v=night18"></script>
+  <script id="gameModule" type="module" src="./game.js?v=night19"></script>
 </body>
 </html>

@@ -1,17 +1,17 @@
-import {createSettings} from './settings.js?v=night18';
+import {createSettings} from './settings.js?v=night19';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
-import {createProgress} from './progression.js?v=night18';
+import {createProgress} from './progression.js?v=night19';
 import {createWaves} from './waves.js?v=night18';
 import {createMusic} from './music.js?v=night18';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
 import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night15';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
-import {presets, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor, punchInterval, punchCapacity} from './race.js?v=night18';
-import {createModePicker} from './modes.js?v=night18';
-import {renderRun} from './summary.js?v=night17';
+import {presets, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night19';
+import {createModePicker} from './modes.js?v=night19';
+import {renderRun} from './summary.js?v=night19';
 import {drawRiver,drawTraffic,districtAt,openingScene,homeScenes} from './scenery.js?v=night17';
 
-import {createLoader,spriteUrl} from './assets.js?v=night16';
+import {createLoader,spriteUrl} from './assets.js?v=night19';
 import {createRoster} from './secrets.js?v=night17';
 
 const $ = id => document.getElementById(id);
@@ -52,7 +52,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // A QA session may switch every form but never writes a normal save.
 const debugMode=new URLSearchParams(location.search).get('debug')==='on';
 const testSave=debugMode ? new Map([
-  ['runner','surf'],['completed-run','yes'],['finished-run','yes'],['heals','10'],
+  ['runner','surf'],['completed-run','yes'],['finished-run','yes'],['heals','3'],['unlocked-chen','yes'],
   ...['surf','cy','lufei','shiwu','nezha'].map(id=>['unlocked-'+id,'yes'])
 ]) : null;
 const art = {};
@@ -96,10 +96,14 @@ const modePicker = createModePicker(course => {
 },returnHome);
 let soundOn = readPreference('sound', 'on') === 'on';
 let synth, effectsBus, previewMusic=false;
+// Equal slider positions correspond to the same perceived mix. Calibrate
+// the quieter game cues and the full-level music masters independently.
+const musicGain=level=>level*(.30/.70);
+const effectsGain=level=>level*(1.215/.70);
 const levels=createSettings({
   read:readPreference,store:storePreference,isEnabled:()=>soundOn,enable:()=>setSound(true),
   onChange(musicLevel) {
-    selectMusic.setVolume(musicLevel);
+    selectMusic.setVolume(musicGain(musicLevel));
     setEffectsGain();
     if (previewMusic) syncMusic();
   },
@@ -115,11 +119,11 @@ const levels=createSettings({
     syncMusic();
   }
 });
-selectMusic.setVolume(levels.music);
+selectMusic.setVolume(musicGain(levels.music));
 function setEffectsGain() {
   if (!effectsBus || effectsBus.context.state==='closed') return;
   const gain=effectsBus.gain, t=effectsBus.context.currentTime;
-  const level=soundOn ? levels.effects*1.35 : 0;
+  const level=soundOn ? effectsGain(levels.effects) : 0;
   gain.cancelScheduledValues(t);
   if (!level) gain.setValueAtTime(0,t);
   else gain.setTargetAtTime(level,t,.008);
@@ -234,7 +238,9 @@ const surfer={id:'surf',name:'大聪明',prefix:'surf-',maxLives:4,surf:true,
 let surfUnlocked=readPreference('unlocked-surf','')==='yes';
 let pendingSurf=readPreference('surf-found','')==='yes';
 const progress=createProgress(readPreference,storePreference,best);
-runners.push(surfer);
+const chen={id:'chen',name:'小陈',prefix:'chen-',maxLives:4,speedFactor:1.2,foodDamage:2,
+  trait:'快人一步',description:'同档快 20%，吃到伤血的食物一次掉两颗心。'};
+runners.push(surfer,chen);
 const allRunners=[...runners,...Object.values(variants)];
 function available(runner) {
   if (runner.surf) return surfUnlocked;
@@ -269,7 +275,7 @@ function previewRunner(runner) {
   pendingRunner=runner;
   again.disabled=false;
   $('trait').textContent=runner.trait;
-  $('trait').dataset.icon=runner.fortune ? 'coin' : runner.steadyPace ? 'speed' : runner.immuneTo || 'heart';
+  $('trait').dataset.icon=runner.fortune ? 'coin' : (runner.steadyPace || runner.speedFactor) ? 'speed' : runner.immuneTo || 'heart';
   $('quip').textContent=runner.description;
   if (debugMode && variants[runner.base || runner.id]) $('quip').textContent+=' 再点切换形态。';
 }
@@ -505,7 +511,7 @@ function modeTo(value) {
     else if (state.holiday) {
       const hint=state.scene==='christmas' ? (state.runner.steadyPace?'热红酒只冒星，不减速。':'热红酒减速 3 秒，再从慢速跑起。') : '捡金币，躲鞭炮。';
       const tip=state.runner.duo?'同伴代吃不续饭点。':state.runner.power?'打飞食物不续饭点。':'';
-      $('quip').textContent=hint+'小吃管饱 10 秒，大餐 15 秒。'+tip;
+      $('quip').textContent=hint+'小吃管饱 '+mealSeconds(state.scene)+' 秒，大餐 '+mealSeconds(state.scene,true)+' 秒。'+tip;
     }
     else if (state.runner.daydream) $('quip').textContent='冒心时不能跳，吃到东西照常结算。掉井后重新跑 15～25 秒。';
     else if (state.runner.power || state.runner.flight || state.runner.duo) $('quip').textContent=state.runner.description;
@@ -516,7 +522,7 @@ function modeTo(value) {
     again.querySelector('span').textContent = choosing ? '确认角色' : '继续夜跑';
     (choosing ? roster.querySelector('[aria-pressed=true]') : again).focus({preventScroll:true});
   } else if (value === 'over') {
-    progress.end(state.finished);
+    progress.end(state.finished,state.slowed);
     $('reportAvatar').src=spriteUrl(state.runner.prefix+'avatar');
     $('reportAvatar').alt=state.runner.name;
     renderRun({
@@ -524,7 +530,7 @@ function modeTo(value) {
       sea:state.sea,
       lifts:state.lifts, jumps:state.jumps, score:state.score, topCombo:state.topCombo,
       punches:state.runner.power ? state.punches : null, tokyo:state.scene==='tokyo',coins:state.coins,
-      duration:(state.time-state.protectedStop)*paceScale, startedAt:state.startedAt,
+      duration:(state.time-state.protectedStop)*paceScale, speedFactor:state.speedFactor, startedAt:state.startedAt,
       finished:state.finished, course:state.course, calories:state.calories,
       sweets:state.sweets, falls:state.falls, fortune:state.coins, meals:state.meals,
       comment:state.finished ? (state.runner.fortune ? '跑完了！夜宵还有第二场吗？' : '冲线成功！今天的风都没追上你。')
@@ -727,14 +733,15 @@ function eatFood(foe) {
   state.hurt=0;
   state.smile=.92;
   const wine=foe.kind==='mulled-wine';
+  const refill=mealSeconds(state.scene,pose!==undefined);
+  state.justAte=state.hungerRemaining<=refill;
+  if (state.justAte) state.hungerRemaining=state.mealCapacity=refill;
   if (pose!==undefined) {
     state.snack=foe.kind;
     state.snackTime=5;
-    state.hungerRemaining=state.mealCapacity=richInterval;
     state.queuedLine=null;
     say(state.runner.fortune || state.scene==='christmas'?line:villains[foe.kind].line,1.1);
   } else {
-    if (state.hungerRemaining<=mealInterval) state.hungerRemaining=state.mealCapacity=mealInterval;
     if (wine) {
       drinkWine(state);
       state.snack=foe.kind;
@@ -744,7 +751,6 @@ function eatFood(foe) {
       [810,610,460,330].forEach((hz,i)=>tone(hz,hz*.67,.18,.11*i,'sine',.14));
     } else fortuneLine(state.runner.fortune || state.scene==='christmas'?line:villains[foe.kind].line);
   }
-  state.justAte=pose!==undefined || state.hungerRemaining<=mealInterval;
   particles(.16,state.air+.65,7,'heart');
   tone(430,710,.12,0,'triangle',.14);
   tone(640,930,.09,.08,'sine',.09);
@@ -807,10 +813,10 @@ function encounter(foe) {
     foe.eaten=true;
     progress.meal(state);
   }
-  loseHeart(foe.kind,foe);
+  loseHeart(foe.kind,foe,food ? state.runner.foodDamage : 1);
 }
-function loseHeart(kind,foe) {
-  state.lives--;
+function loseHeart(kind,foe,damage=1) {
+  state.lives=Math.max(0,state.lives-damage);
   if (state.crush && (kind==='well' || kind==='urchin' || kind==='firecracker' || !state.lives)) state.crush=newCrush();
   resetCombo(state);
   state.smile=0;
@@ -854,11 +860,11 @@ function loseHeart(kind,foe) {
     if (kind==='well' || blast) {
       state.dizzy=0;
       state.pit = stopTime;
-      if (!state.runner.steadyPace) state.recovery = 0;
+      if (!state.runner.steadyPace) {state.recovery=0;state.slowed=true;}
       state.messageTime=0;
       if (!blast) tone(610,60,sinkTime,0,'triangle',.16);
     } else {
-      say((hit.pain || hit.line) + (calories ? ' −'+calories+'千卡' : ''), .95);
+      say((hit.pain || hit.line) + (damage>1 ? ' −2 心' : calories ? ' −'+calories+'千卡' : ''), .95);
     }
     if (!blast) play('hurt');
   } else {
@@ -1282,8 +1288,9 @@ function drawWeights(t) {
 function landingPoint() {
   return state.fall.hole + 1.16*unit/stepX;
 }
-const shoreRows=['lufei','bao','shiwu','nezha','cy','sophia','power','flight','duo'];
-const homeRows=[...shoreRows,'surf'];
+const legacyRows=['lufei','bao','shiwu','nezha','cy','sophia','power','flight','duo'];
+const shoreRows=[...legacyRows,'chen'];
+const homeRows=[...legacyRows,'surf','chen'];
 function drawSpikes(elapsed) {
   const p=Math.min(1,elapsed/.53);
   const back=clamp((elapsed-1.40)/.55,0,1);

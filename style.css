@@ -249,7 +249,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
     --card-gap:clamp(4px,.9vw,9px);--sides:clamp(14px,3vw,24px);
     padding-block:12px 17px;
   }
-  .roster {--cols:7;height:calc(var(--slot-height) + 11px);}
+  .roster {--cols:8;height:calc(var(--slot-height) + 11px);}
   .roster .runnerFace {font-size:clamp(12px,2.42vw,19px);padding:3px 1px 5px;gap:2px;}
   .roster .lifePreview {height:clamp(11px,2.2vw,15px);}
   .roster .lifePreview img {width:min(2vw,15px);}

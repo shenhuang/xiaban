@@ -1,4 +1,4 @@
-import {comboLimit, presets, recoveryStep, sceneFor, isHoliday} from './race.js?v=night18';
+import {comboLimit, presets, recoveryStep, sceneFor, isHoliday} from './race.js?v=night19';
 import {spriteUrl} from './assets.js?v=night16';
 
 const details = {
@@ -175,8 +175,8 @@ export function createModePicker(onStart, onBack) {
     }
     if (scene==='christmas') {
       return runner.steadyPace
-        ? '热红酒管饱 10 秒。十五冒星 3 秒，配速不变。'
-        : '热红酒管饱 10 秒。眩晕减速 3 秒后，从慢速逐档恢复。';
+        ? '热红酒管饱 15 秒。十五冒星 3 秒，配速不变。'
+        : '热红酒管饱 15 秒。眩晕减速 3 秒后，从慢速逐档恢复。';
     }
     if (scene==='festival') {
       if (runner.duo) return '吃年货续饭点。同伴代吃不管饱，小心鞭炮！';

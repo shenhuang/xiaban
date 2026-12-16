@@ -112,9 +112,9 @@ function drawCourse(distance,district,tokyo,sea) {
 function pad(value) { return String(value).padStart(2,'0'); }
 
 export function renderRun({district,distance,best,lifts,jumps,duration,startedAt,comment,
-                           course,finished,score,topCombo,calories,sweets,falls,fortune=false,coins=fortune,meals=0,punches=null,tokyo=false,sea=null}) {
+                           course,finished,score,topCombo,calories,sweets,falls,speedFactor=1,fortune=false,coins=fortune,meals=0,punches=null,tokyo=false,sea=null}) {
   const total = Math.round(duration);
-  const pace = Math.max(300, Math.round(duration / (Math.max(1,distance)/1000)));
+  const pace = Math.max(Math.round(300/speedFactor), Math.round(duration / (Math.max(1,distance)/1000)));
   const write = (id,value) => { document.getElementById(id).textContent=value; };
   const stamp = document.getElementById('runDate');
   stamp.dateTime = startedAt.toISOString();

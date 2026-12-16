@@ -6,6 +6,7 @@ export function createProgress(read,store,best) {
   if (yes('finished-run')) unlocked.add('shiwu');
   if (best>0 || yes('completed-run') || yes('finished-run')) unlocked.add('nezha');
   if (yes('unlocked-cy')) unlocked.add('cy');
+  if (yes('unlocked-chen')) unlocked.add('chen');
   let heals=Math.max(0,Math.floor(Number(read('heals','0'))||0));
   const sophiaThreshold=3;
   if (heals>=sophiaThreshold) unlocked.add('sophia');
@@ -32,10 +33,11 @@ export function createProgress(read,store,best) {
       }
       return true;
     },
-    end(finished) {
+    end(finished,slowed) {
       store('completed-run','yes');
       if (finished) unlock('shiwu','finished-run');
       unlock('nezha');
+      if (finished && slowed===false) unlock('chen','unlocked-chen');
     },
     takeNew(){return additions.splice(0);}
   };
