@@ -3,7 +3,7 @@
 import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds} from './race.js?v=night24';
 import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night22';
 
-const base='https://shenhuang.github.io/xiaban/?v=night24&c=';
+const base='https://shenhuang.github.io/xiaban/?v=night25&c=';
 // Stay below 500 ASCII characters, including the URL, header and checksum.
 const header=40, maxTrace=293;
 const maxCodeLength=Math.ceil((header+maxTrace+4)*4/3);
@@ -120,10 +120,10 @@ export function showInvitation(rival,avatar,km) {
   el('challengeInvite').showModal();
 }
 
-// Cache only the current transparent frame. Both the waterline and the road
-// view use the same outline, independently of the player's animation sheets.
-function ghostFrame(rival,art,name,col,w,h,row=0) {
-  const key=name+':'+col+':'+row;
+// A surface view and an underwater view can show the same stroke with
+// different outlines. Keep just the current frame.
+function ghostFrame(rival,art,name,col,w,h,row=0,outline=3) {
+  const key=name+':'+col+':'+row+':'+outline;
   if (rival.frameKey!==key) {
     const frame=rival.frame??=document.createElement('canvas');
     if (frame.width!==w || frame.height!==h) {frame.width=w;frame.height=h;}
@@ -133,7 +133,7 @@ function ghostFrame(rival,art,name,col,w,h,row=0) {
     c.imageSmoothingEnabled=false;
     const stamp=(x,y)=>name==='sophia-think' ? c.drawImage(art[name],x,y,w,h) :
       c.drawImage(art[name],col*w,row*h,w,h,x,y,w,h);
-    stamp(-3,0);stamp(3,0);stamp(0,-3);stamp(0,3);
+    stamp(-outline,0);stamp(outline,0);stamp(0,-outline);stamp(0,outline);
     c.globalCompositeOperation='source-in';
     c.fillStyle='#7dffff';
     c.fillRect(0,0,w,h);
@@ -173,7 +173,6 @@ export function drawGhost(ctx,art,rival,s,view,status) {
     const at=end?rival.seconds:g.fall[0];
     return drawGhostFall(ctx,art,rival,view,x,body,hit,at,s.time-at,end,gap,s);
   }
-  if (offTrack(ctx,art,rival,view,x,body*(g.wet || g.punch || g.hovering ? .8 : .6),gap,s)) return;
   const z=body/160;
   const t=Math.min(s.time,rival.seconds);
   let name=rival.runner.prefix+'jogger', w=192,h=176;
@@ -198,7 +197,12 @@ export function drawGhost(ctx,art,rival,s,view,status) {
   } else if (g.thinking && art['sophia-think']) {
     name='sophia-think';col=0;
   }
-  const frame=ghostFrame(rival,art,name,col,w,h,row);
+  // Only a submerged rival is in the back lane. Scale around the same
+  // stroke center so the placement and the replayed depth stay unchanged.
+  const pose=name==='surf-swim' ? swimPose(x,y,unit,heroX,pixel,.90) : null;
+  const center=pose ? pose[0]+pose[2]/2 : x;
+  if (offTrack(ctx,art,rival,view,center,pose ? pose[2]/2 : w*z/2,gap,s)) return;
+  const frame=ghostFrame(rival,art,name,col,w,h,row,pose?2:3);
   ctx.save();
   if (!g.wet && !g.pit) {
     const half=body*(.35-.08*g.air);
@@ -208,8 +212,8 @@ export function drawGhost(ctx,art,rival,s,view,status) {
     ctx.fillRect(Math.round(x-half*.8),Math.round(floorY+pixel),Math.round(half*1.6),pixel);
   }
   ctx.globalAlpha=end||g.transition ? .36 : .68;
-  if (name==='surf-swim') {
-    ctx.drawImage(frame,...swimPose(x,y,unit,heroX,pixel));
+  if (pose) {
+    ctx.drawImage(frame,...pose);
   } else {
     const height=Math.round(h*z), span=Math.round(height*w/h);
     ctx.drawImage(frame,Math.round(x-span/2),Math.round(y-height*(h-8)/h+pixel*2),span,height);
@@ -220,12 +224,12 @@ export function drawGhost(ctx,art,rival,s,view,status) {
 // The extended stroke covers about 12% more opaque pixels than a running
 // frame. Match the average silhouette area while keeping the torso centered.
 const swimScale=.95;
-export function swimPose(x,y,unit,heroX,pixel) {
-  const h=Math.round(unit*176/160*swimScale), w=Math.round(h*256/176);
-  // The trailing foot starts at x=6, with a 3px outline on the replay.
+export function swimPose(x,y,unit,heroX,pixel,scale=1) {
+  const height=Math.round(unit*176/160*swimScale), width=Math.round(height*256/176);
   // Shift both anchors together on near-square screens, never shrink to fit.
-  const origin=Math.min(w/2,heroX+3*w/256-pixel);
-  return [Math.round(x-origin),Math.round(y-unit*.5-h*.5+2*pixel),w,h];
+  const center=x+Math.max(0,width/2-heroX-3*width/256+pixel);
+  const w=Math.round(width*scale), h=Math.round(height*scale);
+  return [Math.round(center-w/2),Math.round(y-unit*.5-h*.5+2*pixel),w,h];
 }
 
 // Replace an offscreen runner with a HUD marker. The road is mirrored on

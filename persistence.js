@@ -1,7 +1,7 @@
 import {foodFor,isHoliday,presets,sceneFor,scenes} from './race.js?v=night24';
 import {fruits,seafoodMenu} from './surf.js?v=night24';
 import {validTrace} from './ghost.js?v=night22';
-import {validGoal} from './challenge.js?v=night24';
+import {validGoal} from './challenge.js?v=night25';
 
 const namespace='xiaban:', runs=namespace+'run:';
 const version=1;
