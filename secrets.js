@@ -8,7 +8,7 @@ export function createRoster({roster,runners,available,variants,preview,heartRow
   const active=r=>faces.get(baseId(r));
   function reveal() {
     const card=options.get(baseId(chosen));
-    if (!card || !roster.classList.contains('withSurf')) return;
+    if (!card || roster.scrollHeight<=roster.clientHeight) return;
     const a=card.getBoundingClientRect(),b=roster.getBoundingClientRect();
     if (a.top<b.top+3) roster.scrollTop+=a.top-b.top-3;
     if (a.bottom>b.bottom-5) roster.scrollTop+=a.bottom-b.bottom+5;

@@ -42,13 +42,22 @@ async function chorusBuffer(ctx) {
   return clip;
 }
 
-export function chooseFestival(previous,random=Math.random) {
+export function chooseFestival(previous,random=Math.random,fortune=true) {
   const roll=random();
-  if (previous===2) return roll<.5 ? 0 : 1;
-  // The rare song cannot repeat. A 1/19 chance after either common song
-  // yields a long-run mix of 47.5%, 47.5%, 5%.
-  if (previous===0 || previous===1) return roll<1/19 ? 2 : 1-previous;
-  return roll<.05 ? 2 : roll<.525 ? 0 : 1;
+  if (previous===0 || previous===1) {
+    // The rare song cannot follow itself. P(rare | common) = 1/9 gives
+    // 0.9 × 1/9 = 10% over a complete CY playlist.
+    return fortune && roll<1/9 ? 2 : 1-previous;
+  }
+  if (previous===2 || !fortune) return roll<.5 ? 0 : 1;
+  return roll<.1 ? 2 : roll<.55 ? 0 : 1;
+}
+
+const christmasUrl=new URL('./assets/christmas.mp3',import.meta.url).href;
+function themeFor(runner,scene) {
+  if (scene==='christmas') return 'christmas';
+  if (scene==='festival' || runner?.fortune) return 'festival';
+  return runner?.tokyo ? 'tokyo' : '';
 }
 
 // An original four-stroke drum pickup with a rising gong and a cymbal splash.
@@ -89,229 +98,302 @@ function festivalBeat(ctx) {
 }
 
 export function createMusic(player,read,store,getContext) {
-  let current=-1, active=false, theme='', last=Number(read('last-festival-song',-1));
-  const failures=new Set();
-  let beat=null, burst=null, pendingBeat=false;
-  let clip, pending, source, started=0, offset=0, retryTimer, loopTimer, attempts=0;
-  let decodeAfter=0;
-  const inTokyo=()=>active && theme==='tokyo' && !document.hidden;
+  let active=false, theme='', fortune=false, current=-1, last=Number(read('last-festival-song',-1));
+  let beat, burst, pendingBeat=false;
+  let clip, decoding, source, started=0, offset=0, decodeAfter=0;
+  let generation=0, retryTimer, loopTimer, decodeTimer, watchdog, attempts=0;
+  let watched, resuming, stale, clock=0, clockAt=0, mediaTime=0, movedAt=0;
+  let wantSeek=false, reloadOnReturn=false, resumeOnTap=false;
+  const audible=()=>active && !document.hidden;
   const vocal=()=>player.src===chorusUrl;
-  function position() {
-    const t=player.currentTime-chorusStart;
-    return t>=0 && t<chorusEnd-chorusStart ? t : 0;
+  const streamUrl=()=>current===4 ? christmasUrl : current===3 ? chorusUrl : preview(current);
+  const now=()=>performance.now();
+  const onApple=/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+
+  function session(type) {
+    try { if(navigator.audioSession) navigator.audioSession.type=type; } catch {}
+  }
+  function remember() {
+    if (source) {
+      offset=Math.max(0,source.context.currentTime-started)%source.buffer.duration;
+    } else if (current>=0 && player.src===streamUrl() && !wantSeek && !player.seeking) {
+      const value=player.currentTime-(current===3?chorusStart:0);
+      if (value>=0 && Number.isFinite(value)) offset=value;
+    }
+  }
+  function stopNode() {
+    if(!source) return;
+    source.stop();
+    source.disconnect();
+    source=null;
+  }
+  function stopBeat() {
+    if (burst) {burst.stop();burst.disconnect();burst=null;}
+  }
+  function stop() {
+    generation++;
+    clearTimeout(retryTimer);retryTimer=null;clearTimeout(loopTimer);clearTimeout(decodeTimer);
+    clearInterval(watchdog);watchdog=null;
+    remember();
+    wantSeek=true;
+    stopNode();
+    stopBeat();
+    player.pause();
   }
   function seek() {
-    try {player.currentTime=chorusStart+offset;} catch { /* loadedmetadata will retry */ }
+    if(!wantSeek || current<0 || player.src!==streamUrl()) return;
+    const target=(current===3?chorusStart:0)+offset;
+    try {
+      if(Math.abs(player.currentTime-target)>.012) player.currentTime=target;
+      if(player.readyState>=1) wantSeek=false;
+    } catch { /* WebKit can require metadata before seeking. */ }
   }
-  function stream() {
-    if (vocal() && !player.error) return;
-    // A time fragment lets a phone request the chorus by range. Never start
-    // a different song while the network or the AAC decoder is warming up.
-    player.loop=false;
+  function load(url) {
+    generation++;
+    clearTimeout(retryTimer);retryTimer=null;clearTimeout(loopTimer);
+    player.pause();
+    player.loop=url===christmasUrl;
     player.preload='auto';
     player.playsInline=true;
-    player.volume=musicVolume;
-    player.src=chorusUrl;
+    player.volume=url===chorusUrl?musicVolume:.35;
+    player.src=url;
+    wantSeek=true;
     player.load();
-    seek();
+    movedAt=now();mediaTime=-1;
   }
-  function prime(runner,enabled) {
-    if (!enabled || !runner?.tokyo || document.hidden) return;
-    if (!clip) stream();
+  function prime(runner,enabled,scene) {
+    if (!enabled || document.hidden || audible()) return;
+    const next=themeFor(runner,scene);
+    if(next==='christmas') {
+      if(player.src!==christmasUrl || player.error) load(christmasUrl);
+      return;
+    }
+    if(next!=='tokyo' || clip) return;
+    if(!vocal() || player.error) load(chorusUrl);
+    try {player.currentTime=chorusStart;} catch {}
   }
-  function stopChorus(reset) {
-    clearTimeout(retryTimer);
-    clearTimeout(loopTimer);
-    if (source) {
-      offset=(source.context.currentTime-started)%source.buffer.duration;
-      source.stop();
-      source.disconnect();
-      source=null;
-    } else if (vocal() && !player.paused) offset=position();
-    if (reset) {offset=0;attempts=0;}
+  function runLoop(ctx) {
+    if (!audible() || current!==3 || source || !clip || !ctx || ctx.state!=='running' || ctx===stale) return false;
+    if (offset>=clip.duration) offset=0;
+    const node=ctx.createBufferSource(),level=ctx.createGain();
+    node.buffer=clip;
+    node.loop=true;
+    node.loopStart=0;node.loopEnd=clip.duration;
+    node.connect(level).connect(ctx.destination);
+    level.gain.setValueAtTime(0,ctx.currentTime);
+    level.gain.linearRampToValueAtTime(musicVolume,ctx.currentTime+.018);
+    node.onended=()=>level.disconnect();
+    started=ctx.currentTime-offset;
+    player.pause();
+    node.start(0,offset);
+    source=node;
+    clearTimeout(loopTimer);clearTimeout(retryTimer);retryTimer=null;clearTimeout(decodeTimer);
+    return true;
   }
-  function scheduleRetry() {
-    clearTimeout(retryTimer);
-    if (!inTokyo() || source) return;
-    const ms=Math.min(14000,900*2**Math.min(4,attempts++));
-    retryTimer=setTimeout(()=>{if(inTokyo() && !source) startChorus();},ms);
-  }
-  function exactLoop(ctx) {
-    if (pending || clip || !ctx?.decodeAudioData || Date.now()<decodeAfter) return;
-    pending=chorusBuffer(ctx).then(buffer=>{
+  function decode(ctx) {
+    if (!audible() || current!==3 || decoding || clip || !ctx?.decodeAudioData || now()<decodeAfter) return;
+    decoding=chorusBuffer(ctx).then(buffer=>{
       clip=buffer;
-      if (!inTokyo() || source) return;
-      // Finish a healthy first pass natively. Switch at the bar line, or
-      // immediately if streaming stalled or the browser rejected play().
-      if (player.paused || player.readyState<3 || player.seeking) startChorus();
-    }).catch(()=>{
-      // A streaming-only browser should never redownload the full preview
-      // every few seconds just because its Web Audio decoder rejects AAC.
-      if (!player.paused && !player.error) decodeAfter=Date.now()+60000;
-      else scheduleRetry();
-    }).finally(()=>{pending=null;});
+      if (!audible() || current!==3 || source) return;
+      if (player.paused || player.readyState<3 || player.seeking) {
+        if(!player.paused) remember();
+        runLoop(getContext?.());
+      }
+    }).catch(()=>{decodeAfter=now()+30000;}).finally(()=>{decoding=null;});
   }
   function checkLoop() {
     clearTimeout(loopTimer);
-    if (!inTokyo() || source || !vocal() || player.paused) return;
+    if(!audible() || current!==3 || source || !vocal() || player.paused) return;
     const left=chorusEnd-player.currentTime;
     if (left<=.018) {
       offset=0;
-      if (clip && getContext?.()?.state==='running') return startChorus();
-      seek();
+      if(runLoop(getContext?.())) return;
+      wantSeek=true;seek();
     }
-    loopTimer=setTimeout(checkLoop,Math.max(16,Math.min(400,left*1000-14)));
+    loopTimer=setTimeout(checkLoop,Math.max(20,Math.min(400,left*1000-14)));
   }
-  function startChorus() {
-    if (!inTokyo() || source) return;
+  function retry(reload=false) {
+    if (!audible() || source || retryTimer) return;
+    const delay=Math.min(14000,650*2**Math.min(attempts++,5));
+    retryTimer=setTimeout(()=>{
+      retryTimer=null;
+      if(!audible() || source) return;
+      if (player.error || player.paused || reload) play(reload);
+    },delay);
+  }
+  function play(reload=false) {
+    if (!audible() || current<0 || source) return;
+    clearTimeout(retryTimer);retryTimer=null;
     const ctx=getContext?.();
-    if (clip && ctx?.state==='running') {
-      const node=ctx.createBufferSource(),level=ctx.createGain();
-      node.buffer=clip;
-      node.loop=true;
-      node.loopStart=0;
-      node.loopEnd=clip.duration;
-      node.connect(level).connect(ctx.destination);
-      level.gain.setValueAtTime(0,ctx.currentTime);
-      level.gain.linearRampToValueAtTime(musicVolume,ctx.currentTime+.018);
-      node.onended=()=>level.disconnect();
-      if (!player.paused && vocal() && player.currentTime<chorusEnd-.018) offset=position();
-      started=ctx.currentTime-offset;
-      node.start(0,offset);
-      source=node;
-      player.pause();
-      clearTimeout(retryTimer);
-      clearTimeout(loopTimer);
-      return;
-    }
-    stream();
+    if (current===3 && (reload || player.paused) && runLoop(ctx)) return;
+    if(reload || player.error || player.src!==streamUrl()) load(streamUrl());
+    seek();
+    const token=generation;
     if (player.paused) {
-      seek();
-      player.play()?.catch(()=>{if(inTokyo() && !source) exactLoop(getContext?.());});
+      const promise=player.play();
+      promise?.catch(error=>{
+        if(token!==generation || !audible() || source) return;
+        if(current===3) decode(getContext?.());
+        if(error.name!=='NotAllowedError') retry(Boolean(player.error));
+      });
     }
-    // Give the media request a head start on a cold mobile connection.
-    clearTimeout(retryTimer);
-    retryTimer=setTimeout(()=>{if(inTokyo() && !source) exactLoop(ctx);},700);
-    if (ctx && (ctx.state==='suspended' || ctx.state==='interrupted')) {
-      ctx.resume().then(()=>{if(ctx.state==='running' && clip && player.paused) startChorus();}).catch(()=>{});
-    }
-  }
-  player.addEventListener('loadedmetadata',()=>{if(vocal())seek();});
-  player.addEventListener('timeupdate',checkLoop);
-  player.addEventListener('waiting',()=>{
-    if (inTokyo() && !source && vocal() && clip && getContext?.()?.state==='running') startChorus();
-  });
-  function retry() {
-    if (!active || document.hidden || source) return;
-    if (theme==='tokyo' && (player.paused || player.error)) startChorus();
-    else if (theme==='festival' && player.paused) play();
-  }
-  for (const event of ['pointerup','touchend','WeixinJSBridgeReady','online']) {
-    (event==='online'?window:document).addEventListener(event,retry,{passive:true});
-  }
-  function stopBeat() {
-    pendingBeat=false;
-    if (burst) {
-      burst.stop();
-      burst=null;
+    if (current===3 && !decoding && !clip) {
+      clearTimeout(decodeTimer);
+      decodeTimer=setTimeout(()=>decode(getContext?.()),700);
     }
   }
-  function load(i,accent=false) {
+  function advance() {
     stopBeat();
-    pendingBeat=accent;
-    const track=songs[i];
-    current=i;
-    player.dataset.track=track.label;
-    player.loop=false;
-    player.volume=.35;
-    player.src=preview(i);
+    current=chooseFestival(last,Math.random,fortune);
+    offset=0;attempts=0;pendingBeat=true;wantSeek=true;
+    player.dataset.track=songs[current].label;
+    load(streamUrl());play();
   }
-  function play() {
-    if (!active || document.hidden || !player.paused) return;
-    player.play().catch(()=>{ /* The game also works when media is blocked. */ });
+  function renewContext(gesture=false) {
+    if (!audible()) return;
+    const ctx=getContext?.(true,gesture?stale:null);
+    if (ctx!==watched) {
+      if(source && source.context!==ctx) {remember();stopNode();wantSeek=true;}
+      watched?.removeEventListener('statechange',onState);
+      watched=ctx;stale=null;resuming=null;
+      clock=ctx?.currentTime||0;clockAt=now();
+      ctx?.addEventListener('statechange',onState);
+    }
+    if (!ctx || (ctx.state!=='interrupted' && ctx.state!=='suspended')) return;
+    if(resuming && !gesture) return;
+    // Never let an unresolved Safari resume() prevent a subsequent user tap.
+    const ticket={};resuming=ticket;
+    const timeout=setTimeout(()=>{if(resuming===ticket)resuming=null;},1200);
+    ctx.resume().catch(()=>{}).finally(()=>{
+      clearTimeout(timeout);
+      if(resuming===ticket)resuming=null;
+    });
   }
-  function advance(accent=true) {
-    let next=chooseFestival(last);
-    if (failures.has(next)) next=[0,1,2].find(i=>i!==last && !failures.has(i));
-    if (next===undefined) return;
-    load(next,accent);
-    play();
+  function onState() {
+    if (!audible()) return;
+    if(source && source.context.state==='closed') {
+      remember();stopNode();wantSeek=true;
+    }
+    renewContext();
+    if(!source && player.paused && !player.ended) play();
   }
+  // A WebKit session can remain "running" with a frozen clock. Monitor the
+  // context and element separately: a frozen stream must not restart a
+  // healthy decoded chorus, and a phone call must not draw a new song.
+  function monitor() {
+    if (!audible()) return;
+    const t=now(), ctx=getContext?.();
+    if(ctx && ctx!==watched) renewContext();
+    if(ctx && ctx.currentTime!==clock) {
+      clock=ctx.currentTime;clockAt=t;
+      if(ctx===stale)stale=null;
+    } else if(ctx && t-clockAt>2200 && ctx!==stale) {
+      stale=ctx;
+      if(source) {
+        remember();stopNode();wantSeek=true;
+        play();
+      }
+    }
+    if(source) return;
+    if(current===3 && !clip && !decoding && decodeAfter && t>=decodeAfter) decode(ctx);
+    if(!player.paused && !player.seeking && Math.abs(player.currentTime-mediaTime)>.05) {
+      mediaTime=player.currentTime;movedAt=t;attempts=0;remember();
+    } else if(t-movedAt>4500 && !retryTimer) {
+      movedAt=t;
+      if(!player.paused)remember();
+      retry(true);
+    }
+  }
+  function resume(gesture=false) {
+    if(!audible()) return;
+    session('playback');
+    renewContext(gesture);
+    const reload=reloadOnReturn || (resumeOnTap && gesture);reloadOnReturn=false;if(gesture) resumeOnTap=false;
+    if(!source && (reload || player.paused || player.error)) {
+      if(current<3 && player.ended) advance();
+      else play(reload);
+    }
+    if(!watchdog) {
+      clockAt=movedAt=now();mediaTime=player.currentTime;
+      watchdog=setInterval(monitor,700);
+    }
+  }
+  function interrupt() {
+    if(!active) return;
+    if(onApple && !source)reloadOnReturn=true;
+    stop();
+  }
+  function foreground() {
+    if(audible()) resume();
+  }
+  for(const event of ['pointerup','touchend','keydown','WeixinJSBridgeReady']) {
+    document.addEventListener(event,()=>{if(audible())resume(true);},{passive:true});
+  }
+  document.addEventListener('visibilitychange',()=>document.hidden?interrupt():foreground());
+  window.addEventListener('pagehide',interrupt);
+  for(const event of ['pageshow','online','focus'])window.addEventListener(event,foreground);
+
+  player.addEventListener('loadedmetadata',seek);
+  player.addEventListener('timeupdate',checkLoop);
+  player.addEventListener('pause',()=>{
+    if(!audible() || source || player.ended || !player.paused || current<0) return;
+    remember();
+    if(onApple) resumeOnTap=true;
+    retry(onApple);
+  });
   player.addEventListener('playing',()=>{
-    if (vocal()) {
-      if (!inTokyo() || source) {player.pause();return;}
-      if (player.currentTime<chorusStart-.04 || player.currentTime>=chorusEnd) seek();
-      attempts=0;
+    if(!audible() || source || current<0 || player.src!==streamUrl()) {player.pause();return;}
+    clearTimeout(retryTimer);retryTimer=null;movedAt=now();resumeOnTap=false;
+    if (current===3) {
+      if(player.currentTime<chorusStart-.035 || player.currentTime>=chorusEnd) {wantSeek=true;seek();}
       checkLoop();
       return;
     }
-    if (current<0 || current>=3 || !active || theme!=='festival' || player.paused) return;
-    last=current;
-    store('last-festival-song',last);
-    if (!pendingBeat) return;
+    if(player.paused || current===4) return;
+    if(last!==current){last=current;store('last-festival-song',last);}
+    if(!pendingBeat) return;
     pendingBeat=false;
     const ctx=getContext?.();
-    if (!ctx || ctx.state!=='running' || document.hidden || player.muted) return;
+    if (!ctx || ctx.state!=='running' || player.muted) return;
     beat ||= festivalBeat(ctx);
     const node=ctx.createBufferSource();
-    node.buffer=beat;
-    node.connect(ctx.destination);
-    node.onended=()=>{
-      node.disconnect();
-      if (burst===node) burst=null;
-    };
-    node.start();
-    burst=node;
+    node.buffer=beat;node.connect(ctx.destination);
+    node.onended=()=>{node.disconnect();if(burst===node)burst=null;};
+    node.start();burst=node;
   });
   player.addEventListener('ended',()=>{
-    if (inTokyo() && !source && vocal() && player.ended) {
-      offset=0;
-      startChorus();
-    } else if (active && theme==='festival' && player.ended) advance();
+    if(!audible() || source || !player.ended) return;
+    if(current>=3){offset=0;wantSeek=true;play();}
+    else advance();
   });
   player.addEventListener('error',()=>{
-    if (vocal()) {
-      if (inTokyo() && !source) {exactLoop(getContext?.());scheduleRetry();}
-      return;
-    }
-    if (active && theme==='festival' && player.error && !failures.has(current)) {
-      failures.add(current);
-      advance(pendingBeat);
-    }
+    if(!audible() || source || !player.error) return;
+    if(current===3)decode(getContext?.());
+    retry(true);
   });
-  function select(runner,enabled,newRun=false) {
-    const next=runner?.fortune?'festival':runner?.tokyo?'tokyo':'';
+  function select(runner,enabled,newRun=false,scene) {
+    const next=themeFor(runner,scene), cy=Boolean(runner?.fortune);
+    const reset=newRun || next!==theme || cy!==fortune;
     active=Boolean(next && enabled);
-    const reset=newRun || theme!==next;
-    if (reset || !active) stopChorus(reset);
-    if(theme==='tokyo' && (!active || next!=='tokyo')) {
-      try {if(navigator.audioSession) navigator.audioSession.type='auto';}catch{}
-    }
-    if (!active) {
-      stopBeat();
-      player.pause();
-      if (newRun) {current=-1;theme='';}
-      return;
-    }
-    if (next==='tokyo') {
-      if (reset || current!==3) {
-        stopBeat();
-        player.pause();
-        theme=next;
-        current=3;
-        player.dataset.track=songs[3].label;
+    if(reset || !active) {
+      stop();
+      if(reset) {
+        current=-1;offset=0;attempts=0;reloadOnReturn=resumeOnTap=false;
+        theme=next;fortune=cy;pendingBeat=false;wantSeek=true;
       }
-      // Supported on newer iOS versions. Only opt in while music is on.
-      try {if(navigator.audioSession) navigator.audioSession.type='playback';}catch{}
-      prime(runner,true);
-      return startChorus();
     }
-    if (reset || current<0 || player.error) {
-      failures.clear();
-      theme=next;
-      return advance(newRun);
-    } else if (player.ended && theme==='festival') return advance();
-    play();
+    if(!active){session('auto');return;}
+    if(current<0) {
+      if(next==='festival'){
+        session('playback');renewContext();
+        advance();
+      } else {
+        current=next==='christmas'?4:3;offset=0;wantSeek=true;
+        player.dataset.track=next==='christmas'?'圣诞铃声':songs[3].label;
+      }
+    }
+    resume(true);
   }
   select.prime=prime;
   return select;

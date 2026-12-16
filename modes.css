@@ -112,12 +112,18 @@
 }
 #modePicker .mode-option[aria-pressed="true"] small {color:var(--aqua);}
 #modePicker #modeDetails {
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
-  margin:14px 0 13px; min-height:4.2em; padding-top:9px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:1.65em 2.92em;
+  align-content:start;
+  margin:14px 0 13px; padding-top:9px;
   border-top:2px dashed #59679a; line-height:1.46;
   color:#d6e1ff; font-size:clamp(15px,3.9vw,18px);
 }
-#modePicker #modeSummary {font-size:1.1em;font-weight:400;color:var(--aqua);}
+/* Reserve one summary line and two description lines in every state.
+   Longer text can scroll without pushing the controls out of reach. */
+#modePicker #modeSummary {font-size:1.1em;line-height:1.42;font-weight:400;color:var(--aqua);white-space:nowrap;}
+#modePicker #modeNotes {min-height:0;overflow-y:auto;overflow-wrap:anywhere;touch-action:pan-y;text-wrap:balance;}
 #modePicker #modeStart {min-width:65%;font-size:clamp(22px,5.3vw,26px);}
 #modePicker #modeStart:disabled {opacity:.55;cursor:default;}
 #modePicker #modeStart i {
@@ -126,7 +132,7 @@
     100% 28%,84% 28%,84% 46%,68% 46%,68% 66%,52% 66%,52% 85%,37% 85%,37% 100%,22% 100%,22% 78%,9% 78%,9% 57%,0 57%);
 }
 #modePicker #modeStart:active, #modePicker .mode-option:active,
-#modePicker #modeForm button:active {transform:translateY(2px);}
+#modePicker #modeForm button:active {filter:brightness(1.13);}
 #modePicker #modeForm {
   display:grid; gap:10px;
   font-size:clamp(17px,4.4vw,21px);
@@ -152,8 +158,12 @@
 #modePicker input:disabled {opacity:.45;}
 #modePicker #modeForm #modeInfinity {flex:1.45;}
 #modePicker #modeMinus, #modePicker #modePlus {font-size:24px;}
-#modePicker #modeForm [data-toggle] {gap:.3em;}
-#modePicker [data-toggle] img {width:1.55em;}
+#modePicker #modeForm [data-toggle] {
+  display:grid;grid-template-columns:1.55em minmax(0,1fr) 14px;
+  align-items:center; justify-items:center;
+  padding-inline:clamp(6px,2.55vw,18px);
+}
+#modePicker [data-toggle] img {width:1.55em;height:1.55em;object-fit:contain;}
 #modePicker [data-toggle]::after {
   content:""; width:10px; height:10px; border:2px solid var(--rim);
   background:#243259; box-shadow:inset 0 0 0 2px #7e96c5;
@@ -183,7 +193,7 @@
   #modePicker .mode-option b {font-size:19px;}
   #modePicker .mode-option small {font-size:15px;margin-top:0;}
   #modePicker .mode-icon, #modePicker .mode-sliders {width:32px;}
-  #modePicker #modeDetails {min-height:34px;margin:8px 0 6px;padding-top:5px;font-size:14px;line-height:1.32;}
+  #modePicker #modeDetails {grid-template-rows:1.58em 2.64em;margin:8px 0 6px;padding-top:5px;font-size:14px;line-height:1.32;}
   #modePicker #modeStart {min-width:40%;font-size:18px; padding-block:.48em .6em;}
   #modePicker #modeForm {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;font-size:16px;}
   #modePicker .mode-row {gap:3px;}
@@ -204,27 +214,38 @@
   line-height:1.05;
   white-space:nowrap;
 }
-#modePicker #modeForm [data-value="festival"] {flex:1.55;}
+#modePicker #modeForm .mode-scene {
+  display:grid;
+  grid-template-columns:2.75em repeat(6,minmax(0,1fr));
+  grid-template-rows:repeat(2,var(--slot));
+}
+#modePicker .mode-scene > span {grid-row:1/3;}
+#modePicker .mode-scene [data-value="shanghai"],
+#modePicker .mode-scene [data-value="tokyo"] {grid-column:span 2;}
+#modePicker .mode-scene [data-value="beach"] {grid-column:6/-1;grid-row:1;}
+#modePicker .mode-scene :is([data-value="christmas"],[data-value="festival"]) {
+  grid-column:span 3;
+  grid-row:2;
+}
+#modePicker .mode-scene:has([data-value="beach"][hidden]) :is([data-value="shanghai"],[data-value="tokyo"]) {grid-column:span 3;}
 #modePicker [data-setting="scene"] small {
   font-size:clamp(11px,3vw,13px);
   margin-top:2px;
   color:#ffdc6d;
 }
 #modePicker [data-setting="scene"][aria-pressed="true"] small {color:#216370;}
-#modePicker.editing:not(.beachSettings) [data-toggle] img {height:auto;object-fit:contain;}
+#modePicker.editing:not(.beachSettings) [data-toggle] img {object-fit:contain;}
 #modePicker.beachSettings [data-toggle] img {
   height:1.55em;
   object-fit:cover;
   object-position:left;
 }
 #modePicker.editing [data-toggle] {white-space:nowrap;font-size:clamp(14px,4vw,17px);}
-#modePicker.editing #modeNotes {text-wrap:balance;}
-#modePicker.editing #modeSummary {white-space:nowrap;}
 @media (max-height:620px) and (orientation:portrait) {
   #modePicker.editing {--slot:clamp(37px,7.65dvh,44px);--pad:14px;}
   #modePicker.editing header {margin-bottom:8px;}
   #modePicker.editing #modeForm {gap:6px;}
-  #modePicker.editing #modeDetails {margin:8px 0;line-height:1.3;padding-top:6px;}
+  #modePicker.editing #modeDetails {grid-template-rows:1.58em 2.6em;margin:8px 0;line-height:1.3;padding-top:6px;}
   #modePicker.editing #modeStart {font-size:20px;}
 }
 @media (min-aspect-ratio:6/5) and (max-height:560px) {
@@ -238,17 +259,25 @@
   #modePicker.editing #modeForm {grid-column:1/-1;}
   #modePicker.editing #modeForm .mode-distance button {min-width:34px;}
   #modePicker.editing #modeForm #modeInfinity {min-width:42px;white-space:nowrap;}
-  #modePicker.editing #modeForm .mode-row:has([data-setting="scene"]) {
+  #modePicker.editing #modeForm .mode-scene {
     grid-column:1/-1;
     grid-row:1;
+    grid-template-columns:2.75em repeat(2,minmax(0,1fr)) repeat(2,minmax(0,1.95fr)) minmax(0,1fr);
+    grid-template-rows:var(--slot);
   }
-  #modePicker.editing #modeForm [data-setting="scene"] {flex-direction:row;font-size:16px;}
-  #modePicker.editing #modeForm [data-value="festival"] {flex:1.8;}
-  #modePicker.editing #modeForm [data-value="festival"] small {font-size:13px;margin-top:0;}
+  #modePicker.editing #modeForm .mode-scene > * {grid-row:1;grid-column:auto;}
+  #modePicker.editing #modeForm [data-setting="scene"] {font-size:16px;flex-direction:row;}
+  #modePicker.editing #modeForm [data-setting="scene"] small {font-size:12px;margin:0;}
+  #modePicker.editing #modeForm .mode-scene [data-value="christmas"]:has(+ [hidden]) {grid-column:5/-1;}
   #modePicker.editing #modeForm .mode-switches {width:100%;gap:12px;}
   #modePicker.editing #modeDetails {
     min-height:0;margin:0;border:0;padding:0;
     font-size:clamp(13px,2.35vw,15px);
   }
   #modePicker.editing #modeStart {min-width:8.4em;}
+}
+
+@media (min-aspect-ratio:6/5) and (max-height:560px) and (max-width:530px) {
+  #modePicker.editing #modeForm [data-setting="scene"] {font-size:14px;}
+  #modePicker.editing #modeForm [data-setting="scene"] small {font-size:11px;}
 }

@@ -1,16 +1,17 @@
+import {drawSnow,createSnowSteps} from './snow.js?v=night17';
 import {createProgress} from './progression.js?v=night15';
 import {createWaves} from './waves.js?v=night15';
-import {createMusic} from './music.js?v=night16';
+import {createMusic} from './music.js?v=night17';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
 import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night15';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
-import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor, punchInterval, punchCapacity} from './race.js?v=night15';
-import {createModePicker} from './modes.js?v=night16';
-import {renderRun} from './summary.js?v=night15';
-import {drawRiver,drawTraffic,districtAt,openingScene,homeScenes} from './scenery.js?v=night16';
+import {presets, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, richInterval, foodFor, punchInterval, punchCapacity} from './race.js?v=night17';
+import {createModePicker} from './modes.js?v=night17';
+import {renderRun} from './summary.js?v=night17';
+import {drawRiver,drawTraffic,districtAt,openingScene,homeScenes} from './scenery.js?v=night17';
 
 import {createLoader,spriteUrl} from './assets.js?v=night16';
-import {createRoster} from './secrets.js?v=night16';
+import {createRoster} from './secrets.js?v=night17';
 
 const $ = id => document.getElementById(id);
 const game = $('game');
@@ -56,12 +57,22 @@ const testSave=debugMode ? new Map([
 const art = {};
 const prepare=createLoader(art);
 const waves=createWaves();
+const snowSteps=createSnowSteps();
 const music=$('tokyoMusic');
-const selectMusic=createMusic(music,readPreference,storePreference,()=>synth);
+const selectMusic=createMusic(music,readPreference,storePreference,(recover=false,stale=null)=>{
+  if (recover && soundOn && !document.hidden) {
+    if (stale && stale===synth) {
+      if (synth.state!=='closed') synth.close().catch(()=>{});
+      synth=null;
+    }
+    if (!synth || synth.state==='closed') unlockSound();
+  }
+  return synth;
+});
 function syncMusic(newRun=false) {
   const active=soundOn && (newRun || mode==='running') && !document.hidden;
-  if (!active) waves.stop();
-  selectMusic(selectedRunner,active,newRun);
+  if (!active) {waves.stop();snowSteps.stop();}
+  selectMusic(selectedRunner,active,newRun,state?.scene);
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 const ink = '#281e46';
@@ -168,7 +179,7 @@ const runners = [
   {id:'cy', name:'CY', prefix:'cy-', maxLives:3, fortune:true, recoveryRate:2,
     trait:'招财进宝', description:'捡金币赚钱，吃年货补到 10 秒，大餐补到 15 秒。'},
   {id:'sophia', name:'Sophia', prefix:'sophia-', maxLives:3, daydream:true,
-    trait:'想起前男友', description:'缺血跑 15～25 秒，冒心 3 秒不能跳，停下想他 3 秒补一心。'}
+    trait:'想起前男友', description:'缺血跑 15～25 秒后冒心，3 秒不能跳。停下想他 3 秒补一心。'}
 ];
 const variants = {
   lufei:{id:'power', base:'lufei', name:'璐飞', prefix:'power-', maxLives:5, power:true,
@@ -177,7 +188,7 @@ const variants = {
   shiwu:{...runners.find(r=>r.id==='shiwu'),id:'flight',base:'shiwu',prefix:'flight-',flight:true,
     trait:'空中悬停',description:'长按飞行，松手落地，掉井不减速。'},
   nezha:{...runners.find(r=>r.id==='nezha'),id:'duo',base:'nezha',prefix:'duo-',duo:true,maxLives:3,noCoffee:false,
-    trait:'同伴代吃',description:'同伴每 10 秒能代吃一次，咖啡也照喝。',
+    trait:'同伴代吃',description:'同伴每 10 秒代吃一次，吃喝只算他的。',
     lines:['I人是E人的玩具','有时候小狗会故意犯错想要得到惩罚',...runners.find(r=>r.id==='nezha').lines]}
 };
 const surfer={id:'surf',name:'大聪明',prefix:'surf-',maxLives:4,surf:true,
@@ -231,6 +242,13 @@ const villains = {
   urchin:{size:.63,pain:'我的脚！',over:'海胆扎脚，海边单脚跳。'},
   jellyfish:{size:.70,pain:'谁给海里通电了！',over:'被水母电得透心凉。'},
   ...Object.fromEntries(fruits.map(kind=>[kind,{size:.6,line:fruitNames[kind]+'补一心！'}])),
+  gingerbread:{size:.64,line:'姜饼人，别跑！'},
+  'candy-cane':{size:.63,line:'是糖，不是拐杖！'},
+  'xmas-cake':{size:.66,line:'奶油下雪啦！'},
+  cocoa:{size:.64,line:'热可可暖手！'},
+  'roast-turkey':{size:.69,line:'整只火鸡归我！'},
+  'xmas-pudding':{size:.63,line:'布丁在跳舞！'},
+  snowball:{size:.68,line:'小心雪球！',over:'被雪球送回了家。'},
   jiaozi:{size:.62,line:'刚出锅的饺子！'},
   tangyuan:{size:.62,line:'芝麻馅儿的！'},
   niangao:{size:.63,line:'年年高！'},
@@ -256,6 +274,12 @@ const villains = {
 
 // CY's hand-held snacks use one row of the eating atlas per item.
 const menu = {
+  gingerbread:[12,'姜饼人，跑不过我！'],
+  'candy-cane':[9,'拐杖糖，真甜！'],
+  'xmas-pudding':[14,'布丁还能再来一个！'],
+  'xmas-cake':[41,'圣诞蛋糕嘻嘻嘻',-1],
+  cocoa:[35,'热可可，暖到脚趾！',-1],
+  'roast-turkey':[52,'整只火鸡，全吃了！',-1],
   jiaozi:[12,'饺子蘸醋，我要两盘！'],
   tangyuan:[13,'芝麻汤圆，甜到心里！'],
   niangao:[14,'这年糕真糯！'],
@@ -339,7 +363,7 @@ function layoutChoices() {
   state.weights = [-1,0,1].map(i => ({
     x:(mid + i*spacing - heroX)/stepX, y:base+i*.17, phase:i*2
   }));
-  state.foes = [{kind:state.sea?'lobster':state.scene==='festival' ? 'jiaozi' : state.scene==='tokyo' ? 'sushi' : 'skewers', x:(width*(wide ? .81 : .80)-heroX)/stepX}];
+  state.foes = [{kind:state.sea?'lobster':state.scene==='christmas'?'gingerbread':state.scene==='festival' ? 'jiaozi' : state.scene==='tokyo' ? 'sushi' : 'skewers', x:(width*(wide ? .81 : .80)-heroX)/stepX}];
   function target(el,x,top,bottom,span) {
     const label = el.firstElementChild;
     const y = Math.round(top-label.offsetHeight-18);
@@ -405,14 +429,14 @@ function modeTo(value) {
   const modal = value === 'paused' || choosing;
   $('intro').hidden = value !== 'ready';
   $('weights').hidden = value === 'ready' || state.course.weights==='none';
-  $('hunger').hidden = value!=='running' || !(state.runner.fortune || state.sea);
+  $('hunger').hidden = value!=='running' || !state.hungry;
   $('buddyStatus').hidden=value!=='running' || !state.runner.duo;
   $('punchMeter').hidden=value!=='running' || !state.runner.power;
   $('points').hidden = state.course.weights==='none';
   $('homeLevel').hidden = value !== 'ready';
   syncMusic();
   if (value === 'ready') {
-    selectMusic.prime?.(selectedRunner,soundOn);
+    selectMusic.prime?.(selectedRunner,soundOn,state.scene);
     choose.setAttribute('aria-label','选择角色，当前角色'+state.runner.name);
     $('homeLevel').querySelector('span').textContent = selectedMode.name;
     const target=state.course.target===null ? '无限' : state.course.target/1000+' 公里';
@@ -439,7 +463,11 @@ function modeTo(value) {
         state.sea.canSwim?'海里吃鱼，按住上浮，松开下潜。':'沿海滩跑，跳过海胆。';
       $('quip').textContent='10 秒不吃扣一心，水果补心。'+hint;
     }
-    else if (state.scene==='festival' && !state.runner.fortune) $('quip').textContent='捡金币赚赏钱，碰到年货会扣心。'+(state.runner.power?'点击挥拳，每秒补一拳。':'小心鞭炮！');
+    else if (state.holiday) {
+      const hazard=state.scene==='christmas'?'雪球':'鞭炮';
+      const tip=state.runner.duo?'同伴代吃不续饭点。':state.runner.power?'打飞食物不续饭点。':'';
+      $('quip').textContent='捡金币，躲'+hazard+'。小吃管饱 10 秒，大餐 15 秒。'+tip;
+    }
     else if (state.runner.daydream) $('quip').textContent='冒心时不能跳，吃到东西照常结算。掉井后重新跑 15～25 秒。';
     else if (state.runner.power || state.runner.flight || state.runner.duo) $('quip').textContent=state.runner.description;
     else if (state.runner.fortune) {
@@ -453,15 +481,15 @@ function modeTo(value) {
     $('reportAvatar').src=spriteUrl(state.runner.prefix+'avatar');
     $('reportAvatar').alt=state.runner.name;
     renderRun({
-      district: state.sea?'海岛':districtAt(meters(),state.course.target===null,state.scene==='tokyo',state.scene==='festival'), distance:meters(), best,
+      district: state.sea?'海岛':districtAt(meters(),state.course.target===null,state.scene==='tokyo',state.scene==='festival',state.scene==='christmas'), distance:meters(), best,
       sea:state.sea,
       lifts:state.lifts, jumps:state.jumps, score:state.score, topCombo:state.topCombo,
       punches:state.runner.power ? state.punches : null, tokyo:state.scene==='tokyo',coins:state.coins,
       duration:(state.time-state.protectedStop)*paceScale, startedAt:state.startedAt,
       finished:state.finished, course:state.course, calories:state.calories,
-      sweets:state.sweets, falls:state.falls, fortune:state.runner.fortune, meals:state.meals,
+      sweets:state.sweets, falls:state.falls, fortune:state.coins, meals:state.meals,
       comment:state.finished ? (state.runner.fortune ? '跑完了！夜宵还有第二场吗？' : '冲线成功！今天的风都没追上你。')
-        : state.runner.defeat || (state.culprit==='hunger' ? (state.sea?(state.runner.surf?'腹肌还在，肚子先投降了！':'海风喝饱了，肚子还是空的。'):'有钱没饭吃，财神也扛不住！') : (villains[state.culprit].over || '年货太好吃，跑不动了。'))
+        : state.runner.defeat || (state.culprit==='hunger' ? (state.sea?(state.runner.surf?'腹肌还在，肚子先投降了！':'海风喝饱了，肚子还是空的。'):state.runner.fortune?'有钱没饭吃，财神也扛不住！':'金币攒够了，肚子却空了！') : (villains[state.culprit].over || '年货太好吃，跑不动了。'))
     });
     $('retry').focus({preventScroll:true});
   } else {
@@ -500,7 +528,7 @@ function updateProgress() {
     const status=s.buddyCooldown>0 ? '消化 '+Math.ceil(s.buddyCooldown)+'s' : '代吃就绪';
     if ($('buddyStatus').textContent!==status) $('buddyStatus').textContent=status;
   }
-  if (s.runner.fortune || s.sea) {
+  if (s.hungry) {
     const left=Math.max(0,Math.ceil(s.hungerRemaining-1e-7));
     const label=left+'s';
     if ($('hungerTime').textContent!==label) $('hungerTime').textContent=label;
@@ -630,7 +658,7 @@ function reward(weight) {
   // A group of pickups extends the press instead of restarting it three times.
   if (state.reaction < .25) {
     state.liftStart = state.time;
-    const lines = state.runner.fortune ? cashLines : state.coins ? ['收红包啦！','开门红！','金光闪闪！'] : state.runner.power ? powerQuotes :
+    const lines = state.runner.fortune ? cashLines : state.scene==='christmas' ? ['圣诞快乐！','叮叮当！','礼物到账！'] : state.coins ? ['收红包啦！','开门红！','金光闪闪！'] : state.runner.power ? powerQuotes :
       state.runner.id==='lufei' ? lufeiLines : pickupLines;
     const phrase = lines[state.liftGroups % lines.length];
     state.liftGroups++;
@@ -664,10 +692,10 @@ function eatFood(foe) {
     state.snackTime=5;
     state.hungerRemaining=state.mealCapacity=richInterval;
     state.queuedLine=null;
-    say(line,1.1);
+    say(state.runner.fortune || state.scene==='christmas'?line:villains[foe.kind].line,1.1);
   } else {
     if (state.hungerRemaining<=mealInterval) state.hungerRemaining=state.mealCapacity=mealInterval;
-    fortuneLine(line);
+    fortuneLine(state.runner.fortune || state.scene==='christmas'?line:villains[foe.kind].line);
   }
   state.justAte=pose!==undefined || state.hungerRemaining<=mealInterval;
   particles(.16,state.air+.65,7,'heart');
@@ -676,7 +704,7 @@ function eatFood(foe) {
 }
 function tickHunger(dt) {
   const s=state;
-  if (!(s.runner.fortune || s.sea) || mode!=='running') return;
+  if (!s.hungry || mode!=='running') return;
   if (s.justAte) {
     s.justAte=false;
     return;
@@ -725,8 +753,8 @@ function encounter(foe) {
     say(state.runner.reply, 1.2);
     return;
   }
-  const food=!['well','firecracker','urchin','jellyfish'].includes(foe.kind);
-  if (state.runner.fortune && food) return eatFood(foe);
+  const food=!['well','firecracker','snowball','urchin','jellyfish'].includes(foe.kind);
+  if (state.coins && food) return eatFood(foe);
   if (state.invulnerable > 0) return;
   if (food) {
     foe.eaten=true;
@@ -736,7 +764,7 @@ function encounter(foe) {
 }
 function loseHeart(kind,foe) {
   state.lives--;
-  if (state.crush && (kind==='well' || kind==='urchin' || kind==='firecracker' || !state.lives)) state.crush=newCrush();
+  if (state.crush && (kind==='well' || kind==='urchin' || kind==='firecracker' || kind==='snowball' || !state.lives)) state.crush=newCrush();
   resetCombo(state);
   state.smile=0;
   state.queuedLine=null;
@@ -744,7 +772,7 @@ function loseHeart(kind,foe) {
   const calories=hit.sugar ?? (state.scene==='festival'?menu[kind]?.[0]:0) ?? 0;
   state.sweets+=calories;
   const spike=kind==='urchin';
-  const blast=kind==='firecracker' || spike;
+  const blast=kind==='firecracker' || kind==='snowball' || spike;
   if (kind==='jellyfish') {
     state.sea.stings++;
     for (let k=0;k<4;k++) tone(750,115,.06,k*.06,'sawtooth',.046);
@@ -757,7 +785,13 @@ function loseHeart(kind,foe) {
         state.sea.spikes++;
         tone(160,890,.20,0,'triangle',.16);
         tone(930,280,.17,.16,'square',.045);
-      } else {state.blasts++;popSound();}
+      } else {
+        state.blasts++;
+        if (kind==='snowball') {
+          if (soundOn) snowSteps.play(synth,true);
+          tone(370,64,.18,0,'triangle',.18);
+        } else popSound();
+      }
     } else state.falls++;
     // In local track coordinates +x is always forwards, even on the return leg.
     state.fall = {hole:foe.x, start:state.distance, air:state.air,blast,spike};
@@ -808,7 +842,7 @@ function intercept(s) {
   if (s.buddyCooldown>0) return;
   let first;
   for (const item of [...s.foes,...s.weights]) {
-    if (item.eaten || item.passed || item.kind==='well' || item.kind==='firecracker' || (!item.kind && !item.coffee)) continue;
+    if (item.eaten || item.passed || item.kind==='well' || item.kind==='firecracker' || item.kind==='snowball' || (!item.kind && !item.coffee)) continue;
     // Beach meals and fruit belong to the runner. The companion guards against spines.
     if (s.sea && item.kind!=='urchin') continue;
     const dx=(item.x-s.distance)*stepX/unit;
@@ -917,7 +951,7 @@ function update(dt) {
     s.pit=Math.max(0,s.pit-dt);
     const elapsed = stopTime-s.pit;
     if (previous<respawnAt && elapsed>=respawnAt) {
-      say(s.fall.spike?(s.runner.surf?'腹肌防不住脚底板！':'谁往海滩撒图钉了！'):s.fall.blast ? '红包没抢到，抢到响儿了！' : s.runner.tokyo ? '什么东西？？？' : '呜呜…谁翻的井盖！',s.pit);
+      say(s.fall.spike?(s.runner.surf?'腹肌防不住脚底板！':'谁往海滩撒图钉了！'):s.culprit==='snowball'?'我可没约打雪仗！':s.fall.blast ? '红包没抢到，抢到响儿了！' : s.runner.tokyo ? '什么东西？？？' : '呜呜…谁翻的井盖！',s.pit);
       tone(440,880,.15,0,'triangle',.14);
     }
     // Recenter on the safe side of the hole. This camera travel grants no
@@ -952,6 +986,7 @@ function update(dt) {
   s.reverse = s.course.target === null && Math.floor(s.meters/50000)%2===1;
   if (s.finished) return finishRun();
   if (s.runner.power) heavyStride(s,dt);
+  const wasAirborne=s.leap>=0;
   if (s.sea?.wet) swim(s,dt);
   else if (s.leap >= 0) {
     s.leap += dt;
@@ -971,6 +1006,14 @@ function update(dt) {
       particles(-.15,.045,1,'puff');
       s.dustIn = .065;
     }
+  }
+  if (s.scene==='christmas') {
+    const step=Math.floor(runPhase(s,s.time)/4);
+    if (s.leap<0 && (wasAirborne || step!==s.lastFootfall)) {
+      if (soundOn && !document.hidden) snowSteps.play(synth,wasAirborne || s.runner.power);
+      particles(.04,.01,wasAirborne?8:3,'puff');
+    }
+    s.lastFootfall=step;
   }
   if (s.sea) fillSea(s,metersPerUnit);
   else fillCourse(s);
@@ -1025,7 +1068,7 @@ function landscape(t,scroll) {
     drawCoast(ctx,width,height,floorY,unit,t,scroll,state.sea.wet);
     return;
   }
-  drawRiver(ctx,art.ferry,width,floorY+1,idle+state.time,meters(),unit,state.course.target===null,state.scene==='tokyo',state.course.target,state.scene==='festival');
+  drawRiver(ctx,art.ferry,width,floorY+1,idle+state.time,meters(),unit,state.course.target===null,state.scene==='tokyo',state.course.target,state.scene==='festival',state.scene==='christmas');
   for (let i=0; i<11; i++) {
     const phase = Math.sin(t*2.3+i*1.352);
     if (phase>.49) {
@@ -1043,8 +1086,9 @@ function landscape(t,scroll) {
   if (state.visitor && mode!=='dying') {
     drawVisitor(ctx,state.visitor,art['surf-avatar'],width,floorY,unit,state.reverse,speech);
   }
-  drawTile(art.embankment, floorY-railH+1,railH,scroll*unit*.68);
-  drawTile(art.track, floorY,groundH,scroll*stepX);
+  const snow=state.scene==='christmas';
+  drawTile(snow?art['xmas-embankment']:art.embankment, floorY-railH+1,railH,scroll*unit*.68);
+  drawTile(snow?art['xmas-track']:art.track, floorY,groundH,scroll*stepX);
 }
 function shadow(x,half) {
   ctx.fillStyle='#2e163c74';
@@ -1227,6 +1271,7 @@ function drawBlast(elapsed) {
   const y=floorY-unit*(3.65*phase*(1-phase)+s.fall.air*(1-phase));
   const scale=unit/160;
   shadow(x,unit*.39);
+  const snowy=s.culprit==='snowball';
   if (elapsed<.5) {
     const burstX=heroX+unit*.39, burstY=floorY-unit*.27;
     const a=elapsed/.5;
@@ -1234,7 +1279,7 @@ function drawBlast(elapsed) {
     ctx.globalAlpha=1-a*a;
     for (let ring=0;ring<3;ring++) {
       const radius=unit*(.15+Math.sin(a*Math.PI)*.55)*(1-ring*.235);
-      ctx.fillStyle=['#b82236','#ff8b23','#fff594'][ring];
+      ctx.fillStyle=(snowy?['#4f9ade','#b7e8ff','#fff']:['#b82236','#ff8b23','#fff594'])[ring];
       ctx.beginPath();
       for (let k=0;k<24;k++) {
         const angle=k*Math.PI/12;
@@ -1246,10 +1291,10 @@ function drawBlast(elapsed) {
     for (let i=0;i<18;i++) {
       const angle=i*2.4;
       sparkle(burstX+Math.cos(angle)*unit*a*1.12,burstY+unit*(Math.sin(angle)*a-.52*a+.35*a*a),
-        unit*.067*(1-a),i%2?'#ffe050':'#ff5f49');
+        unit*.067*(1-a),snowy?'#eefeff':i%2?'#ffe050':'#ff5f49');
     }
     ctx.restore();
-    speech('啪！',burstX+unit*.32,burstY-unit*.67,'pain');
+    speech(snowy?'噗！':'啪！',burstX+unit*.32,burstY-unit*.67,'pain');
   }
   if (phase<1) {
     ctx.save();
@@ -1405,6 +1450,9 @@ function drawComboAura(t) {
   }
   ctx.restore();
 }
+function runPhase(s,t) {
+  return s.runner.power ? s.stride : s.crush ? s.crush.stride : t*(12+s.velocity);
+}
 function drawHero(t) {
   const s = state;
   if (s.sea?.canSwim && mode==='ready') {
@@ -1415,10 +1463,8 @@ function drawHero(t) {
   const starEyes=s.runner.fortune && s.streak>=100;
   const dying = mode==='dying' || mode==='over';
   let row = s.hurt>0?2:(starEyes || s.reaction>0 || s.smile>0)?1:0;
-  let col = Math.floor(t*(mode==='ready'?10:12+s.velocity))%8;
-  if (s.crush && mode!=='ready') col=Math.floor(s.crush.stride)%8;
+  let col = Math.floor(mode==='ready'?t*10:runPhase(s,t))%8;
   const body=s.runner.power ? unit*(mode==='ready'?1.28:powerScale) : unit;
-  if (s.runner.power && mode!=='ready') col=Math.floor(s.stride)%8;
   const air = s.air * unit;
   let x = heroX;
   let y = floorY - air;
@@ -1437,8 +1483,9 @@ function drawHero(t) {
   ctx.globalAlpha = blinking ? .30 : 1;
   const punching=s.punch && !dying;
   const soaring=s.hovering && !dying;
-  const eating = s.snackTime>0 && !dying && !s.hurt;
-  const lifting = s.reaction>0 && (!s.coins || s.runner.fortune) && !dying && !punching && !soaring && !eating && !s.sea?.wet;
+  const snacking=s.snackTime>0 && !dying && !s.hurt && !punching && !soaring;
+  const eating=snacking && s.runner.fortune && menu[s.snack][2]>=0;
+  const lifting = !snacking && s.reaction>0 && (!s.coins || s.runner.fortune) && !dying && !punching && !soaring && !eating && !s.sea?.wet;
   let gripStage=-1;
   if (s.sea?.wet && !dying) {
     const k=Math.min(unit/160,heroX/121);
@@ -1485,8 +1532,14 @@ function drawHero(t) {
       goldStar(x+(eye+dx)*unit/160,top+ey*unit/160,unit*(.071+.006*Math.sin(t*12)));
     }
   }
+  if (snacking && !eating && s.crush?.phase!=='thinking') {
+    const bite=.5+.5*Math.cos(s.snackTime*5.3);
+    const side=body*(.24+.05*s.snackTime/5);
+    const hand=x+body*(.39-.12*bite),top=y-body*(.48+.12*bite);
+    ctx.drawImage(art[s.snack],Math.floor(t*6)%4*64,0,64,64,hand-side*.5,top,side,side);
+  }
   if (s.runner.duo) drawBuddy(s,x,y,col,gripStage);
-  if (s.coins && !s.runner.fortune && s.reaction>0 && !dying && !s.hurt) {
+  if (s.coins && !s.runner.fortune && s.reaction>0 && !dying && !s.hurt && !snacking) {
     const rise=1-s.reaction/liftDuration;
     const size=unit*.28;
     ctx.drawImage(art.coin,x+body*.29,y-body*(.64+rise*.54),size,size);
@@ -1521,6 +1574,7 @@ function paint() {
     ctx.translate(Math.cos(s.time*117)*jolt,Math.sin(s.time*161)*jolt);
   }
   landscape(t, s.distance);
+  if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,s.distance,false,reduceMotion);
   drawFinish();
   drawWeights(t);
   drawFoes(t, false);
@@ -1552,6 +1606,7 @@ function paint() {
   if ((mode==='running' || mode==='paused') && !s.pit && !s.sea) {
     drawTraffic(ctx,art,width,floorY,unit,t);
   }
+  if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,s.distance,true,reduceMotion);
 }
 
 function frame(now) {
@@ -1661,7 +1716,7 @@ function beginLoading() {
 }
 function prepareRun() {
   const runner=selectedRunner, course=state.course;
-  const festival=state.scene==='festival', tokyo=state.scene==='tokyo';
+  const festival=state.scene==='festival', tokyo=state.scene==='tokyo', christmas=state.scene==='christmas';
   const images=['heart-empty',runner.prefix+'jogger'];
   if (course.weights!=='none' && (!state.coins || runner.fortune)) images.push(runner.prefix+'dumbbell-lift');
   if (runner.power) images.push('power-punch');
@@ -1676,19 +1731,19 @@ function prepareRun() {
   } else {
     images.push('taxi','coupe','bus',...foodFor(runner,course));
     if (runner.fortune) images.push('cy-snacks');
-    if (festival) images.push('firecracker');
+    if (state.holiday) images.push(christmas?'snowball':'firecracker');
     if (course.wells || course.id==='endless') {
       if (runner.power) images.push('lid');
       else images.push('well');
       if (runner.tokyo) images.push('bao-hat','bao-fall');
     }
-    if (festival || (course.wells || course.id==='endless') && !runner.power) {
+    if (state.holiday || (course.wells || course.id==='endless') && !runner.power) {
       images.push(runner.surf?'surf-sit':runner.power?'shore-hurt':runner.prefix+'cry');
     }
     if (course.coffee || course.id==='endless') images.push('coffee');
   }
   syncMusic(true);
-  prepare({label:runner.name+' · 准备开跑',images,scene:state.sea?null:openingScene(tokyo,festival),begin:beginLoading,
+  prepare({label:runner.name+' · 准备开跑',images,scene:state.sea?null:openingScene(tokyo,festival,christmas),begin:beginLoading,
     complete:()=>startRun(selectedMode), back:returnHome});
 }
 function boot() {
@@ -1698,7 +1753,7 @@ function boot() {
   // Full action sheets and later panoramas stay on demand.
   const characters=allRunners;
   const images=['track','embankment','ferry','coin','dumbbell','heart','duo-buddy',
-    'lobster','skewers','sushi','jiaozi','home-runners',...characters.map(r=>r.prefix+'avatar')];
+    'lobster','skewers','sushi','jiaozi','gingerbread','xmas-embankment','xmas-track','home-runners',...characters.map(r=>r.prefix+'avatar')];
   prepare({label:'集合夜跑队员',images,scenes:homeScenes(),begin:beginLoading,complete:()=>{
     updateSoundButton();
     homePreview();
