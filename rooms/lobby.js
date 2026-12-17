@@ -154,7 +154,10 @@ function invitationCode(input){
   if(/^https?:\/\//i.test(value)){
     try{
       const link=new URL(value);
-      if(link.origin!==location.origin||link.pathname!==location.pathname)return '';
+      const here=link.origin===location.origin && link.pathname===location.pathname;
+      const publicRoom=link.origin+link.pathname;
+      if(!here && publicRoom!=='https://shenhuang.github.io/xiaban/rooms.html' &&
+         publicRoom!=='https://wandering.rth1.xyz/rooms.html')return '';
       value=link.searchParams.get('room')||'';
     }catch{return ''}
   }
