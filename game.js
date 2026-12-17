@@ -1,21 +1,22 @@
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night29';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night31';
 import {drinks,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night29';
 import {createJoin} from './invites.js?v=night26';
-import {recordGhost} from './ghost.js?v=night29';
-import {createSettings} from './settings.js?v=night19';
+import {recordGhost} from './ghost.js?v=night31';
+import {createSettings} from './settings.js?v=night31';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
-import {createPersistence} from './persistence.js?v=night29';
+import {createPersistence} from './persistence.js?v=night31';
 import {createWaves} from './waves.js?v=night18';
 import {createMusic} from './music.js?v=night24';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
-import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night29';
+import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night31';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
-import {presets, sceneFor, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night29';
-import {createModePicker} from './modes.js?v=night29';
-import {renderRun} from './summary.js?v=night29';
+import {presets, sceneFor, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night31';
+import {createModePicker} from './modes.js?v=night31';
+import {renderRun} from './summary.js?v=night31';
 import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night28';
 import {drawStadium} from './stadium.js?v=night30';
+import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,spriteUrl} from './assets.js?v=night21';
 import {createRoster} from './secrets.js?v=night28';
@@ -73,7 +74,7 @@ function validateChallenge(course) {
   const original=readChallenge(course.duel.code)?.course;
   return original && ['seed','ownerId','day','scene'].every(k=>course.duel[k]===original.duel[k]) &&
     ['id','target','timeLimit','pace','food','weights','wells','coffee','fruit','scene'].every(k=>course[k]===original[k]) &&
-    ['sport','energy'].every(k=>!!course[k]===!!original[k]);
+    ['sport','energy','hurdles'].every(k=>!!course[k]===!!original[k]);
 }
 const saves=createPersistence({testSave,validateChallenge,onError:()=>saveNotice('当前浏览器无法保存进度，仍可继续游戏')});
 const {read:readPreference,store:storePreference}=saves;
@@ -388,9 +389,9 @@ function previewRunner(runner) {
   openingScene(sceneFor(runner,selectedMode))?.prefetch();
   again.disabled=false;
   if (isSprint(selectedMode)) {
-    $('trait').textContent='竞速 · 全员同速';
+    $('trait').textContent=selectedMode.hurdles?'跨栏 · 全员同速':'竞速 · 全员同速';
     $('trait').dataset.icon='speed';
-    $('quip').textContent='起跑配速相同，跳起来拿饮料加速。看谁在 '+durationLabel(selectedMode.timeLimit)+' 内跑得更远！';
+    $('quip').textContent=selectedMode.hurdles?'跳过栏架，空中拿饮料。撞栏会坐倒，起身后从慢速重新加速。':'起跑配速相同，跳起来拿饮料加速。看谁在 '+durationLabel(selectedMode.timeLimit)+' 内跑得更远！';
     return;
   }
   $('trait').textContent=runner.trait;
@@ -418,6 +419,7 @@ const villains = {
   orange:{size:.61,line:'大吉大利！'},
   durian:{size:.68,line:'烤榴莲出炉！'},
   icecream:{size:.65,line:'冰淇淋要化啦！'},
+  hurdle:{size:.60},
   firecracker:{size:.69,line:'当心鞭炮！',over:'一声「啪」，直接炸回家。'},
   sushi:{size:.66,line:'今日现握！',pain:'芥末冲头！',over:'还没跑过旋转寿司。'},
   dango:{size:.64,sugar:10,line:'三色团子！',pain:'糯米粘鞋！',over:'被三色团子黏在了东京。'},
@@ -542,7 +544,7 @@ function layoutChoices() {
     state.weights=kinds.map((drink,i)=>({
       drink,x:(mid+(i-(kinds.length-1)/2)*unit*.63-heroX)/stepX,y:base,phase:i*2
     }));
-    state.foes=[];
+    state.foes=state.course.hurdles ? [{kind:'hurdle',air:false,x:(width*.84-heroX)/stepX}] : [];
   } else {
     state.weights = [-1,0,1].map(i => ({
       x:(mid + i*spacing - heroX)/stepX, y:base+i*.17, phase:i*2
@@ -562,6 +564,19 @@ function layoutChoices() {
   target(difficulty,mid,floorY-unit*(base+.40),floorY-unit*(base-.43),2*spacing+unit*.50);
 }
 let unlockTimer;
+// Rotate only personal starts. A retry on a shared track must keep that
+// track's exact seed, and a preview or runner change never spends a turn.
+const stadiumNights=[3,1,2,0];
+const savedTurn=Number(readPreference('stadium-turn','0'));
+let stadiumTurn=Number.isInteger(stadiumNights[savedTurn]) ? savedTurn : 0;
+function nextStadiumSeed() {
+  const random=crypto.getRandomValues(new Uint32Array(1))[0];
+  const slot=stadiumNights[stadiumTurn];
+  // Soccer and rugby each have two residues in the six-slot field layout.
+  const residue=(slot===1 || slot===2) && random%2 ? slot+3 : slot;
+  const seed=random-random%6+residue;
+  return seed>0xffffffff ? seed-6 : seed;
+}
 function homePreview() {
   const newIds=progress.takeNew();
   if (pendingSurf) {
@@ -587,7 +602,7 @@ function homePreview() {
   // A new course gets one preview. Swapping runners keeps its match,
   // and a shared challenge always uses its own course seed.
   if (state.scene==='stadium' && !state.course.duel) {
-    stadiumSeed??=crypto.getRandomValues(new Uint32Array(1))[0];
+    stadiumSeed??=nextStadiumSeed();
   } else stadiumSeed=undefined;
   modeTo('ready');
   layoutChoices();
@@ -607,6 +622,11 @@ function startRun(course,day) {
   unlockSound();
   accumulated = 0;
   lastTime = performance.now();
+  if (!course.duel?.locked && sceneFor(selectedRunner,course)==='stadium') {
+    stadiumSeed??=nextStadiumSeed();
+    stadiumTurn=(stadiumTurn+1)%stadiumNights.length;
+    storePreference('stadium-turn',String(stadiumTurn));
+  }
   const duel=course.duel?.locked ? course.duel : {
     seed:stadiumSeed ?? crypto.getRandomValues(new Uint32Array(1))[0],day,
     scene:sceneFor(selectedRunner,course),ownerId:selectedRunner.id
@@ -659,13 +679,13 @@ function modeTo(value) {
   if (value === 'ready') {
     selectMusic.prime?.(selectedRunner,soundOn,state.scene);
     choose.setAttribute('aria-label','选择角色，当前角色'+state.runner.name);
-    $('homeLevel').querySelector('span').textContent = rival ? '退出挑战' : selectedMode.name;
+    $('homeLevel').querySelector('span').textContent = rival ? '退出挑战' : sprint && selectedMode.hurdles ? '跨栏' : selectedMode.name;
     $('joinRace').hidden=!!rival;
     start.querySelector('span').textContent=rival?'开始挑战':'开始夜跑';
     difficulty.querySelector('span').textContent=rival?'挑战详情':'选择难度';
     const target=state.course.timeLimit ? durationLabel(state.course.timeLimit) : state.course.target===null ? '无限' : state.course.target/1000+' 公里';
-    const label=(rival?'挑战详情，':'选择难度，当前为')+state.course.name+'，'+target;
-    canvas.setAttribute('aria-label',sprint ? state.runner.name+'。江湾体育场，点击屏幕或按空格跳跃，拾取饮料加速。' : state.runner.name+'。'+state.runner.description+
+    const label=(rival?'挑战详情，':'选择难度，当前为')+state.course.name+(state.course.hurdles?'跨栏':'')+'，'+target;
+    canvas.setAttribute('aria-label',sprint ? state.runner.name+'。江湾体育场，点击屏幕或按空格跳跃，'+(state.course.hurdles?'跳过栏架，':'')+'拾取饮料加速。' : state.runner.name+'。'+state.runner.description+
       (state.runner.power ? (state.sea?'出拳打飞海胆，直接吃美食能填饱肚子。':'井盖已封好，点击打飞地面和空中食物。') : '点击屏幕或按空格跳跃。'));
     difficulty.setAttribute('aria-label',label);
     $('homeLevel').setAttribute('aria-label',rival?'退出挑战':label);
@@ -684,10 +704,12 @@ function modeTo(value) {
       ? '还剩 '+remainingTime(state) : '中场休息';
     $('comboSteps').hidden = choosing || state.course.weights==='none';
     if (choosing) rosterControl.open(selectedRunner,sprint,preferredRunner);
+    else if (sprint && state.course.hurdles) $('quip').textContent='竞速跨栏 · 跳过栏架，空中拿饮料。撞栏后坐倒，再从慢速起跑，计时继续。';
     else if (sprint) $('quip').textContent='江湾体育场 · 全员同配速。跳起拿饮料，金罐优先，同款刷新。';
     else if (isDrinkTrack(state.course)) {
       const tip=state.runner.power?'经过饮料自动拾取。':state.runner.flight?'长按悬停，松手落地。':'跳起来拿饮料加速。';
-      $('quip').textContent='江湾体育场 · 保留角色能力。'+(state.course.sport || state.course.energy ? tip : '本场没有道具。');
+      const track=state.course.hurdles ? '自定义跨栏 · '+(state.runner.power?'出拳打倒栏架。':'撞栏会坐倒。') : '江湾体育场 · 保留角色能力。';
+      $('quip').textContent=track+(state.course.sport || state.course.energy ? tip : '本场没有饮料。');
     }
     else if (state.sea) {
       const hint=state.sea.canSwim?'海里吃鱼，按住上浮，松开下潜。':
@@ -726,6 +748,7 @@ function modeTo(value) {
       },
       sea:state.sea,
       lifts:state.lifts, jumps:state.jumps, score:state.score, topCombo:state.topCombo,
+      hurdleHits:state.hurdleHits,hurdlesCleared:state.hurdlesCleared,
       drinks:state.drinkCount ?? 0, punches:!sprint && state.runner.power ? state.punches : null, tokyo:state.scene==='tokyo',coins:state.coins,
       elapsed:state.time, duration:(state.time-state.protectedStop)*paceScale, speedFactor:state.speedFactor, startedAt:state.startedAt,
       finished:state.finished, course:state.course, calories:state.calories,
@@ -817,6 +840,7 @@ function updateHud() {
   updateLiftCount();
   $('recordTotal').textContent = km(best) + ' km';
   updateProgress();
+  if (isSprint(state.course)) return;
   heartRow(hearts,state.lives,state.runner.maxLives);
   hearts.setAttribute('aria-label',state.lives+' / '+state.runner.maxLives+' 颗心');
 }
@@ -1000,7 +1024,7 @@ function offerRun(scan=false,resolved=null) {
   $('resumeWho').textContent=runner.name+' · '+map[s.scene];
   $('resumeKm').textContent=km(s.meters)+' km';
   const title=course.duel?.locked?'幽灵挑战':course.id==='sprint'?'竞速':course.timeLimit?'限时':course.name;
-  $('resumeMeta').textContent=title+' · '+(course.timeLimit ? '还剩 '+remainingTime(s) : '剩余 '+s.lives+' 颗心');
+  $('resumeMeta').textContent=title+(course.hurdles?'跨栏':'')+' · '+(course.timeLimit ? '还剩 '+remainingTime(s) : '剩余 '+s.lives+' 颗心');
   restoreDialog.showModal();
 }
 function cancelRestore() {
@@ -1191,6 +1215,29 @@ function tickHunger(dt) {
     loseHeart('hunger');
   }
 }
+function hitHurdle(s,foe) {
+  releaseInput();
+  foe.passed=foe.tipped=true;
+  s.hurdleHits++;
+  s.fall={hole:foe.x,start:s.distance,air:s.air,hurdle:true,blast:false,spike:false};
+  s.pit=stopTime;
+  s.boost=s.queuedLine=null;
+  s.leap=-1;
+  s.air=s.queued=s.messageTime=s.smile=s.dizzy=0;
+  s.hovering=false;
+  if (s.crush) s.crush=newCrush();
+  if (isSprint(s.course) || !s.runner.steadyPace) {
+    s.recovery=0;
+    s.slowed=true;
+  }
+  s.velocity=0;
+  s.shake=.13;
+  particles(.25,.56,7,'hit');
+  tone(740,225,.09,0,'triangle',.14);
+  tone(330,125,.11,.065,'square',.04);
+  tone(110,55,.14,.29,'triangle',.12);
+  updateHud();
+}
 function encounter(foe) {
   foe.passed = true;
   if (state.sea) {
@@ -1314,7 +1361,7 @@ function intercept(s) {
   if (s.buddyCooldown>0) return;
   let first;
   for (const item of [...s.foes,...s.weights]) {
-    if (item.eaten || item.passed || item.kind==='well' || item.kind==='firecracker' || (!item.kind && !item.heal)) continue;
+    if (item.eaten || item.passed || item.kind==='hurdle' || item.kind==='well' || item.kind==='firecracker' || (!item.kind && !item.heal)) continue;
     // Beach meals and fruit belong to the runner. The companion guards against spines.
     if (s.sea && item.kind!=='urchin') continue;
     const dx=(item.x-s.distance)*stepX/unit;
@@ -1432,24 +1479,28 @@ function stepRun(dt) {
     if (s.course.timeLimit && s.time+1e-7>=s.course.timeLimit) return;
     tickHunger(stopped);
     if (mode!=='running') return;
-    if (s.runner.steadyPace) s.protectedStop += stopped;
+    if (!isSprint(s.course) && s.runner.steadyPace) s.protectedStop += stopped;
     const previous = stopTime-s.pit;
     s.pit=Math.max(0,s.pit-dt);
     const elapsed = stopTime-s.pit;
     if (previous<respawnAt && elapsed>=respawnAt) {
-      say(s.fall.spike?(s.runner.surf?'腹肌防不住脚底板！':'谁往海滩撒图钉了！'):s.fall.blast ? '红包没抢到，抢到响儿了！' : s.runner.tokyo ? '什么东西？？？' : '呜呜…谁翻的井盖！',s.pit);
+      say(s.fall.hurdle?(s.recovery===0?'撞栏，减速了！':'哎哟，碰栏了！'):s.fall.spike?(s.runner.surf?'腹肌防不住脚底板！':'谁往海滩撒图钉了！'):s.fall.blast ? '红包没抢到，抢到响儿了！' : s.runner.tokyo ? '什么东西？？？' : '呜呜…谁翻的井盖！',s.pit);
       tone(440,880,.15,0,'triangle',.14);
     }
     // Recenter on the safe side of the hole. This camera travel grants no
     // meters, scores or calories, and the 10-second recovery starts afterward.
     const u = clamp((elapsed-panStart)/(stopTime-panStart),0,1);
-    if (!s.fall.blast) s.distance=s.fall.start+(landingPoint()-s.fall.start)*u*u*(3-2*u);
+    if (!s.fall.blast && !s.fall.hurdle) s.distance=s.fall.start+(landingPoint()-s.fall.start)*u*u*(3-2*u);
     if (s.pit<1e-7) {
       s.pit=0;
-      s.skipped = s.distance-s.meters/metersPerUnit;
+      if (s.fall.hurdle) {
+        s.foes=s.foes.filter(foe=>!foe.tipped);
+      } else {
+        s.skipped = s.distance-s.meters/metersPerUnit;
+        s.invulnerable=gracePeriod;
+      }
       s.fall=null;
       refreshPace(s);
-      s.invulnerable=gracePeriod;
       s.hurt=0;
       s.messageTime=0;
     }
@@ -1514,6 +1565,20 @@ function stepRun(dt) {
     if (foe.eaten) continue;
     const dx = (foe.x - s.distance)*stepX / unit;
     const size = villains[foe.kind].size;
+    if (foe.kind==='hurdle') {
+      if (foe.passed) continue;
+      if (s.runner.power && s.punch && dx<1.18 && dx>=-.2 && (s.punch.age>=.09 || dx<.52)) {
+        knockAway(s,foe,dx);
+        s.hurdlesCleared++;
+      } else if (dx<-.16) {
+        foe.passed=true;
+        s.hurdlesCleared++;
+      } else if (dx<.30 && s.air<.54) {
+        hitHurdle(s,foe);
+        break;
+      }
+      continue;
+    }
     const overlapX = Math.abs(dx-.06) < (foe.kind==='well' ? .18 : .17+size*.34);
     if (s.runner.power && !foe.passed && foe.kind!=='well' && !fruits.includes(foe.kind) && s.punch && dx>=-.24 && dx<1.18) {
       // A short wind-up allows a late punch at the instant of contact.
@@ -1654,6 +1719,11 @@ function drawFoes(t, foreground) {
     const x = Math.round(heroX + (foe.x-state.distance)*stepX);
     const size = Math.round(unit * villains[foe.kind].size);
     if (x < -size || x > width+size) continue;
+    if (foe.kind==='hurdle') {
+      const tip=foe.tipped ? Math.min(1,(stopTime-state.pit)/.34) : 0;
+      drawHurdle(ctx,x,floorY,unit,tip*tip);
+      continue;
+    }
     if (foe.kind === 'well') {
       if (state.runner.power) {
         ctx.drawImage(art.lid,Math.round(x-size/2),Math.round(floorY-size*.13),size,size*.32);
@@ -1832,7 +1902,23 @@ function drawStrawHat(elapsed) {
   ctx.drawImage(art['bao-hat'],-96*scale,-30*scale,192*scale,176*scale);
   ctx.restore();
 }
+function drawHurdleFall(elapsed) {
+  const s=state, r=s.runner;
+  const pose=hurdlePose(elapsed,s.fall.air);
+  const {seated,frame,row,lift,back,angle}=pose;
+  const k=unit*(r.power?powerScale:1)/160;
+  const sheet=seated?(r.surf?'surf-sit':r.power?'shore-hurt':r.prefix+'cry'):r.prefix+'jogger';
+  const x=heroX-back*unit;
+  shadow(x,unit*.41);
+  ctx.save();
+  ctx.translate(x,floorY-unit*lift-80*k);
+  if (!reduceMotion) ctx.rotate(angle);
+  ctx.drawImage(art[sheet],frame*192,(seated && r.power?6:row)*176,192,176,-96*k,-88*k,192*k,176*k);
+  ctx.restore();
+  if (s.messageTime>0 && seated) speech(s.message,x,floorY-174*k,'pain');
+}
 function drawFall(elapsed) {
+  if (state.fall.hurdle) return drawHurdleFall(elapsed);
   if (state.fall.spike) return drawSpikes(elapsed);
   if (state.fall.blast) return drawBlast(elapsed);
   const s=state, hole=heroX+(s.fall.hole-s.distance)*stepX;
@@ -1906,7 +1992,8 @@ function drawFlyingFood(s) {
     ctx.save();
     ctx.translate(heroX+f.x*unit,floorY-f.y*unit);
     ctx.rotate(f.spin*f.age*13);
-    ctx.drawImage(art[f.kind],Math.floor(f.age*12)%4*64,0,64,64,-size*.5,-size*.5,size,size);
+    if (f.kind==='hurdle') drawHurdle(ctx,0,size*.5,unit);
+    else ctx.drawImage(art[f.kind],Math.floor(f.age*12)%4*64,0,64,64,-size*.5,-size*.5,size,size);
     ctx.restore();
   }
 }
@@ -2336,7 +2423,7 @@ function prepareRun(snapshot=null) {
       else images.push('well');
       if (runner.tokyo) images.push('bao-hat','bao-fall');
     }
-    if (festival || (course.wells || course.id==='endless') && !runner.power) {
+    if (course.hurdles || festival || (course.wells || course.id==='endless') && !runner.power) {
       images.push(runner.surf?'surf-sit':runner.power?'shore-hurt':runner.prefix+'cry');
     }
     if (course.coffee || course.id==='endless') images.push(christmas?'apple':'coffee');

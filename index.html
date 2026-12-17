@@ -11,8 +11,8 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night28">
-  <link rel="stylesheet" href="./modes.css?v=night28">
+  <link rel="stylesheet" href="./style.css?v=night31">
+  <link rel="stylesheet" href="./modes.css?v=night31">
 </head>
 <body>
   <main id="game" data-mode="loading">
@@ -182,26 +182,28 @@
   </dialog>
   <dialog id="audioSettings" aria-labelledby="audioTitle">
     <div class="audio-panel">
-      <h2 id="audioTitle">声音设置</h2>
-      <button type="button" id="enableSound" hidden>
-        <img src="./assets/muted.png" alt="">已静音<span>打开声音</span>
-      </button>
-      <div class="volume-row">
-        <label for="effectsVolume"><img src="./assets/audio.png" alt="">音效音量</label>
-        <output id="effectsPercent" for="effectsVolume">70%</output>
-        <div class="volume-rail">
-          <input type="range" id="effectsVolume" min="0" max="100" step="1" value="70">
+      <h2 id="audioTitle">声音设置<small id="gameVersion"></small></h2>
+      <div id="audioControls">
+        <button type="button" id="enableSound" hidden>
+          <img src="./assets/muted.png" alt="">已静音<span>打开声音</span>
+        </button>
+        <div class="volume-row">
+          <label for="effectsVolume"><img src="./assets/audio.png" alt="">音效音量</label>
+          <output id="effectsPercent" for="effectsVolume">70%</output>
+          <div class="volume-rail">
+            <input type="range" id="effectsVolume" min="0" max="100" step="1" value="70">
+          </div>
         </div>
-      </div>
-      <div class="volume-row">
-        <label for="musicVolume">
-          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" shape-rendering="crispEdges">
-            <path d="M6 4h5V3h5V2h3v13h-1v2h-5v-1h-1v-3h1v-1h3V7h-5v1H9v9H8v1H7v1H2v-1H1v-4h2v-1h3Z"/>
-          </svg>音乐音量
-        </label>
-        <output id="musicPercent" for="musicVolume">70%</output>
-        <div class="volume-rail">
-          <input type="range" id="musicVolume" min="0" max="100" step="1" value="70">
+        <div class="volume-row">
+          <label for="musicVolume">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" shape-rendering="crispEdges">
+              <path d="M6 4h5V3h5V2h3v13h-1v2h-5v-1h-1v-3h1v-1h3V7h-5v1H9v9H8v1H7v1H2v-1H1v-4h2v-1h3Z"/>
+            </svg>音乐音量
+          </label>
+          <output id="musicPercent" for="musicVolume">70%</output>
+          <div class="volume-rail">
+            <input type="range" id="musicVolume" min="0" max="100" step="1" value="70">
+          </div>
         </div>
       </div>
       <div class="audio-actions">
@@ -247,6 +249,6 @@
       window.setTimeout(recover,12000);
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.js?v=night30"></script>
+  <script id="gameModule" type="module" src="./game.js?v=night31"></script>
 </body>
 </html>

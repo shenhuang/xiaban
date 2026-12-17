@@ -1,8 +1,9 @@
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night29';
-import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night29';
+import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night31';
+import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night31';
 import {drawBoost} from './drinks.js?v=night29';
+import {hurdlePose} from './hurdles.js?v=night31';
 
 const base='https://shenhuang.github.io/xiaban/?c=';
 // Stay below 500 ASCII characters, including the URL, header and checksum.
@@ -11,6 +12,9 @@ const maxCodeLength=Math.ceil((header+maxTrace+4)*4/3);
 // Wire indices must stay stable even if the roster or menu is rearranged.
 const roles=['lufei','bao','shiwu','nezha','cy','sophia','surf','chen','power','flight','duo'];
 const maps=['shanghai','tokyo','festival','christmas','beach','stadium'];
+// The seventh v4 map slot is the same stadium with hurdles. Keep the
+// original stadium slot for running and all previously shared courses.
+const hurdleSlot=6;
 const outcomes=[null,'well','spike','blast'];
 const modes=['beginner','easy','medium','hard','endless','custom','warmup','timed','sprint'];
 // v4 fits nine modes into the same six route bits (9 × 7 slots). Keep
@@ -35,6 +39,8 @@ export function validGoal({target,timeLimit},preset) {
 export function validRoute(course,preset,goal=course) {
   if (!validGoal(goal,preset)) return false;
   const scene=course.duel?.scene ?? course.scene;
+  if (course.hurdles!==undefined && typeof course.hurdles!=='boolean') return false;
+  if (course.hurdles && scene!=='stadium') return false;
   if (preset.id!=='sprint') return scene!=='stadium' || preset.id==='custom';
   return scene===preset.scene && ['pace','food','weights','wells','coffee','sport','energy']
     .every(key=>course[key]===preset[key]);
@@ -55,12 +61,13 @@ export function makeChallengeUrl(s) {
   try {
     const trace=encodeGhost(s,maxTrace);
     const data=new Uint8Array(header+trace.length+4), view=new DataView(data.buffer);
-    const lastHit=s.finished || !s.fall ? null : s.fall.spike?'spike':s.fall.blast?'blast':'well';
+    const lastHit=s.finished || !s.fall || s.fall.hurdle ? null : s.fall.spike?'spike':s.fall.blast?'blast':'well';
     const finished=s.meters===c.target;
     const variableTime=isSprint(c) || (c.id==='custom' && !!c.timeLimit);
     const drinks=(c.sport?64:0) | (c.energy?128:0);
     const version=needsV4(d.scene,c.id,c) ? 4 : drinks ? 3 : 2;
-    const route=modes.indexOf(c.id)*mapSlots(version)+maps.indexOf(d.scene);
+    if (c.hurdles && d.scene!=='stadium') return null;
+    const route=modes.indexOf(c.id)*mapSlots(version)+(c.hurdles?hurdleSlot:maps.indexOf(d.scene));
     data.set([version,roles.indexOf(s.runner.id) | roles.indexOf(d.ownerId)<<4,
       route | Number(finished)<<6 | Number(variableTime)<<7,
       paces.indexOf(c.pace) | amounts.indexOf(c.food)<<2 | amounts.indexOf(c.weights)<<4 | drinks,
@@ -128,7 +135,8 @@ function unpack(data,view) {
   const seconds=read()/1000, total=read(), score=read();
   let meters=goal.target;
   if (!(data[2]&64)) {meters=view.getFloat64(pos);pos+=8;}
-  return {id:roles[data[1]&15],ownerId:roles[data[1]>>4],scene:maps[route%slots],mode,
+  const hurdles=data[0]===4 && route%slots===hurdleSlot;
+  return {id:roles[data[1]&15],ownerId:roles[data[1]>>4],scene:hurdles?'stadium':maps[route%slots],mode,hurdles,
     day:data[4]>>5,settings:data[3],flags:data[4]&31,seed:view.getUint32(5),
     goal,seconds,meters,total,score,offset:pos};
 }
@@ -163,11 +171,12 @@ export function readChallenge(code) {
           total!==timedSeconds(seconds,limit) && total!==timedSeconds(seconds-.0005,limit))) return null;
     }
     const duel={seed,ownerId,scene,day,code,locked:true};
-    const course={...preset,...goal,duel,scene,pace,food,weights,sport,energy,
+    const course={...preset,...goal,duel,scene,pace,food,weights,sport,energy,hurdles:!!fields.hurdles,
       wells:Boolean(flags&1),coffee:Boolean(flags&2),fruit:Boolean(flags&4)};
     if (!validRoute(course,preset,goal)) return null;
     const trace=decodeGhost(data.subarray(offset,data.length-4),seconds,meters);
-    if (trace.boosts.some(([,,kind])=>!course[kind])) return null;
+    if (trace.boosts.some(([,,kind])=>!course[kind]) ||
+        (!course.hurdles && trace.stops.some(stop=>stop[4]==='hurdle'))) return null;
     return {id,course,trace,seconds,meters,total,score,lastHit:outcomes[flags>>3]};
   } catch {return null;}
 }
@@ -200,7 +209,7 @@ export function showInvitation(rival,avatar,km) {
   el('rivalKm').textContent=km+' km';
   const drinksOnly=isDrinkTrack(c);
   el('rivalStats').textContent=drinksOnly ? duration : duration+' · '+rival.score+' 分';
-  const labels=[scene,c.name,target];
+  const labels=[scene,c.hurdles?c.name+'跨栏':c.name,target];
   if (c.id!=='sprint') labels.push(pace);
   el('duelCourse').textContent=labels.join(' · ');
   el('duelTiebreak').textContent=drinksOnly ? (c.timeLimit?'距离相同算平局。':'距离相同再比用时。') :
@@ -472,6 +481,23 @@ function drawGhostFall(ctx,art,rival,view,rawX,body,hit,at,age,terminal,gap,s) {
   const runner=rival.runner, well=hit==='well', spike=hit==='spike';
   const k=body/160, w=Math.round(192*k), h=Math.round(176*k);
   const air=sampleGhost(rival.trace,Math.max(0,at-1/120)).air;
+  if (hit==='hurdle') {
+    const pose=hurdlePose(age,air), x=rawX-unit*pose.back;
+    if (offTrack(ctx,art,rival,view,x,w/2,gap,s)) return;
+    const sheet=!pose.seated ? runner.prefix+'jogger' :
+      runner.surf?'surf-sit':runner.power?'shore-hurt':runner.prefix+'cry';
+    const row=sheet==='shore-hurt'?shoreRows.indexOf(runner.id):pose.row;
+    const frame=ghostFrame(rival,art,sheet,pose.frame,192,176,row);
+    ctx.save();
+    ctx.globalAlpha=.76;
+    ctx.fillStyle='#38517294';
+    ctx.fillRect(x-body*.4,floorY+pixel,body*.8,pixel*4);
+    ctx.translate(Math.round(x),Math.round(floorY-unit*pose.lift-body*.5));
+    if (!reduceMotion) ctx.rotate(pose.angle);
+    ctx.drawImage(frame,-w/2,-h/2,w,h);
+    ctx.restore();
+    return;
+  }
   const seatedAt=well?respawnAt:spike ? .53 : .57;
   // Set the runner down on the far side of the opening, as on the live track.
   const pan=clamp((age-panStart)/(stopTime-panStart));

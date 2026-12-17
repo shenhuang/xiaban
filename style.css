@@ -740,7 +740,10 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #audioSettings .audio-panel,#audioSettings button {touch-action:pan-y;}
 #audioSettings::backdrop {background:#080d35b3;}
 .audio-panel {
-  position:relative;isolation:isolate;display:grid;gap:clamp(14px,2.6vmin,22px);
+  --audio-gap:clamp(14px,2.6vmin,22px);
+  --audio-row:calc(1.18em * 1.2 + 2px + 44px);
+  position:relative;isolation:isolate;display:grid;gap:var(--audio-gap);
+  grid-template-rows:auto minmax(0,1fr) auto;max-height:inherit;
   padding:clamp(20px,5.5vmin,30px);font-size:clamp(18px,4.4vmin,22px);
 }
 .audio-panel::before,.audio-panel::after {
@@ -751,10 +754,28 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   box-shadow:inset 0 0 0 3px #778bdb,inset 0 7px #b5ceff,inset 0 -8px #424a91;
 }
 #audioTitle {
+  position:relative;
   text-align:center;color:#ffdd58;line-height:1.2;
   font-size:clamp(26px,7vmin,35px);font-weight:400;
   text-shadow:0 3px #ad4753,2px 5px #0c1436;-webkit-text-stroke:.5px;
 }
+/* Only scroll the controls. A muted prompt shares the two sliders' space. */
+#audioControls {
+  height:calc(2 * var(--audio-row) + var(--audio-gap));max-height:100%;
+  display:grid;gap:var(--audio-gap);align-content:start;
+  overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+}
+#audioControls::-webkit-scrollbar {display:none;}
+#audioControls:has(#enableSound:not([hidden])) {row-gap:6px;}
+#audioTitle:has(+ #audioControls #enableSound:not([hidden]))::before {
+  content:"上下滑动";left:0;
+}
+#audioTitle::before, #gameVersion {
+  position:absolute;bottom:.18em;
+  color:#b6c6f8;font-size:clamp(12px,3.3vmin,15px);line-height:1.4;
+  -webkit-text-stroke:0;text-shadow:0 1px #0c1436;
+}
+#gameVersion {right:0;}
 .volume-row {
   display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px;
   line-height:1.2;min-width:0;
@@ -799,12 +820,17 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #enableSound span {margin-left:auto;color:var(--accent);}
 #audioSettings button:active {filter:brightness(1.13);}
 #audioSettings :focus-visible {outline:2px solid #fff0a1;outline-offset:2px;}
+#audioControls :focus-visible {outline-offset:-2px;}
 @media (orientation:landscape) and (max-height:460px) {
   #audioSettings {width:min(94vw,580px);}
-  .audio-panel {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;padding:16px 22px 20px;}
-  #audioTitle,#enableSound,.audio-actions {grid-column:1/-1;}
+  .audio-panel {--audio-gap:12px;padding:16px 22px 20px;}
+  #audioControls {height:var(--audio-row);grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px;}
+  #enableSound {grid-column:1/-1;}
   #enableSound {min-height:36px;}
   .audio-actions {width:min(100%,360px);justify-self:center;}
+}
+@media (orientation:landscape) and (max-height:230px) {
+  .audio-panel {padding-block:12px;--audio-gap:10px;}
 }
 
 /* The runner, obstacles and HUD stay visible under the start lights. */

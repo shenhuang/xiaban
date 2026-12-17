@@ -2,6 +2,8 @@
 export function createSettings({read,store,onChange,onPreview,onClose,isEnabled,enable}) {
   const byId=id=>document.getElementById(id);
   const dialog=byId('audioSettings');
+  const module=byId('gameModule');
+  if (module) byId('gameVersion').textContent=new URL(module.src).searchParams.get('v') || '';
   const unmute=byId('enableSound');
   const defaults={music:70,effects:70};
   const levels={};
@@ -64,6 +66,7 @@ export function createSettings({read,store,onChange,onPreview,onClose,isEnabled,
       lastPreview.music=lastPreview.effects=-Infinity;
       dialog.showModal();
       dialog.scrollTop=0;
+      byId('audioControls').scrollTop=0;
     }
   };
 }

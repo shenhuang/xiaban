@@ -1,5 +1,5 @@
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night29';
+import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night31';
 
 // A lap is 400 game meters. The moving marker shows the final partial lap.
 function stadiumMap(distance) {
@@ -165,7 +165,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const suffix='?v=night29'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night31'+(exportAttempt ? '&retry='+exportAttempt : '');
   return Promise.all([import('./recap.js'+suffix),import('./vendor/qrcode-generator.js'+suffix)]).catch(error=>{
     exportAttempt++;
     throw error;
@@ -231,12 +231,13 @@ export function renderRun(run) {
     startedAt.getDate() + '日  ' + pad(startedAt.getHours()) + ':' + pad(startedAt.getMinutes());
   const formatKm = m => [42195,21097.5].includes(m) ? String(m/1000) : (m/1000).toFixed(2);
   write('finalKm',formatKm(distance));
-  const mode=timed ? (course.id==='sprint'?'竞速 ':'限时 ')+durationLabel(course.timeLimit) : course.name;
+  const event=course.hurdles?'跨栏':course.id==='sprint'?'竞速':'限时';
+  const mode=timed ? event+' '+durationLabel(course.timeLimit) : course.hurdles?'自定义跨栏':course.name;
   write('finishState',run.duelResult?.title ?? (mode+' · '+(finished ? '完赛' : '结束')));
   const meters=Math.round(distance*10)/10;
   write('resultScore',sprint ? meters+' 米' : coins ? '收入 ¥'+score : score+' 分');
   write('comboBest',sprint ? Math.floor(meters/400)+' 圈 + '+Math.round((meters%400)*10)/10+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
-  const sprintLine=run.drinks?'风从耳边追上来，我又加了一档！':'这一圈没借风，全靠两条腿。';
+  const sprintLine=course.hurdles ? (run.hurdleHits?'跨过 '+run.hurdlesCleared+' 道栏，撞倒 '+run.hurdleHits+' 道。':'稳稳跨过 '+run.hurdlesCleared+' 道栏，一次都没碰！') : run.drinks?'风从耳边追上来，我又加了一档！':'这一圈没借风，全靠两条腿。';
   write('comment',run.duelResult?.detail ?? (sprint?sprintLine:runQuip(run,formatKm(distance))));
   write('durationLabel',timed?'实跑时长':'运动时长');
   write('paceLabel',timed?'模拟配速':'平均配速');
@@ -248,8 +249,10 @@ export function renderRun(run) {
     fortune ? '吃了 '+meals+' 份，共 '+sweets+' 千卡' : '甜食抵扣 '+sweets+' 千卡';
   write('energyDetails','模拟消耗 '+burned+' 千卡'+(sprint?'':(sea?'\n':' · ')+deduction));
   const pitCount = document.getElementById('pitCount');
-  pitCount.hidden = sea ? !(sea.spikes+sea.stings) : !falls;
-  pitCount.textContent = sea ? '踩刺 '+sea.spikes+(sea.canSwim?' · 被蜇 '+sea.stings:'') : '掉井 '+falls+' 次';
+  const setbacks=sea ? '踩刺 '+sea.spikes+(sea.canSwim?' · 被蜇 '+sea.stings:'') :
+    [falls?'掉井 '+falls+' 次':'',run.hurdleHits?'撞栏 '+run.hurdleHits+' 次':''].filter(Boolean).join(' · ');
+  pitCount.hidden = sea ? !(sea.spikes+sea.stings) : !setbacks;
+  pitCount.textContent = setbacks;
   write('actionType',punches===null ? '跳跃次数' : '出拳次数');
   write('jumps',punches ?? jumps);
   write('liftLabel',sprint?'加速饮料':coins ? '捡到金币' : '举起哑铃');

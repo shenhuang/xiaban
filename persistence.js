@@ -1,7 +1,7 @@
-import {foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night29';
-import {fruits,seafoodMenu} from './surf.js?v=night29';
-import {validTrace} from './ghost.js?v=night29';
-import {validRoute} from './challenge.js?v=night29';
+import {foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night31';
+import {fruits,seafoodMenu} from './surf.js?v=night31';
+import {validTrace} from './ghost.js?v=night31';
+import {validRoute} from './challenge.js?v=night31';
 import {drinks} from './drinks.js?v=night29';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -76,11 +76,12 @@ function validState(s,runner,course,day,runners) {
   const sprint=isSprint(s.course), drinksOnly=isDrinkTrack(s.course);
   if (!validEntrants(course,runner.id) || !validLayout(s,course,day,runners) ||
       s.course.id!==course.id || s.course.target!==course.target || s.course.timeLimit!==course.timeLimit ||
+      !!s.course.hurdles!==!!course.hurdles ||
       s.scene!==sceneFor(runner,course) || s.scene!==sceneFor(runner,s.course) ||
       !Number.isInteger(s.lives) || s.lives<1 || s.lives>runner.maxLives ||
       ![s.meters,s.distance,s.time,s.score,s.lifts,s.jumps,s.pit,s.meals,s.velocity,s.streak].every(nonnegative) ||
-      // Drink-only courses don't advance the food and obstacle cursor.
-      (drinksOnly ? !(s.drinkAt>=s.meters) : s.nextX+(course.duel?s.layoutOffset:0)<s.distance-20) ||
+      (drinksOnly && !(s.drinkAt>=s.meters)) ||
+      ((!drinksOnly || course.hurdles) && s.nextX+(course.duel?s.layoutOffset:0)<s.distance-20) ||
       ![s.nextX,s.recovery].every(v=>nonnegative(v)||v===Infinity) ||
       (course.target!==null && s.meters>=course.target) || (course.timeLimit && s.time>=course.timeLimit) ||
       !finite(Date.parse(s.startedAt))) return false;
@@ -100,9 +101,16 @@ function validState(s,runner,course,day,runners) {
   const kinds=new Set(coast ? [...fruits,...Object.keys(seafoodMenu),'urchin','jellyfish'] : foodFor(runner,s.course,day));
   if (!coast && (s.course.wells || s.course.id==='endless')) kinds.add('well');
   if (s.scene==='festival') kinds.add('firecracker');
+  if (course.hurdles) {
+    if (![s.group,s.hurdleHits,s.hurdlesCleared].every(n=>Number.isSafeInteger(n) && n>=0)) return false;
+    if (s.fall?.hurdle && (!s.hurdleHits || s.boost || s.fall.spike || s.fall.blast)) return false;
+  } else if (s.fall?.hurdle) return false;
   const item=f=>finite(f?.x) && kinds.has(f.kind);
-  return Array.isArray(s.foes) && s.foes.every(item) &&
-    Array.isArray(s.flying) && s.flying.every(item) &&
+  const obstacle=f=>f?.kind==='hurdle' ?
+    course.hurdles && finite(f.x) && f.air===false && (!f.tipped || f.passed===true) : item(f);
+  return Array.isArray(s.foes) && s.foes.every(obstacle) &&
+    Array.isArray(s.flying) && s.flying.every(f=>item(f) ||
+      (course.hurdles && runner.power && f?.kind==='hurdle' && finite(f.x))) &&
     Array.isArray(s.effects) && s.effects.every(p=>finite(p?.age)) &&
     Array.isArray(s.weights) && s.weights.every(w=>finite(w?.x) && finite(w.y) &&
       (w.drink===undefined ? !drinksOnly : allowedDrink(course,w.drink) && !w.heal && finite(w.phase)) &&

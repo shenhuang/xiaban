@@ -7,9 +7,9 @@ const clamp=(v,low,high)=>Math.max(low,Math.min(high,v));
 const rates=[120,60,30,20,15,10,8,5];
 // Extra stop codes are wire-only. Both the live and decoded stop arrays
 // continue to use kind 1 for every fall, with an optional subtype.
-const durations=[360,234,168,168,234,234], maxStops=2048;
+const durations=[360,234,168,168,234,234,234], maxStops=2048;
 const maxBoosts=512;
-const falls=[null,'well',null,null,'spike','blast'];
+const falls=[null,'well',null,null,'spike','blast','hurdle'];
 const valid=n=>Number.isFinite(n) && n>=0;
 const check=ok=>{if(!ok) throw new Error('Invalid ghost trace');};
 
@@ -52,7 +52,8 @@ export function validTrace(s) {
       Number.isSafeInteger(end) && end>start && end<=g.tick+1 && (!i || start>=g.boosts[i-1][1]))) &&
     ordered(g.stops,maxStops,3,([start,end,kind,type],i)=>tick(end) && end>start &&
       (!i || start>=g.stops[i-1][1]) && [0,1,2,3].includes(kind) &&
-      (g.stops[i].length===3 || kind===1 && (type==='spike' || type==='blast')),4) &&
+      (g.stops[i].length===3 || kind===1 && (type==='spike' || type==='blast' ||
+        type==='hurdle' && s.course.hurdles===true)),4) &&
     (g.capped===undefined || g.capped===true && g.stops.length===maxStops) &&
     (!g.still || g.capped || g.stops.at(-1)?.[1]===g.tick);
 }
@@ -86,7 +87,10 @@ export function recordGhost(s) {
       if (g.stops.length===maxStops) g.capped=true;
       else {
         const stop=[g.tick,t,kind];
-        if (kind===1 && (s.fall?.spike || s.fall?.blast)) stop.push(s.fall.spike?'spike':'blast');
+        if (kind===1) {
+          if (s.fall?.hurdle) stop.push('hurdle');
+          else if (s.fall?.spike || s.fall?.blast) stop.push(s.fall.spike?'spike':'blast');
+        }
         g.stops.push(stop);
       }
     } else last[1]=t;
@@ -327,6 +331,25 @@ function paceClock(boost,t,clock) {
   return clock+(t>=boost[1]?boost[6]:boost[5]+extraTime(boost,clock-boost[4]));
 }
 
+// Movement v5 uses the existing stop and drink times to reconstruct the
+// ten seconds at 75% pace after each hurdle. No extra per-hit corners.
+function hurdlePath(stops,boosts,T,M) {
+  const path=[[0,0]];
+  function add(t,rate) {
+    const x=paceClock(boosts[prior(boosts,t)],t,movingClock(stops[prior(stops,t)],t));
+    const [a,b]=path.at(-1);
+    if (x>a) path.push([x,b+(x-a)*rate]);
+  }
+  for (let i=0;i<stops.length;i++) {
+    add(stops[i][0],1);
+    add(Math.min(stops[i][1]+10,stops[i+1]?.[0]??T),.75);
+  }
+  add(T,1);
+  const scale=M/path.at(-1)[1];
+  for (const point of path) point[1]*=scale;
+  return path;
+}
+
 export function encodeGhost(s,budget=260) {
   recordGhost(s);
   const g=s.trace,T=s.time,M=s.meters;
@@ -360,7 +383,18 @@ export function encodeGhost(s,budget=260) {
   const available=limit-out.length;
   // Preserve pace changes before spending the remaining bytes on pose detail.
   const room=Math.max(0,Math.floor((available-(g.actions.length?12:0)-(g.water.length?12:0))/4));
-  const chosen=simplify(points,Math.min(255,room),Math.max(.055,active/65535*85));
+  const tolerance=Math.max(.055,active/65535*85);
+  if (out[0]===2 && stops.length && s.course?.id==='sprint' && s.course.hurdles &&
+      stops.length===patterns.length && patterns.every(p=>p[2]===6) &&
+      boosts.length===(g.boosts?.length??0) && !g.water.length) {
+    const model=hurdlePath(stops,boosts,T,M);
+    // Fall back to measured corners if the actual pace differed at all.
+    if (model.length>1 && points.every(([q,m])=>{
+      const x=q*active/65535,i=clamp(prior(model,x),0,model.length-2);
+      return Math.abs(m-interpolate(model[i],model[i+1],x))<=tolerance;
+    })) out[0]=5;
+  }
+  const chosen=out[0]===5?[]:simplify(points,Math.min(255,room),tolerance);
   for (const [x,m] of chosen) {u16(x);u16(M?clamp(Math.round(m/M*65535),0,65535):0);}
   out[2]=chosen.length;
   const water=[[0,0]];
@@ -412,10 +446,10 @@ export function decodeGhost(bytes,totalSeconds,totalMeters) {
     }
     bytes=bytes.subarray(pos);
   }
-  const waves=bytes[0]===4;
-  check(bytes.length>=4 && (bytes[0]===version || bytes[0]===2 || (waves && boosts.length)));
+  const waves=bytes[0]===4,hurdles=bytes[0]===5,extended=bytes[0]===2 || hurdles;
+  check(bytes.length>=4 && (bytes[0]===version || extended || (waves && boosts.length)));
   pos=4;
-  const extended=bytes[0]===2,flag=extended?8:4;
+  const flag=extended?8:4;
   const count=bytes[1]+(extended?byte()*256:0);
   check(count<=maxStops);
   if (waves) {
@@ -506,7 +540,8 @@ export function decodeGhost(bytes,totalSeconds,totalMeters) {
     }
     check(pos===bytes.length && word===0);
   }
-  return {T,M,stops,path,water,moves,power,boosts};
+  if (hurdles) check(count && !bytes[2] && !bytes[3] && stops.every(s=>s[4]==='hurdle'));
+  return {T,M,stops,path:hurdles?hurdlePath(stops,boosts,T,M):path,water,moves,power,boosts};
 }
 
 // Find the most recent point without scanning the recording every frame.

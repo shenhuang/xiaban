@@ -15,7 +15,7 @@ export function timedSeconds(elapsed,limit) {
 export const presets = [
   {id:'warmup', sport:false, energy:false, name:'热身', target:1000, pace:'slow', food:'none', weights:'few', wells:false, coffee:false},
   {id:'timed', sport:true, energy:true, name:'限时', target:null, timeLimit:60, pace:'medium', food:'few', weights:'many', wells:false, coffee:true},
-  {id:'sprint', name:'竞速', scene:'stadium', target:null, timeLimit:60, pace:'medium', food:'none', weights:'none', wells:false, coffee:false, sport:true, energy:true},
+  {id:'sprint', name:'竞速', scene:'stadium', hurdles:false, target:null, timeLimit:60, pace:'medium', food:'none', weights:'none', wells:false, coffee:false, sport:true, energy:true},
   {id:'beginner', sport:false, energy:false, name:'小白', target:5000, pace:'slow', food:'none', weights:'few', wells:false, coffee:false},
   {id:'easy', sport:true, energy:false, name:'简单', target:10000, pace:'slow', food:'few', weights:'few', wells:false, coffee:true},
   {id:'medium', sport:true, energy:true, name:'中等', target:21097.5, pace:'medium', food:'normal', weights:'normal', wells:false, coffee:true},
@@ -118,7 +118,7 @@ function speed(tier) {
 }
 export function refreshPace(s) {
   const top = courseTier(s.course,s.meters);
-  const step = recoveryStep(s.runner);
+  const step = isSprint(s.course)?secondsPerTier:recoveryStep(s.runner);
   const limit = Math.floor((s.recovery+1e-7) / step);
   s.tier = Math.min(top,limit);
   s.velocity = speed(s.tier)*s.speedFactor;
@@ -167,17 +167,37 @@ function coffeeGap(s,meters,first=false) {
 
 // Drinks use a separate seeded sequence. Missing a bottle or changing
 // characters must never move later pickups or consume the food RNG.
+function drinkJitter(c,i) {
+  return courseRandom({layoutRng:(c.duel?.seed^Math.imul(i+1,0x517cc1b7))>>>0})-.5;
+}
+function trackSeconds(c,i) {
+  return 4.5+Math.floor(i/2)*9.8+(i%2)*5.7+drinkJitter(c,i)*1.55;
+}
+// Alternate standalone hurdles with cans collected at the top of a jump.
+// Keep the layout independent of catches and actual speed. In short gaps
+// leave out the intermediate hurdle to allow a full landing at +35%.
+function nextHurdle(s) {
+  const c=s.course, pace=speed(tiers[c.pace]);
+  if (!s.group) return trackSeconds(c,0)*.55*pace;
+  const n=s.group-1, i=2*Math.floor(n/3), gold=trackSeconds(c,i+1);
+  if (n%3===0) return (trackSeconds(c,i)+gold)*.5*pace;
+  if (n%3===1) return gold*pace;
+  const blue=trackSeconds(c,i+2);
+  if (blue-gold>=3.6) return (gold+blue)*.5*pace;
+  s.group++;
+  return (blue+trackSeconds(c,i+3))*.5*pace;
+}
 function nextDrink(s) {
   const c=s.course,i=s.drinkIndex;
   if (!c.sport && !c.energy) return Infinity;
-  const jitter=courseRandom({layoutRng:(c.duel?.seed^Math.imul(i+1,0x517cc1b7))>>>0})-.5;
   if (isDrinkTrack(c)) {
     // Alternate long and short gaps to suit the 5 s bottle and 3 s can.
     // Only the seed and distance decide where a drink sits, even on a miss.
-    const seconds=4.5+Math.floor(i/2)*9.8+(i%2)*5.7+jitter*1.55;
+    const seconds=trackSeconds(c,i);
     const at=seconds*speed(tiers[c.pace])*metersPerUnit;
     return at<(c.target??Infinity)-25 ? at : Infinity;
   }
+  const jitter=drinkJitter(c,i);
   let at;
   switch (c.id) {
     case 'timed': at=([380,1040,1850][i] ?? Infinity)+jitter*80;break;
@@ -244,7 +264,7 @@ export function startCourse(s,course,day=new Date().getDay()) {
   Object.assign(s, {
     meals:0, hungerRemaining:mealInterval, mealCapacity:mealInterval,
     snack:null,snackTime:0,blasts:0,lastBlast:-Infinity,lastHazard:-Infinity,lastGround:-Infinity,
-    boost:null, drinkIndex:0, drinkCount:0,
+    boost:null, drinkIndex:0, drinkCount:0, hurdleHits:0, hurdlesCleared:0,
     meters:0, skipped:0, recovery:Infinity, pit:0, fall:null, falls:0,
     speedFactor:isSprint(course) ? 1 : s.runner.speedFactor || 1, slowed:false,
     bucketDay:s.scene==='shanghai' && day===4 && course.food!=='none',
@@ -256,8 +276,7 @@ export function startCourse(s,course,day=new Date().getDay()) {
   s.drinkAt=nextDrink(s);
   resetCombo(s);
   refreshPace(s);
-  // The first three seconds stay empty, including the visible approach.
-  s.nextX = layoutSpeed(s,0)*3 + 3.9;
+  s.nextX = course.hurdles && isDrinkTrack(course) ? nextHurdle(s) : layoutSpeed(s,0)*3 + 3.9;
   s.foes = [];
   s.weights = [];
   fillCourse(s);
@@ -305,14 +324,15 @@ function placeGroup(s) {
     x>speed(tier)*12 && x-s.lastBlast>speed(tier)*28 && courseRandom(s)<.043;
   // A bottle gets an open upper lane, never on a hole or a firecracker.
   // Preserve meals even on a regular route: a hungry runner may join it.
+  const hurdle=course.hurdles && s.scene==='stadium' && mayPlace && !well && s.group%3===1;
   const bottle=mayPlace && !well && !blast && at>=s.drinkAt;
   const wantFood = !clearLane && course.food!=='none' && (ramping || course.food!=='few' || x-s.lastFood>=speed(tier)*2.55);
   let high = false;
-  if (well || blast) {
-    s.foes.push({kind:well?'well':'firecracker',x:x+s.layoutOffset,air:false});
+  if (well || blast || hurdle) {
+    s.foes.push({kind:well?'well':hurdle?'hurdle':'firecracker',x:x+s.layoutOffset,air:false});
     s.lastHazard=x;
     if (well) s.nextWell = at + 450 + courseRandom(s)*340;
-    else s.lastBlast=x;
+    else if (blast) s.lastBlast=x;
   } else if (mayPlace && (wantFood || (feast && s.lastHazard>s.lastFood))) {
     const variety = ramping ? Math.min(1,tier) : Number(course.food !== 'few');
     let kind = familiar[s.nextFood%familiar.length];
@@ -345,7 +365,7 @@ function placeGroup(s) {
   // A normal runner collects the safe lane. CY eats the snack and then collects
   // coins halfway to the next encounter, with time to land before the next one.
   const finish=course.target===null ? Infinity : course.target/metersPerUnit+(course.duel?0:s.skipped);
-  const between=feast || (!first && !high && wantFood && s.rewardGroups%3===2 && !clearFinish);
+  const between=feast || (!hurdle && !first && !high && wantFood && s.rewardGroups%3===2 && !clearFinish);
   const center=between ? x+gap*.5 : x;
   // When shifting a pickup toward the middle of a gap, retain one on the
   // safe arc if the preceding pickup would otherwise be out of combo range.
@@ -355,8 +375,8 @@ function placeGroup(s) {
     s.lastWeight=x;
   }
   const roomForTrail=center<finish;
-  const rewardLane=feast ? s.rewardGroups%2===1 : (well || blast || (!high && wantFood));
-  const overhead=feast ? rewardLane : between ? false : (well || blast || wantFood ? rewardLane : !bottle && s.rewardGroups%2===1);
+  const rewardLane=feast ? s.rewardGroups%2===1 : (well || blast || hurdle || (!high && wantFood));
+  const overhead=feast ? rewardLane : between ? false : (well || blast || hurdle || wantFood ? rewardLane : !bottle && s.rewardGroups%2===1);
   // Leave a gap between the drink and a trail following the same jump.
   const stacked=bottle && (bridge || (overhead && hasWeights && !between));
   if (bottle) placeDrink(s,x+s.layoutOffset,stacked?2.2:1.65);
@@ -386,6 +406,14 @@ function placeGroup(s) {
 export function fillCourse(s) {
   if (s.scene==='beach') return;
   if (isDrinkTrack(s.course)) {
+    if (s.course.hurdles) {
+      const end=((s.course.target ?? Infinity)-25)/metersPerUnit;
+      while (s.nextX<s.distance+5.5 && s.nextX<end) {
+        s.foes.push({kind:'hurdle',x:s.nextX,air:false});
+        s.group++;
+        s.nextX=nextHurdle(s);
+      }
+    }
     while (s.drinkAt/metersPerUnit<s.distance+5.5) {
       placeDrink(s,s.drinkAt/metersPerUnit);
     }

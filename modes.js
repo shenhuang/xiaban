@@ -1,4 +1,4 @@
-import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night29';
+import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night31';
 import {drinks, drinkIcon} from './drinks.js?v=night29';
 import {spriteUrl} from './assets.js?v=night21';
 
@@ -92,6 +92,13 @@ function modeButton(preset) {
     '<span><b>' + preset.name + '</b><small>' + label + '</small></span></button>';
 }
 
+function discipline(id) {
+  return `<div id="${id}Kind" class="mode-kind" role="group" aria-label="竞速项目">
+    <button id="${id}Run" type="button">跑步</button>
+    <button id="${id}Hurdles" type="button">跨栏</button>
+  </div>`;
+}
+
 function settingRow([key, title, options]) {
   return '<div class="mode-row mode-' + key + '" role="group" aria-label="' + title + '"><span>' + title + '</span>' +
     options.map(([value,label]) => '<button type="button" data-setting="' + key +
@@ -125,7 +132,12 @@ export function createModePicker(onStart, onBack) {
                  autocomplete="off" min="1" step="1" required>
           <button type="button" id="modePlus" aria-label="增加一公里">+</button>
         </div>
-        ${fields.map(settingRow).join('')}
+        ${settingRow(fields[0])}
+        <div class="mode-row mode-event" hidden>
+          <span>项目</span>
+          ${discipline('custom')}
+        </div>
+        ${fields.slice(1).map(settingRow).join('')}
         <div class="mode-switches">
           <button type="button" data-toggle="wells"><img src="./assets/well.png" alt="">井盖</button>
           <button type="button" data-toggle="coffee"><img src="./assets/coffee.png" alt="">冰美式</button>
@@ -139,10 +151,13 @@ export function createModePicker(onStart, onBack) {
       <div id="modeDetails" aria-live="polite">
         <strong id="modeSummary"></strong>
         <p id="modeNotes"></p>
-        <div id="sprintLength" role="group" aria-label="竞速时长" hidden>
-          <button id="sprintMinus" type="button" aria-label="竞速减少 30 秒">−</button>
-          <output id="sprintDuration" aria-label="竞速时长"></output>
-          <button id="sprintPlus" type="button" aria-label="竞速增加 30 秒">+</button>
+        <div id="sprintControls" hidden>
+          ${discipline('sprint')}
+          <div id="sprintLength" role="group" aria-label="竞速时长">
+            <button id="sprintMinus" type="button" aria-label="竞速减少 30 秒">−</button>
+            <output id="sprintDuration" aria-label="竞速时长"></output>
+            <button id="sprintPlus" type="button" aria-label="竞速增加 30 秒">+</button>
+          </div>
         </div>
         <div id="modeSupply"></div>
       </div>
@@ -159,17 +174,28 @@ export function createModePicker(onStart, onBack) {
   const form = get('modeForm');
   // Mobile scrollbars disappear when idle. Keep a cue until every
   // option fits, including after rotating while the picker is open.
-  const overflow=new ResizeObserver(()=>{
-    modal.classList.toggle('scrollable',form.scrollHeight>form.clientHeight+1);
-  });
+  function updateScrollHint() {
+    const panel=form.hidden?list:form;
+    const remaining=panel.scrollHeight-panel.clientHeight;
+    modal.classList.toggle('scrollable',remaining>1);
+    panel.classList.toggle('more-below',remaining>panel.scrollTop+1);
+  }
+  form.addEventListener('scroll', updateScrollHint);
+  list.addEventListener('scroll', updateScrollHint);
+  const overflow=new ResizeObserver(updateScrollHint);
   overflow.observe(form);
+  overflow.observe(list);
   const quantity = get('modeDistance');
   const byDistance = get('modeByDistance');
   const byTime = get('modeByTime');
   const infinity = get('modeInfinity');
   const minus = get('modeMinus');
   const plus = get('modePlus');
-  const sprintLength=get('sprintLength');
+  const eventRow=form.querySelector('.mode-event');
+  function showDiscipline(id,hurdles) {
+    get(id+'Run').setAttribute('aria-pressed',String(!hurdles));
+    get(id+'Hurdles').setAttribute('aria-pressed',String(Boolean(hurdles)));
+  }
   const sprintLabel=list.querySelector('[data-mode-id="sprint"] small');
   const sprint=presets.find(mode=>mode.id==='sprint');
   let sprintDraft;
@@ -216,9 +242,11 @@ export function createModePicker(onStart, onBack) {
       else if (course.coffee && course.id!=='endless') note='哪吒不能喝冰美式，路过咖啡不会回血。';
     }
     const competitive=course.id==='sprint';
-    sprintLength.hidden=!competitive;
+    get('sprintControls').hidden=!competitive;
     get('modeNotes').hidden=competitive;
     if (competitive) {
+      showDiscipline('sprint',course.hurdles);
+      if (course.hurdles) note='撞栏会坐倒减速';
       const tip=document.createElement('span');
       tip.textContent=' · '+note;
       get('modeSummary').append(tip);
@@ -228,8 +256,9 @@ export function createModePicker(onStart, onBack) {
     if (form.hidden) {
       const supplies=['sport','energy'].filter(kind=>course[kind]).map(kind=>
         `<span class="mode-${kind}">${drinkLabel(kind,drinkAmounts[course.id]?.[kind])}</span>`);
+      const rule=competitive?'全员同配速 · 金罐优先 · 同款刷新':drinkRule;
       get('modeSupply').innerHTML=supplies.length
-        ? supplies.join('')+'<p class="mode-rule">'+drinkRule+'</p>'
+        ? supplies.join('')+'<p class="mode-rule">'+rule+'</p>'
         : '<p class="mode-rule">'+(course.id==='custom'?'加速饮料未开启':'本模式没有加速饮料')+'</p>';
     }
   }
@@ -252,6 +281,8 @@ export function createModePicker(onStart, onBack) {
   function syncScene() {
     const scene=sceneFor(runner,custom);
     const beach=scene==='beach';
+    eventRow.hidden=scene!=='stadium';
+    if (!eventRow.hidden) showDiscipline('custom',custom.hurdles);
     const coins=runner.fortune || isHoliday(scene);
     const reward=coins?'金币':'哑铃';
     noFood.disabled=Boolean(beach || (coins && scene!=='stadium'));
@@ -274,6 +305,8 @@ export function createModePicker(onStart, onBack) {
   function customNote(scene) {
     if (scene==='stadium') {
       if (runner.fortune && custom.food!=='none') return '吃小吃续饭点。食物选「无」可关闭饭点。';
+      if (custom.hurdles && runner.power) return '出拳打飞栏架，撞到栏架会坐倒减速。';
+      if (custom.hurdles) return '跳起来跨栏，撞栏会坐倒减速，不扣血。';
       if (runner.power && (custom.sport || custom.energy)) return '在江湾体育场跑步，路过饮料就能自动拿到。';
       if (isDrinkTrack(custom)) {
         return custom.sport || custom.energy ? '在江湾体育场跳起来捡饮料，冲刺加速！' : '在江湾体育场自由跑，全程没有道具。';
@@ -336,6 +369,7 @@ export function createModePicker(onStart, onBack) {
 
   function updateSettings() {
     const {scene,beach,reward}=syncScene();
+    updateScrollHint();
     const timed=Boolean(custom.timeLimit);
     const unlimited=quantity.disabled;
     const value=quantity.valueAsNumber;
@@ -417,12 +451,17 @@ export function createModePicker(onStart, onBack) {
     if (modal.open) modal.close();
   }
 
+  function focusOption(option) {
+    option.focus({preventScroll:true});
+    option.scrollIntoView({block:'nearest'});
+  }
+
   function goBack() {
     if (!form.hidden) {
       modal.scrollTop=0;
       ({selected,custom,finiteKm,minutes} = beforeCustom);
       showModes();
-      modal.querySelector('[data-mode-id="custom"]').focus({preventScroll:true});
+      focusOption(list.querySelector('[data-mode-id="custom"]'));
       return;
     }
     close();
@@ -443,7 +482,7 @@ export function createModePicker(onStart, onBack) {
       'url(./assets/'+(surf?'urchin':runner?.power?'lid':'well')+'.png)';
     list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
       'url(./assets/'+(fortune ? 'coin' : 'dumbbell')+'.png)';
-    sprintDraft={...sprint};
+    sprintDraft={...sprint,hurdles:initial?.id==='sprint' && Boolean(initial.hurdles)};
     if (initial?.id==='sprint') sprintDraft.timeLimit=initial.timeLimit;
     adjustSprint(0);
     selected=initial?.id==='sprint' ? sprintDraft : presets.find(mode=>mode.id===initial?.id) || presets[0];
@@ -456,7 +495,8 @@ export function createModePicker(onStart, onBack) {
     showModes();
     if (!modal.open) modal.showModal();
     modal.scrollTop = 0;
-    modal.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+    list.scrollTop = 0;
+    focusOption(list.querySelector('[aria-pressed="true"]'));
   }
 
   for (const option of options) {
@@ -464,6 +504,17 @@ export function createModePicker(onStart, onBack) {
       if (option.dataset.modeId === 'custom') return showCustom();
       selected = option.dataset.modeId==='sprint' ? sprintDraft : presets.find(mode=>mode.id===option.dataset.modeId);
       showModes();
+    });
+  }
+  for (const hurdles of [false,true]) {
+    const event=hurdles?'Hurdles':'Run';
+    get('sprint'+event).addEventListener('click',()=>{
+      sprintDraft.hurdles=hurdles;
+      showModes();
+    });
+    get('custom'+event).addEventListener('click',()=>{
+      custom.hurdles=hurdles;
+      updateSettings();
     });
   }
   for (const button of settings) {
@@ -509,6 +560,7 @@ export function createModePicker(onStart, onBack) {
       const scene=sceneFor(runner,custom);
       if (noFood.disabled && selected.food==='none') selected.food='few';
       if (scene==='beach') selected.coffee=false;
+      if (scene!=='stadium') delete selected.hurdles;
     }
     close();
     onStart({...selected});
