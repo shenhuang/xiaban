@@ -1,5 +1,6 @@
+import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night31';
+import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night32';
 
 // A lap is 400 game meters. The moving marker shows the final partial lap.
 function stadiumMap(distance) {
@@ -165,7 +166,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const suffix='?v=night31'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night32'+(exportAttempt ? '&retry='+exportAttempt : '');
   return Promise.all([import('./recap.js'+suffix),import('./vendor/qrcode-generator.js'+suffix)]).catch(error=>{
     exportAttempt++;
     throw error;
@@ -222,7 +223,8 @@ export function renderRun(run) {
     sweets,falls,speedFactor=1,fortune=false,coins=fortune,meals=0,punches=null,tokyo=false,sea=null}=run;
   const timed=Boolean(course.timeLimit), sprint=isDrinkTrack(course);
   const total = timed ? timedSeconds(run.elapsed,course.timeLimit) : Math.round(duration);
-  const fastest=course.energy ? 1.35 : course.sport ? 1.2 : 1;
+  const spec=drinksFor(course);
+  const fastest=1+(course.energy ? spec.energy.extra : course.sport ? spec.sport.extra : 0);
   const pace = Math.max(Math.round(300/(speedFactor*fastest)), Math.round(duration / (Math.max(1,distance)/1000)));
   const write = (id,value) => { document.getElementById(id).textContent=value; };
   const stamp = document.getElementById('runDate');

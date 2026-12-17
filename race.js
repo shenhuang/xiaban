@@ -1,4 +1,4 @@
-import {drinks,boostExtra} from './drinks.js?v=night29';
+import {drinksFor,boostExtra} from './drinks.js?v=night32';
 
 // Distance targets use meters. The timed goal uses active seconds, stored
 // as milliseconds in the challenge's unsigned 32-bit elapsed time field.
@@ -127,7 +127,7 @@ export function refreshPace(s) {
     s.tier=0;
     s.velocity=speed(0)*.76*s.speedFactor;
   }
-  if (s.boost) s.velocity*=1+boostExtra(s.boost);
+  if (s.boost) s.velocity*=1+boostExtra(s.boost,drinksFor(s.course));
 }
 export function drinkWine(s) {
   s.dizzy=wineDuration;
@@ -171,11 +171,18 @@ function drinkJitter(c,i) {
   return courseRandom({layoutRng:(c.duel?.seed^Math.imul(i+1,0x517cc1b7))>>>0})-.5;
 }
 function trackSeconds(c,i) {
-  return 4.5+Math.floor(i/2)*9.8+(i%2)*5.7+drinkJitter(c,i)*1.55;
+  const jitter=drinkJitter(c,i)*1.55;
+  // A full can covers six seconds of normal track. Leave space for
+  // another jump after the sprint without moving any shared pickup.
+  if (c.energy && !c.legacyDrinks) {
+    if (!c.sport) return 4.5+i*6.5+jitter;
+    return 4.5+Math.floor(i/2)*12.4+(i%2)*5.7+jitter;
+  }
+  return 4.5+Math.floor(i/2)*9.8+(i%2)*5.7+jitter;
 }
 // Alternate standalone hurdles with cans collected at the top of a jump.
 // Keep the layout independent of catches and actual speed. In short gaps
-// leave out the intermediate hurdle to allow a full landing at +35%.
+// leave out the intermediate hurdle to allow a full landing.
 function nextHurdle(s) {
   const c=s.course, pace=speed(tiers[c.pace]);
   if (!s.group) return trackSeconds(c,0)*.55*pace;
@@ -183,7 +190,7 @@ function nextHurdle(s) {
   if (n%3===0) return (trackSeconds(c,i)+gold)*.5*pace;
   if (n%3===1) return gold*pace;
   const blue=trackSeconds(c,i+2);
-  if (blue-gold>=3.6) return (gold+blue)*.5*pace;
+  if (blue-gold>=(c.energy && !c.legacyDrinks?4.6:3.6)) return (gold+blue)*.5*pace;
   s.group++;
   return (blue+trackSeconds(c,i+3))*.5*pace;
 }
@@ -379,7 +386,15 @@ function placeGroup(s) {
   const overhead=feast ? rewardLane : between ? false : (well || blast || hurdle || wantFood ? rewardLane : !bottle && s.rewardGroups%2===1);
   // Leave a gap between the drink and a trail following the same jump.
   const stacked=bottle && (bridge || (overhead && hasWeights && !between));
-  if (bottle) placeDrink(s,x+s.layoutOffset,stacked?2.2:1.65);
+  if (bottle) {
+    placeDrink(s,x+s.layoutOffset,stacked?2.2:1.65);
+    if (!course.legacyDrinks && s.weights.at(-1).drink==='energy') {
+      // Space the next few hazards for double speed, even if the host
+      // misses this can. Challengers always get exactly the same layout.
+      s.energyLaneEnd=x+6*maxSpeed*layoutFactor(s);
+    }
+  }
+  if (x<s.energyLaneEnd) s.nextX=Math.max(s.nextX,x+2.25*maxSpeed*layoutFactor(s));
   const wantsCoffee=!bottle && course.coffee && at>=s.nextCoffee && !well && !blast && !clearFinish && !nearTurn;
   if (hasWeights && roomForTrail) {
     let count=sparse || density<.5 ? 1 : density<1.5 ? 3 : 4;
@@ -405,16 +420,17 @@ function placeGroup(s) {
 }
 export function fillCourse(s) {
   if (s.scene==='beach') return;
+  const ahead=s.distance+(s.course.energy && !s.course.legacyDrinks ? 9 : 5.5);
   if (isDrinkTrack(s.course)) {
     if (s.course.hurdles) {
       const end=((s.course.target ?? Infinity)-25)/metersPerUnit;
-      while (s.nextX<s.distance+5.5 && s.nextX<end) {
+      while (s.nextX<ahead && s.nextX<end) {
         s.foes.push({kind:'hurdle',x:s.nextX,air:false});
         s.group++;
         s.nextX=nextHurdle(s);
       }
     }
-    while (s.drinkAt/metersPerUnit<s.distance+5.5) {
+    while (s.drinkAt/metersPerUnit<ahead) {
       placeDrink(s,s.drinkAt/metersPerUnit);
     }
     return;
@@ -429,7 +445,7 @@ export function fillCourse(s) {
     }
     s.layoutOffset=s.skipped;
   }
-  while (s.nextX+s.layoutOffset < s.distance+5.5 &&
+  while (s.nextX+s.layoutOffset < ahead &&
          (s.course.target===null || (s.nextX+s.layoutOffset-s.skipped)*metersPerUnit<s.course.target)) {
     placeGroup(s);
   }
@@ -455,7 +471,7 @@ export function advanceRun(s,dt,speedScale=1) {
   s.time += seconds;
   if (s.boost) {
     s.boost.elapsed+=seconds;
-    if (s.boost.elapsed+1e-7>=drinks[s.boost.kind].seconds) s.boost=null;
+    if (s.boost.elapsed+1e-7>=drinksFor(s.course)[s.boost.kind].seconds) s.boost=null;
   }
   if (s.dizzy>0) {
     s.dizzy=Math.max(0,s.dizzy-seconds);

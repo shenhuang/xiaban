@@ -1,23 +1,30 @@
 // Only the simulation clock advances a boost, never wall time.
 export const drinks={
-  sport:{name:'运动饮料',seconds:5,extra:.2},
-  energy:{name:'能量饮料',seconds:3,extra:.35}
+  sport:{name:'运动饮料',seconds:5,extra:.5},
+  energy:{name:'能量饮料',seconds:3,extra:1}
 };
+// Races started before night32 retain both their peaks and their easing.
+export const legacyDrinks={
+  sport:{...drinks.sport,extra:.2},
+  energy:{...drinks.energy,extra:.35}
+};
+export const drinksFor=course=>course?.legacyDrinks ? legacyDrinks : drinks;
 const smooth=u=>u*u*(3-2*u);
-export function boostExtra({kind,elapsed,from}) {
-  const {seconds,extra}=drinks[kind];
+export function boostExtra({kind,elapsed,from},spec=drinks) {
+  const {seconds,extra}=spec[kind];
   if (elapsed>=seconds) return 0;
+  if (spec!==legacyDrinks) return extra;
   if (elapsed<.4) return from+(extra-from)*smooth(elapsed/.4);
   if (elapsed>seconds-.6) return extra*smooth((seconds-elapsed)/.6);
   return extra;
 }
 export function takeDrink(s,kind) {
-  const active=s.boost;
+  const active=s.boost, spec=drinksFor(s.course);
   // Compare rated strength even during the ramp up and the final fade.
   // A weaker pickup must leave the active clock and replay segment intact.
-  if (active && active.elapsed<drinks[active.kind].seconds &&
-      drinks[active.kind].extra>drinks[kind].extra) return false;
-  const from=active ? boostExtra(active) : 0;
+  if (active && active.elapsed<spec[active.kind].seconds &&
+      spec[active.kind].extra>spec[kind].extra) return false;
+  const from=active && spec===legacyDrinks ? boostExtra(active,spec) : 0;
   s.boost={kind,elapsed:0,from};
   return true;
 }

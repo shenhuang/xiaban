@@ -1,4 +1,4 @@
-import {drinks,boostExtra} from './drinks.js?v=night29';
+import {drinks,legacyDrinks,boostExtra} from './drinks.js?v=night32';
 
 // Record only changes in pace, actual actions, and in-water height. Coordinates
 // use the 120 Hz game clock, never wall time or the report's scaled duration.
@@ -8,7 +8,7 @@ const rates=[120,60,30,20,15,10,8,5];
 // Extra stop codes are wire-only. Both the live and decoded stop arrays
 // continue to use kind 1 for every fall, with an optional subtype.
 const durations=[360,234,168,168,234,234,234], maxStops=2048;
-const maxBoosts=512;
+const maxBoosts=512, legacyPeak=legacyDrinks.energy.extra;
 const falls=[null,'well',null,null,'spike','blast','hurdle'];
 const valid=n=>Number.isFinite(n) && n>=0;
 const check=ok=>{if(!ok) throw new Error('Invalid ghost trace');};
@@ -48,7 +48,8 @@ export function validTrace(s) {
     ordered(g.actions,1024,2,([t,hold])=>tick(hold) && hold+t<=g.tick) &&
     ordered(g.water,768,2,([,y])=>Number.isInteger(y) && y>=0 && y<=255) &&
     (g.boosts===undefined || ordered(g.boosts,maxBoosts,4,([start,end,kind,from],i)=>
-      (kind==='sport' || kind==='energy') && s.course[kind]===true && valid(from) && from<=.35 &&
+      (kind==='sport' || kind==='energy') && s.course[kind]===true && valid(from) &&
+      (s.course.legacyDrinks ? from<=legacyPeak : from===0) &&
       Number.isSafeInteger(end) && end>start && end<=g.tick+1 && (!i || start>=g.boosts[i-1][1]))) &&
     ordered(g.stops,maxStops,3,([start,end,kind,type],i)=>tick(end) && end>start &&
       (!i || start>=g.stops[i-1][1]) && [0,1,2,3].includes(kind) &&
@@ -75,7 +76,9 @@ export function recordGhost(s) {
   // step. Record actual cutoffs, including an interrupted or replaced drink.
   if (s.boost) {
     const list=g.boosts??=[], last=list.at(-1), b=s.boost;
-    if (last && last[1]===t && last[2]===b.kind && (b.elapsed>0 || still)) last[1]=t+1;
+    // With constant boosts, contiguous renewals have no new acceleration
+    // curve. Store one continuous interval and keep more room for actions.
+    if (last && last[1]===t && last[2]===b.kind && (!s.course?.legacyDrinks || b.elapsed>0 || still)) last[1]=t+1;
     else if (list.length<maxBoosts) list.push([t,t+1,b.kind,b.from]);
   }
   if (still && !g.capped) {
@@ -261,21 +264,27 @@ function waveBytes(patterns,limit) {
   return out.length<=limit-24 ? out : null;
 }
 
-// The v3 prefix wraps the existing movement stream. Use two bytes for the
-// gap, kind and optional wave crossing. Keep irregular cutoffs explicitly.
-function packBoosts(g,limit) {
-  const prefix=[3,0], boosts=[];
+// Prefix 3 stores the eased boosts used before night32. Prefix 6 marks
+// constant speed. Full drinks take two bytes. For interrupted boosts use
+// 1 | gap (12 bits) | duration high (2) | kind (1) | duration low (8).
+// Both versions reserve 0xffff for arbitrary gaps and durations.
+const eased=3,instant=6;
+function packBoosts(g,limit,legacy) {
+  const prefix=[legacy?eased:instant,0], boosts=[];
   let prev=0;
   for (const [start,end,kind,from] of g.boosts??[]) {
     const d=Math.min(end,g.tick)-start;
     if (d<=0 || boosts.length===255) break;
-    const carry=Math.round(from/.35*255);
+    const carry=legacy ? Math.round(from/legacyPeak*255) : 0;
     const gap=start-prev, gold=Number(kind==='energy');
     const pause=d-drinks[kind].seconds*hz;
     const bytes=[];
-    if (!carry && gap<16383 && (pause===0 || pause===durations[2])) {
+    if (!carry && gap<(legacy?16383:8192) && (pause===0 || pause===durations[2])) {
       const word=gap*4+gold+(pause?2:0);
       bytes.push(word>>8,word&255);
+    } else if (!legacy && gap<4095 && d<1024) {
+      const word=0x8000 | gap<<3 | (d>>8)<<1 | gold;
+      bytes.push(word>>8,word&255,d&255);
     } else {
       bytes.push(255,255);
       put(bytes,gap*2+gold);
@@ -285,7 +294,7 @@ function packBoosts(g,limit) {
     if (prefix.length+bytes.length>limit) break;
     prefix.push(...bytes);
     prev=start+d;
-    boosts.push([start/hz,prev/hz,kind,carry/255*.35]);
+    boosts.push([start/hz,prev/hz,kind,carry/255*legacyPeak]);
   }
   prefix[1]=boosts.length;
   return {prefix:boosts.length?prefix:[],boosts};
@@ -296,12 +305,13 @@ function packBoosts(g,limit) {
 // Integrate the same pre-step multiplier as advanceRun. The initial carry
 // enters linearly, so two small prefix sums per kind cover every pickup.
 const curves=new Map();
-function extraTime([,,kind,from],elapsed) {
+function extraTime([,,kind,from,,,,extra],elapsed) {
+  if (extra!==undefined) return elapsed*extra;
   if (!curves.has(kind)) {
-    const curve=[0,.35].map(initial=>{
+    const curve=[0,legacyPeak].map(initial=>{
       const sums=[0];
-      for (let i=0;i<drinks[kind].seconds*hz;i++)
-        sums.push(sums[i]+boostExtra({kind,elapsed:i/hz,from:initial})/hz);
+      for (let i=0;i<legacyDrinks[kind].seconds*hz;i++)
+        sums.push(sums[i]+boostExtra({kind,elapsed:i/hz,from:initial},legacyDrinks)/hz);
       return sums;
     });
     curves.set(kind,curve);
@@ -310,16 +320,17 @@ function extraTime([,,kind,from],elapsed) {
   const x=clamp(elapsed*hz,0,base.length-1), i=Math.min(Math.floor(x),base.length-2);
   const sum=a=>a[i]+(a[i+1]-a[i])*(x-i);
   const plain=sum(base);
-  return plain+(sum(full)-plain)*from/.35;
+  return plain+(sum(full)-plain)*from/legacyPeak;
 }
 function movingClock(stop,t) {
   return stop?t-stop[3]+Math.max(0,stop[1]-t):t;
 }
-function prepareBoosts(boosts,stops) {
+function prepareBoosts(boosts,stops,legacy) {
   const clock=t=>movingClock(stops[prior(stops,t)],t);
   let extra=0;
   for (const b of boosts) {
     const start=clock(b[0]);
+    if (!legacy) b[7]=drinks[b[2]].extra;
     b[4]=start;
     b[5]=extra;
     b[6]=extra+=extraTime(b,clock(b[1])-start);
@@ -365,14 +376,24 @@ export function encodeGhost(s,budget=260) {
     const waves=waveBytes(patterns,limit);
     if (waves && (waves.length<out.length || out[1]<patterns.length)) out=waves;
   }
-  const {prefix,boosts}=packBoosts(g,limit-out.length-Math.floor(limit*.17));
+  const legacy=!!s.course?.legacyDrinks;
+  // A sprint with every boost recorded can reconstruct its pace from the
+  // hit times alone. Use some of the space reserved for path points only
+  // when that lets the complete sequence fit, leaving room for jumps.
+  const budgetLeft=limit-out.length;
+  const reserve=Math.floor(limit*.17);
+  let {prefix,boosts}=packBoosts(g,budgetLeft-reserve,legacy);
+  if (!legacy && s.course?.id==='sprint' && boosts.length<g.boosts?.length && reserve>36) {
+    const full=packBoosts(g,budgetLeft-36,false);
+    if (full.boosts.length===g.boosts.length) ({prefix,boosts}=full);
+  }
   if (!prefix.length) out=usual;
   limit-=prefix.length;
   const u16=n=>out.push(n>>8,n&255);
   let idle=0;
   const stops=g.stops.slice(0,out[1]+(out[0]===2?out[4]*256:0))
     .map(([a,b])=>[a/hz,b/hz,0,idle+=(b-a)/hz]);
-  const active=T-idle+prepareBoosts(boosts,stops), points=[[0,0]];
+  const active=T-idle+prepareBoosts(boosts,stops,legacy), points=[[0,0]];
   for (const [tick,m] of g.path) {
     const t=tick/hz;
     const x=paceClock(boosts[prior(boosts,t)],t,movingClock(stops[prior(stops,t)],t));
@@ -411,7 +432,7 @@ export function encodeGhost(s,budget=260) {
   return Uint8Array.from([...prefix,...out]);
 }
 
-export function decodeGhost(bytes,totalSeconds,totalMeters) {
+export function decodeGhost(bytes,totalSeconds,totalMeters,expectLegacy) {
   const T=totalSeconds,M=totalMeters;
   check(bytes instanceof Uint8Array && bytes.length>=4 && bytes.length<=2048 &&
     valid(T) && T>0 && T<=1e8 && valid(M) && M<=1e10);
@@ -429,7 +450,9 @@ export function decodeGhost(bytes,totalSeconds,totalMeters) {
     throw new Error('Invalid ghost number');
   }
   const boosts=[];
-  if (bytes[0]===3) {
+  const legacy=bytes[0]===eased;
+  if (legacy || bytes[0]===instant) {
+    check(expectLegacy===undefined || legacy===expectLegacy);
     pos=1;
     const n=byte();
     check(n>0);
@@ -437,10 +460,22 @@ export function decodeGhost(bytes,totalSeconds,totalMeters) {
     for (let i=0;i<n;i++) {
       const word=u16(), custom=word===65535;
       const code=custom?read():word, kind=code&1?'energy':'sport';
-      const start=end+Math.floor(code/(custom?2:4));
-      const span=custom?read():(drinks[kind].seconds*hz+(word&2?durations[2]:0))*2;
-      const from=span&1?byte()/255*.35:0;
-      end=start+Math.floor(span/2);
+      let gap,d,from=0;
+      if (custom) {
+        gap=Math.floor(code/2);
+        const span=read();
+        check(legacy || !(span&1));
+        if (span&1) from=byte()/255*legacyPeak;
+        d=Math.floor(span/2);
+      } else if (!legacy && (word&0x8000)) {
+        gap=(word&0x7fff)>>3;
+        d=((word>>1)&3)*256+byte();
+      } else {
+        gap=word>>2;
+        d=drinks[kind].seconds*hz+(word&2?durations[2]:0);
+      }
+      const start=end+gap;
+      end=start+d;
       check(end>start && start/hz<T && end/hz<=T+.02);
       boosts.push([start/hz,Math.min(T,end/hz),kind,from]);
     }
@@ -494,7 +529,7 @@ export function decodeGhost(bytes,totalSeconds,totalMeters) {
     stops.push(kind>3?[from,to,1,idle,falls[kind]]:[from,to,kind,idle]);
   }
   check(T>idle);
-  const active=T-idle+prepareBoosts(boosts,stops);
+  const active=T-idle+prepareBoosts(boosts,stops,legacy);
   for(let i=0;i<bytes[2];i++) {
     const t=u16()*active/65535,m=u16()*M/65535;
     check(t>path[i][0] && t<active && m>=path[i][1]);

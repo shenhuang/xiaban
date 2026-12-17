@@ -1,8 +1,8 @@
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night31';
-import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night31';
-import {drawBoost} from './drinks.js?v=night29';
+import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night32';
+import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night32';
+import {drawBoost,drinks} from './drinks.js?v=night32';
 import {hurdlePose} from './hurdles.js?v=night31';
 
 const base='https://shenhuang.github.io/xiaban/?c=';
@@ -19,7 +19,9 @@ const outcomes=[null,'well','spike','blast'];
 const modes=['beginner','easy','medium','hard','endless','custom','warmup','timed','sprint'];
 // v4 fits nine modes into the same six route bits (9 × 7 slots). Keep
 // v2/3's eight-slot stride and whole-kilometer goals for existing links.
-const mapSlots=version=>version===4 ? 7 : 8;
+// v5 keeps the v4 layout but selects the faster drink rules. This marker
+// must travel with the course even when the host missed every pickup.
+const mapSlots=version=>version>=4 ? 7 : 8;
 const needsV4=(scene,mode,{target,timeLimit})=>scene==='stadium' || mode==='sprint' ||
   (mode==='custom' && (timeLimit!==undefined ? timeLimit%60!==0 : target!==null && target%1000!==0));
 const paces=['slow','medium','fast'], amounts=['none','few','normal','many'];
@@ -39,6 +41,7 @@ export function validGoal({target,timeLimit},preset) {
 export function validRoute(course,preset,goal=course) {
   if (!validGoal(goal,preset)) return false;
   const scene=course.duel?.scene ?? course.scene;
+  if (course.legacyDrinks!==undefined && typeof course.legacyDrinks!=='boolean') return false;
   if (course.hurdles!==undefined && typeof course.hurdles!=='boolean') return false;
   if (course.hurdles && scene!=='stadium') return false;
   if (preset.id!=='sprint') return scene!=='stadium' || preset.id==='custom';
@@ -64,13 +67,13 @@ export function makeChallengeUrl(s) {
     const lastHit=s.finished || !s.fall || s.fall.hurdle ? null : s.fall.spike?'spike':s.fall.blast?'blast':'well';
     const finished=s.meters===c.target;
     const variableTime=isSprint(c) || (c.id==='custom' && !!c.timeLimit);
-    const drinks=(c.sport?64:0) | (c.energy?128:0);
-    const version=needsV4(d.scene,c.id,c) ? 4 : drinks ? 3 : 2;
+    const drinkFlags=(c.sport?64:0) | (c.energy?128:0);
+    const version=!c.legacyDrinks ? 5 : needsV4(d.scene,c.id,c) ? 4 : drinkFlags ? 3 : 2;
     if (c.hurdles && d.scene!=='stadium') return null;
     const route=modes.indexOf(c.id)*mapSlots(version)+(c.hurdles?hurdleSlot:maps.indexOf(d.scene));
     data.set([version,roles.indexOf(s.runner.id) | roles.indexOf(d.ownerId)<<4,
       route | Number(finished)<<6 | Number(variableTime)<<7,
-      paces.indexOf(c.pace) | amounts.indexOf(c.food)<<2 | amounts.indexOf(c.weights)<<4 | drinks,
+      paces.indexOf(c.pace) | amounts.indexOf(c.food)<<2 | amounts.indexOf(c.weights)<<4 | drinkFlags,
       Number(c.wells) | Number(c.coffee)<<1 | Number(c.fruit!==false)<<2 | outcomes.indexOf(lastHit)<<3 | d.day<<5]);
     view.setUint32(5,d.seed);
     let pos=9;
@@ -80,10 +83,10 @@ export function makeChallengeUrl(s) {
       data[pos++]=n;
     }
     // v4 stores time in half-minutes and distance in tenths of a meter.
-    if (variableTime) write(c.timeLimit/(version===4 ? 30 : 60));
+    if (variableTime) write(c.timeLimit/(version>=4 ? 30 : 60));
     else if (c.id==='custom') {
       const meters=c.target??0;
-      write(version===4 ? meters*10 : meters/1000);
+      write(version>=4 ? meters*10 : meters/1000);
     }
     write(Math.round(s.time*1000));
     write(duration(s));
@@ -106,7 +109,7 @@ function unpack(data,view) {
       seconds:view.getUint32(20)/1000,meters:view.getFloat64(24),total:view.getUint32(32),
       score:view.getUint32(36),offset:header};
   }
-  if (data[0]!==2 && data[0]!==3 && data[0]!==4) return null;
+  if (data[0]<2 || data[0]>5) return null;
   const route=data[2]&63, slots=mapSlots(data[0]);
   const mode=modes[Math.floor(route/slots)], preset=presets.find(p=>p.id===mode);
   const variableTime=Boolean(data[2]&128);
@@ -126,16 +129,16 @@ function unpack(data,view) {
   const goal={target:preset.target};
   if (variableTime) {
     goal.target=null;
-    goal.timeLimit=data[0]===4 ? read(maxMinutes*2)*30 : read(maxMinutes)*60;
+    goal.timeLimit=data[0]>=4 ? read(maxMinutes*2)*30 : read(maxMinutes)*60;
   } else if (preset.timeLimit) goal.timeLimit=preset.timeLimit;
   else if (mode==='custom') {
-    if (data[0]===4) goal.target=read(Number.MAX_SAFE_INTEGER)/10 || null;
+    if (data[0]>=4) goal.target=read(Number.MAX_SAFE_INTEGER)/10 || null;
     else goal.target=read(Math.floor(Number.MAX_SAFE_INTEGER/1000))*1000 || null;
   }
   const seconds=read()/1000, total=read(), score=read();
   let meters=goal.target;
   if (!(data[2]&64)) {meters=view.getFloat64(pos);pos+=8;}
-  const hurdles=data[0]===4 && route%slots===hurdleSlot;
+  const hurdles=data[0]>=4 && route%slots===hurdleSlot;
   return {id:roles[data[1]&15],ownerId:roles[data[1]>>4],scene:hurdles?'stadium':maps[route%slots],mode,hurdles,
     day:data[4]>>5,settings:data[3],flags:data[4]&31,seed:view.getUint32(5),
     goal,seconds,meters,total,score,offset:pos};
@@ -160,7 +163,10 @@ export function readChallenge(code) {
     if (data[0]<4 && needsV4(scene,mode,goal)) return null;
     if (isSprint(preset) && (!sprintAllowed(id) || !sprintAllowed(ownerId))) return null;
     if (data.length-offset-4>maxTrace) return null;
-    const maxSpeed=energy?90:sport?80:70;
+    // The fastest runner covers 1 km in 15 seconds before a boost.
+    const legacyDrinks=data[0]<5;
+    const extra=energy?drinks.energy.extra:sport?drinks.sport.extra:0;
+    const maxSpeed=legacyDrinks ? (energy?90:sport?80:70) : 1000/15*(1+extra);
     if (!seconds || !Number.isFinite(meters) || meters<=0 || meters>seconds*maxSpeed+1 ||
         (goal.target!==null && meters>goal.target) || total>Math.ceil(seconds*paceScale)+1 || !total) return null;
     // The replay clock rounds to milliseconds, the report to whole seconds.
@@ -171,10 +177,10 @@ export function readChallenge(code) {
           total!==timedSeconds(seconds,limit) && total!==timedSeconds(seconds-.0005,limit))) return null;
     }
     const duel={seed,ownerId,scene,day,code,locked:true};
-    const course={...preset,...goal,duel,scene,pace,food,weights,sport,energy,hurdles:!!fields.hurdles,
+    const course={...preset,...goal,duel,scene,pace,food,weights,sport,energy,legacyDrinks,hurdles:!!fields.hurdles,
       wells:Boolean(flags&1),coffee:Boolean(flags&2),fruit:Boolean(flags&4)};
     if (!validRoute(course,preset,goal)) return null;
-    const trace=decodeGhost(data.subarray(offset,data.length-4),seconds,meters);
+    const trace=decodeGhost(data.subarray(offset,data.length-4),seconds,meters,legacyDrinks);
     if (trace.boosts.some(([,,kind])=>!course[kind]) ||
         (!course.hurdles && trace.stops.some(stop=>stop[4]==='hurdle'))) return null;
     return {id,course,trace,seconds,meters,total,score,lastHit:outcomes[flags>>3]};

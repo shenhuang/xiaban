@@ -1,11 +1,11 @@
-import {foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night31';
-import {fruits,seafoodMenu} from './surf.js?v=night31';
-import {validTrace} from './ghost.js?v=night31';
-import {validRoute} from './challenge.js?v=night31';
-import {drinks} from './drinks.js?v=night29';
+import {foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night32';
+import {fruits,seafoodMenu} from './surf.js?v=night32';
+import {validTrace} from './ghost.js?v=night32';
+import {validRoute} from './challenge.js?v=night32';
+import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
-const version=1;
+const version=2;
 const token=()=>globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const finite=Number.isFinite;
 const nonnegative=n=>finite(n) && n>=0;
@@ -51,9 +51,10 @@ function restoreDrinks(s,course) {
   }
   if (!Number.isSafeInteger(s.drinkIndex) || s.drinkIndex<0 ||
       (s.drinkAt!==undefined && !nonnegative(s.drinkAt) && s.drinkAt!==Infinity)) return false;
-  const b=s.boost;
+  const b=s.boost, spec=drinksFor(course);
   return b==null || (allowedDrink(course,b.kind) && nonnegative(b.elapsed) &&
-    b.elapsed<=drinks[b.kind].seconds && nonnegative(b.from) && b.from<=.35);
+    b.elapsed<=spec[b.kind].seconds && nonnegative(b.from) &&
+    (course.legacyDrinks ? b.from<=legacyDrinks.energy.extra : b.from===0));
 }
 const allowedDrink=(course,kind)=>(kind==='sport' || kind==='energy') && course[kind]===true;
 
@@ -76,7 +77,7 @@ function validState(s,runner,course,day,runners) {
   const sprint=isSprint(s.course), drinksOnly=isDrinkTrack(s.course);
   if (!validEntrants(course,runner.id) || !validLayout(s,course,day,runners) ||
       s.course.id!==course.id || s.course.target!==course.target || s.course.timeLimit!==course.timeLimit ||
-      !!s.course.hurdles!==!!course.hurdles ||
+      !!s.course.hurdles!==!!course.hurdles || !!s.course.legacyDrinks!==!!course.legacyDrinks ||
       s.scene!==sceneFor(runner,course) || s.scene!==sceneFor(runner,s.course) ||
       !Number.isInteger(s.lives) || s.lives<1 || s.lives>runner.maxLives ||
       ![s.meters,s.distance,s.time,s.score,s.lifts,s.jumps,s.pit,s.meals,s.velocity,s.streak].every(nonnegative) ||
@@ -178,6 +179,9 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
     try {
       if (localStorage.getItem(runs+id)!==active.raw) {active=null;return false;}
       state.runId=id;
+      // A restored pre-v2 run uses the original boosts until it finishes,
+      // even when the menu has already switched back to today's defaults.
+      if (state.course.legacyDrinks) course={...course,legacyDrinks:true};
       const raw=JSON.stringify({version,id,day,savedAt:Date.now(),revision:token(),course,
         state:{...state,runner:state.runner.id,input:null,hovering:false}},encode);
       localStorage.setItem(runs+id,raw);
@@ -197,9 +201,10 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
         try {
           const data=JSON.parse(raw,decode);
           const {id,day,savedAt,course,state}=data;
-          if (data.version!==version || typeof id!=='string' || key!==runs+id ||
+          if ((data.version!==1 && data.version!==version) || typeof id!=='string' || key!==runs+id ||
               !Number.isInteger(day) || day<0 || day>6 || !finite(savedAt) ||
               (latest && latest.savedAt>=savedAt)) continue;
+          if (data.version===1) state.course.legacyDrinks=course.legacyDrinks=true;
           const runner=runners.find(r=>r.id===state?.runner);
           if (!runner || !available(runner) || !restoreDrinks(state,course) ||
               !validState(state,runner,course,day,runners)) continue;

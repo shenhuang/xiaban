@@ -282,58 +282,81 @@ function wireFence() {
   return c.canvas;
 }
 
-const kits=[
-  ['#bf273e','#ff5354','#ffb185','#fff1d2'],
-  ['#203e98','#2479ed','#65d7ff','#dfedff'],
-  ['#ca6b23','#ffca31','#fff6a5','#392e4b'],
-  ['#583498','#a875ff','#ffdaf7','#282247'],
-  ['#157a87','#3aebd5','#edfff6','#234275']
+// Friends on the infield wear their own clothes. Keep the outfit with the
+// person across passes, direction changes and the depth sort.
+const outfits=[
+  // top, shadow, trousers, hair, outerwear, hairstyle
+  ['#ffbd44','#c5612d','#253653','#35233b','hoodie','short'],
+  ['#fff0c7','#bb9282','#34649b','#492539','tee','pony'],
+  ['#e96652','#913444','#3b3147','#231d32','plaid','short'],
+  ['#70baad','#1c7669','#bd8256','#492539','jacket','cap'],
+  ['#f89bb9','#ac476b','#53407a','#301e39','sweater','bun'],
+  ['#6d9cde','#345090','#593b49','#231d32','jacket','short'],
+  ['#ae89ef','#67429a','#253e69','#442237','hoodie','pony'],
+  ['#fef1d7','#363063','#965f4c','#2e1e38','stripe','short'],
+  ['#2e3b57','#1e1b3e','#b89768','#211e30','tee','cap'],
+  ['#f89650','#b14739','#314873','#412335','jacket','bun']
 ];
+const discFriends=[0,1,6,3,7,2];
 const sprites=new Map();
-// Each cached pose has independent arm, thigh and shin positions. The
-// kicking foot extends, whereas a ball carrier keeps both hands high.
-function uniform(team,pose,dark,rugby) {
-  const key=team*100+pose*4+dark*2+Number(rugby);
-  if(sprites.has(key)) return sprites.get(key);
+function friendSprite(id,pose) {
+  const key=id*10+pose;
+  if (sprites.has(key)) return sprites.get(key);
   const c=layer(24,26);
   const {box}=painter(c);
-  const [shade,jersey,trim,shorts]=kits[team], ink='#232039';
-  const skin=dark?'#c7764c':'#ffb572', hair=dark?'#241d2e':'#442136';
-  const boot=pose===6, carry=pose===7;
+  const [top,shade,pants,hair,style,cut]=outfits[id], ink='#231d37', white='#fff5dc';
+  const skin=id%3===0?'#d98958':'#ffbf87';
   const stride=[0,2,4,2,0,-3,5,3,3,4][pose];
-  const bob=pose===2 || pose===5 ? -1:0;
-  const x=12;
+  const bob=pose===2 || pose===5 ? -1 : 0;
   function limb(a,b,d,e,color,size=2) {
     const n=Math.max(1,Math.abs(a-d),Math.abs(b-e));
     for(let i=0;i<=n;i++) box(a+(d-a)*i/n,b+(e-b)*i/n,size,size,color);
   }
-  for(const side of [-1,1]) {
-    const knee=x+side*stride-1,high=side*stride>0;
-    const foot=boot && high?22:knee+(high?1:stride? -3:0);
-    const bottom=boot && high?16:!high && Math.abs(stride)>2?19:23;
-    limb(x-2,15+bob,knee,high?17:19,side<0?shade:skin,3);
-    limb(knee,high?18:20,foot-1,bottom-1,shorts);
-    box(foot-2,bottom,4,2,ink);box(foot,bottom,2,1,trim);
+  // Loose jeans and chinos over low sneakers, with a bent trailing knee.
+  for (const side of [-1,1]) {
+    const knee=11+side*stride, high=side*stride>0, kick=pose===6 && high;
+    const foot=kick?22:knee+(high?1:stride?-3:0);
+    const bottom=kick?16:!high && Math.abs(stride)>2?19:23;
+    const leg=side<0?ink:pants;
+    limb(10,15+bob,knee,high?17:19,leg,3);
+    limb(knee,high?17:19,foot-1,bottom-2,leg,3);
+    box(foot-2,bottom-1,4,2,ink);box(foot-2,bottom,5,1,white);
   }
-  box(9,13+bob,7,4,ink);box(10,14+bob,5,3,shorts);
-  box(9,8+bob,8,6,shade);box(11,8+bob,6,5,jersey);box(10,8+bob,7,1,trim);
-  if(rugby)box(10,11+bob,7,1,shorts);
-  else box(14,9+bob,1,3,'#fff8cd');
-  if (pose===8 || pose===9) {
-    const high=pose===9;
-    limb(10,9,5,12,shade,3);limb(5,13,3,12,skin);
-    limb(14,9,17,high?7:10,shade,3);
-    limb(17,high?7:10,21,high?4:10,skin);
+  box(9,14+bob,7,3,pants);
+  box(8,8+bob,10,8,shade);box(10,8+bob,8,7,top);
+  if (style==='hoodie') {
+    box(6,7+bob,7,4,shade);box(7,7+bob,5,2,top);
+    box(15,9+bob,1,3,white);box(13,13+bob,4,2,shade);
+  } else if (style==='jacket' || style==='plaid') {
+    if (style==='plaid') {
+      for (const y of [10,13]) box(9,y+bob,9,1,shade);
+      box(12,8+bob,1,7,shade);
+    }
+    box(14,8+bob,3,7,white);box(13,8+bob,1,7,shade);
+  } else if (style==='stripe') {
+    for (const y of [10,13]) box(9,y+bob,9,1,shade);
   } else {
-    const elbow=carry?14:11-stride, hand=carry?18:elbow+3;
-    limb(10,9+bob,elbow,12+bob,shade,3);
-    limb(elbow,13+bob,hand,11+bob,skin);
+    box(13,8+bob,4,1,skin);
+    box(15,11+bob,2,2,style==='tee'?shade:white);
   }
-  box(12,2+bob,6,6,hair);box(13,4+bob,5,4,skin);box(15,5+bob,1,1,ink);
-  box(11,3+bob,2,3,hair);box(13,1+bob,4,2,hair);
-  if (team>=3) {
-    box(11,1+bob,7,3,shade);box(12,3+bob,9,1,trim);
-  }
+  box(11,2+bob,7,6,hair);box(13,4+bob,5,4,skin);
+  box(16,5+bob,1,1,ink);box(12,1+bob,5,2,hair);
+  if (cut==='cap') {
+    box(10,1+bob,8,3,'#ad4038');box(11,3+bob,10,1,'#ff925f');
+  } else if (cut==='pony') {
+    box(8,3+bob,4,2,hair);box(6,4+bob,4,3,hair);
+    box(5,6+2*bob,3,2,hair);box(10,3+bob,1,2,'#ff8676');
+  } else if (cut==='bun') {
+    box(8,1+bob,5,4,hair);box(9,bob,3,1,hair);box(11,3+bob,1,2,'#f4aa52');
+  } else box(14,3+bob,2,2,hair);
+  const reach=pose===8 || pose===9, high=pose===9;
+  const elbow=reach?17:pose===7?14:11-stride;
+  const ey=(reach?(high?7:10):12)+bob;
+  const hand=reach?21:pose===7?18:elbow+3, hy=(reach?(high?4:10):11)+bob;
+  if (reach) {limb(10,9,5,12,shade,3);limb(5,13,3,12,skin);}
+  limb(reach?14:10,9+bob,elbow,ey,shade,3);
+  limb(elbow,ey+1,hand,hy,style==='tee'?skin:top);
+  box(hand,hy,2,2,skin);
   sprites.set(key,c.canvas);
   return c.canvas;
 }
@@ -360,7 +383,7 @@ function matchFrame(sport,seconds) {
     const passing=u>.48 && u<.64;
     if (i===owner && rugby && u<.5) pose=7;
     if (i===owner && passing && (!rugby || k===4)) pose=6;
-    players.push({x,y,dir,pose,kit:keep?2:Number(i>=5),dark:k%2});
+    players.push({x,y,dir,pose,outfit:i});
   }
   const a=players[owner], b=players[next];
   const f=Math.max(0,2*u-1), kick=owner%5===4;
@@ -393,7 +416,7 @@ function discFrame(seconds) {
     else if (age<.30) pose=7;
     else if (age<.46) pose=8;
     else dir=Math.cos(cut*2)>0?outgoing:-outgoing;
-    players.push({x,y,dir,pose,lift,kit:3+i%2,dark:Number(i%3===2)});
+    players.push({x,y,dir,pose,lift,outfit:discFriends[i]});
   }
   const v=Math.max(0,(u-.34)/.66), f=v*(1.2-.2*v);
   const arc=4*f*(1-f), high=to%3===1;
@@ -422,7 +445,7 @@ function drawMatch(ctx,frame,rugby,unit,sx,mid,top,width) {
     ctx.fillRect(x-Math.round(7*r),y-Math.round(2*r),Math.round(14*r),Math.max(1,Math.round(3*r)));
     ctx.save();ctx.translate(x,y-Math.round((p.lift || 0)*r));
     if (p.dir<0)ctx.scale(-1,1);
-    ctx.drawImage(uniform(p.kit,p.pose,p.dark,rugby),-Math.floor(w/2),1-h,w,h);
+    ctx.drawImage(friendSprite(p.outfit,p.pose),-Math.floor(w/2),1-h,w,h);
     ctx.restore();
   }
   const ballX=X(frame.x), ground=Y(frame.y), size=unit*(.72+frame.y*.005);

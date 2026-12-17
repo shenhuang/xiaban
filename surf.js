@@ -1,4 +1,4 @@
-import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night31';
+import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night32';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
@@ -39,9 +39,10 @@ export function newSea(canSwim=true,s) {
 export function fillSea(s,metersPerUnit) {
   const a=s.sea, course=s.course;
   const finish=course.target===null ? Infinity : course.target/metersPerUnit;
+  const lookAhead=course.energy && !course.legacyDrinks?9:6;
   const end=a.breakMeters!=null
-    ? Math.min(s.distance+6,a.breakMeters/metersPerUnit-.25*layoutSpeed(s,a.breakMeters))
-    : s.distance+Math.min(6,(a.duration-a.clock-.25)*Math.max(2.475,s.velocity));
+    ? Math.min(s.distance+lookAhead,a.breakMeters/metersPerUnit-.25*layoutSpeed(s,a.breakMeters))
+    : s.distance+Math.min(lookAhead,(a.duration-a.clock-.25)*Math.max(2.475,s.velocity));
   const safe=course.id==='beginner' || course.id==='warmup';
   if (s.drinkAt<end*metersPerUnit) placeDrink(s,s.drinkAt/metersPerUnit);
   while (s.nextX<end && s.nextX<finish-.55) {

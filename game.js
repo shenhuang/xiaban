@@ -1,21 +1,21 @@
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night31';
-import {drinks,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night29';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night32';
+import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
-import {recordGhost} from './ghost.js?v=night31';
+import {recordGhost} from './ghost.js?v=night32';
 import {createSettings} from './settings.js?v=night31';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
-import {createPersistence} from './persistence.js?v=night31';
+import {createPersistence} from './persistence.js?v=night32';
 import {createWaves} from './waves.js?v=night18';
 import {createMusic} from './music.js?v=night24';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
-import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night31';
+import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night32';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
-import {presets, sceneFor, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night31';
-import {createModePicker} from './modes.js?v=night31';
-import {renderRun} from './summary.js?v=night31';
+import {presets, sceneFor, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night32';
+import {createModePicker} from './modes.js?v=night32';
+import {renderRun} from './summary.js?v=night32';
 import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night28';
-import {drawStadium} from './stadium.js?v=night30';
+import {drawStadium} from './stadium.js?v=night32';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,spriteUrl} from './assets.js?v=night21';
@@ -74,7 +74,7 @@ function validateChallenge(course) {
   const original=readChallenge(course.duel.code)?.course;
   return original && ['seed','ownerId','day','scene'].every(k=>course.duel[k]===original.duel[k]) &&
     ['id','target','timeLimit','pace','food','weights','wells','coffee','fruit','scene'].every(k=>course[k]===original[k]) &&
-    ['sport','energy','hurdles'].every(k=>!!course[k]===!!original[k]);
+    ['sport','energy','hurdles','legacyDrinks'].every(k=>!!course[k]===!!original[k]);
 }
 const saves=createPersistence({testSave,validateChallenge,onError:()=>saveNotice('当前浏览器无法保存进度，仍可继续游戏')});
 const {read:readPreference,store:storePreference}=saves;
@@ -778,8 +778,9 @@ function updateProgress() {
   const boost=s.boost;
   if (gauge.hidden===Boolean(boost)) gauge.hidden=!boost;
   if (boost) {
-    const spec=drinks[boost.kind];
-    if (gauge.dataset.kind!==boost.kind) {
+    const spec=drinksFor(s.course)[boost.kind];
+    if (gauge.dataset.kind!==boost.kind || gauge.dataset.strength!==String(spec.extra)) {
+      gauge.dataset.strength=String(spec.extra);
       gauge.dataset.kind=boost.kind;
       gauge.querySelector('img').src=drinkIcon(boost.kind);
       gauge.querySelector('span').textContent='+'+Math.round(spec.extra*100)+'%';
@@ -1042,6 +1043,7 @@ function restoreReady(snapshot) {
   if (!rival) {
     selectedMode={...snapshot.course};
     delete selectedMode.duel;
+    delete selectedMode.legacyDrinks;
   }
   state=snapshot.state;
   if (surfUnlocked || pendingSurf) state.visitor=null;
@@ -1120,7 +1122,9 @@ function reward(weight) {
       return;
     }
     state.queuedLine=null;
-    say(drinks[kind].name+' +'+Math.round(drinks[kind].extra*100)+'%！',1.15);
+    const spec=drinksFor(state.course)[kind];
+    const pace=state.course.legacyDrinks ? '+'+Math.round(spec.extra*100)+'%' : (1+spec.extra)+' 倍速';
+    say(spec.name+' '+pace+'！',1.15);
     particles(.08,state.air+.67,9,kind==='sport'?'prism':'gold');
     play(kind);
     return;
@@ -1520,6 +1524,7 @@ function stepRun(dt) {
     return;
   }
   const scale=crushSpeed(s.crush);
+  const previousDistance=s.distance;
   advanceRun(s,dt,scale);
   s.reverse = s.course.target === null && Math.floor(s.meters/50000)%2===1;
   if (s.finished || (s.course.timeLimit && s.time+1e-7>=s.course.timeLimit)) return;
@@ -1557,9 +1562,13 @@ function stepRun(dt) {
   if (s.sea) fillSea(s,metersPerUnit);
   else fillCourse(s);
   if (s.runner.duo) intercept(s);
+  // At double speed on a very wide screen a single tick can cross the
+  // whole contact zone. Catch these skips without widening normal hitboxes.
+  const travel=(s.distance-previousDistance)*stepX/unit;
   for (const weight of s.weights) {
     const dx = (weight.x - s.distance)*stepX / unit;
-    if (!weight.eaten && Math.abs(dx-.09) <= .36 && (s.runner.power || Math.abs(weight.y - s.air-.49) <= .56)) reward(weight);
+    const reach=Math.abs(dx-.09)<=.36 || (dx<-.27 && dx+travel>.45);
+    if (!weight.eaten && reach && (s.runner.power || Math.abs(weight.y - s.air-.49) <= .56)) reward(weight);
   }
   for (const foe of s.foes) {
     if (foe.eaten) continue;
@@ -1570,7 +1579,7 @@ function stepRun(dt) {
       if (s.runner.power && s.punch && dx<1.18 && dx>=-.2 && (s.punch.age>=.09 || dx<.52)) {
         knockAway(s,foe,dx);
         s.hurdlesCleared++;
-      } else if (dx<-.16) {
+      } else if (dx<-.16 && dx+travel<.30) {
         foe.passed=true;
         s.hurdlesCleared++;
       } else if (dx<.30 && s.air<.54) {
@@ -1579,7 +1588,8 @@ function stepRun(dt) {
       }
       continue;
     }
-    const overlapX = Math.abs(dx-.06) < (foe.kind==='well' ? .18 : .17+size*.34);
+    const half=foe.kind==='well' ? .18 : .17+size*.34;
+    const overlapX=Math.abs(dx-.06)<half || (dx<=.06-half && dx+travel>=.06+half);
     if (s.runner.power && !foe.passed && foe.kind!=='well' && !fruits.includes(foe.kind) && s.punch && dx>=-.24 && dx<1.18) {
       // A short wind-up allows a late punch at the instant of contact.
       if (s.punch.age>=.09 || dx<.52) knockAway(s,foe,dx);
