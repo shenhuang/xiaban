@@ -1,6 +1,7 @@
 import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night32';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
 import {spriteUrl} from './assets.js?v=night21';
+import {sceneForToday} from './calendar.js?v=night35';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';
 const drinkAmounts={
@@ -210,7 +211,7 @@ export function createModePicker(onStart, onBack) {
   const rewardRow=form.querySelector('[data-setting="weights"]').parentElement;
   const [danger,heal]=toggles;
   let selected;
-  let runner;
+  let runner,season;
   const template=presets.find(mode=>mode.id==='custom');
   let custom={...template};
   let finiteKm = Number((custom.target/1000).toFixed(4));
@@ -235,9 +236,13 @@ export function createModePicker(onStart, onBack) {
     const windowLabel = course.id === 'endless'
       ? '10 公里后连击 10→5 秒'
       : comboLimit({course}) + ' 秒连击';
-    const noReward=course.weights==='none' || (runner?.fortune && (course.id==='warmup' || course.id==='beginner'));
+    const seasonal=season && form.hidden && course.id!=='custom' && course.id!=='sprint';
+    const noReward=course.weights==='none' || ((seasonal || runner?.fortune) && (course.id==='warmup' || course.id==='beginner'));
     get('modeSummary').textContent = start.disabled || noReward ? heading : heading + ' · ' + windowLabel;
-    if (form.hidden && !course.timeLimit && runner?.power) {
+    if (seasonal) {
+      note=season==='christmas' ? '圣诞上海 · 吃点心续饭点，小心热红酒。' : '新年上海 · 吃年货续饭点，跳过鞭炮。';
+      if (course.timeLimit) note+= '时间到或心用完就结束。';
+    } else if (form.hidden && !course.timeLimit && runner?.power) {
       note=course.food==='none' ? '自动捡起高低两处的哑铃，井盖已封好。' :
         '点击出拳打飞小吃，每 1 秒补一拳。';
     } else if (form.hidden && !course.timeLimit && runner?.noCoffee) {
@@ -276,7 +281,7 @@ export function createModePicker(onStart, onBack) {
       option.setAttribute('aria-pressed',String(option.dataset.modeId === selected.id));
     }
     start.disabled = false;
-    const copy=runner?.surf ? coastDetails : runner?.fortune ? fortuneDetails : details;
+    const copy=runner?.surf ? coastDetails : runner?.fortune || (season && selected.id!=='custom') ? fortuneDetails : details;
     setDescription(...(copy[selected.id] || details[selected.id]));
     start.querySelector('span').textContent = '确认难度';
   }
@@ -422,7 +427,7 @@ export function createModePicker(onStart, onBack) {
     if (selected.id!=='custom') {
       // Copy the selected course and its effective scene, including character
       // rules. Switching to a preset must replace any prior custom draft.
-      const scene=sceneFor(runner,selected);
+      const scene=sceneForToday(runner,selected);
       custom={...selected,id:template.id,name:template.name,scene};
       const safe=selected.id==='warmup' || selected.id==='beginner';
       if (scene==='beach') {
@@ -471,9 +476,16 @@ export function createModePicker(onStart, onBack) {
     onBack();
   }
 
+  function refreshCalendar() {
+    const scene=sceneForToday(runner,presets[0]);
+    season=!runner.fortune && isHoliday(scene) ? scene : null;
+    list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
+      'url(./assets/'+(runner.fortune || season ? 'coin' : 'dumbbell')+'.png)';
+    if (modal.open && form.hidden) showModes();
+  }
+
   function open(initial,activeRunner,surfUnlocked=false) {
     runner=activeRunner;
-    const fortune=Boolean(runner.fortune);
     const surf=Boolean(runner.surf);
     modal.classList.toggle('surfModes',surf);
     beachButton.hidden=!surfUnlocked;
@@ -483,8 +495,7 @@ export function createModePicker(onStart, onBack) {
       'url('+spriteUrl((runner?.prefix || '')+'avatar')+')';
     list.querySelector('[data-mode-id="hard"] .mode-icon').style.backgroundImage=
       'url(./assets/'+(surf?'urchin':runner?.power?'lid':'well')+'.png)';
-    list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
-      'url(./assets/'+(fortune ? 'coin' : 'dumbbell')+'.png)';
+    refreshCalendar();
     sprintDraft={...sprint,hurdles:initial?.id==='sprint' && Boolean(initial.hurdles)};
     if (initial?.id==='sprint') sprintDraft.timeLimit=initial.timeLimit;
     adjustSprint(0);
@@ -580,5 +591,5 @@ export function createModePicker(onStart, onBack) {
       quantity.blur();
     }
   });
-  return {open, close};
+  return {open, close, refreshCalendar};
 }

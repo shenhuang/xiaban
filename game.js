@@ -11,8 +11,9 @@ import {createMusic} from './music.js?v=night24';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
 import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night32';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
-import {presets, sceneFor, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night32';
-import {createModePicker} from './modes.js?v=night34';
+import {presets, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night32';
+import {createModePicker} from './modes.js?v=night35';
+import {sceneForToday,untilMidnight} from './calendar.js?v=night35';
 import {renderRun} from './summary.js?v=night33';
 import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night28';
 import {drawStadium} from './stadium.js?v=night32';
@@ -386,7 +387,7 @@ function heartRow(row,lives,maximum=lives) {
   }
 }
 function previewRunner(runner) {
-  openingScene(sceneFor(runner,selectedMode))?.prefetch();
+  openingScene(sceneForToday(runner,selectedMode))?.prefetch();
   again.disabled=false;
   if (isSprint(selectedMode)) {
     $('trait').textContent=selectedMode.hurdles?'跨栏 · 全员同速':'竞速 · 全员同速';
@@ -496,7 +497,7 @@ function resize() {
   if (state && mode!=='loading') paint();
 }
 
-function newRound(day,course=selectedMode) {
+function newRound(course) {
   state = {
     runner:selectedRunner, lineIndex:0, nextLine:2, smile:0, queuedLine:null,
     crush:selectedRunner.daydream && !isSprint(course) ? newCrush() : null,
@@ -508,7 +509,7 @@ function newRound(day,course=selectedMode) {
     reverse:false, effects:[], input:null, hovering:false,
     punches:0, punch:null, charges:0, recharge:0, burstTime:0, flying:[], stride:0, stomp:0, buddyCooldown:0, buddyBite:0
   };
-  startCourse(state,course,day);
+  startCourse(state,course,course.duel.day);
   if (state.scene==='beach') state.sea=newSea(Boolean(selectedRunner.surf),state);
   syncRoundHud();
 }
@@ -577,6 +578,19 @@ function nextStadiumSeed() {
   const seed=random-random%6+residue;
   return seed>0xffffffff ? seed-6 : seed;
 }
+// Keep the menu selection independent of the dated route. Both the preview
+// and the run use the same scene field as saved races and challenge links.
+function planCourse() {
+  if (selectedMode.duel?.locked) return selectedMode;
+  const now=new Date();
+  const scene=sceneForToday(selectedRunner,selectedMode,now);
+  if (scene==='stadium') stadiumSeed??=nextStadiumSeed();
+  else stadiumSeed=undefined;
+  const duel={scene,day:now.getDay(),ownerId:selectedRunner.id,
+    seed:stadiumSeed ?? crypto.getRandomValues(new Uint32Array(1))[0]};
+  return {...selectedMode,duel};
+}
+
 function homePreview() {
   const newIds=progress.takeNew();
   if (pendingSurf) {
@@ -598,12 +612,7 @@ function homePreview() {
     play('finish');
   }
   selectedRunner=courseRunner(selectedMode);
-  newRound();
-  // A new course gets one preview. Swapping runners keeps its match,
-  // and a shared challenge always uses its own course seed.
-  if (state.scene==='stadium' && !state.course.duel) {
-    stadiumSeed??=nextStadiumSeed();
-  } else stadiumSeed=undefined;
+  newRound(planCourse());
   modeTo('ready');
   layoutChoices();
   warmHomeScenes(()=>mode==='ready');
@@ -617,23 +626,17 @@ function showModePicker() {
   modePicker.open(selectedMode,preferredRunner,surfUnlocked);
 }
 
-function startRun(course,day) {
-  selectedMode = {...course};
+function startRun(course) {
   unlockSound();
   accumulated = 0;
   lastTime = performance.now();
-  if (!course.duel?.locked && sceneFor(selectedRunner,course)==='stadium') {
-    stadiumSeed??=nextStadiumSeed();
+  if (!course.duel.locked && course.duel.scene==='stadium') {
     stadiumTurn=(stadiumTurn+1)%stadiumNights.length;
     storePreference('stadium-turn',String(stadiumTurn));
   }
-  const duel=course.duel?.locked ? course.duel : {
-    seed:stadiumSeed ?? crypto.getRandomValues(new Uint32Array(1))[0],day,
-    scene:sceneFor(selectedRunner,course),ownerId:selectedRunner.id
-  };
   stadiumSeed=undefined;
-  newRound(day,{...course,duel});
-  state.runId=saves.begin(day);
+  newRound(course);
+  state.runId=saves.begin(course.duel.day);
   if (!surfUnlocked && !pendingSurf && !state.sea && ['medium','hard','endless'].includes(course.id)) {
     scheduleVisit(state,0);
   }
@@ -2368,9 +2371,23 @@ window.addEventListener('keydown',event => {
     tap();
   }
 });
+// A tab may stay open overnight or sleep through midnight. Never replace
+// a course that is loading, running, paused or waiting to be resumed.
+let calendarTimer;
+function refreshCalendar() {
+  clearTimeout(calendarTimer);
+  if (document.hidden) return;
+  if (mode==='ready' && state.scene!==sceneForToday(selectedRunner,selectedMode)) returnHome();
+  if (mode==='modes') modePicker.refreshCalendar();
+  calendarTimer=setTimeout(refreshCalendar,untilMidnight()+50);
+}
+window.addEventListener('pageshow',refreshCalendar);
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) suspend();
-  else syncProgress();
+  else {
+    syncProgress();
+    refreshCalendar();
+  }
   lastTime=performance.now();
 });
 window.addEventListener('pagehide',suspend);
@@ -2393,8 +2410,11 @@ function beginLoading() {
   accumulated=0;
 }
 function prepareRun(snapshot=null) {
-  // Freeze the device weekday for this run, even if loading crosses midnight.
-  const day=snapshot?.day ?? selectedMode.duel?.day ?? new Date().getDay();
+  // Freeze the scene and weekday on Start, before loading its art and music.
+  // A retry after midnight may no longer match the previous result screen.
+  const planned=snapshot ? null : planCourse();
+  const day=snapshot?.day ?? planned.duel.day;
+  if (planned && (state.scene!==planned.duel.scene || state.course.duel?.day!==day)) newRound(planned);
   const source=snapshot?.state ?? state;
   const runner=snapshot?.runner ?? selectedRunner, course=source.course;
   const festival=source.scene==='festival', christmas=source.scene==='christmas';
@@ -2441,7 +2461,7 @@ function prepareRun(snapshot=null) {
   if (!snapshot) syncMusic(true);
   const scene=openingScene(source.scene,snapshot ? source.meters : 0,course.target===null);
   prepare({label:runner.name+(snapshot?' · 准备续跑':' · 准备开跑'),images,scene,begin:beginLoading,
-    complete:()=>snapshot ? restoreReady(snapshot) : startRun(selectedMode,day),
+    complete:()=>snapshot ? restoreReady(snapshot) : startRun(planned),
     back:snapshot ? cancelRestore : returnHome});
 }
 function boot() {
@@ -2449,13 +2469,14 @@ function boot() {
   resize();
   // Cache every character's preview before enabling the menus. A slow
   // panorama can never hold up the roster, or overwrite a later selection.
-  openingScene(sceneFor(selectedRunner,selectedMode))?.prefetch();
+  openingScene(sceneForToday(selectedRunner,selectedMode))?.prefetch();
   const characters=allRunners;
   const images=['track','embankment','ferry','coin','dumbbell','heart','duo-buddy','trophy',
     'lobster','skewers','sushi','jiaozi','gingerbread','xmas-embankment','xmas-track','home-runners',...characters.map(r=>r.prefix+'avatar')];
   prepare({label:'集合夜跑队员',images,begin:beginLoading,complete:()=>{
     updateSoundButton();
     homePreview();
+    refreshCalendar();
     start.disabled=false;
     choose.disabled=false;
     difficulty.disabled=false;
