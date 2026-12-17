@@ -2,7 +2,7 @@ import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,sw
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
 import {recordGhost} from './ghost.js?v=night32';
-import {createSettings} from './settings.js?v=night36';
+import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
 import {createPersistence} from './persistence.js?v=night32';
@@ -112,10 +112,22 @@ const modePicker = createModePicker(course => {
 },returnHome);
 let soundOn = readPreference('sound', 'on') === 'on';
 let synth, effectsBus, previewMusic=false;
-// Equal slider positions correspond to the same perceived mix. Calibrate
-// the quieter game cues and the full-level music masters independently.
-const musicGain=level=>level*(.30/.70);
-const effectsGain=level=>level*(1.215/.70);
+// Both sliders reach the reference mix at their midpoint. Above it,
+// allow another 40% of gain without doubling the level at full volume.
+const volumeScale=level=>level<=.5 ? level*2 : 1+(level-.5)*.8;
+const musicGain=level=>.30*volumeScale(level);
+const effectsGain=level=>(1.215*.95/.70)*volumeScale(level);
+
+function connectEffects(bus) {
+  // Only round overlapping peaks. Leave room for music at its maximum .42.
+  const guard=bus.context.createWaveShaper();
+  guard.curve=Float32Array.from({length:1025},(_,i)=>{
+    const x=i/512-1;
+    if (Math.abs(x)<=.5) return x;
+    return Math.sign(x)*(.5+.07*Math.tanh((Math.abs(x)-.5)/.07));
+  });
+  bus.connect(guard).connect(bus.context.destination);
+}
 const levels=createSettings({
   read:readPreference,store:storePreference,isEnabled:()=>soundOn,enable:()=>setSound(true),
   onChange(musicLevel) {
@@ -153,7 +165,7 @@ function unlockSound() {
       synth=new Engine();
       effectsBus=synth.createGain();
       effectsBus.gain.value=0;
-      effectsBus.connect(synth.destination);
+      connectEffects(effectsBus);
       setEffectsGain();
       waves.prepare(synth);
     }

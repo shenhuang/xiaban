@@ -19,7 +19,12 @@ export function createSettings({read,store,onChange,onPreview,onClose,isEnabled,
   overflow.observe(dialog);
   overflow.observe(controls);
   overflow.observe(musicRow);
-  const defaults={music:70,effects:95};
+  const defaults={music:50,effects:50};
+  // Earlier resets persisted both sliders, even if neither was ever edited.
+  // Recognize those exact presets only once, before any new slider changes.
+  const savedMusic=read('music-volume',null), savedEffects=read('effects-volume',null);
+  let centered=read('audio-mix','')==='centered';
+  const oldDefault=!centered && Number(savedMusic)===.70 && [.70,.95].includes(Number(savedEffects));
   const levels={};
   const lastPreview={music:-Infinity,effects:-Infinity};
   function render(key,percent) {
@@ -33,6 +38,10 @@ export function createSettings({read,store,onChange,onPreview,onClose,isEnabled,
   function save(key,percent) {
     render(key,percent);
     store(key+'-volume',levels[key]);
+    if (!centered) {
+      store('audio-mix','centered');
+      centered=true;
+    }
   }
   function sample(key) {
     const now=performance.now();
@@ -41,8 +50,9 @@ export function createSettings({read,store,onChange,onPreview,onClose,isEnabled,
     onPreview(key);
   }
   for (const key of Object.keys(defaults)) {
-    const saved=Number(read(key+'-volume',defaults[key]/100));
-    render(key,Number.isFinite(saved) && saved>=0 && saved<=1 ? Math.round(saved*100) : defaults[key]);
+    const saved=Number((key==='music'?savedMusic:savedEffects) ?? defaults[key]/100);
+    if (oldDefault) save(key,defaults[key]);
+    else render(key,Number.isFinite(saved) && saved>=0 && saved<=1 ? Math.round(saved*100) : defaults[key]);
     const slider=byId(key+'Volume');
     slider.addEventListener('input',()=>{
       save(key,slider.valueAsNumber);
