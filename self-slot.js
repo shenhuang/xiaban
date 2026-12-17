@@ -1,5 +1,5 @@
 import {selfKinds,selfKind,selfRunner,selfRecord,readSelf,saveSelf,deleteSelf} from './self-runner.js?v=night40';
-import {selfSheet} from './self-art.js?v=night40';
+import {selfSheet} from './self-art.js?v=night41';
 
 // Only one local template can be equipped. Remote runners always use a
 // separate, faceless atlas, even if the two players picked the same costume.

@@ -22,8 +22,8 @@ import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 import {createLoader,spriteUrl} from './assets.js?v=night21';
 import {createRoster} from './secrets.js?v=night40';
 
-import {createSelfSlot} from './self-slot.js?v=night40';
-import {openSelfEditor} from './self-editor.js?v=night40';
+import {createSelfSlot} from './self-slot.js?v=night41';
+import {openSelfEditor} from './self-editor.js?v=night41';
 
 const $ = id => document.getElementById(id);
 const game = $('game');

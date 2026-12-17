@@ -1,4 +1,4 @@
-import {drawSelf,selfFace} from './self-art.js?v=night40';
+import {drawSelf,selfFace,bagEyes} from './self-art.js?v=night41';
 
 const looks={male:'男',female:'女',heli:'武装直升机',bag:'超市购物袋'};
 const clamp=(x,limit)=>Math.min(limit,Math.max(-limit,x));
@@ -66,6 +66,15 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
   const el=id=>dialog.querySelector('#self'+id);
   const video=dialog.querySelector('video');
   const preview=el('Preview'), square=el('Photo'), zoom=el('Zoom');
+  const guide=el('Guide'),bagCrop=selfFace('bag');
+  for (const eye of bagEyes) {
+    const ring=document.createElement('i');
+    ring.style.left=(eye.x-bagCrop.x)/bagCrop.size*100+'%';
+    ring.style.top=(eye.y-bagCrop.y)/bagCrop.size*100+'%';
+    ring.style.width=2*eye.rx/bagCrop.size*100+'%';
+    ring.style.height=2*eye.ry/bagCrop.size*100+'%';
+    guide.querySelector('span').append(ring);
+  }
   const face=square.getContext('2d',{alpha:false});
   const ctx=preview.getContext('2d');
   const crop=source=>({source,x:0,y:0,scale:1});
@@ -97,7 +106,8 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
     const state=current(), adjusting=!!state;
     for (const b of el('Kinds').children) b.setAttribute('aria-pressed',String(selected===b.dataset.selfKind));
     preview.setAttribute('aria-label',looks[selected]+' · 角色预览');
-    el('Guide').hidden=el('Adjust').hidden=!adjusting;
+    guide.hidden=el('Adjust').hidden=!adjusting;
+    guide.classList.toggle('bag',selected==='bag');
     el('Scene').classList.toggle('adjusting',adjusting);
     el('Stop').hidden=el('Capture').hidden=!live && !pending;
     el('Capture').disabled=pending;
@@ -107,8 +117,9 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
     el('Camera').querySelector('span').textContent=native?'拍照':draft?'重拍':'自拍';
     el('Delete').hidden=!photo||!!live||pending;
     zoom.value=state?.scale||1;
-    message(pending?'正在准备相机…':adjusting?'拖动或缩放，让双眼对准虚线。':
-      selected==='bag'?'购物袋只露出你的眼睛。':selected==='heli'?'螺旋桨会转，还是得靠双腿跑。':'选好造型，再自拍或从相册选照片。');
+    const align=selected==='bag'?'拖动或缩放，让双眼对准两个圈。':'拖动或缩放，让双眼对准虚线。';
+    message(pending?'正在准备相机…':adjusting?align:
+      selected==='bag'?'套上牛皮纸袋，只从两个小洞里露出眼睛。':selected==='heli'?'螺旋桨会转，还是得靠双腿跑。':'选好造型，再自拍或从相册选照片。');
     paint();
   }
   for (const [id,name] of Object.entries(looks)) {

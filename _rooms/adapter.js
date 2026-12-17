@@ -2,7 +2,7 @@
 // One closure per race keeps the simulated world, input and audio separate.
 import {decodeImage,spriteUrl} from '../assets.js?v=night21';
 import {selfKind,selfKinds,selfRunner} from '../self-runner.js?v=night40';
-import {selfSheet} from '../self-art.js?v=night40';
+import {selfSheet} from '../self-art.js?v=night41';
 const maxInputs=8192;
 // A track unit spans the same runner heights on phones, tablets and wide screens.
 // Only the renderer converts this ratio to pixels.

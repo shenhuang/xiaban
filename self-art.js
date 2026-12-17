@@ -15,6 +15,9 @@ export function selfFace(kind) {
   return {x:104-size/2,y:kind==='heli'?26:kind==='bag'?22:10,size};
 }
 
+// The crop guides and the two cutouts use the same 192 × 176 coordinates.
+export const bagEyes=[{x:87,y:52,rx:11,ry:10},{x:121,y:52,rx:11,ry:10}];
+
 export function selfSheet(kind,photo,sheet) {
   const lift=sheet==='dumbbell-lift', running=sheet==='jogger', sit=sheet==='cry';
   const w=lift?256:192, h=lift?240:176;
@@ -102,17 +105,21 @@ export function drawSelf(ctx,kind,photo,frame=0,pose='run',stage=0) {
   function photoWindow() {
     ctx.save();
     ctx.beginPath();
-    if(bag)ctx.rect(36,21,32,10);
-    else ctx.ellipse(cx,cy,r-.5,r,0,0,2*Math.PI);
+    if(bag) {
+      for(const eye of bagEyes) {
+        ctx.moveTo((eye.x+eye.rx)/2,eye.y/2);
+        ctx.ellipse(eye.x/2,eye.y/2,eye.rx/2,eye.ry/2,0,0,2*Math.PI);
+      }
+    } else ctx.ellipse(cx,cy,r-.5,r,0,0,2*Math.PI);
     ctx.clip();
-    box(27,0,50,52,'#253359');
+    box(27,0,50,52,bag?'#21182a':'#253359');
     if(photo) {
       const w=photo.videoWidth||photo.naturalWidth||photo.width;
       const h=photo.videoHeight||photo.naturalHeight||photo.height;
       const side=Math.min(w,h);
       ctx.imageSmoothingEnabled=true;
       if(side)ctx.drawImage(photo,(w-side)/2,(h-side)/2,side,side,x/2,y/2,size/2,size/2);
-    } else {
+    } else if(!bag) {
       // An anonymous, empty visor in place of local photography on another device.
       poly('#374e78',24,0,80,0,36,47,20,47);
       stroke(30,43,70,1,3,'#475f88');
@@ -154,48 +161,44 @@ export function drawSelf(ctx,kind,photo,frame=0,pose='run',stage=0) {
     disk(12,37,3,3,ink);disk(12,37,2,2,gold);box(12,36,1,1,white);
   }
   function bagHead() {
-    // Kraft paper. Two twisted handles, an open lip and the pleat
-    // on the side catch the light differently from the broad front.
-    const rim='#ffdf99',paper='#e6aa62',fold='#c17a42',brown='#88452d';
-    function handle(x,y) {
-      for(const [width,color] of [[5,ink],[3,brown],[1,rim]]) {
-        stroke(x,y+10,x+1,y+3,width,color);
-        stroke(x+1,y+3,x+5,y,width,color);
-        stroke(x+5,y,x+13,y,width,color);
-        stroke(x+13,y,x+17,y+3,width,color);
-        stroke(x+17,y+3,x+18,y+10,width,color);
-      }
+    // Upside down: the closed, folded base sits on the crown. The loose
+    // opening hangs over the shoulders, with a few small tears at the edge.
+    const rim='#ffe1a0',lit='#f5c37c',paper='#e6aa62',fold='#c68148',shade='#995335';
+    poly(ink,27,4,33,2,52,4,68,3,74,6,73,22,75,36,75,51,69,49,65,52,
+      58,50,54,52,47,50,42,51,40,48,38,53,31,51,25,47,28,31);
+    // The slightly crushed side gusset.
+    poly(shade,29,6,35,9,34,49,27,46,30,31);
+    poly(fold,29,6,35,9,33,19,31,25);
+    poly(fold,33,19,35,9,35,49,30,43);
+    poly(paper,27,46,30,40,34,49);
+    stroke(32,23,31,37,1,'#7e4333');
+    // Top seam, triangular folds and the lighter front of the bag.
+    poly(lit,29,6,33,4,52,6,68,5,72,8,36,11);
+    poly(fold,29,6,34,5,40,9,35,11);
+    poly(paper,34,9,72,7,71,23,73,36,73,48,69,46,65,50,
+      58,48,54,50,47,48,43,49,40,45,37,51,33,49,35,31);
+    stroke(35,9,70,7,1,rim);stroke(35,10,36,29,1,lit);
+    stroke(35,30,33,48,1,lit);
+    poly(fold,66,8,72,7,71,14,69,10);
+    stroke(69,10,66,14,1,lit);
+    poly(fold,73,48,69,46,65,50,68,43,69,35,71,28,73,36);
+    stroke(69,35,71,30,1,lit);
+    stroke(40,45,41,41,1,fold);stroke(39,45,40,41,1,lit);
+    stroke(34,34,39,37,1,fold);stroke(35,35,39,38,1,lit);
+    stroke(59,47,63,43,1,lit);
+    for(const [u,v] of [[40,14],[52,17],[61,12],[46,39],[57,42],[66,36]]) {
+      box(u,v,1,1,fold);box(u+1,v-1,1,1,lit);
     }
-    const slump=down&&frame?4:0;
-    handle(37,4+slump);
-    poly(ink,24,9,67,9,76,13,75,34,77,47,73,50,31,50,23,45,25,31);
-    poly(brown,26,11,67,11,74,15,32,17);
-    stroke(27,11,66,11,1,paper);
-    handle(44,6+slump);
-    poly(fold,26,11,33,15,34,48,25,44,27,31);
-    poly(brown,26,12,30,19,29,36,25,44,27,31);
-    poly('#f2bc71',29,39,33,45,33,48,25,44);
-    stroke(30,18,31,37,1,brown);
-    poly(paper,32,14,74,14,73,34,75,46,72,48,33,48);
-    stroke(32,15,33,47,1,rim);
-    box(32,13,42,2,rim);
-    for(let i=0;i<10;i++)box(34+i*4,13,2,1,fold);
-    box(33,16,40,1,fold);
-    poly(fold,33,46,39,41,35,46,70,46,73,41,71,36,73,33,75,46,72,48,33,48);
-    stroke(35,45,39,41,1,rim);stroke(70,45,73,41,1,rim);
-    stroke(70,19,73,16,1,fold);stroke(34,17,39,20,1,rim);
-    for(const [u,v] of [[38,34],[42,36],[69,38],[63,35],[45,18],[61,18],[45,43]]) {
-      box(u,v,1,1,fold);box(u+1,v-1,1,1,rim);
+    // A dark cut edge and a few exposed paper fibres around each hole.
+    for(const eye of bagEyes) {
+      const u=(eye.x-1)/2,v=eye.y/2;
+      disk(u,v+1,7,6,rim);
+      disk(u,v-1,7,6,shade);
+      disk(u,v,6,6,'#30202a');
     }
-    // The only exposed part of the photo is the eye slit.
-    box(35,20,34,13,rim);box(34,22,36,9,rim);
-    box(35,20,34,12,ink);box(34,22,36,8,ink);
+    box(37,22,2,2,shade);box(47,31,2,1,rim);
+    box(64,20,1,2,shade);box(54,29,2,2,rim);
     photoWindow();
-    disk(50,39,4,4,'#db2a44');disk(54,39,4,4,'#db2a44');
-    disk(50,38,3,3,'#ff4843');disk(54,38,3,3,'#ff4843');
-    box(52,33,1,4,'#7e333d');box(53,33,4,2,'#179752');box(55,32,3,1,'#1fc881');
-    box(49,37,2,2,white);box(50,36,1,1,white);
-    for(let i=0;i<4;i++)box(60+i*2,40,1+(i===3),4-(i%2),brown);
   }
   function trailingRibbon() {
     const sway=round(2*cos(angle*2));
@@ -242,8 +245,8 @@ export function drawSelf(ctx,kind,photo,frame=0,pose='run',stage=0) {
     }
     if(pose==='happy')sparkle(72,16);
     if(pose==='hurt'||down||seated) {
-      for(const x of [40,65]){
-        const y=bag?29:heli?32:26, length=seated ? 18+frame%2*3 : 9;
+      for(const x of bag?[42,62]:[40,65]){
+        const y=bag?31:heli?32:26, length=seated ? 18+frame%2*3 : 9;
         stroke(x,y,x-3,y+length,4,'#144180');
         stroke(x,y,x-3,y+length,2,'#43ccff');
         stroke(x,y,x-2,y+4,1,white);box(x-3,y+length,1,1,blue);
@@ -385,7 +388,9 @@ export function drawSelf(ctx,kind,photo,frame=0,pose='run',stage=0) {
       ctx.restore();
     }
   }
-  ctx.translate(0,bob);
+  // Tuck the tall paper corners inside the sprite as the runner tumbles.
+  const tuck=bag && down && frame ? Math.max(0,4-frame) : 0;
+  ctx.translate(0,bob+tuck);
   head();
   if(seated) {
     fist(34+frame,43,true);fist(71-frame,45,false);

@@ -1,5 +1,5 @@
 import {selfKind} from '../self-runner.js?v=night40';
-import {selfSheet} from '../self-art.js?v=night40';
+import {selfSheet} from '../self-art.js?v=night41';
 import {restaurant} from './restaurant.js?v=table1';
 import {banquetTable} from './banquet-table.js?v=table1';
 

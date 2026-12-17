@@ -83,6 +83,11 @@
   content:"";position:absolute;inset:40% 0 auto;border-top:2px dashed #85ffefbf;
   filter:drop-shadow(0 1px #171e55);
 }
+#selfGuide.bag span::before,#selfGuide.bag span::after,#selfGuide:not(.bag) i {display:none;}
+#selfGuide.bag i {
+  position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;
+  border:2px dashed var(--mint);border-radius:50%;filter:drop-shadow(0 1px 1px #14153d);
+}
 #selfAdjust {
   display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:center;
   margin-top:4px;
