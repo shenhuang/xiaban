@@ -11,17 +11,26 @@ const foodNames={
 };
 const title=season=>season==='christmas'?'圣诞抢菜':season==='festival'?'新年抢菜':'赛后抢菜';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let active,art,loading,frame,attempt,revision=0,lastDraw=0,lastMessage='';
-let retried=false;
+let active,art,createArt,loading,frame,attempt,revision=0,lastDraw=0,lastMessage='';
+let loadAttempts=0;
 
-// Fetch only for races with a meal. Loading/failure never blocks the race
-// or the first tap. A text version of the same table is always available.
-export function warmFeast(retry=false){
-  if(loading||art||retried)return;
-  retried=retry;
+// Results can arrive before the server chooses a menu. Download only the
+// renderer then, and start its images once both the menu and code are here.
+function prepareTable(){
+  if(!active||!createArt||art)return;
+  try{art=createArt($('feastCanvas'),active.dinner.season)}
+  catch{ /* The text table accepts the same input. */ }
+}
+export function warmFeast(){
+  if(loading||createArt||loadAttempts>=2)return;
+  const retry=loadAttempts++>0;
   const version=revision;
-  loading=import('./feast-art.js?v=night41'+(retry?'&retry='+Date.now():''))
-    .then(m=>{if(version===revision)art=m.createFeastArt($('feastCanvas'))})
+  loading=import('./feast-art.js?v=resume2'+(retry?'&retry='+Date.now():''))
+    .then(m=>{
+      if(version!==revision)return;
+      createArt=m.createFeastArt;
+      prepareTable();
+    })
     .catch(()=>{})
     .finally(()=>{if(version===revision)loading=null});
 }
@@ -30,7 +39,7 @@ export function stopFeast(){
   frame=active=attempt=undefined;
   lastMessage='';lastDraw=0;
   $('dinnerIntro').hidden=true;
-  revision++;retried=false;
+  revision++;loadAttempts=0;
   art?.destroy();art=loading=null;
 }
 export function offlineFeast(){
@@ -40,7 +49,8 @@ export function showFeast({players,dinner,me,profile,now,count,grab}){
   if(active?.dinner.token!==dinner.token)attempt=undefined;
   const seats=players.filter(p=>!p.left);
   active={players:seats,dinner,me,profile,now,count,grab,winner:players.find(p=>p.id===dinner.winner)?.name||'对手'};
-  warmFeast(true);
+  if(createArt)prepareTable();
+  else warmFeast();
   $('dinnerIntro').hidden=dinner.phase!=='intro'&&dinner.phase!=='waiting';
   $('dishTurn').textContent='第 '+dinner.turn+' / '+count+' 轮';
   $('feastTitle').textContent=title(dinner.season);

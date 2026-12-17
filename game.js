@@ -7,23 +7,25 @@ import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
 import {createPersistence} from './persistence.js?v=night40';
 import {createWaves} from './waves.js?v=night36';
-import {createMusic} from './music.js?v=night24';
+import {createMusic} from './music.js?v=night44';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
 import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night32';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {presets, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night32';
-import {createModePicker} from './modes.js?v=night43';
+import {createModePicker} from './modes.js?v=night44';
 import {sceneForToday,untilMidnight} from './calendar.js?v=night35';
 import {renderRun} from './summary.js?v=night39';
-import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night43';
-import {drawStadium} from './stadium.js?v=night32';
+import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night44';
+import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
-import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night43';
-import {createRoster} from './secrets.js?v=night42';
+import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night44';
+import {createRoster} from './secrets.js?v=night44';
 
-import {createSelfSlot} from './self-slot.js?v=night41';
-import {openStudio} from './self-page.js?v=night43';
+import {createSelfSlot} from './self-slot.js?v=night44';
+import {openStudio} from './self-page.js?v=night44';
+
+if (window.nightStyles) await window.nightStyles;
 
 const $ = id => document.getElementById(id);
 const game = $('game');
@@ -98,9 +100,10 @@ const selectMusic=createMusic(music,readPreference,storePreference,(recover=fals
   return synth;
 });
 function syncMusic(newRun=false) {
-  const active=soundOn && (newRun || mode==='running' || previewMusic) && !document.hidden;
-  if (!active || levels.effects===0) {waves.stop();snowSteps.stop();}
-  selectMusic(selectedRunner,active && levels.music>0,newRun,state?.scene);
+  const menu=!newRun&&['ready','choosing','modes'].includes(mode);
+  const active=soundOn && (menu || newRun || mode==='running' || previewMusic) && !document.hidden;
+  if (!active || menu || levels.effects===0) {waves.stop();snowSteps.stop();}
+  selectMusic(selectedRunner,active && levels.music>0,newRun,menu?'home':state?.scene);
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 const ink = '#281e46';
@@ -136,7 +139,7 @@ const levels=createSettings({
   onChange(musicLevel) {
     selectMusic.setVolume(musicGain(musicLevel));
     setEffectsGain();
-    if (previewMusic) syncMusic();
+    if (previewMusic||mode==='ready') syncMusic();
   },
   onPreview(channel) {
     unlockSound();
@@ -170,7 +173,7 @@ function unlockSound() {
       effectsBus.gain.value=0;
       connectEffects(effectsBus);
       setEffectsGain();
-      waves.prepare(synth);
+      if(state?.sea)waves.prepare(synth);
     }
     if (synth.state==='suspended' || synth.state==='interrupted') synth.resume().catch(() => {});
   } catch { /* Play remains available when sound is disabled by the browser. */ }
@@ -369,12 +372,14 @@ runners.push(surfer,chen);
 const slot=createSelfSlot(art,debugMode);
 const allRunners=[...runners,...Object.values(variants),...slot.runners];
 function homeImages(runner) {
-  if (runner.self) return [];
+  // Keep a valid fallback for deleting a selfie, or racing in a mode
+  // where the selected form reverts to its ordinary runner.
+  if (runner.self) return homeImages(runners[0]);
   const names=[runner.prefix+'avatar','home-'+runner.id];
   if (runner.duo) names.push('duo-buddy');
+  if (runner.base) names.push(...homeImages(runners.find(r=>r.id===runner.base)));
   return names;
 }
-// The results screen and unlock animation give new sprites a head start.
 // Share in-flight downloads with prepare(), without taking over its progress
 // UI. Confirming a runner will retry any assets that are still missing.
 async function prefetchImage(name) {
@@ -384,11 +389,7 @@ async function prefetchImage(name) {
     return art[name]??=image;
   } catch {return null;}
 }
-function warmPreview(runner) {
-  const [avatar,...motion]=homeImages(runner);
-  for (const name of motion) prefetchImage(name);
-  return prefetchImage(avatar);
-}
+const warmPreview=runner=>prefetchImage(runner.prefix+'avatar');
 function avatarUrl(runner) {
   return runner.self ? slot.avatar(runner) : spriteUrl(runner.prefix+'avatar');
 }
@@ -434,17 +435,8 @@ function snowTiles(scene) {
 function previewProps(scene,course) {
   return isDrinkTrack(course) ? [] : [menuFood[scene],...snowTiles(scene)];
 }
-let previewTimer;
 function previewRunner(runner) {
   $('editSelf').hidden=!runner.self;
-  const scene=sceneForToday(runner,selectedMode);
-  clearTimeout(previewTimer);
-  // Browsing cards quickly should not start several full panoramas.
-  previewTimer=setTimeout(()=>{
-    if (mode!=='choosing' || studioOpen() || document.hidden || navigator.connection?.saveData) return;
-    for (const name of previewProps(scene,selectedMode)) prefetchImage(name);
-    openingScene(scene)?.prefetch();
-  },350);
   again.disabled=false;
   if (isSprint(selectedMode)) {
     $('trait').textContent=selectedMode.hurdles?'跨栏 · 全员同速':'竞速 · 全员同速';
@@ -729,7 +721,6 @@ function homePreview() {
   }
   if (newIds.length) {
     const arrivals=newIds.map(id=>runners.find(r=>r.id===id));
-    for (const runner of arrivals) rosterControl.add(runner);
     const banner=$('unlockNotice');
     banner.textContent='新角色解锁！ '+arrivals.map(r=>r.name).join('、');
     banner.hidden=false;
@@ -811,7 +802,6 @@ function modeTo(value) {
   $('homeLevel').hidden = value !== 'ready';
   syncMusic();
   if (value === 'ready') {
-    selectMusic.prime?.(selectedRunner,soundOn,state.scene);
     choose.setAttribute('aria-label','选择角色，当前角色'+state.runner.name);
     $('homeLevel').querySelector('span').textContent = rival ? '退出挑战' : sprint && selectedMode.hurdles ? '跨栏' : selectedMode.name;
     $('launch').classList.toggle('duel',!!rival);
@@ -867,9 +857,6 @@ function modeTo(value) {
     (choosing ? roster.querySelector('[aria-pressed=true]') : again).focus({preventScroll:true});
   } else if (value === 'over') {
     progress.end(state.finished,state.slowed);
-    for (const runner of runners) {
-      if (available(runner) && !art['home-'+runner.id]) warmPreview(runner);
-    }
     $('reportAvatar').src=avatarUrl(state.runner);
     $('reportAvatar').alt=state.runner.name;
     renderRun({
@@ -1002,8 +989,9 @@ function tap() {
   if (mode === 'choosing') {
     const runner=rosterControl.selection;
     const images=homeImages(runner);
-    if (runner.base) images.push(...homeImages(runners.find(r=>r.id===runner.base)));
-    return prepare({label:runner.name+' · 准备角色',images,begin:beginLoading,
+    const scene=sceneForToday(isSprint(selectedMode)&&runner.base?runners.find(r=>r.id===runner.base):runner,selectedMode);
+    images.push(...previewProps(scene,selectedMode));
+    return prepare({label:runner.name+' · 准备角色',images,scene:openingScene(scene),begin:beginLoading,
       complete:()=>{
         preferredRunner=rosterControl.confirm(runner);
         returnHome();
@@ -1224,7 +1212,7 @@ function syncProgress() {
     added.push('surf');
     if (state) state.visitor=null;
   }
-  for (const id of added) rosterControl.add(runners.find(r=>r.id===id));
+  if (mode==='choosing') for (const id of added) rosterControl.add(runners.find(r=>r.id===id));
   rosterControl.sort();
   if (state) $('recordTotal').textContent=km(best)+' km';
 }
@@ -2467,11 +2455,22 @@ $('pauseHome').addEventListener('click',()=>{
   saves.clear();
   returnHome();
 });
+function openRoster(preferSelf=false) {
+  if(mode!=='ready')return;
+  // The picker shows portraits. Download a runner's animated sheet only
+  // when confirmed, before showing them on the home screen.
+  const images=runners.filter(available).map(r=>r.prefix+'avatar');
+  prepare({label:'准备角色头像',images,begin:beginLoading,back:returnHome,complete:()=>{
+    runners.filter(available).forEach(rosterControl.add);
+    modeTo('choosing');
+    if(preferSelf&&slot.runner)rosterControl.open(slot.runner,isSprint(selectedMode),preferredRunner);
+    syncSelf();
+  }});
+}
 choose.addEventListener('click',() => {
+  openRoster();
   unlockSound();
   play('menu');
-  modeTo('choosing');
-  syncSelf();
 });
 dialog.addEventListener('click',event => {
   if (event.target === dialog && mode === 'choosing') returnHome();
@@ -2490,7 +2489,6 @@ game.addEventListener('pointerdown',event => {
       event.clientY>=hit.y && event.clientY<=hit.y+hit.h) {
     pendingSurf=v.claimed=true;
     storePreference('surf-found','yes');
-    warmPreview(surfer);
     play('finish');
     return;
   }
@@ -2543,6 +2541,7 @@ document.addEventListener('visibilitychange',() => {
     syncProgress();
     syncSelf();
     refreshCalendar();
+    if (mode==='ready'||mode==='choosing'||mode==='modes') syncMusic();
   }
   lastTime=performance.now();
 });
@@ -2638,13 +2637,10 @@ async function boot() {
     }
     rosterControl.updateSelf();
   }
-  // Also cover a visitor claimed just before the page closed.
-  const characters=allRunners.filter(r=>available(r) || (r.surf && pendingSurf));
   const images=[...homeImages(selectedRunner),'track','embankment','ferry','coin','dumbbell','heart','trophy',
-    ...previewProps(sceneForToday(selectedRunner,selectedMode),selectedMode),...characters.flatMap(homeImages)];
-  prepare({label:'集合夜跑队员',images,begin:beginLoading,complete:()=>{
+    ...previewProps(sceneForToday(selectedRunner,selectedMode),selectedMode)];
+  prepare({label:'准备夜跑',images,begin:beginLoading,complete:()=>{
     updateSoundButton();
-    runners.filter(available).forEach(rosterControl.add);
     homePreview();
     refreshCalendar();
     start.disabled=false;
@@ -2662,8 +2658,7 @@ async function boot() {
     }
     offerRun(true);
     if (rosterTarget && !document.querySelector('dialog[open]')) {
-      modeTo('choosing');
-      if (rosterTarget==='self' && slot.runner) rosterControl.open(slot.runner,isSprint(selectedMode),preferredRunner);
+      openRoster(rosterTarget==='self');
     }
   }});
 }

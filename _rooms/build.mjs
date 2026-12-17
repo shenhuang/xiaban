@@ -117,7 +117,9 @@ const {outputFiles}=await build({
     tool.onLoad({filter:/.*/,namespace:'room-rules'},({path})=>{
       // Wide screens can show more of the same seeded course. Generating
       // the extra objects only affects visibility, never contact timing.
-      let contents=source(path);
+      // Use the same painted stadium for solo, challenges and rooms.
+      // Multiplayer physics stay pinned to the tested revision.
+      let contents=path==='stadium.js'?read(path):source(path);
       if(path==='race.js')contents=contents.replace(
         /const ahead=s\.distance\+[^;]+;/,
         'const ahead=s.distance+Math.max(9,s.drawAhead||0);'

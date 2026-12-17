@@ -1,13 +1,15 @@
-import {selfKind} from '../self-runner.js?v=night40';
+import {selfKind} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';
 import {restaurant} from './restaurant.js?v=table1';
 import {banquetTable} from './banquet-table.js?v=table1';
 
 // The room clock drives the whole scene. Rendering a frame is also safe after a
 // reconnect, a skipped animation frame, or a viewport change in mid-flight.
-const menu=['chicken','burger','cake','skewers','sushi','shrimp-skewer','firecracker',
-  'gingerbread','xmas-cake','roast-turkey','xmas-pudding','candy-cane',
-  'jiaozi','tangyuan','niangao','fish','orange'];
+const menus={
+  normal:['chicken','burger','cake','skewers','sushi','shrimp-skewer'],
+  christmas:['gingerbread','xmas-cake','roast-turkey','xmas-pudding','candy-cane'],
+  festival:['jiaozi','tangyuan','niangao','fish','orange']
+};
 // Avatar atlas coordinates for mouth, eyes and shirt sleeve.
 const faces={
   'self-male':[104,69,104,44,'#25cfc9'],'self-female':[104,69,104,44,'#ff5080'],
@@ -554,7 +556,7 @@ function tease(c,seat,t){
   c.strokeText('哈',0,sin(t*15)*4);c.fillText('哈',0,sin(t*15)*4);
   c.restore();
 }
-export function createFeastArt(canvas){
+export function createFeastArt(canvas,season='normal'){
   const c=canvas.getContext('2d');
   const sheets=new Map(),reactions=new Map(),lid=makeLid();
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -569,8 +571,9 @@ export function createFeastArt(canvas){
     const img=sheets.get(key);
     return img.complete===false||!img.width?null:img;
   }
-  sheets.set('lamb',makeLamb());
-  for(const key of menu)load(key);
+  if(season==='normal')sheets.set('lamb',makeLamb());
+  load('firecracker');
+  for(const key of menus[season]??menus.normal)load(key);
   function draw({players,dinner,me,profile,now}){
     if(stopped||!players.length||!dinner)return;
     const w=canvas.clientWidth,h=canvas.clientHeight;

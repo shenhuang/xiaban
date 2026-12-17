@@ -1,7 +1,7 @@
 // This file is assembled at build time, never evaluated as a script string.
 // One closure per race keeps the simulated world, input and audio separate.
-import {decodeImage,spriteUrl} from '../assets.js?v=night21';
-import {selfKind,selfKinds,selfRunner} from '../self-runner.js?v=night40';
+import {decodeImage,spriteUrl} from '../assets.js?v=night44';
+import {selfKind,selfKinds,selfRunner} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';
 const maxInputs=8192;
 // A track unit spans the same runner heights on phones, tablets and wide screens.
@@ -23,7 +23,7 @@ function readInputs(rows,due){
 }
 
 let previousStop;
-let soundPreference=false;
+let soundPreference;
 export async function prepareRace(options) {
   const {role,course,onFrame,onFinish,onError,progress:report=()=>{},inputsLog,onInput,signal,getPeers}=options;
   const {scene,seed,day,timeLimit,hurdles}=course;
@@ -39,8 +39,10 @@ export async function prepareRace(options) {
   const game=$('game'),canvas=$('track'),sound=$('sound');
   const ctx=canvas.getContext('2d',{alpha:false});
   const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const art={},levels={effects:.7};
-  let soundOn=soundPreference,synth,effectsBus,music;
+  const art={},levels={effects:options.effectsLevel??.7};
+  const level=options.musicLevel??.5;
+  const musicVolume=.3*(level<=.5?2*level:1+(level-.5)*.8);
+  let soundOn=soundPreference??options.audioEnabled??false,synth,effectsBus,music;
   const selectedMode={...presets.find(p=>p.id==='sprint'),timeLimit,hurdles,
     duel:{locked:true,ownerId:'lufei',day,seed,scene}};
   let stopped=false,scheduled=false,raf=0,origin=0,tick=0;
@@ -60,7 +62,7 @@ export async function prepareRace(options) {
   }
   // The shared track is cosmetic. Remote runners do not enter collision,
   // score or replay state, and their sheets never delay the countdown.
-  const nearby=new Map(), loading=new Set(), failed=new Set();
+  const nearby=new Map(), loading=new Set(), failed=new Map();
   let lastPeerTime=0,boardBounds,hudBounds;
   function measureBoard(){
     if(!getPeers)return;
@@ -73,11 +75,15 @@ export async function prepareRace(options) {
     // art in the player's slot, including the seated hurdle-hit pose.
     if(runner.self)return art['peer-'+key]??=selfSheet(selfKind(runner.id),null,sheet);
     if(art[key])return art[key];
-    if(loading.size<2&&!loading.has(key)&&!failed.has(key)){
+    const retry=failed.get(key);
+    if(loading.size<2&&!loading.has(key)&&(!retry||performance.now()>=retry.at)){
       loading.add(key);
-      decodeImage(spriteUrl(key),()=>{},false,'low').then(image=>{
+      decodeImage(spriteUrl(key),()=>{},!!retry,'low').then(image=>{
         if(!stopped)art[key]=image;
-      }).catch(()=>failed.add(key)).finally(()=>loading.delete(key));
+      }).catch(()=>{
+        const n=(retry?.n||0)+1;
+        failed.set(key,{n,at:n>=3?Infinity:performance.now()+800*n});
+      }).finally(()=>loading.delete(key));
     }
   }
   function peerName(name,x,y,opacity){
@@ -119,7 +125,10 @@ export async function prepareRace(options) {
   function peerRunner(peer,t,opacity){
     const {runner,sample}=peer;
     const jogger=peerSheet(runner,'jogger');
-    if(!jogger)return;
+    if(!jogger){
+      peerName(sample.name,heroX+peer.offset*unit,floorY-unit*1.04,opacity);
+      return;
+    }
     const updateAge=Number.isFinite(sample.updateAge)?sample.updateAge:t-peer.sampleAt;
     const age=clamp(updateAge,0,.35);
     const jumping=sample.pose==='jump',seated=sample.pose==='sit';
@@ -311,15 +320,42 @@ export async function prepareRace(options) {
     el.addEventListener(event,fn,opts);
     remove.push(()=>el.removeEventListener(event,fn,opts));
   }
+  function musicPlayer(){
+    if(music)return music;
+    music=new Audio();
+    music.loop=true;
+    // iOS can keep element volume at 100%. Route just this stream through
+    // a separate gain so the user's music slider remains independent of SFX.
+    try{music.volume=musicVolume}catch{}
+    if(Math.abs(music.volume-musicVolume)>.001 && synth?.createMediaElementSource){
+      try{
+        music.crossOrigin='anonymous';
+        const gain=synth.createGain();
+        gain.gain.value=musicVolume;
+        synth.createMediaElementSource(music).connect(gain).connect(synth.destination);
+      }catch{}
+    }
+    music.src='./assets/jiangwan-sprint.mp3';
+    return music;
+  }
+  function armAudio(){
+    if(stopped||!soundOn||document.hidden)return;
+    unlockSound();
+    if(!musicVolume||music)return;
+    // Ready and Start are user gestures. Unlock the same element that the
+    // server countdown will start later, without emitting lobby audio.
+    const player=musicPlayer();
+    player.play().catch(()=>{});
+    player.pause();
+  }
   function syncAudio(){
-    if(!soundOn||document.hidden||mode!=='running'){
+    if(stopped||!soundOn||!musicVolume||document.hidden||mode!=='running'){
       music?.pause();return;
     }
-    if(!music){
-      music=new Audio('./assets/bund-lights.mp3');
-      music.loop=true;music.volume=.3;
-    }
-    if(music.paused)music.play().catch(()=>{});
+    unlockSound();
+    const player=musicPlayer();
+    if(player.error)player.load();
+    if(player.paused)player.play().catch(()=>{});
   }
   function modeTo(next){
     mode=game.dataset.mode=next;
@@ -388,6 +424,7 @@ export async function prepareRace(options) {
       e.preventDefault();pointer();
     });
     listen(window,'online',()=>failed.clear());
+    listen(game,'touchend',()=>{if(music?.paused&&mode==='running')syncAudio()},{passive:true});
     listen(game,'contextmenu',e=>e.preventDefault());
     // Some mobile engines suspend performance.now while the screen is off.
     // Restore only the missing part of the room's 90s recovery window.
@@ -395,6 +432,7 @@ export async function prepareRace(options) {
     let hiddenAt=document.hidden?Date.now()-performance.now():null;
     function hidden(){
       stopCues();
+      music?.pause();
       hiddenAt??=Date.now()-performance.now();
     }
     function visible(){
@@ -403,12 +441,12 @@ export async function prepareRace(options) {
       if(missing>40&&missing<=90000)origin-=missing;
       hiddenAt=null;
       resized();
+      syncAudio();
     }
     listen(window,'pagehide',hidden);
     listen(window,'pageshow',visible);
     listen(document,'visibilitychange',()=>{
       if(document.hidden)hidden();else visible();
-      syncAudio();
     });
     listen(window,'resize',resized);
   }
@@ -471,7 +509,7 @@ export async function prepareRace(options) {
       if(!stopped)raf=requestAnimationFrame(frame);
     }catch(err){stop();onError?.(err)}
   }
-  function start(startAtLocalMs){
+  function start(startAtLocalMs,opponents=[]){
     if(stopped||scheduled)return;
     if(!Number.isFinite(startAtLocalMs))throw Error('无效的起跑时间');
     if(!game.clientWidth||!game.clientHeight)throw Error('赛道未显示');
@@ -479,6 +517,10 @@ export async function prepareRace(options) {
     origin=performance.now()+(startAtLocalMs-Date.now());
     resize();
     measureBoard();
+    for(const id of new Set(opponents)){
+      const runner=runners.find(r=>r.id===id);
+      if(runner)peerSheet(runner,'jogger');
+    }
     inputs();
     modeTo('countdown');
     countdown.hidden=false;
@@ -515,6 +557,6 @@ export async function prepareRace(options) {
       if(!stopped)report(Math.round(++completed/names.length*100));
     }));
     if(stopped)throw new DOMException('已取消比赛','AbortError');
-    return {start,stop};
+    return {start,stop,armAudio};
   }catch(err){stop();throw err}
 }

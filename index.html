@@ -11,8 +11,30 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/game-ui.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night43">
-  <link rel="stylesheet" href="./modes.css?v=night34">
+  <style>
+    html,body {margin:0; background:#08104e}
+    #game:not([data-booted]) {width:100vw; height:100vh; overflow:hidden}
+    #game:not([data-booted])>:not(#loadingScreen) {visibility:hidden}
+    #game:not([data-booted]) #loadingScreen {
+      position:fixed; inset:0; display:grid; place-items:center; text-align:center;
+      color:#fff0cc; font:18px/1.4 Arcade,"PingFang SC",sans-serif;
+      background:radial-gradient(ellipse at 50% 88%,#423183,#132265 45%,#080f3d 85%);
+    }
+    .loadPanel {width:min(77vw,398px)}
+    .loadPanel>img {width:110%; aspect-ratio:1152/313; margin:0 -5% 5vh}
+    #game:not([data-booted]) .loadHeading {justify-content:center}
+    #game:not([data-booted]) #loadingPercent {display:none}
+    #loadingTrack {height:18px; margin-top:11px; border:2px solid #9faef9; overflow:hidden}
+    .entryLoad[open] {
+      position:fixed; inset:0; box-sizing:border-box; width:100%; height:100%; max-width:none; max-height:none;
+      display:grid; place-items:center; color:#fff0cc; text-align:center;
+      background:radial-gradient(ellipse at 50% 88%,#423183,#132265 45%,#080f3d 85%);
+    }
+    .entryLoad img {max-width:86vw}
+  </style>
+  <link rel="stylesheet" href="./style.css?v=night43" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./modes.css?v=night34" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
 </head>
 <body>
   <main id="game" data-mode="loading">
@@ -225,6 +247,47 @@
       </div>
     </div>
   </dialog>
+  <dialog id="roomWait" class="entryLoad" aria-label="准备多人竞速">
+    <div class="entryPanel">
+      <img src="./assets/night-title.webp" alt="漫游家夜跑">
+      <p role="status" tabindex="-1" autofocus>正在准备多人竞速…</p>
+      <i aria-hidden="true"></i>
+      <div class="entryActions"><button type="button">返回夜跑</button><button type="button" class="action" hidden>重试</button></div>
+    </div>
+  </dialog>
+  <script>
+    // Keep native link navigation (including modified clicks). While its
+    // document is in flight the old page is still visible and interactive.
+    (() => {
+      const link=document.getElementById('friends'), wait=document.getElementById('roomWait');
+      const status=wait.querySelector('p'), [back,retry]=wait.querySelectorAll('button');
+      let timer;
+      function slow() {
+        if (!wait.open) return;
+        status.textContent=navigator.onLine?'连接较慢，可继续等待或重试':'网络已断开，联网后可重试';
+        retry.hidden=false;
+      }
+      function reset() {
+        clearTimeout(timer);
+        if (wait.open) wait.close();
+      }
+      link.addEventListener('click',event=>{
+        if (event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        status.textContent='正在准备多人竞速…';
+        retry.hidden=true;
+        wait.showModal();
+        if (!navigator.onLine) {event.preventDefault();slow();return;}
+        timer=setTimeout(slow,10000);
+      });
+      back.onclick=()=>{window.stop();reset();};
+      retry.onclick=()=>{reset();link.click();};
+      wait.oncancel=event=>{event.preventDefault();back.click();};
+      wait.addEventListener('keydown',event=>event.stopPropagation());
+      window.addEventListener('offline',slow);
+      window.addEventListener('pagehide',reset);
+      window.addEventListener('pageshow',event=>{if(event.persisted)reset();});
+    })();
+  </script>
   <script>
     // A missing module would otherwise leave the very first screen stuck at 0%.
     (() => {
@@ -260,8 +323,18 @@
       window.addEventListener('online',()=>{if(booting() && !retry.hidden) refresh();});
       window.addEventListener('offline',recover);
       window.setTimeout(recover,12000);
+      // Paint the inline shell while the game module downloads. Defer its
+      // first layout until both styles have been applied.
+      window.nightStyles=Promise.all([...document.querySelectorAll('[data-game-style]')].map(link=>{
+        if (link.media==='all') return;
+        return new Promise(resolve=>{
+          if (link.media==='not all') return recover();
+          link.addEventListener('load',resolve,{once:true});
+          link.addEventListener('error',recover,{once:true});
+        });
+      }));
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.js?v=night43"></script>
+  <script id="gameModule" type="module" src="./game.js?v=night44"></script>
 </body>
 </html>

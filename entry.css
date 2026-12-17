@@ -1,0 +1,64 @@
+/* Shared by the home hand-off, both direct entries and the roster dialog. */
+.entryLoad[open], #selfWait.entryLoad[open] {
+  position:fixed; inset:0; z-index:50;
+  width:100%; height:100%; max-width:none; max-height:none;
+  display:grid; place-items:center; box-sizing:border-box;
+  margin:0; border:0; box-shadow:none;
+  padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% 88%,#423183 0%,#132265 45%,#080f3d 85%);
+  color:#fff0cc; text-align:center;
+  font:clamp(16px,4.8vw,24px)/1.4 Arcade,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+.entryLoad[open]::before {
+  content:""; position:absolute; inset:0; opacity:.8; pointer-events:none;
+  background:radial-gradient(circle at 12px 24px,#aac9ff 0 1px,transparent 1.4px) 0 0 / 139px 83px,
+    radial-gradient(circle at 36px 45px,#8474c5 0 1px,transparent 1.5px) 0 0 / 81px 123px;
+}
+.entryLoad[open]::backdrop, #selfWait.entryLoad::backdrop {background:#08104e}
+.entryLoad .entryPanel, #selfWait .entryPanel {
+  position:relative; display:block; width:min(77vw,398px); margin:0;
+  filter:drop-shadow(0 4px #0c113c95);
+}
+.entryLoad .entryPanel>img {
+  display:block; width:110%; height:auto; aspect-ratio:1152/313; object-fit:contain;
+  margin:0 -5% max(29px,5vh); image-rendering:auto;
+  animation:entryFloat 2.5s ease-in-out infinite;
+}
+.entryLoad .entryPanel>p {margin:0; text-wrap:balance; outline:none}
+.entryLoad .entryPanel>i {
+  display:block; overflow:hidden; box-sizing:border-box;
+  margin:15px 0 0; height:23px; padding:2px;
+  border:3px solid #100c35; box-shadow:0 0 0 2px #9faef9,0 4px #252049; background:#172053;
+}
+#game:not([data-booted]) #loadingTrack::before, .entryLoad .entryPanel>i::before {
+  content:""; display:block; width:40%; height:100%;
+  background:repeating-linear-gradient(90deg,#67f2ce 0 13px,#268fa0 13px 15px);
+  box-shadow:inset 0 -4px #19858288; animation:entryMove 1.35s ease-in-out infinite alternate;
+}
+.entryLoad .entryActions, #selfWait .entryActions {
+  display:flex; align-items:center; justify-content:center; gap:20px; min-height:46px;
+  margin:clamp(18px,4vh,36px) 0 0;
+}
+.entryLoad .entryActions :is(a,button), #selfWait .entryActions button {
+  display:inline-flex; justify-content:center; align-items:center; min-height:44px;
+  appearance:none; padding:0 10px; border:none; color:#e3fcff;
+  background:none; font:18px/1.2 Arcade,"PingFang SC",sans-serif; text-decoration:underline;
+  cursor:pointer; touch-action:manipulation;
+}
+.entryLoad .entryActions button.action, #selfWait .entryActions button.action {
+  background:#ffda64; color:#271c43; padding:0 22px; border-radius:4px;
+  box-shadow:inset 0 -5px #e48135; text-decoration:none;
+}
+.entryLoad .entryActions [hidden] {display:none!important}
+.entryLoad .entryActions :focus-visible {outline:3px solid white; outline-offset:3px}
+.entryLoad:has(.action:not([hidden])) i::before {animation:none; width:100%; opacity:.35}
+@keyframes entryFloat {50% {transform:translateY(-5px)}}
+@keyframes entryMove {to {transform:translateX(150%)}}
+@media(max-height:530px) and (orientation:landscape) {
+  .entryLoad .entryPanel>img {width:70%; margin:0 auto 16px}
+  .entryLoad .entryActions, #selfWait .entryActions {margin-top:18px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .entryLoad .entryPanel>img, #game:not([data-booted]) #loadingTrack::before, .entryLoad .entryPanel>i::before {animation:none}
+  #game:not([data-booted]) #loadingTrack::before, .entryLoad .entryPanel>i::before {margin:auto}
+}

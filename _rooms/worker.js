@@ -179,6 +179,7 @@ export class Rooms extends DurableObject {
         id:p.id,...(isSelf(p.role)?{role:'chen',selfRole:p.role}:{role:p.role}),
         nickname:p.nickname,ready:p.ready,online:open(this.links.get(p)),finished:p.finished,
         tableReady:p.tableReady!==false && open(this.links.get(p)),until:p.until||0,
+        ...(p.coverAck && room.dinner?.phase==='covered'?{coverSeen:p.coverAt===room.dinner.at}:{}),
         dnf:p.dnf,left:Boolean(p.left),last:p.last
       })),
       ranking:room.players.slice().sort(compare).map(p=>p.id)
@@ -207,6 +208,7 @@ export class Rooms extends DurableObject {
     for (const p of room.players) {
       p.ready=p.finished=p.dnf=false;
       p.tableReady=false;
+      delete p.coverAt;
       delete p.deferred;
       p.last=null;
     }
@@ -342,6 +344,8 @@ export class Rooms extends DurableObject {
     }
     delete p.until;
     p.supportsResume=m.resume===true;
+    p.coverAck=p.supportsResume && m.coverAck===true;
+    delete p.coverAt;
     p.tableReady=!p.supportsResume;
     if (p.tableReady) delete p.deferred;
     p.connection=crypto.randomUUID();
@@ -398,11 +402,23 @@ export class Rooms extends DurableObject {
         send(ws,{t:'state',state:this.snapshot(room)});
       return;
     }
+    if (m.t==='coverSeen') {
+      const d=room.dinner;
+      if (!p.coverAck || !p.tableReady || d?.phase!=='covered' || m.turn!==d.turn || m.at!==d.at) return;
+      // The receipt belongs to this connection and this cover only. The
+      // existing alarm still determines when to reveal the dish.
+      if (p.coverAt!==d.at) {
+        p.coverAt=d.at;
+        this.checkpoint();
+      }
+      return send(ws,{t:'state',state:this.snapshot(room)});
+    }
     if (m.t==='tableReady' || m.t==='tableAway') {
       if (!p.supportsResume || !room.startAt || !room.course.dinnerRounds || !p.finished) return;
       const ready=m.t==='tableReady';
       if (p.tableReady===ready) return send(ws,{t:'state',state:this.snapshot(room)});
       p.tableReady=ready;
+      if (!ready) delete p.coverAt;
       if (ready) delete p.deferred;
       return this.changed(room);
     }

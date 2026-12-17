@@ -9,7 +9,7 @@ export const isSelf=id=>Boolean(selfKind(id));
 export function selfRunner(kind) {
   if (!selfKinds.includes(kind)) throw new Error('未知造型');
   return {id:'self-'+kind,name:'自己',prefix:'self-'+kind+'-',maxLives:3,self:true,
-    trait:'自定义角色',description:'三颗心，普通配速。碰到羊肉串也会掉心。'};
+    trait:'自定义角色',description:'三颗心，普通配速。'};
 }
 
 // Save just the aligned square, without file metadata or a camera roll URL.

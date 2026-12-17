@@ -62,6 +62,11 @@ export function continueDinner(room,now) {
     delete d.phase;
   }
 
+  // An apparently open phone socket may have stopped receiving downstream
+  // data. Never spend a turn on a cover the player did not receive.
+  if (d.phase==='covered' && now>=room.expires) {
+    for (const p of diners) if (p.coverAck && p.coverAt!==d.at) p.tableReady=false;
+  }
   // Old v3 clients are implicitly present. New clients acknowledge the
   // current connection only when visible and ready to receive input.
   const absent=diners.filter(p=>p.tableReady===false);

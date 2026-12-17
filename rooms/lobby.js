@@ -1,8 +1,10 @@
 import {createProgress} from '../progression.js?v=night23';
-import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night40';
+import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';
-import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=resume1';
+import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=resume2';
 import {normalizeNickname} from './nickname.js?v=names1';
+
+if(window.nightStyles)await window.nightStyles;
 
 const $=id=>document.getElementById(id);
 const hide=(id,hidden)=>$(id).hidden=hidden;
@@ -13,6 +15,7 @@ const newCode=()=>Array.from(random(6),x=>alphabet[x%32]).join('');
 const newKey=()=>Array.from(random(16),x=>x.toString(16).padStart(2,'0')).join('');
 const valid=s=>/^[A-Z0-9]{6}$/.test(s);
 const get=k=>{try{return localStorage.getItem('xiaban:'+k)}catch{return null}};
+const volume=k=>Math.max(0,Math.min(1,Number(get(k+'-volume')??.5)));
 const progress=createProgress(get,()=>{},Number(get('night-best'))||0);
 const roles={lufei:'璐飞',bao:'堡主',shiwu:'十五',nezha:'哪吒',cy:'CY',sophia:'Sophia',chen:'小陈',surf:'大聪明'};
 const choices=Object.keys(roles).filter(id=>progress.available(id)).sort((a,b)=>progress.order(a)-progress.order(b));
@@ -238,7 +241,7 @@ function connect(a){
   const active=()=>a===current&&ws===a.ws;
   a.timeout=setTimeout(()=>{if(!welcomed)disconnect()},a.route?3200:5200);
   ws.onopen=()=>{
-    if(active())send(a,{t:'join',v:3,resume:true,rejoin:!!(a.id||a.savedRound),dinnerRounds:a.dinnerRounds,role:a.role,nickname:a.nickname,key:a.key,create:a.create,scene:'stadium',timeLimit:a.timeLimit,hurdles:a.hurdles});
+    if(active())send(a,{t:'join',v:3,resume:true,coverAck:true,rejoin:!!(a.id||a.savedRound),dinnerRounds:a.dinnerRounds,role:a.role,nickname:a.nickname,key:a.key,create:a.create,scene:'stadium',timeLimit:a.timeLimit,hurdles:a.hurdles});
   };
   ws.onmessage=e=>{
     if(!active())return;
@@ -267,7 +270,7 @@ function connect(a){
       a.lastPong=a.lastPing=a.checked=Date.now();
       a.probe=0;
       if(m.state.now&&a.rtt===Infinity)a.offset=m.state.now-a.lastPing;
-      a.retrySince=a.sentReady=a.sentFinish=a.sentTable=0;
+      a.retrySince=a.sentReady=a.sentFinish=a.sentTable=a.sentCover=0;
       hide('retryConnection',true);
       a.id=m.id;a.fails=0;text('');
       for(const ms of [0,160,400])setTimeout(()=>{if(active())send(a,{t:'ping',n:Date.now()})},ms);
@@ -335,6 +338,14 @@ function syncActions(a,now=Date.now()){
     a.sentTable=now;
     send(a,{t:ready?'tableReady':'tableAway'});
   }
+  confirmCover(a,now);
+}
+function confirmCover(a,now=Date.now()){
+  const d=a.state.dinner,p=me(a);
+  if(!a.connected||!p.tableReady||p.coverSeen!==false||d?.phase!=='covered'||
+     document.visibilityState!=='visible'||a.paintedCover!==d.at||now-a.sentCover<600)return;
+  a.sentCover=now;
+  send(a,{t:'coverSeen',turn:d.turn,at:d.at});
 }
 function resumeConnection(){
   const a=current;
@@ -504,6 +515,7 @@ function start(a,force){
   if(!force&&!allReady(a.state)){
     describeForce(a);$('force').showModal();return;
   }
+  a.engine.armAudio();
   a.starting=true;controls(a);text('');
   send(a,{t:'start',force});
 }
@@ -511,7 +523,9 @@ $('readyRoom').onclick=()=>{
   const a=current;
   if(!a||$('readyRoom').disabled)return;
   commitName();
-  a.setting=!me(a).ready;controls(a);text('');
+  a.setting=!me(a).ready;
+  if(a.setting)a.engine.armAudio();
+  controls(a);text('');
   a.sentReady=0;syncActions(a);
 };
 $('startRoom').onclick=()=>start(current,false);
@@ -560,6 +574,10 @@ function update(a,s,welcome=false){
         now:()=>Date.now()+a.offset,count:s.course.dinnerRounds,
         grab:m=>{if(current===a&&a.connected)send(a,m)}
       });
+      if(s.dinner.phase==='covered'&&a.paintedCover!==s.dinner.at){
+        a.paintedCover=s.dinner.at;a.sentCover=0;
+        confirmCover(a);
+      }
       return;
     }
     if(p.finished||a.packet){
@@ -591,11 +609,12 @@ async function prepare(a){
   controls(a);
   let imported=false;
   try{
-    const {prepareRace}=await import('./engine.js?v=resume1'+(a.reloadModule?'&retry='+Date.now():''));
+    const {prepareRace}=await import('./engine.js?v=resume2'+(a.reloadModule?'&retry='+Date.now():''));
     if(!active())return;
     imported=true;a.reloadModule=false;
     const race=await prepareRace({
       role,course,signal:load.signal,inputsLog:getLog(a),
+      audioEnabled:get('sound')!=='off',musicLevel:volume('music'),effectsLevel:volume('effects'),
       photo:selfKind(role)===a.profile?.kind?a.profile?.photo:null,
       getPeers:()=>nearby(a),
       onInput:log=>{if(active())saveLog(a,log)},
@@ -641,8 +660,7 @@ function begin(a){
   send(a,{t:'ping',n:a.lastPing});
   phase('countdown');text('');draw(a);
   a.go=setTimeout(()=>{if(a===current&&a.started&&!a.packet)phase('running')},Math.max(0,at-Date.now()));
-  a.engine.start(at);
-  if(a.state.course.dinnerRounds)warmFeast();
+  a.engine.start(at,a.state.players.filter(p=>p.id!==a.id&&p.online).map(p=>p.role));
 }
 // Fit long or duplicate names into a seat without dropping the seat number.
 // Measure only on roster/layout changes, never inside the animation loop.
@@ -712,6 +730,7 @@ function backToLobby(a){
   a.showing=false;clearInterval(a.back);lobby(a);
 }
 function results(a,round,done,intro=false){
+  if(round.course.dinnerRounds&&(!done||intro))warmFeast();
   if(!done&&a.load)stopTrack(a);
   a.showing=true;
   phase('result');
@@ -874,3 +893,4 @@ const rawCode=new URL(location.href).searchParams.get('room');
 const code=invitationCode(rawCode||'');
 if(canRestore(restore)&&restore.code===code)enter(code,false,restore);
 else home(rawCode!==null&&!code?'邀请链接无效，请向房主索取新邀请。':'',code);
+window.entryReady?.();

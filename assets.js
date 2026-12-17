@@ -122,7 +122,8 @@ export function createLoader(art) {
     begin();
     let active=0,done=0,percent=0,offline=!navigator.onLine;
     let lastByte=performance.now(),hint='';
-    const showTimer=setTimeout(()=>{screen.hidden=false;},160);
+    // The previous scene is already hidden. Paint feedback on the next frame.
+    screen.hidden=false;
     const clock=setInterval(render,450);
     const timers=new Set();
     el('loadingTitle').textContent=label;
@@ -132,7 +133,6 @@ export function createLoader(art) {
     function close() {
       closed=true;
       clearInterval(clock);
-      clearTimeout(showTimer);
       for (const id of timers) clearTimeout(id);
       window.removeEventListener('online',online);
       window.removeEventListener('offline',disconnected);

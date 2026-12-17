@@ -58,6 +58,8 @@ const local = {
   merry:    ['祝你圣诞快乐','merry-christmas'],
   chimes:   ['圣诞铃声','christmas'],
   shanghai: ['外滩霓虹','bund-lights'],
+  home:     ['滨江晚风','night-lobby'],
+  stadium:  ['江湾起跑','jiangwan-sprint'],
   tokyo:    ['海风到站','tokyo-groove'],
   beach:    ['椰风假日','island-sway']
 };
@@ -65,6 +67,7 @@ function localUrl(id) {
   return new URL('./assets/'+local[id][1]+'.mp3',import.meta.url).href;
 }
 function themeFor(runner,scene) {
+  if (scene==='home' || scene==='stadium') return scene;
   if (scene==='christmas') return 'christmas';
   if (scene==='festival' || runner?.fortune) return 'festival';
   if (runner?.tokyo) return 'vocal';
@@ -478,7 +481,7 @@ export function createMusic(player,read,store,getContext) {
   }
   bindMedia();
   function select(runner,enabled,newRun=false,scene) {
-    const next=themeFor(runner,scene), cy=Boolean(runner?.fortune);
+    const next=themeFor(runner,scene), cy=next==='festival'&&Boolean(runner?.fortune);
     const reset=newRun || next!==theme || cy!==fortune;
     active=Boolean(next && enabled && volume>0);
     if(reset || !active) {

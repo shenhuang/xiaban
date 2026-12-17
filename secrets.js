@@ -38,8 +38,6 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
   function portrait(card,runner) {
     displayed.set(card,runner);
     const image=art[runner.prefix+'avatar'], canvas=card.querySelector('.portrait');
-    // An invitation can have cached the avatar but not the home animation.
-    if (image && !runner.self && !art['home-'+runner.id]) warmPreview(runner);
     if (!image) {
       card.dataset.loading='•••';
       warmPreview(runner).then(loaded=>{

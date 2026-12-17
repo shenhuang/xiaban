@@ -482,6 +482,9 @@ function drawMatch(ctx,frame,rugby,unit,sx,mid,top,width) {
 function runningTrack() {
   const c=layer(480,128);
   const {box,rand,sky}=painter(c);
+  // Lane numbers and staggered starting marks occur once at the origin.
+  // Only the rubber, lane dividers and small distance ticks tile.
+  const start=layer(104,128),stripe=painter(start).box;
   sky(0,128,['#8f3c4b','#cc5945','#b84a40','#842c40','#542035']);
   for (let i=0;i<1350;i++) box(rand(480),rand(128),1+rand(4),1,rand(2)?'#ffda9b2d':'#61164632');
   const lines=[1,14,33,59,93,127];
@@ -491,12 +494,12 @@ function runningTrack() {
     if (!i) continue;
     const top=lines[i-1]+3, h=y-top;
     const x=90-i*17;
-    for(let j=0;j<h;j++) box(x+Math.round(j*.25),top+j,2,1,'#fff5d6');
-    c.font='italic bold '+Math.round(h*.88)+'px sans-serif';
-    c.fillStyle='#ffeacd';c.fillText(String(i),x-13,top+h-1);
+    for(let j=0;j<h;j++) stripe(x+16+Math.round(j*.25),top+j,2,1,'#fff5d6');
+    start.font='italic bold '+Math.round(h*.88)+'px sans-serif';
+    start.fillStyle='#ffeacd';start.fillText(String(i),x+3,top+h-1);
     for(let k=1;k<=3;k++) box(x+120*k,top,9,2,k===2?'#ffdc58':'#ffe6ce');
   }
-  return c.canvas;
+  return {surface:c.canvas,start:start.canvas};
 }
 export function drawStadium(ctx,w,h,floor,scroll,step,time=0,seed=0) {
   const unit=h/432;
@@ -547,5 +550,7 @@ export function drawStadium(ctx,w,h,floor,scroll,step,time=0,seed=0) {
   ctx.imageSmoothingEnabled=true;
   strip(fence,turf,ground-turf-2*unit,scroll*Math.min(step,160*unit)*.36-29*unit,Math.max(1,Math.round(spacing*2)));
   ctx.imageSmoothingEnabled=smoothing;
-  strip(track,ground,h-ground,scroll*step,Math.max(1,Math.round(track.width*unit)));
+  strip(track.surface,ground,h-ground,scroll*step,Math.max(1,Math.round(track.surface.width*unit)));
+  const origin=Math.round(-scroll*step),startWidth=Math.round(track.start.width*unit);
+  if(scroll>=0&&origin+startWidth>0)ctx.drawImage(track.start,origin,ground,startWidth,h-ground);
 }
