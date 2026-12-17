@@ -198,19 +198,29 @@ function infield(w,sport) {
   const c=layer(w,72);
   const {box,rand,sky}=painter(c);
   const middle=w/2, line='#d8efbb', grass='#397856';
-  const half=middle-22, rugby=sport===2;
+  const half=middle-22, rugby=sport===2, disc=sport===3;
   sky(0,72,['#435e46','#739945','#80a343','#618d3c','#426734']);
   for(let i=-10;i<10;i++) box(middle+i*half/5,0,half/10,72,'#d5f75d27');
   for(let i=0;i<w*2;i++) box(rand(w),rand(72),1+rand(4),1,rand(2)?'#e8e9a737':'#142f4c29');
   for(const y of [4,62]) box(22,y,w-44,1,line);
-  for(const x of [22,middle,w-22]) box(x,4,1,59,line);
-  if (!rugby) {
+  for(const x of disc?[22,w-22]:[22,middle,w-22]) box(x,4,1,59,line);
+  if (!rugby && !disc) {
     c.strokeStyle=line;c.lineWidth=1.2;
     c.beginPath();c.ellipse(middle,33,half*.18,9,0,0,2*Math.PI);c.stroke();
     box(middle-1,32,3,2,line);
   }
   for(let side of [-1,1]) {
     const goal=middle+half*side;
+    if (disc) {
+      const zone=middle+half*.68*side;
+      box(zone,4,1,59,line);
+      for (const x of [goal,zone]) for (const y of [4,62]) {
+        box(x-4,y-1,9,2,'#553334');
+        box(x-2,y-4,5,4,'#ff671b');box(x-1,y-6,3,3,'#ff9725');
+        box(x-2,y-3,5,1,'#fff5d4');
+      }
+      continue;
+    }
     if (rugby) {
       for(let y=6;y<62;y+=6) {
         box(middle+side*half*.22,y,1,3,line);
@@ -275,7 +285,9 @@ function wireFence() {
 const kits=[
   ['#bf273e','#ff5354','#ffb185','#fff1d2'],
   ['#203e98','#2479ed','#65d7ff','#dfedff'],
-  ['#ca6b23','#ffca31','#fff6a5','#392e4b']
+  ['#ca6b23','#ffca31','#fff6a5','#392e4b'],
+  ['#583498','#a875ff','#ffdaf7','#282247'],
+  ['#157a87','#3aebd5','#edfff6','#234275']
 ];
 const sprites=new Map();
 // Each cached pose has independent arm, thigh and shin positions. The
@@ -288,7 +300,7 @@ function uniform(team,pose,dark,rugby) {
   const [shade,jersey,trim,shorts]=kits[team], ink='#232039';
   const skin=dark?'#c7764c':'#ffb572', hair=dark?'#241d2e':'#442136';
   const boot=pose===6, carry=pose===7;
-  const stride=[0,2,4,2,0,-3,5,3][pose];
+  const stride=[0,2,4,2,0,-3,5,3,3,4][pose];
   const bob=pose===2 || pose===5 ? -1:0;
   const x=12;
   function limb(a,b,d,e,color,size=2) {
@@ -307,11 +319,21 @@ function uniform(team,pose,dark,rugby) {
   box(9,8+bob,8,6,shade);box(11,8+bob,6,5,jersey);box(10,8+bob,7,1,trim);
   if(rugby)box(10,11+bob,7,1,shorts);
   else box(14,9+bob,1,3,'#fff8cd');
-  const elbow=carry?14:11-stride, hand=carry?18:elbow+3;
-  limb(10,9+bob,elbow,12+bob,shade,3);
-  limb(elbow,13+bob,hand,11+bob,skin);
+  if (pose===8 || pose===9) {
+    const high=pose===9;
+    limb(10,9,5,12,shade,3);limb(5,13,3,12,skin);
+    limb(14,9,17,high?7:10,shade,3);
+    limb(17,high?7:10,21,high?4:10,skin);
+  } else {
+    const elbow=carry?14:11-stride, hand=carry?18:elbow+3;
+    limb(10,9+bob,elbow,12+bob,shade,3);
+    limb(elbow,13+bob,hand,11+bob,skin);
+  }
   box(12,2+bob,6,6,hair);box(13,4+bob,5,4,skin);box(15,5+bob,1,1,ink);
   box(11,3+bob,2,3,hair);box(13,1+bob,4,2,hair);
+  if (team>=3) {
+    box(11,1+bob,7,3,shade);box(12,3+bob,9,1,trim);
+  }
   sprites.set(key,c.canvas);
   return c.canvas;
 }
@@ -350,6 +372,46 @@ function matchFrame(sport,seconds) {
   players.sort((a,b)=>a.y-b.y);
   return {x,y,z,offset,players};
 }
+// Six friends cut into space in turn. Anchor each throw to the place the
+// receiver will reach, so the disc glides independently of their stride.
+const discX=[-125,-26,65,125,23,-74], discY=[32,53,26,39,54,26];
+const passSeconds=2;
+function discFrame(seconds) {
+  const t=seconds/passSeconds, from=Math.floor(t)%6, to=(from+1)%6, u=t%1;
+  const players=[];
+  for (let i=0;i<6;i++) {
+    const age=(from-i+6)%6+u; // beats since this player's catch
+    const outgoing=Math.sign(discX[(i+1)%6]-discX[i]);
+    const incoming=Math.sign(discX[(i+5)%6]-discX[i]);
+    const cut=Math.PI*Math.max(0,age-.46)/(6-.46);
+    const x=discX[i]+outgoing*18*Math.sin(cut*2);
+    const y=discY[i]+(discY[i]<40?9:-9)*Math.sin(cut)**2;
+    const near=age>5?age-6:age;
+    const lift=i%3===1 ? 7*Math.max(0,1-(near/.16)**2) : 0;
+    let dir=outgoing, pose=Math.floor(seconds*10+i*1.7)%6;
+    if (Math.abs(near)<.16) { dir=incoming;pose=9; }
+    else if (age<.30) pose=7;
+    else if (age<.46) pose=8;
+    else dir=Math.cos(cut*2)>0?outgoing:-outgoing;
+    players.push({x,y,dir,pose,lift,kit:3+i%2,dark:Number(i%3===2)});
+  }
+  const v=Math.max(0,(u-.34)/.66), f=v*(1.2-.2*v);
+  const arc=4*f*(1-f), high=to%3===1;
+  const x=discX[from]+(discX[to]-discX[from])*f;
+  const y=discY[from]+(discY[to]-discY[from])*f;
+  // Bring the disc down from the catch, pivot, then extend to release.
+  const gather=Math.min(1,Math.max(0,(u-.10)/.12));
+  const extend=Math.min(1,Math.max(0,(u-.26)/.08));
+  const dir=Math.sign(discX[to]-discX[from]);
+  const back=Math.sign(discX[(from+5)%6]-discX[from]);
+  const hand=20-7*gather+2*extend+players[from].lift;
+  const reach=back*10*(1-gather)+dir*(6*gather+4*extend);
+  const z=hand*(1-f)+(high?27:20)*f+arc*(high?13:8);
+  const offset=reach*(1-f)-f*dir*10;
+  const disc={tilt:dir*arc*(f-.65)*.45,trail:dir*arc,spin:Math.floor(seconds*18)%6};
+  players.sort((a,b)=>a.y-b.y);
+  return {x,y,z,offset,players,disc};
+}
 function drawMatch(ctx,frame,rugby,unit,sx,mid,top,width) {
   const X=x=>Math.round(mid+x*sx), Y=y=>Math.round(top+y*unit);
   for (const p of frame.players) {
@@ -358,7 +420,7 @@ function drawMatch(ctx,frame,rugby,unit,sx,mid,top,width) {
     if (x<-w || x>width+w) continue;
     ctx.fillStyle='#13393577';
     ctx.fillRect(x-Math.round(7*r),y-Math.round(2*r),Math.round(14*r),Math.max(1,Math.round(3*r)));
-    ctx.save();ctx.translate(x,y);
+    ctx.save();ctx.translate(x,y-Math.round((p.lift || 0)*r));
     if (p.dir<0)ctx.scale(-1,1);
     ctx.drawImage(uniform(p.kit,p.pose,p.dark,rugby),-Math.floor(w/2),1-h,w,h);
     ctx.restore();
@@ -370,7 +432,19 @@ function drawMatch(ctx,frame,rugby,unit,sx,mid,top,width) {
   ctx.save();ctx.translate(ballX+Math.round(size*frame.offset),ground);
   small(-4,-1,9,2,'#1e342d77');
   ctx.translate(0,-Math.round(frame.z*size));
-  if (rugby) {
+  if (frame.disc) {
+    const {tilt,trail,spin}=frame.disc;
+    ctx.rotate(tilt);
+    if (Math.abs(trail)>.2) {
+      const length=Math.round(12*Math.abs(trail));
+      small(trail>0?-7-length:7,0,length,1,'#fffcbbac');
+      small(trail>0?-10-length*.5:10,2,length*.5,1,'#faffda85');
+    }
+    small(-8,-1,16,3,'#402049');small(-6,-2,12,5,'#402049');
+    small(-7,0,14,1,'#ff6425');small(-6,1,12,1,'#ff8925');
+    small(-6,-1,12,2,'#ffec36');small(-4,-2,8,2,'#fffed2');
+    small(-6+spin*2,1,2,1,'#ffeed5');
+  } else if (rugby) {
     ctx.rotate(-.38);
     small(-6,-2,12,5,'#472138');small(-4,-3,8,7,'#472138');
     small(-5,-1,10,3,'#b95225');small(-3,-2,6,5,'#ee8636');
@@ -405,7 +479,9 @@ export function drawStadium(ctx,w,h,floor,scroll,step,time=0,seed=0) {
   const unit=h/432;
   const scale=Math.min(unit,w/203);
   const width=Math.max(232,Math.ceil(w/scale)+30);
-  const sport=seed%3; // 0 for practice nights, 1 for football, 2 for rugby
+  // Use half the quiet nights for disc practice. Existing football (1)
+  // and rugby (2) invitations still show the same match.
+  const sport=seed%6===3 ? 3 : seed%3;
   if (!background || background.width!==width) background=grandstand(width);
   const fieldWidth=Math.max(388,Math.ceil(w/unit)+40);
   if (!pitch || pitch.width!==fieldWidth || pitchSport!==sport) {
@@ -427,12 +503,13 @@ export function drawStadium(ctx,w,h,floor,scroll,step,time=0,seed=0) {
     }
   }
   const phase=time+(seed%17)*.72;
-  const frame=sport && matchFrame(sport,phase);
+  const frame=sport===3?discFrame(phase):sport && matchFrame(sport,phase);
   const sx=unit*(fieldWidth-44)/344;
   const span=Math.ceil(fieldWidth*unit);
   // Pan gently with the attack, not with each kick or pass.
   const follow=Math.min(1,Math.max(0,span-w-2*Math.ceil(10*scale))/(200*unit));
-  const pan=frame ? -Math.cos(phase*Math.PI/(sport===2?7.7:6.9))*follow*100 : 0;
+  const halfCycle=sport===3 ? passSeconds*3 : sport===2?7.7:6.9;
+  const pan=frame ? -Math.cos(phase*Math.PI/halfCycle)*follow*(sport===3?80:100) : 0;
   const left=Math.min(0,Math.max(w-span,Math.round((w-span)/2-pan*unit-shift)));
   ctx.drawImage(pitch,left,turf,span,ground-turf);
   if (frame) drawMatch(ctx,frame,sport===2,unit,sx,left+span/2,turf,w);

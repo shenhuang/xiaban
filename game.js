@@ -15,7 +15,7 @@ import {presets, sceneFor, isSprint, isDrinkTrack, sprintAllowed, durationLabel,
 import {createModePicker} from './modes.js?v=night29';
 import {renderRun} from './summary.js?v=night29';
 import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night28';
-import {drawStadium} from './stadium.js?v=night29';
+import {drawStadium} from './stadium.js?v=night30';
 
 import {createLoader,spriteUrl} from './assets.js?v=night21';
 import {createRoster} from './secrets.js?v=night28';
