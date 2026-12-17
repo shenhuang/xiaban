@@ -695,7 +695,7 @@ function modeTo(value) {
     selectMusic.prime?.(selectedRunner,soundOn,state.scene);
     choose.setAttribute('aria-label','选择角色，当前角色'+state.runner.name);
     $('homeLevel').querySelector('span').textContent = rival ? '退出挑战' : sprint && selectedMode.hurdles ? '跨栏' : selectedMode.name;
-    $('joinRace').hidden=!!rival;
+    $('launch').classList.toggle('duel',!!rival);
     start.querySelector('span').textContent=rival?'开始挑战':'开始夜跑';
     difficulty.querySelector('span').textContent=rival?'挑战详情':'选择难度';
     const target=state.course.timeLimit ? durationLabel(state.course.timeLimit) : state.course.target===null ? '无限' : state.course.target/1000+' 公里';
@@ -2377,7 +2377,7 @@ window.addEventListener('keydown',event => {
     else if (mode==='choosing' || mode==='over') returnHome();
   }
   if (['Space','ArrowUp','Enter'].includes(event.code)) {
-    if (event.target.closest('button') && event.code!=='ArrowUp') return;
+    if (event.target.closest('button,a[href]') && event.code!=='ArrowUp') return;
     event.preventDefault();
     if (mode==='running' && (state.runner.flight || state.sea?.wet) && !state.pit && !state.sea?.transition) state.input=event.code;
     tap();

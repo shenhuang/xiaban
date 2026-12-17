@@ -90,6 +90,27 @@ body[data-phase=loading] .panel{padding-bottom:24px}
 #roomCode{font-size:34px}
 .invite{display:flex;gap:6px}
 .invite button{font-size:13px;padding:8px;color:#2b5265;border-color:#668093}
+#shareLink{display:flex;align-items:center;gap:5px;color:#34285b;background:#efe7ff;border-color:#7758a8}
+#roomInvite{width:min(92vw,384px);max-height:92vh;max-height:92dvh;padding:10px 14px 17px;overscroll-behavior:contain}
+#roomInvite::backdrop{background:#070e39cb}
+#inviteTitle{font-size:18px;letter-spacing:.05em}
+#inviteClose{font:600 26px/1 sans-serif;color:#493c6e;width:40px;height:40px;margin-right:-8px}
+#inviteImage{display:block;margin:6px auto 10px;max-width:100%;max-height:60vh;max-height:60dvh;border-radius:5px;-webkit-touch-callout:default;user-select:auto}
+#inviteTip{font-size:13px;line-height:1.45;color:#584776;overflow-wrap:anywhere;user-select:text}
+#roomInvite .inviteActions{display:flex;margin-top:12px;gap:6px}
+.inviteActions>*{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding-inline:2px;font-size:15px;white-space:nowrap;text-decoration:none;color:inherit}
+@media(max-width:365px){
+  .invite button{padding-inline:6px}
+  #roomInput::placeholder{font-size:12px}
+  .inviteActions>*{font-size:14px}
+}
+@media(orientation:landscape) and (max-height:540px){
+  #roomInvite[open]{width:min(88vw,560px);display:grid;grid-template-columns:minmax(0,1fr) minmax(154px,.85fr);grid-template-rows:auto 1fr auto;column-gap:16px;padding-block:8px 14px}
+  #inviteImage{grid-column:1;grid-row:1/4;align-self:center;max-height:79vh;max-height:79dvh;margin-block:0}
+  #roomInvite .heading,#inviteTip,#roomInvite .inviteActions{grid-column:2}
+  #inviteTip{align-self:center}
+  #roomInvite .inviteActions{flex-direction:column;margin-top:6px}
+}
 #roles:has(button:nth-child(5)){grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}
 #roles button{font-size:12px;padding:4px 0;gap:2px}
 #roles button[aria-pressed=true]:after{width:13px;height:13px;line-height:13px;right:2px;top:2px;font-size:10px}

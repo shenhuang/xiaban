@@ -33,12 +33,12 @@ body {
 #game { position: relative; isolation: isolate; touch-action: none; }
 img { -webkit-user-drag: none; pointer-events: none; image-rendering: pixelated; }
 [hidden] { display: none !important; }
-button {
+button, .action {
   display: inline-flex; align-items: center; justify-content: center;
   appearance: none; padding: 0; border: none; color: inherit;
   background: none; font: inherit; cursor: pointer; touch-action: manipulation;
 }
-button:focus-visible { outline: 3px solid white; outline-offset: 6px; }
+button:focus-visible, a.action:focus-visible { outline: 3px solid white; outline-offset: 6px; }
 #track { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 #hud {
   position: absolute; inset: max(var(--safe-top), 3.1vmin) max(var(--side), env(safe-area-inset-right)) auto max(var(--side), env(safe-area-inset-left));
@@ -906,13 +906,27 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   #recap:has(.savePhoto:not([hidden])) img {max-height:calc(100vh - 60px);}
 }
 
-/* Short challenge codes. The form also accepts a pasted legacy invitation. */
-#joinRace {
+/* Home actions */
+#joinRace, #friends {
   font-size:clamp(16px,2.95vmin,26px); padding-inline:.95em; color:#16204a;
-  -webkit-text-stroke-color:#16204a;
+  -webkit-text-stroke-color:#16204a; gap:.28em;
 }
 #joinRace::after {background:#81f3e0;box-shadow:inset 0 4px #c4fff1,inset 0 -6px #289baf;}
-#joinRace:active {transform:translateY(3px);}
+#friends {text-decoration:none;}
+#launch svg {width:1.15em; height:.92em; flex:none;}
+#friends::after {background:#c9b5ff;box-shadow:inset 0 4px #efe6ff,inset 0 -6px #8360db;}
+#joinRace:active, #friends:active {transform:translateY(3px);}
+#launch.duel #joinRace, #launch.duel #friends {display:none;}
+@media (max-width:460px) {
+  #launch {gap:clamp(2px,1vw,5px);}
+  #launch:not(.duel) #start {padding-inline:.7em;gap:.32em;}
+  #joinRace, #friends {font-size:clamp(14px,4.05vw,16px);padding-inline:.65em;}
+}
+@media (max-width:348px) {
+  #launch svg {display:none;}
+}
+
+/* Short challenge codes. The form also accepts a pasted legacy invitation. */
 #joinCode {
   display:block; width:100%; padding:12px 5px; margin:18px 0 12px;
   border:3px solid #434988; border-radius:0; background:#202052;
@@ -924,10 +938,6 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #joinCode::placeholder {color:#a7a9cf;}
 #joinInfo {margin-bottom:12px;line-height:1.4;font-size:15px;color:#504974;min-height:2.8em;text-wrap:balance;}
 #joinSubmit:disabled {opacity:.7;}
-@media (max-width:365px) {
-  #launch {gap:4px;}
-  #joinRace {font-size:14px;padding-inline:.8em;}
-}
 #recap .shortUnavailable {display:block;margin-block:5px;font-size:13px;color:#ffd969;}
 #recap .copyCode {color:#ffda62;text-decoration:underline;min-height:30px;padding-inline:4px;margin-right:8px;font-size:15px;}
 #recap p:has(.copyCode:not([hidden])) [role=status] {display:block;}

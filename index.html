@@ -11,7 +11,7 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night34">
+  <link rel="stylesheet" href="./style.css?v=night39-rooms">
   <link rel="stylesheet" href="./modes.css?v=night34">
 </head>
 <body>
@@ -79,7 +79,18 @@
       <time id="publishedAt" aria-label="上次发布时间（北京时间）"></time>
       <div id="launch">
         <button class="action" id="start" type="button" disabled><img src="./assets/hand.png" alt=""><span>准备中…</span></button>
-        <button class="action" id="joinRace" type="button" aria-haspopup="dialog">输入挑战码</button>
+        <button class="action" id="joinRace" type="button" aria-haspopup="dialog">
+          <svg aria-hidden="true" width="20" height="16" viewBox="0 0 20 16" fill="currentColor" shape-rendering="crispEdges">
+            <path d="M3 0h2v16H3zM5 1h12v2h-2v2h-2v2h2v2h2v2H5z"/>
+          </svg>
+          挑战好友
+        </button>
+        <a class="action" id="friends" href="./rooms.html">
+          <svg aria-hidden="true" width="20" height="16" viewBox="0 0 20 16" fill="currentColor" shape-rendering="crispEdges">
+            <path d="M3 1h5v1h1v5H8v1H3V7H2V2h1zM2 10h7v1h2v5H0v-5h2zM13 2h4v1h1v4h-1v1h-4V7h-1V3h1zM12 10h6v1h2v5h-7v-5h-1z"/>
+          </svg>
+          多人竞速
+        </a>
       </div>
     </div>
     <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
@@ -249,6 +260,6 @@
       window.setTimeout(recover,12000);
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.js?v=night39"></script>
+  <script id="gameModule" type="module" src="./game.js?v=night39-rooms"></script>
 </body>
 </html>

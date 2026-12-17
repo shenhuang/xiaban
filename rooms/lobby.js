@@ -100,7 +100,10 @@ $('sprintPlus').onclick=()=>adjust(30);
 function phase(v){
   if(document.body.dataset.phase===v)return;
   const active=v==='countdown'||v==='running',dining=v==='dinner';
-  if(v!=='lobby')$('force').close();
+  if(v!=='lobby'){
+    $('force').close();
+    $('roomInvite').close();
+  }
   if(!active)$('confirm').close();
   document.body.dataset.phase=v;
   hide('entry',v!=='home');
@@ -124,6 +127,19 @@ function shareUrl(code){
   const u=new URL(location.pathname,location.href);
   if(code)u.searchParams.set('room',code);
   return u.href;
+}
+// Extract a public code only. Pasted links are never opened or fetched.
+function invitationCode(input){
+  let value=input.normalize('NFKC').trim();
+  if(/^https?:\/\//i.test(value)){
+    try{
+      const link=new URL(value);
+      if(link.origin!==location.origin||link.pathname!==location.pathname)return '';
+      value=link.searchParams.get('room')||'';
+    }catch{return ''}
+  }
+  const code=value.replace(/[\s-]/g,'').toUpperCase();
+  return valid(code)?code:'';
 }
 function remember(a){
   // The URL contains only the public code. Session identity never leaves this history entry.
@@ -172,8 +188,8 @@ function send(a,m){
   if(a.ws?.readyState===1)a.ws.send(JSON.stringify({...m,round:a.state?.round}));
 }
 const errors={
-  missing:'没有找到房间，请确认邀请码。',full:'房间已满，最多 4 人。',busy:'两个内测房间都在使用中，请稍后重试。',
-  expired:'房间已过期，请重新建房。',started:'这场比赛已经开跑，请等本局结束后加入。',join:'无法加入，请重新进入。',host:'只有房主可以开跑。',
+  missing:'邀请已失效，房间已关闭或邀请码有误。',full:'房间已满，最多 4 人。',busy:'两个房间都在使用中，请稍后重试。',
+  expired:'房间已过期，邀请已失效。',started:'这场比赛已经开跑，请等本局结束后加入。',join:'无法加入，请重新进入。',host:'只有房主可以开跑。',
   players:'至少需要两位玩家在线。',ready:'准备状态有变化，请重新确认。',course:'竞速设置不可用，请刷新页面。',limit:'操作过于频繁，请稍后重试。',
   exists:'邀请码已被使用，请重新建房。',version:'竞速已更新，请刷新页面。',role:'该角色无法参加竞速。'
 };
@@ -632,9 +648,17 @@ $('previous').onclick=()=>results(current,current.state.previous,true);
 $('reloadRace').onclick=()=>location.reload();
 $('backRoom').onclick=()=>backToLobby(current);
 $('createRoom').onclick=()=>enter(newCode(),true);
+$('roomInput').oninput=e=>{
+  const field=e.target;
+  if(/^\s*https?:\/\//i.test(field.value)){
+    const code=invitationCode(field.value);
+    if(code)field.value=code;
+  }
+  text('');
+};
 $('joinForm').onsubmit=e=>{
-  e.preventDefault();const code=$('roomInput').value.toUpperCase().replace(/\s/g,'');
-  if(!valid(code))return text('请输入 6 位邀请码。');
+  e.preventDefault();const code=invitationCode($('roomInput').value);
+  if(!code)return text('请输入 6 位邀请码，或粘贴完整的房间邀请链接。');
   $('roomInput').blur();enter(code);
 };
 $('instead').onclick=()=>{remember(null);home()};
@@ -642,26 +666,85 @@ $('exitRoom').onclick=()=>home();
 $('quit').onclick=()=>$('confirm').showModal();
 $('stay').onclick=()=>$('confirm').close();
 $('leave').onclick=()=>home();
-async function invite(link){
-  const a=current;
-  const url=shareUrl(a.code);
-  if(link&&navigator.share){
-    try{
-      await navigator.share({title:'漫游家夜跑',text:'江湾体育场一起竞速，邀请码 '+a.code,url});return;
-    }catch(e){if(e.name==='AbortError')return}
-  }
+async function copyInvite(value,label,notify){
   try{
-    await navigator.clipboard.writeText(link?url:a.code);
-    if(current===a)text(link?'已复制邀请链接，发给好友即可加入。':'已复制邀请码 '+a.code);
+    await navigator.clipboard.writeText(value);
+    notify('已复制'+label+'，发给好友即可加入。');
   }catch{
-    if(current===a)text(link?'长按复制邀请链接 '+url:'长按复制邀请码 '+a.code);
+    notify('长按复制'+label+' '+value);
   }
 }
-$('copy').onclick=()=>invite(false);
-$('shareLink').onclick=()=>invite(true);
+$('copy').onclick=()=>{
+  const a=current;
+  copyInvite(a.code,'邀请码',msg=>{if(current===a)text(msg)});
+};
+function canShare(data){
+  try{return navigator.share&&(navigator.canShare?navigator.canShare(data):!data.files)}
+  catch{return false}
+}
+let inviteAttempt=0;
+async function showInvite(a){
+  const dialog=$('roomInvite'),image=$('inviteImage'),save=$('inviteSave');
+  const url=shareUrl(a.code),link={title:'漫游家夜跑',text:'江湾体育场一起竞速，邀请码 '+a.code,url};
+  const apple=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/i.test(navigator.platform)&&navigator.maxTouchPoints>1);
+  let objectUrl;
+  const clear=()=>{
+    if(objectUrl)URL.revokeObjectURL(objectUrl);
+    image.removeAttribute('src');save.removeAttribute('href');
+    $('inviteShareImage').onclick=$('inviteShareLink').onclick=$('inviteCopyLink').onclick=null;
+    dialog.onclose=null;
+  };
+  const active=()=>dialog.open&&dialog.onclose===clear&&current===a;
+  const tip=msg=>{if(active())$('inviteTip').textContent=msg};
+  async function share(data,fallback){
+    try{await navigator.share(data)}
+    catch(e){if(e.name!=='AbortError')tip(fallback)}
+  }
+  dialog.onclose=clear;
+  $('inviteCopyLink').onclick=()=>copyInvite(url,'邀请链接',tip);
+  $('inviteShareLink').onclick=()=>share(link,'分享未成功，可以复制链接发给好友。');
+  hide('inviteShareLink',!canShare(link));
+  image.hidden=save.hidden=$('inviteShareImage').hidden=true;
+  const loading='正在生成邀请图片…';
+  $('inviteTip').textContent=loading;
+  dialog.showModal();
+  try{
+    const suffix='?v=invite1'+(inviteAttempt?'&retry='+inviteAttempt:'');
+    const {createInviteCard}=await import('./invite-card.js'+suffix);
+    if(!active())return;
+    const blob=await createInviteCard({code:a.code,url,course:a.state.course});
+    if(!active())return;
+    const name='漫游家夜跑-邀请-'+a.code+'.png';
+    image.alt='江湾好友竞速，扫码加入房间，邀请码 '+a.code;
+    // iOS needs a long-pressable image or a file-only share sheet to save to Photos.
+    if(apple){
+      const reader=new FileReader();
+      reader.onload=()=>{if(active())image.src=reader.result};
+      reader.onerror=()=>{if(active())image.src=objectUrl=URL.createObjectURL(blob)};
+      reader.readAsDataURL(blob);
+    }else image.src=objectUrl=URL.createObjectURL(blob);
+    image.hidden=false;
+    const files=window.File&&{files:[new File([blob],name,{type:'image/png'})]};
+    if(files&&canShare(files)){
+      $('inviteShareImage').onclick=()=>share(files,'请长按图片保存，再分享给好友。');
+      hide('inviteShareImage',false);
+    }else if(!apple){
+      save.download=name;save.href=objectUrl;save.hidden=false;
+    }
+    if($('inviteTip').textContent===loading){
+      tip(apple||matchMedia('(pointer:coarse)').matches?'好友扫码即可加入，长按图片可保存。':'把图片或链接发给好友，邀请他们加入。');
+    }
+  }catch{
+    inviteAttempt++;
+    if($('inviteTip').textContent===loading)tip('图片生成失败，可复制链接或使用邀请码 '+a.code+'。');
+  }
+}
+$('shareLink').onclick=()=>showInvite(current);
+$('inviteClose').onclick=()=>$('roomInvite').close();
 window.addEventListener('pagehide',()=>{if(current)current.ws?.close()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&current)location.reload()});
 const restore=history.state?.nightRoom;
-const code=new URL(location.href).searchParams.get('room')?.toUpperCase();
+const rawCode=new URL(location.href).searchParams.get('room');
+const code=invitationCode(rawCode||'');
 if(restore?.v===3&&restore.code===code&&valid(code)&&choices.includes(restore.role)&&/^[a-f0-9]{32}$/.test(restore.key))enter(code,false,restore);
-else home('',code);
+else home(rawCode!==null&&!code?'邀请链接无效，请向房主索取新邀请。':'',code);
