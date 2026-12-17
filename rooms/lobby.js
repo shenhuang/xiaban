@@ -1,4 +1,5 @@
 import {createProgress} from '../progression.js?v=night23';
+import {normalizeNickname} from './nickname.js?v=names1';
 
 const $=id=>document.getElementById(id);
 const hide=(id,hidden)=>$(id).hidden=hidden;
@@ -22,11 +23,47 @@ const urls=['127.0.0.1','localhost'].includes(location.hostname)?['ws://127.0.0.
 const me=a=>a.state.players.find(p=>p.id===a.id);
 const allReady=s=>s.players.every(p=>p.online&&p.ready);
 const online=s=>s.players.filter(p=>p.online).length;
-const label=(players,p)=>roles[p.role]+(players.some(x=>x.id!==p.id&&x.role===p.role)?' #'+p.id:'');
+const displayName=p=>p.nickname||roles[p.role];
+function label(players,p){
+  const name=displayName(p);
+  const same=players.some(x=>x.id!==p.id&&displayName(x).toLowerCase()===name.toLowerCase());
+  return name+(same?' #'+p.id:'');
+}
 const duration=t=>t%60?(t>=60?Math.floor(t/60)+' 分 ':'')+'30 秒':t/60+' 分钟';
 const event=c=>c.hurdles?'跨栏':'跑步';
 const courseName=c=>'江湾体育场 · '+event(c)+' · '+duration(c.timeLimit);
 let current=null,timeLimit=60,hurdles=false;
+
+// Keep the optional room nickname separate from single-player progress and
+// invitation links. Only share committed text, never a partial IME composition.
+const nameField=$('nickname');
+const nameHint=$('nameHint').textContent;
+const nameKey='night-run-nickname';
+let memoryName='',composing=false;
+function readName(){
+  try{return normalizeNickname(localStorage.getItem(nameKey)||'')}catch{return memoryName}
+}
+function commitName(){
+  const a=current;
+  if(!a?.state||a.state.startAt||composing||document.body.dataset.phase!=='lobby')return;
+  const raw=nameField.value,nickname=normalizeNickname(raw);
+  nameField.value=nickname;
+  $('nameHint').textContent=nickname===raw.trim()?nameHint:nickname?'已调整昵称':'使用角色名';
+  if(nickname===a.nickname)return;
+  a.nickname=memoryName=nickname;
+  try{
+    if(nickname)localStorage.setItem(nameKey,nickname);
+    else localStorage.removeItem(nameKey);
+  }catch{}
+  if(a.connected)send(a,{t:'nickname',nickname});
+}
+nameField.oncompositionstart=()=>{composing=true};
+nameField.oncompositionend=()=>{composing=false;if(document.activeElement!==nameField)commitName()};
+nameField.onfocus=()=>{$('nameHint').textContent=nameHint};
+nameField.onblur=commitName;
+nameField.onkeydown=e=>{
+  if(e.key==='Enter'&&!composing&&!e.isComposing&&e.keyCode!==229){e.preventDefault();nameField.blur()}
+};
 
 function selectEvent(value){
   hurdles=value;
@@ -94,14 +131,14 @@ function stopTrack(a){
   clearTimeout(a.go);
   a.load?.abort();
   a.load=null;a.loadRole=null;a.engine=null;a.started=false;
-  a.tracks=new Map();
+  a.tracks=new Map();a.peers=[];
   $('board').replaceChildren();
 }
 function home(msg='',invite=''){
   const a=current;
   current=null;
   if(a){
-    clearTimeout(a.retry);clearTimeout(a.timeout);clearInterval(a.watch);clearInterval(a.back);
+    clearTimeout(a.rosterTimer);clearTimeout(a.retry);clearTimeout(a.timeout);clearInterval(a.watch);clearInterval(a.back);
     send(a,{t:'leave'});a.ws?.close();stopTrack(a);saveLog(a,null);
     remember(null);
   }
@@ -127,7 +164,7 @@ function connect(a){
   const active=()=>a===current&&ws===a.ws;
   a.timeout=setTimeout(()=>{if(!welcomed)disconnect()},a.route?3200:5200);
   ws.onopen=()=>{
-    if(active())send(a,{t:'join',v:2,role:a.role,key:a.key,create:a.create,scene:'stadium',timeLimit:a.timeLimit,hurdles:a.hurdles});
+    if(active())send(a,{t:'join',v:2,role:a.role,nickname:a.nickname,key:a.key,create:a.create,scene:'stadium',timeLimit:a.timeLimit,hurdles:a.hurdles});
   };
   ws.onmessage=e=>{
     if(!active())return;
@@ -183,7 +220,9 @@ function connect(a){
 function enter(code,create=false,restore=null){
   if(current)return;
   const a=current={code,create,role:restore?.role||lastRole,key:restore?.key||newKey(),savedRound:restore?.round,
-    timeLimit,hurdles,tries:0,fails:0,route:0,rtt:Infinity,offset:0};
+    nickname:restore?undefined:readName(),timeLimit,hurdles,tries:0,fails:0,route:0,rtt:Infinity,offset:0};
+  composing=false;
+  $('nameHint').textContent=nameHint;
   phase('loading');text('正在连接好友房…');
   connect(a);
   a.watch=setInterval(()=>{
@@ -250,12 +289,15 @@ function lobby(a){
   $('courseDetail').textContent='第 '+s.round+' 局 · '+courseName(s.course);
   $('roomSize').textContent='队员 '+s.players.length+' / 8';
   $('readyCount').textContent=s.players.filter(x=>x.online&&x.ready).length+' 人已准备';
-  $('players').replaceChildren(...s.players.map(x=>{
+  const roster=$('players'),seats=roster.childElementCount;
+  roster.replaceChildren(...s.players.map(x=>{
     const row=document.createElement('div');
     row.className='member'+(x.id===a.id?' me':'');
     row.innerHTML='<img alt=""><b></b><span></span>';
     row.children[0].src=icon(x.role);
-    row.children[1].textContent=label(s.players,x)+(x.id===a.id?' · 我':'');
+    const name=document.createElement('bdi');
+    name.textContent=label(s.players,x)+(x.id===a.id?' · 我':'');
+    row.children[1].append(name);
     row.lastChild.className=x.online&&x.ready?'':'wait';
     row.lastChild.textContent=!x.online?'重连中':x.ready?'已准备':'未准备';
     if(x.id===s.host){
@@ -263,6 +305,18 @@ function lobby(a){
     }
     return row;
   }));
+  // Keep actions under the player's finger while several friends leave.
+  // Remove the names immediately, then collapse the empty rows together.
+  clearTimeout(a.rosterTimer);
+  if(seats>s.players.length){
+    while(roster.childElementCount<seats){
+      const empty=document.createElement('div');
+      empty.className='vacancy';
+      roster.append(empty);
+    }
+    a.rosterTimer=setTimeout(()=>roster.querySelectorAll('.vacancy').forEach(x=>x.remove()),550);
+  }
+  fitRoster();
   hide('previous',!s.previous);
   roleButtons();controls(a);
 }
@@ -277,6 +331,7 @@ function describeForce(a){
 }
 function start(a,force){
   if(a!==current||$('startRoom').disabled||a.state.startAt)return;
+  commitName();
   if(!force&&!allReady(a.state)){
     describeForce(a);$('force').showModal();return;
   }
@@ -286,6 +341,7 @@ function start(a,force){
 $('readyRoom').onclick=()=>{
   const a=current;
   if(!a||$('readyRoom').disabled)return;
+  commitName();
   a.setting=!me(a).ready;controls(a);text('');
   send(a,{t:'ready',ready:a.setting});
 };
@@ -299,6 +355,11 @@ function update(a,s,welcome=false){
   const old=a.state,prior=old?.round??a.savedRound;
   a.state=s;
   const p=me(a),changed=old?.round!==s.round;
+  if(welcome||changed||s.startAt&&!old?.startAt){
+    if(s.startAt)nameField.blur();
+    a.nickname=p.nickname||'';
+    if(document.activeElement!==nameField)nameField.value=a.nickname;
+  }
   if(changed){
     stopTrack(a);clearInterval(a.back);
     a.packet=null;a.showing=false;
@@ -339,11 +400,12 @@ async function prepare(a){
   controls(a);
   let imported=false;
   try{
-    const {prepareRace}=await import('./engine.js?v=sprint1'+(a.reloadModule?'&retry='+Date.now():''));
+    const {prepareRace}=await import('./engine.js?v=names1'+(a.reloadModule?'&retry='+Date.now():''));
     if(!active())return;
     imported=true;a.reloadModule=false;
     const race=await prepareRace({
       role,course,signal:load.signal,inputsLog:getLog(a),
+      getPeers:()=>nearby(a),
       onInput:log=>{if(active())saveLog(a,log)},
       progress:n=>{if(active())$('progress').textContent='加载赛道 '+n+'%'},
       onFrame:f=>{
@@ -390,6 +452,25 @@ function begin(a){
   a.go=setTimeout(()=>{if(a===current&&a.started&&!a.packet)phase('running')},Math.max(0,at-Date.now()));
   a.engine.start(at);
 }
+// Fit long or duplicate names into a seat without dropping the seat number.
+// Measure only on roster/layout changes, never inside the animation loop.
+function fitNames(container,selector){
+  const sizes=Array.from(container.querySelectorAll(selector),box=>{
+    const name=box.firstElementChild;
+    return [name,Math.min(1,box.clientWidth/Math.max(1,name.offsetWidth))];
+  });
+  for(const [name,ratio] of sizes)name.style.transform=ratio<1?'scaleX('+ratio+')':'';
+}
+function fitBoard(){fitNames($('board'),'.peerName')}
+function fitRoster(){fitNames($('players'),'.member b')}
+const layout=new ResizeObserver(()=>{fitBoard();fitRoster()});
+layout.observe($('board'));layout.observe($('players'));
+function nearby(a){
+  if(!a.connected||a!==current)return [];
+  const now=performance.now();
+  for(const peer of a.peers)peer.updateAge=Math.max(0,(now-peer.observedAt)/1000);
+  return a.peers;
+}
 function draw(a){
   const s=a.state;
   const playing=s.players.filter(p=>!p.finished&&p.online);
@@ -414,16 +495,36 @@ function draw(a){
       const x=q[i-1],y=q[i];
       m=x.meters+(y.meters-x.meters)*(at-x.seq)/(y.seq-x.seq);
     }
-    meters.set(p.id,Math.round(m));
+    meters.set(p.id,m);
   }
+  // Compare positions at the same tick so a slow socket doesn't make a
+  // tied runner appear to trail. Local identity is excluded before rendering.
+  const now=performance.now(),self=meters.get(a.id);
+  a.peers=[];
+  for(const p of s.players){
+    if(p.id===a.id||p.finished||p.dnf||delayed(p))continue;
+    const f=p.last,seq=f?.seq||0;
+    a.peers.push({id:p.id,role:p.role,name:label(s.players,p),delta:meters.get(p.id)-self,
+      pose:f?.pose||'run',air:f?.air,leap:f?.leap,pit:f?.pit,seq,
+      observedAt:now-Math.max(0,(me(a).last?.seq||0)-seq)*1000/120});
+  }
+  for(const [id,m] of meters)meters.set(id,Math.round(m));
   if(!$('board').children.length){
+    $('board').classList.toggle('crowded',s.players.length>4);
     for(const p of s.players){
       const c=document.createElement('div');
       c.className='peer'+(p.id===a.id?' me':'');
       c.innerHTML='<img><i></i><span></span><em></em>';
-      c.firstChild.src=icon(p.role);c.firstChild.alt=label(s.players,p);
+      c.firstChild.src=icon(p.role);
+      c.firstChild.alt=p.id===a.id?'我':roles[p.role];
+      if(p.id!==a.id){
+        const box=document.createElement('div'),name=document.createElement('bdi');
+        box.className='peerName';name.textContent=label(s.players,p);
+        box.append(name);c.insertBefore(box,c.lastChild);
+      }
       $('board').append(c);
     }
+    fitBoard();
   }
   const lead=Math.max(1,...meters.values());
   s.players.forEach((p,i)=>{

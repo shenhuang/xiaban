@@ -52,6 +52,9 @@ const engine=[
   segment('const powerScale=','const wellBoast='),
   segment('const gracePeriod =', 'let accumulated ='),
   segment('function resize()', '  stepX = width *'),
+  // Leave room for a runner just behind on narrow phones. Wide layouts
+  // already have enough space at the original start position.
+  '  if(getPeers)heroX=Math.max(heroX,Math.min(width*.355,unit*1.42));',
   '  stepX=unit*trackScale;',
   '  state.drawAhead=Math.ceil((width-heroX+unit)/stepX);',
   '  fillCourse(state);',
@@ -85,7 +88,7 @@ const engine=[
   segment('function landscape(t,scroll)', '  if (state.sea) {'),'}',
   fn('shadow'),fn('speech'),fn('drawHurdleFall'),fn('runPhase'),fn('drawPose'),
   segment('function paint()', "  if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,s.distance,false"),
-  '  drawTrackItems(t); drawHero(t);',
+  '  drawPeers(t); drawTrackItems(t); drawHero(t);',
   segment('  for (const p of s.effects) {','  if (s.sea?.transition) {'),'}'
 ].join('\n')
   .replace(" || $('audioSettings').open",'')

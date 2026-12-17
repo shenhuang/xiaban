@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0b1242">
   <title>好友竞速 · 漫游家夜跑</title>
   <link rel="icon" href="./assets/night-icon.png">
-  <link rel="stylesheet" href="./rooms/lobby.css?v=sprint1">
+  <link rel="stylesheet" href="./rooms/lobby.css?v=names1">
 </head>
 <body data-phase="home">
   <div id="raceRoot" hidden></div>
@@ -47,6 +47,11 @@
           <div class="heading"><h2>邀请码</h2><div class="invite"><button id="copy" class="chip">复制邀请码</button><button id="shareLink" class="chip">邀请好友</button></div></div>
           <strong id="roomCode"></strong>
           <p id="courseDetail"></p>
+          <div id="identity">
+            <label for="nickname">昵称</label>
+            <input id="nickname" type="text" placeholder="留空用角色名" aria-describedby="nameHint" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="64">
+            <small id="nameHint" aria-live="polite">4 个汉字或 8 个字母</small>
+          </div>
           <div class="heading"><h2>选择角色</h2><span id="progress"></span></div>
           <div id="roles" role="group" aria-label="选择角色"></div>
           <div class="heading"><h2 id="roomSize"></h2><span id="readyCount"></span></div>
@@ -84,6 +89,6 @@
     <small>倒计时后，所有在线玩家一起跑。</small>
     <div><button id="forceCancel" class="mint" autofocus>再等等</button><button id="forceStart" class="chip">强制开跑</button></div>
   </dialog>
-  <script type="module" src="./rooms/lobby.js?v=sprint1" onerror="document.getElementById('status').textContent='加载失败，请刷新页面重试'"></script>
+  <script type="module" src="./rooms/lobby.js?v=names1" onerror="document.getElementById('status').textContent='加载失败，请刷新页面重试'"></script>
 </body>
 </html>

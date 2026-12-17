@@ -23,7 +23,7 @@ function readInputs(rows,due){
 let previousStop;
 let soundPreference=false;
 export async function prepareRace(options) {
-  const {role,course,onFrame,onFinish,onError,progress:report=()=>{},inputsLog,onInput,signal}=options;
+  const {role,course,onFrame,onFinish,onError,progress:report=()=>{},inputsLog,onInput,signal,getPeers}=options;
   const {scene,seed,day,timeLimit,hurdles}=course;
   if(scene!=='stadium'||!Number.isSafeInteger(timeLimit)||timeLimit<30||timeLimit>1800||
      timeLimit%30||typeof hurdles!=='boolean'||!Number.isSafeInteger(seed))throw Error('比赛配置无效');
@@ -54,6 +54,143 @@ export async function prepareRace(options) {
   function finishRun(){
     modeTo('over');
     play('finish');
+  }
+  // The shared track is cosmetic. Remote runners do not enter collision,
+  // score or replay state, and their sheets never delay the countdown.
+  const nearby=new Map(), loading=new Set(), failed=new Set();
+  let lastPeerTime=0,boardBounds;
+  function measureBoard(){
+    if(getPeers)boardBounds=document.getElementById('leader')?.getBoundingClientRect();
+  }
+  function peerSheet(key){
+    if(art[key])return art[key];
+    if(loading.size<2&&!loading.has(key)&&!failed.has(key)){
+      loading.add(key);
+      decodeImage(spriteUrl(key),()=>{},false,'low').then(image=>{
+        if(!stopped)art[key]=image;
+      }).catch(()=>failed.add(key)).finally(()=>loading.delete(key));
+    }
+  }
+  function peerName(name,x,y,opacity){
+    if(!name)return;
+    const font=clamp(Math.round(unit*.135),12,18);
+    const h=font+8;
+    ctx.font='bold '+font+'px -apple-system, "PingFang SC", sans-serif';
+    const w=Math.min(Math.ceil(ctx.measureText(name).width)+14,Math.floor(unit*1.02));
+    const anchor=state.reverse?width-x:x;
+    const left=clamp(Math.round(anchor-w/2),3,width-w-3);
+    let top=Math.round(y-h-8);
+    // Move a name clear of a pickup directly overhead.
+    for(const item of state.weights){
+      if(item.eaten)continue;
+      const ix=heroX+(item.x-state.distance)*stepX,iy=floorY-unit*item.y;
+      if(Math.abs(ix-x)<w/2+unit*.39&&Math.abs(top+h/2-iy)<unit*.42+h/2)
+        top=Math.min(top,Math.floor(iy-unit*.42-h));
+    }
+    // On short displays the board can reach the top of a jump.
+    const threshold=boardBounds&&left<boardBounds.right&&left+w>boardBounds.left?boardBounds.bottom+3:6;
+    if(top<threshold&&threshold-top<12)top=Math.ceil(threshold);
+    if(top<threshold)return;
+    const pin=clamp(anchor,left+5,left+w-5);
+    ctx.save();
+    if(state.reverse){ctx.translate(width,0);ctx.scale(-1,1)}
+    ctx.globalAlpha=opacity;
+    ctx.fillStyle='#0c1649';
+    ctx.fillRect(left,top,w,h);
+    ctx.strokeStyle='#79eada';
+    ctx.lineWidth=1;
+    ctx.strokeRect(left+.5,top+.5,w-1,h-1);
+    ctx.fillStyle='#79eada';
+    ctx.fillRect(pin-3,top+h,6,2);
+    ctx.fillRect(pin-1,top+h+2,2,2);
+    ctx.fillStyle='#f4fffe';ctx.textBaseline='middle';ctx.textAlign='center';
+    ctx.fillText(name,left+w/2,top+h/2+.5,w-8);
+    ctx.restore();
+  }
+  function peerRunner(peer,t,opacity){
+    const {runner,sample}=peer;
+    const jogger=peerSheet(runner.prefix+'jogger');
+    if(!jogger)return;
+    const updateAge=Number.isFinite(sample.updateAge)?sample.updateAge:t-peer.sampleAt;
+    const age=clamp(updateAge,0,.35);
+    const jumping=sample.pose==='jump',seated=sample.pose==='sit';
+    const leap=jumping?(sample.leap>=0?sample.leap+age:t-peer.since+.075):-1;
+    const arc=clamp(leap/jumpTime,0,1);
+    const air=4*jumpPeak*arc*(1-arc);
+    const fallTime=sample.pit>0?stopTime-sample.pit+age:t-peer.since;
+    const fall=seated&&fallTime<stopTime?hurdlePose(Math.max(0,fallTime),peer.impactAir):null;
+    const x=heroX+peer.offset*unit;
+    const y=floorY-unit*(fall?fall.lift:air);
+    ctx.save();
+    ctx.globalAlpha=opacity*.77;
+    shadow(x,unit*(.35-.08*air));
+    if(fall){
+      const seat=fall.seated&&peerSheet(runner.surf?'surf-sit':runner.prefix+'cry');
+      ctx.save();
+      ctx.translate(Math.max(unit*.4,x-fall.back*unit),y-unit*.5);
+      if(!reduceMotion)ctx.rotate(fall.angle);
+      ctx.drawImage(seat||jogger,(!seat&&fall.seated?10:fall.frame)*192,fall.row*176,
+        192,176,-unit*.6,-unit*.55,unit*1.2,unit*1.1);
+      ctx.restore();
+    }else{
+      const col=air===0?Math.floor(15.3*t)%8:leap<.32?8:leap<.55?9:10;
+      const h=Math.round(unit*176/160),w=Math.round(h*192/176);
+      ctx.drawImage(jogger,col*192,0,192,176,Math.round(x-w/2),Math.round(y-h*168/176+pixel*2),w,h);
+    }
+    peerName(sample.name,x,y-unit*(fall?.seated ? .82 : 1.04),opacity);
+    ctx.restore();
+  }
+  function drawPeers(t){
+    if(!getPeers||mode!=='running')return;
+    const dt=clamp(t-lastPeerTime,0,.25);
+    lastPeerTime=t;
+    const chosen=[];
+    // Keep a stable selection on ties. Reserve the player's position and
+    // split the nearest pack horizontally without moving anyone off the ground.
+    const peers=(getPeers()||[]).filter(p=>Number.isFinite(p.delta)&&Math.abs(p.delta)<55)
+      .sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta)+(nearby.has(b.id)?2:0)-(nearby.has(a.id)?2:0));
+    const limit=width>unit*6?3:2;
+    for(const sample of peers){
+      const {id,role,delta,pose}=sample;
+      const runner=runners.find(r=>r.id===role);
+      if(!runner)continue;
+      const distance=delta*trackScale/metersPerUnit;
+      const tied=Math.abs(distance)<.025;
+      const split=tied&&chosen.some(v=>v>0)&&!chosen.some(v=>v<0);
+      const side=distance<-.025||split?-1:1;
+      const gap=side<0?Math.min(1.04,heroX/unit-.39):1.04;
+      let target=side*Math.max(gap,Math.abs(distance));
+      for(let i=0;i<limit&&chosen.some(v=>Math.abs(v-target)<1.02);i++)target+=side*1.04;
+      const center=heroX+target*unit;
+      if(center<unit*.13||center>width-unit*.13)continue;
+      chosen.push(target);
+      let peer=nearby.get(id);
+      if(!peer||peer.runner!==runner){
+        peer={runner,offset:target,opacity:0};
+        nearby.set(id,peer);
+      }
+      if(peer.sample?.pose!==pose){
+        peer.since=t;
+        peer.impactAir=peer.sample?.air||0;
+      }
+      if(peer.sample?.seq!==sample.seq||peer.sampleAt==null)peer.sampleAt=t;
+      peer.sample=sample;
+      peer.target=target;
+      peer.seen=t;
+      if(chosen.length>=limit)break;
+    }
+    const occupied=[0];
+    for(const [id,peer] of nearby){
+      peer.opacity=clamp(peer.opacity+(peer.seen===t?1:-1)*dt*7,0,1);
+      if(peer.seen!==t&&!peer.opacity){nearby.delete(id);continue}
+      peer.offset+=(peer.target-peer.offset)*(1-Math.exp(-dt*12));
+      const separation=Math.min(...occupied.map(x=>Math.abs(x-peer.offset)));
+      const clear=clamp((separation-.46)*5,0,1);
+      if(clear){
+        occupied.push(peer.offset);
+        peerRunner(peer,t,peer.opacity*clear);
+      }
+    }
   }
   function drawTrackItems(t){
     for(const item of state.weights){
@@ -88,6 +225,7 @@ export async function prepareRace(options) {
     if(stopped)return;
     stopped=true;
     cancelAnimationFrame(raf);
+    nearby.clear();
     for(const unsubscribe of remove)unsubscribe();
     stopCues();
     if(music){music.pause();music.removeAttribute('src');music.load()}
@@ -129,6 +267,7 @@ export async function prepareRace(options) {
   function resized(){
     if(!game.clientWidth||!game.clientHeight)return;
     resize();
+    measureBoard();
     // Resizing clears the backing canvas, including during the countdown.
     paint();
   }
@@ -218,7 +357,10 @@ export async function prepareRace(options) {
           // Compare players at the same 120 Hz simulation tick on every display.
           if(mode==='running'&&tick===sampleAt){
             const pose=state.pit>0?'sit':state.leap>=0?'jump':'run';
-            sample={...packet(),pose};
+            // The receiving client interpolates the original jump and hurdle arcs
+            // between samples. Millisecond precision also covers the landing frame.
+            const round=n=>Math.round(n*1000)/1000;
+            sample={...packet(),pose,air:round(state.air),leap:round(state.leap),pit:round(state.pit)};
           }
         }
         updateProgress();
@@ -240,6 +382,7 @@ export async function prepareRace(options) {
     scheduled=true;
     origin=performance.now()+(startAtLocalMs-Date.now());
     resize();
+    measureBoard();
     inputs();
     modeTo('countdown');
     countdown.hidden=false;

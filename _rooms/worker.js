@@ -1,6 +1,7 @@
 // A single coordinator enforces the two-room limit atomically. These are
 // friend races: the client runs the game and reports its own score.
 import { DurableObject } from 'cloudflare:workers';
+import { normalizeNickname } from '../rooms/nickname.js';
 
 const origins = new Set([
   'https://shenhuang.github.io','https://xiaban-rooms.pages.dev','https://xiaban-rooms.shenhuang-games.workers.dev',
@@ -87,6 +88,9 @@ export class Rooms extends DurableObject {
       // A worker restart may lose a connection without a close event.
       // Give only those missing players the normal reconnect window.
       for (const room of this.rooms.values()) {
+        // Older v2 rooms and their saved results predate optional names.
+        for (const p of room.players) p.nickname??='';
+        for (const p of room.previous?.players||[]) p.nickname??='';
         if (room.players.some(p=>p.connection && !open(this.links.get(p)))) this.changed(room);
       }
       if (stored && stored.length!==this.rooms.size) this.checkpoint();
@@ -128,7 +132,7 @@ export class Rooms extends DurableObject {
       room:room.code,host:room.host,round:room.round,course:room.course,startAt:room.startAt,
       previous:room.previous,
       players:room.players.map(p=>({
-        id:p.id,role:p.role,ready:p.ready,online:open(this.links.get(p)),finished:p.finished,
+        id:p.id,role:p.role,nickname:p.nickname,ready:p.ready,online:open(this.links.get(p)),finished:p.finished,
         dnf:p.dnf,left:Boolean(p.left),last:p.last
       })),
       ranking:room.players.slice().sort(compare).map(p=>p.id)
@@ -244,8 +248,12 @@ export class Rooms extends DurableObject {
       if (room.players.length>=maxPlayers) return this.reject(ws,'full');
       let id=1;
       while (room.players.some(x=>x.id===id)) id++;
-      p={id,key:m.key,role:m.role,ready:false,last:null,finished:false,dnf:false};
+      p={id,key:m.key,role:m.role,nickname:normalizeNickname(m.nickname),ready:false,last:null,finished:false,dnf:false};
       room.players.push(p);
+    } else if (!room.startAt && typeof m.nickname==='string') {
+      // Omitting the field on reconnect preserves the seat's name.
+      // An explicitly empty field clears it only while in the lobby.
+      p.nickname=normalizeNickname(m.nickname);
     }
     this.pending.delete(ws);
     const previous=this.links.get(p);
@@ -302,6 +310,13 @@ export class Rooms extends DurableObject {
     if (m.t==='ping' && Number.isFinite(m.n)) return send(ws,{t:'pong',n:m.n,now:Date.now()});
     // A delayed message, including a retried finish, belongs only to its round.
     if (m.round!==room.round) return;
+    if (m.t==='nickname') {
+      if (room.startAt || typeof m.nickname!=='string') return;
+      const name=normalizeNickname(m.nickname);
+      if (p.nickname===name) return;
+      p.nickname=name;
+      return this.changed(room);
+    }
     if (m.t==='role') {
       if (room.startAt || p.role===m.role) return;
       if (!roles.includes(m.role)) return error(ws,'role');
@@ -346,6 +361,11 @@ export class Rooms extends DurableObject {
     if (!poses.includes(m.pose)) return error(ws,'pose');
     if (!this.allow(ws,true)) return;
     p.last={seq,meters,score,pose:m.pose};
+    // Old clients send just the pose. Bad optional animation samples must
+    // not interrupt the remaining progress updates or affect scoring.
+    if (Number.isFinite(m.air) && m.air>=0 && m.air<=4) p.last.air=m.air;
+    if (Number.isFinite(m.leap) && m.leap>=-1 && m.leap<=3) p.last.leap=m.leap;
+    if (Number.isFinite(m.pit) && m.pit>=0 && m.pit<=6) p.last.pit=m.pit;
     ws.serializeAttachment({room:room.code,connection:p.connection,round:room.round,last:p.last});
     this.broadcast(room,{t:'frame',id:p.id,round:room.round,...p.last},ws);
   }
