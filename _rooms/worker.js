@@ -2,6 +2,7 @@
 // friend races: the client runs the game and reports its own score.
 import { DurableObject } from 'cloudflare:workers';
 import { normalizeNickname } from '../rooms/nickname.js';
+import { continueDinner, grab } from './dinner.js';
 
 const origins = new Set([
   'https://shenhuang.github.io','https://xiaban-rooms.pages.dev','https://xiaban-rooms.shenhuang-games.workers.dev',
@@ -9,7 +10,7 @@ const origins = new Set([
 ]);
 const roles = ['lufei','bao','shiwu','nezha','cy','sophia','surf','chen'];
 const poses = ['run','jump','sit'];
-const maxRooms = 2, maxPlayers = 8;
+const maxRooms = 2, maxPlayers = 4;
 const joinWindow = 10000, reconnectWindow = 15000;
 const lobbyLifetime = 600000, finishWindow = 15000;
 // Identical displayed distances share a place. Seat number only stabilizes
@@ -19,10 +20,10 @@ const compare = (a,b) => Number(a.dnf)-Number(b.dnf)
   || a.id-b.id;
 const integer = (n,max) => Number.isSafeInteger(n) && n>0 && n<=max;
 const count = (n,max) => n===0 || integer(n,max);
-function newCourse({timeLimit,hurdles,seed:previous}) {
+function newCourse({timeLimit,hurdles,dinnerRounds,seed:previous}) {
   let seed;
   do { seed=crypto.getRandomValues(new Uint32Array(1))[0]; } while (!seed || seed===previous);
-  return {id:'sprint',scene:'stadium',timeLimit,hurdles,seed,
+  return {id:'sprint',scene:'stadium',timeLimit,hurdles,dinnerRounds,seed,
     ownerId:'lufei',day:new Date(Date.now()+28800000).getUTCDay()};
 }
 const open = ws => ws?.readyState===1;
@@ -65,8 +66,8 @@ export class Rooms extends DurableObject {
       const [stored,alarm]=await Promise.all([ctx.storage.get('rooms'),ctx.storage.getAlarm()]);
       this.nextAlarm=alarm;
       this.rooms=new Map(stored||[]);
-      // New sessions use friends-v2. A dormant v1 coordinator can still
-      // wake on an old socket or alarm after the deployment.
+      // Keep the same coordinator so existing v2 and new v3 rooms share
+      // one capacity limit. A dormant v1 instance may still wake on an alarm.
       for (const [code,room] of this.rooms) if (!room.round) this.rooms.delete(code);
       for (const ws of ctx.getWebSockets()) {
         if (!open(ws)) continue;
@@ -94,6 +95,7 @@ export class Rooms extends DurableObject {
         if (room.players.some(p=>p.connection && !open(this.links.get(p)))) this.changed(room);
       }
       if (stored && stored.length!==this.rooms.size) this.checkpoint();
+      else this.schedule();
     });
   }
   fetch(request) {
@@ -107,14 +109,27 @@ export class Rooms extends DurableObject {
     this.schedule();
     return new Response(null,{status:101,webSocket:client});
   }
-  // No recurring timer. Wake only to expire an actual pending join,
-  // reconnect reservation or room. No alarms remain when empty.
+  // One alarm covers joins, reservations, phase changes and room expiry.
+  // An in-memory timer keeps short dinner phases responsive while awake.
   schedule() {
-    let due=Infinity;
+    let due=Infinity,dinnerDue=Infinity;
     for (const item of this.pending.values()) due=Math.min(due,item.until);
     for (const room of this.rooms.values()) {
-      due=Math.min(due,room.expires);
+      // Give the live timer a short lead over the persistent fallback. Two
+      // simultaneous wakeups would race to replace the same SQLite alarm.
+      due=Math.min(due,room.expires+(room.dinner?300:0));
+      if (room.dinner) dinnerDue=Math.min(dinnerDue,room.expires);
       for (const p of room.players) if (p.until) due=Math.min(due,p.until);
+    }
+    if (dinnerDue!==this.dinnerDue) {
+      clearTimeout(this.dinnerTimer);
+      this.dinnerDue=dinnerDue;
+      if (Number.isFinite(dinnerDue)) {
+        this.dinnerTimer=setTimeout(()=>{
+          this.dinnerDue=null;
+          this.sweep(true);
+        },Math.max(0,dinnerDue-Date.now()));
+      }
     }
     const next=due===Infinity?null:due;
     if (next===this.nextAlarm) return;
@@ -130,7 +145,7 @@ export class Rooms extends DurableObject {
   snapshot(room) {
     return {
       room:room.code,host:room.host,round:room.round,course:room.course,startAt:room.startAt,
-      previous:room.previous,
+      previous:room.previous,dinner:room.dinner??null,
       players:room.players.map(p=>({
         id:p.id,role:p.role,nickname:p.nickname,ready:p.ready,online:open(this.links.get(p)),finished:p.finished,
         dnf:p.dnf,left:Boolean(p.left),last:p.last
@@ -143,6 +158,11 @@ export class Rooms extends DurableObject {
     // Keep the original player objects because live sockets are keyed by them.
     const {round,course,players,ranking}=this.snapshot(room);
     room.previous={round,course,players,ranking};
+    if (room.dinner) {
+      const {scores,turn,season}=room.dinner;
+      room.previous.dinner={scores,turn,season};
+      delete room.dinner;
+    }
     room.round++;
     room.course=newCourse(course);
     room.startAt=0;
@@ -172,7 +192,8 @@ export class Rooms extends DurableObject {
     if (!online.length && !room.players.some(p=>p.until)) {
       this.rooms.delete(room.code);
     } else {
-      if (room.startAt && room.players.every(p=>p.finished)) this.nextRound(room);
+      if (room.startAt && room.players.every(p=>p.finished) && !continueDinner(room,Date.now()))
+        this.nextRound(room);
       const state=this.snapshot(room);
       if (welcome) send(this.links.get(welcome),{t:'welcome',id:welcome.id,state});
       this.broadcast(room,{t:'state',state});
@@ -195,7 +216,7 @@ export class Rooms extends DurableObject {
   }
   sweep(force=false) {
     const now=Date.now();
-    if (!force && (!this.nextAlarm || now<this.nextAlarm)) return;
+    if (!force && now<Math.min(this.nextAlarm??Infinity,this.dinnerDue??Infinity)) return;
     for (const [ws,item] of this.pending) if (item.until<=now) this.reject(ws,'expired');
     for (const room of this.rooms.values()) {
       if (!room.startAt && room.expires<=now) {
@@ -228,18 +249,22 @@ export class Rooms extends DurableObject {
     this.schedule();
   }
   join(ws,code,m) {
-    if (m.v!==2) return this.reject(ws,'version');
+    let room=this.rooms.get(code);
+    // Only pre-existing v2 rooms can accept a legacy join. A new room must
+    // support the dinner phase, even when the host chooses to turn it off.
+    if ((room && m.v!==(room.version??2)) || (m.v!==3 && (!room || m.create)))
+      return this.reject(ws,'version');
     if (m.t!=='join' || typeof m.key!=='string' || !/^[a-f0-9]{32}$/.test(m.key)
       || !roles.includes(m.role) || typeof m.create!=='boolean') return this.reject(ws,'join');
-    let room=this.rooms.get(code);
     let p=room?.players.find(x=>x.key===m.key);
     if (!room) {
       if (!m.create) return this.reject(ws,'missing');
       if (this.rooms.size>=maxRooms) return this.reject(ws,'busy');
-      const {scene='stadium',timeLimit,hurdles}=m;
-      if (scene!=='stadium' || !integer(timeLimit,1800) || timeLimit%30 || typeof hurdles!=='boolean')
+      const {scene='stadium',timeLimit,hurdles,dinnerRounds=5}=m;
+      if (scene!=='stadium' || !integer(timeLimit,1800) || timeLimit%30 ||
+          typeof hurdles!=='boolean' || !count(dinnerRounds,20))
         return this.reject(ws,'course');
-      room={code,course:newCourse({timeLimit,hurdles}),players:[],host:null,
+      room={code,version:3,course:newCourse({timeLimit,hurdles,dinnerRounds}),players:[],host:null,
         round:1,previous:null,startAt:0,expires:Date.now()+lobbyLifetime};
       this.rooms.set(code,room);
     } else if (!p && m.create) return this.reject(ws,'exists');
@@ -310,6 +335,10 @@ export class Rooms extends DurableObject {
     if (m.t==='ping' && Number.isFinite(m.n)) return send(ws,{t:'pong',n:m.n,now:Date.now()});
     // A delayed message, including a retried finish, belongs only to its round.
     if (m.round!==room.round) return;
+    if (m.t==='grab') {
+      if (open(ws) && grab(room,p,m,Date.now())) this.changed(room);
+      return;
+    }
     if (m.t==='nickname') {
       if (room.startAt || typeof m.nickname!=='string') return;
       const name=normalizeNickname(m.nickname);

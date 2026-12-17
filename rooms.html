@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0b1242">
   <title>好友竞速 · 漫游家夜跑</title>
   <link rel="icon" href="./assets/night-icon.png">
-  <link rel="stylesheet" href="./rooms/lobby.css?v=names1">
+  <link rel="stylesheet" href="./rooms/lobby.css?v=feast1">
 </head>
 <body data-phase="home">
   <div id="raceRoot" hidden></div>
@@ -19,7 +19,7 @@
       <div class="panel">
         <section id="entry">
           <h1>好友竞速</h1>
-          <div class="venue"><span>江湾体育场</span><span>2–8 人</span></div>
+          <div class="venue"><span>江湾体育场</span><span>2–4 人</span></div>
           <div id="hostOptions">
             <div class="options" role="group" aria-label="竞速项目">
               <h2>项目</h2>
@@ -33,6 +33,17 @@
               <button id="sprintPlus" aria-label="增加 30 秒">+</button>
             </div>
             <p class="caption" id="rule">全员同速，跳起拿饮料，时间到比距离。</p>
+            <div class="options dinnerOption" role="group" aria-label="赛后抢菜">
+              <h2>赛后抢菜</h2>
+              <button id="dinnerOn" aria-pressed="true">开启</button>
+              <button id="dinnerOff" aria-pressed="false">关闭</button>
+            </div>
+            <div class="options duration" id="dinnerSteps">
+              <h2>轮数</h2>
+              <button id="dinnerMinus" aria-label="减少一轮">−</button>
+              <output id="dinnerRounds" aria-label="抢菜轮数">5 轮</output>
+              <button id="dinnerPlus" aria-label="增加一轮">+</button>
+            </div>
             <button class="primary" id="createRoom" disabled>创建房间</button>
             <div class="divider">有邀请码？</div>
           </div>
@@ -64,8 +75,18 @@
         <section id="results" hidden>
           <h1 id="finishTitle">本局成绩</h1>
           <p class="caption" id="resultNote"></p>
+          <section id="dinnerSummary" hidden>
+            <h2 id="dinnerTitle"></h2>
+            <div id="dinnerRanking"></div>
+            <h2>竞速排名</h2>
+          </section>
           <div id="ranking"></div>
           <p id="laps"></p>
+          <section id="dinnerIntro" hidden>
+            <h2 id="dinnerCountdown"></h2>
+            <p>揭盖后点屏幕，最快的人抢到。</p>
+            <p>美食加 1 分，鞭炮扣 1 分并停抢一轮。</p>
+          </section>
           <button class="primary" id="backRoom" hidden>回到房间</button>
         </section>
         <p id="status" role="status" aria-live="polite">正在连接…</p>
@@ -77,18 +98,31 @@
       </div>
     </div>
   </main>
+  <main id="dinnerScreen" hidden>
+    <div class="feastStage">
+      <div class="feastHeader"><h1 id="feastTitle">赛后抢菜</h1><strong id="dishTurn"></strong></div>
+      <div class="feastScene">
+        <canvas id="feastCanvas" aria-label="抢菜饭桌"></canvas>
+        <div id="feastFallback" hidden><strong id="fallbackFood"></strong><div id="fallbackSeats"></div></div>
+      </div>
+      <div class="feastFooter">
+        <div id="dishMeter" aria-hidden="true"></div>
+        <button id="dishAction" aria-describedby="dishTip"><strong id="dishStatus" aria-live="polite"></strong><span id="dishTip"></span></button>
+      </div>
+    </div>
+  </main>
   <aside id="leader" hidden>
     <div><span id="trackName"></span><b id="place"></b><span id="connected"></span></div>
     <div id="board"></div>
   </aside>
   <button id="quit" aria-label="退出比赛" hidden>退出</button>
-  <dialog id="confirm" aria-labelledby="quitTitle"><p id="quitTitle">退出比赛和房间？</p><small>本局将记为未完赛。</small><div><button id="stay" class="mint">继续跑</button><button id="leave" class="chip">退出房间</button></div></dialog>
+  <dialog id="confirm" aria-labelledby="quitTitle"><p id="quitTitle">退出比赛和房间？</p><small id="quitNote">本局将记为未完赛。</small><div><button id="stay" class="mint">继续跑</button><button id="leave" class="chip">退出房间</button></div></dialog>
   <dialog id="force" aria-labelledby="forceTitle">
     <p id="forceTitle">确认强制开跑？</p>
     <small id="waiting"></small>
     <small>倒计时后，所有在线玩家一起跑。</small>
     <div><button id="forceCancel" class="mint" autofocus>再等等</button><button id="forceStart" class="chip">强制开跑</button></div>
   </dialog>
-  <script type="module" src="./rooms/lobby.js?v=names1" onerror="document.getElementById('status').textContent='加载失败，请刷新页面重试'"></script>
+  <script type="module" src="./rooms/lobby.js?v=feast1" onerror="document.getElementById('status').textContent='加载失败，请刷新页面重试'"></script>
 </body>
 </html>

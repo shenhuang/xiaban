@@ -1,4 +1,5 @@
 import {createProgress} from '../progression.js?v=night23';
+import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=feast1';
 import {normalizeNickname} from './nickname.js?v=names1';
 
 const $=id=>document.getElementById(id);
@@ -32,7 +33,21 @@ function label(players,p){
 const duration=t=>t%60?(t>=60?Math.floor(t/60)+' 分 ':'')+'30 秒':t/60+' 分钟';
 const event=c=>c.hurdles?'跨栏':'跑步';
 const courseName=c=>'江湾体育场 · '+event(c)+' · '+duration(c.timeLimit);
-let current=null,timeLimit=60,hurdles=false;
+let current=null,timeLimit=60,hurdles=false,mealEnabled=true,turns=5;
+function setMeal(enabled,step=0){
+  mealEnabled=enabled;
+  turns=Math.max(1,Math.min(20,turns+step));
+  $('dinnerOn').setAttribute('aria-pressed',String(enabled));
+  $('dinnerOff').setAttribute('aria-pressed',String(!enabled));
+  hide('dinnerSteps',!enabled);
+  $('dinnerRounds').value=turns+' 轮';
+  $('dinnerMinus').disabled=turns===1;
+  $('dinnerPlus').disabled=turns===20;
+}
+$('dinnerOn').onclick=()=>setMeal(true);
+$('dinnerOff').onclick=()=>setMeal(false);
+$('dinnerMinus').onclick=()=>setMeal(true,-1);
+$('dinnerPlus').onclick=()=>setMeal(true,1);
 
 // Keep the optional room nickname separate from single-player progress and
 // invitation links. Only share committed text, never a partial IME composition.
@@ -84,20 +99,24 @@ $('sprintPlus').onclick=()=>adjust(30);
 
 function phase(v){
   if(document.body.dataset.phase===v)return;
-  const active=v==='countdown'||v==='running';
+  const active=v==='countdown'||v==='running',dining=v==='dinner';
   if(v!=='lobby')$('force').close();
   if(!active)$('confirm').close();
   document.body.dataset.phase=v;
   hide('entry',v!=='home');
   hide('lobby',v!=='lobby');
-  hide('exitRoom',v==='home'||active||v==='result');
+  hide('exitRoom',v==='home'||active||dining||v==='result');
   hide('results',v!=='result');
   hide('reloadRace',true);
   hide('previous',true);
-  hide('front',active);
+  hide('front',active||dining);
+  hide('dinnerScreen',!dining);
   hide('raceRoot',!active);
   hide('leader',!active);
-  hide('quit',!active);
+  hide('quit',!active&&!dining);
+  $('quitTitle').textContent=dining?'退出饭桌和房间？':'退出比赛和房间？';
+  $('quitNote').textContent=dining?'退出后无法回到这桌。':'本局将记为未完赛。';
+  $('stay').textContent=dining?'继续抢菜':'继续跑';
   $('exitRoom').textContent=v==='loading'?'取消':'退出房间';
   window.scrollTo(0,0);
 }
@@ -109,7 +128,7 @@ function shareUrl(code){
 function remember(a){
   // The URL contains only the public code. Session identity never leaves this history entry.
   try{
-    const entry=a?{nightRoom:{v:2,code:a.code,key:a.key,role:a.role,round:a.state.round}}:null;
+    const entry=a?{nightRoom:{v:3,code:a.code,key:a.key,role:a.role,round:a.state.round}}:null;
     history.replaceState(entry,'',shareUrl(a?.code));
   }catch{}
 }
@@ -137,6 +156,7 @@ function stopTrack(a){
 function home(msg='',invite=''){
   const a=current;
   current=null;
+  stopFeast();
   if(a){
     clearTimeout(a.rosterTimer);clearTimeout(a.retry);clearTimeout(a.timeout);clearInterval(a.watch);clearInterval(a.back);
     send(a,{t:'leave'});a.ws?.close();stopTrack(a);saveLog(a,null);
@@ -152,7 +172,7 @@ function send(a,m){
   if(a.ws?.readyState===1)a.ws.send(JSON.stringify({...m,round:a.state?.round}));
 }
 const errors={
-  missing:'没有找到房间，请确认邀请码。',full:'房间已满，最多 8 人。',busy:'两个内测房间都在使用中，请稍后重试。',
+  missing:'没有找到房间，请确认邀请码。',full:'房间已满，最多 4 人。',busy:'两个内测房间都在使用中，请稍后重试。',
   expired:'房间已过期，请重新建房。',started:'这场比赛已经开跑，请等本局结束后加入。',join:'无法加入，请重新进入。',host:'只有房主可以开跑。',
   players:'至少需要两位玩家在线。',ready:'准备状态有变化，请重新确认。',course:'竞速设置不可用，请刷新页面。',limit:'操作过于频繁，请稍后重试。',
   exists:'邀请码已被使用，请重新建房。',version:'竞速已更新，请刷新页面。',role:'该角色无法参加竞速。'
@@ -164,7 +184,7 @@ function connect(a){
   const active=()=>a===current&&ws===a.ws;
   a.timeout=setTimeout(()=>{if(!welcomed)disconnect()},a.route?3200:5200);
   ws.onopen=()=>{
-    if(active())send(a,{t:'join',v:2,role:a.role,nickname:a.nickname,key:a.key,create:a.create,scene:'stadium',timeLimit:a.timeLimit,hurdles:a.hurdles});
+    if(active())send(a,{t:'join',v:3,dinnerRounds:a.dinnerRounds,role:a.role,nickname:a.nickname,key:a.key,create:a.create,scene:'stadium',timeLimit:a.timeLimit,hurdles:a.hurdles});
   };
   ws.onmessage=e=>{
     if(!active())return;
@@ -204,6 +224,7 @@ function connect(a){
     if(!active())return;
     a.ws=null;clearTimeout(a.timeout);
     a.connected=false;
+    offlineFeast();
     if(ws.readyState<2)ws.close();
     if(!welcomed){
       a.route=(a.route+1)%urls.length;
@@ -220,7 +241,7 @@ function connect(a){
 function enter(code,create=false,restore=null){
   if(current)return;
   const a=current={code,create,role:restore?.role||lastRole,key:restore?.key||newKey(),savedRound:restore?.round,
-    nickname:restore?undefined:readName(),timeLimit,hurdles,tries:0,fails:0,route:0,rtt:Infinity,offset:0};
+    nickname:restore?undefined:readName(),dinnerRounds:mealEnabled?turns:0,timeLimit,hurdles,tries:0,fails:0,route:0,rtt:Infinity,offset:0};
   composing=false;
   $('nameHint').textContent=nameHint;
   phase('loading');text('正在连接好友房…');
@@ -287,7 +308,12 @@ function lobby(a){
   phase('lobby');
   $('roomCode').textContent=a.code;
   $('courseDetail').textContent='第 '+s.round+' 局 · '+courseName(s.course);
-  $('roomSize').textContent='队员 '+s.players.length+' / 8';
+  if(s.course.dinnerRounds){
+    const meal=document.createElement('span');
+    meal.textContent='赛后抢菜 · '+s.course.dinnerRounds+' 轮';
+    $('courseDetail').append(meal);
+  }
+  $('roomSize').textContent='队员 '+s.players.length+' / 4';
   $('readyCount').textContent=s.players.filter(x=>x.online&&x.ready).length+' 人已准备';
   const roster=$('players'),seats=roster.childElementCount;
   roster.replaceChildren(...s.players.map(x=>{
@@ -361,7 +387,7 @@ function update(a,s,welcome=false){
     if(document.activeElement!==nameField)nameField.value=a.nickname;
   }
   if(changed){
-    stopTrack(a);clearInterval(a.back);
+    stopTrack(a);stopFeast();clearInterval(a.back);
     a.packet=null;a.showing=false;
     if(prior!==s.round)saveLog(a,null);
   }
@@ -376,6 +402,17 @@ function update(a,s,welcome=false){
   }
   if(s.startAt){
     clearInterval(a.back);a.showing=false;
+    if(s.dinner){
+      if(a.load)stopTrack(a);
+      if(s.dinner.phase==='intro')results(a,s,true,true);
+      else phase('dinner');
+      showFeast({
+        players:s.players.map(x=>({...x,name:label(s.players,x)})),dinner:s.dinner,me:a.id,
+        now:()=>Date.now()+a.offset,count:s.course.dinnerRounds,
+        grab:m=>{if(current===a&&a.connected)send(a,m)}
+      });
+      return;
+    }
     if(p.finished||a.packet){
       if(welcome&&!p.finished)send(a,a.packet);
       return results(a,s,false);
@@ -451,6 +488,7 @@ function begin(a){
   phase('countdown');text('');draw(a);
   a.go=setTimeout(()=>{if(a===current&&a.started&&!a.packet)phase('running')},Math.max(0,at-Date.now()));
   a.engine.start(at);
+  if(a.state.course.dinnerRounds)warmFeast();
 }
 // Fit long or duplicate names into a seat without dropping the seat number.
 // Measure only on roster/layout changes, never inside the animation loop.
@@ -510,7 +548,6 @@ function draw(a){
   }
   for(const [id,m] of meters)meters.set(id,Math.round(m));
   if(!$('board').children.length){
-    $('board').classList.toggle('crowded',s.players.length>4);
     for(const p of s.players){
       const c=document.createElement('div');
       c.className='peer'+(p.id===a.id?' me':'');
@@ -544,14 +581,19 @@ function backToLobby(a){
   if(current!==a||a.state.startAt)return;
   a.showing=false;clearInterval(a.back);lobby(a);
 }
-function results(a,round,done){
+function results(a,round,done,intro=false){
   if(!done&&a.load)stopTrack(a);
   a.showing=true;
   phase('result');
   if(a.connected)text('');
   const {course,players,ranking}=round;
   const mine=players.find(x=>x.id===a.id&&!x.left);
-  $('finishTitle').textContent=done?'完赛排名':'正在结算';
+  const combined=done&&!intro&&!!round.dinner;
+  $('finishTitle').textContent=combined?'本局成绩':done?'完赛排名':'正在结算';
+  $('results').classList.toggle('combined',combined);
+  if(combined)dinnerRanking(round,mine,label,icon);
+  else hide('dinnerSummary',true);
+  hide('dinnerIntro',!intro);
   $('resultNote').textContent='第 '+round.round+' 局 · '+courseName(course);
   let prev,pos;
   $('ranking').replaceChildren(...ranking.map((id,i)=>{
@@ -575,8 +617,8 @@ function results(a,round,done){
   }));
   const tenths=Math.round((mine?.last?.meters||0)*10);
   $('laps').textContent=!done?'等待全员结算…':!mine||mine.dnf?'':'我跑了 '+Math.floor(tenths/8000)+' 圈 + '+tenths%8000/10+' 米（每圈约 800 米）';
-  hide('backRoom',!done);
-  if(!done)return;
+  hide('backRoom',!done||intro);
+  if(!done||intro)return;
   // The socket stays in the room. The local results view never blocks a new start.
   const until=Date.now()+8000;
   const countdown=()=>{
@@ -621,5 +663,5 @@ window.addEventListener('pagehide',()=>{if(current)current.ws?.close()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&current)location.reload()});
 const restore=history.state?.nightRoom;
 const code=new URL(location.href).searchParams.get('room')?.toUpperCase();
-if(restore?.v===2&&restore.code===code&&valid(code)&&choices.includes(restore.role)&&/^[a-f0-9]{32}$/.test(restore.key))enter(code,false,restore);
+if(restore?.v===3&&restore.code===code&&valid(code)&&choices.includes(restore.role)&&/^[a-f0-9]{32}$/.test(restore.key))enter(code,false,restore);
 else home('',code);
