@@ -2,11 +2,11 @@ import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,sw
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
 import {recordGhost} from './ghost.js?v=night32';
-import {createSettings} from './settings.js?v=night34';
+import {createSettings} from './settings.js?v=night36';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
 import {createPersistence} from './persistence.js?v=night32';
-import {createWaves} from './waves.js?v=night18';
+import {createWaves} from './waves.js?v=night36';
 import {createMusic} from './music.js?v=night24';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
 import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night32';

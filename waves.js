@@ -2,6 +2,10 @@
 // then automate the swell, crest and trailing foam on the audio thread.
 export function createWaves() {
   let engine, wash, drops, playing;
+  // Round off the loudest crests after the layers combine. Leave room for
+  // simultaneous pickups and music without turning down the trailing foam.
+  const ceiling=.20;
+  const crestCurve=Float32Array.from({length:1025},(_,i)=>ceiling*Math.tanh((i/512-1)/ceiling));
   function prepare(ctx) {
     if (!ctx || ctx===engine || ctx.state==='closed') return;
     stop();
@@ -45,7 +49,9 @@ export function createWaves() {
     const peak=visitor?.18:leaving?.45:.61;
     const end=visitor?1.73:leaving?2.34:2.18;
     const bus=ctx.createGain(), sources=[];
-    bus.connect(output);
+    const crest=ctx.createWaveShaper();
+    crest.curve=crestCurve;
+    bus.connect(crest).connect(output);
     playing={bus,sources};
     const now=ctx.currentTime;
     function layer(buffer,rate,offset,highpass,cutoff,envelope) {
@@ -74,6 +80,7 @@ export function createWaves() {
         sources.splice(sources.indexOf(src),1);
         if(!sources.length) {
           bus.disconnect();
+          crest.disconnect();
           if(playing?.bus===bus) playing=null;
         }
       };

@@ -19,7 +19,7 @@ export function createSettings({read,store,onChange,onPreview,onClose,isEnabled,
   overflow.observe(dialog);
   overflow.observe(controls);
   overflow.observe(musicRow);
-  const defaults={music:70,effects:70};
+  const defaults={music:70,effects:95};
   const levels={};
   const lastPreview={music:-Infinity,effects:-Infinity};
   function render(key,percent) {
