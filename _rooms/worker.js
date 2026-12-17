@@ -13,8 +13,9 @@ const origins = new Set([
 const roles = ['lufei','bao','shiwu','nezha','cy','sophia','surf','chen',...selfKinds.map(kind=>'self-'+kind)];
 const poses = ['run','jump','sit'];
 const maxRooms = 2, maxPlayers = 4;
-const joinWindow = 10000, reconnectWindow = 15000;
-const lobbyLifetime = 600000, finishWindow = 15000;
+const joinWindow = 10000, reconnectWindow = 90000;
+const lobbyLifetime = 600000, finishWindow = 30000;
+const legacyReconnectWindow = 15000;
 // Identical displayed distances share a place. Seat number only stabilizes
 // the order of tied rows. Drinks, penalties and arrival time do not break ties.
 const compare = (a,b) => Number(a.dnf)-Number(b.dnf)
@@ -39,6 +40,12 @@ const write = (ws,raw) => {
 };
 const send = (ws,data) => write(ws,JSON.stringify(data));
 const error = (ws,code) => send(ws,{t:'error',code});
+
+// Old v3 pages can show the pre-meal countdown but have no waiting screen.
+function compatible(state,p) {
+  if (p.supportsResume || state.dinner?.phase!=='waiting') return state;
+  return {...state,dinner:{...state.dinner,phase:'intro'}};
+}
 
 export default {
   fetch(request,env) {
@@ -91,10 +98,27 @@ export class Rooms extends DurableObject {
       // A worker restart may lose a connection without a close event.
       // Give only those missing players the normal reconnect window.
       for (const room of this.rooms.values()) {
-        // Older v2 rooms and their saved results predate optional names.
-        for (const p of room.players) p.nickname??='';
+        // Preserve the original disconnect time of live reservations from
+        // before this update. Never restart grace when the object wakes.
+        const now=Date.now();
+        let migrated=false;
+        for (const p of room.players) {
+          p.nickname??='';
+          if (p.supportsResume!==undefined) continue;
+          p.supportsResume=false;
+          p.tableReady=open(this.links.get(p));
+          if (p.until>now) {
+            p.until+=reconnectWindow-legacyReconnectWindow;
+            if (!room.startAt) room.expires=Math.max(room.expires,p.until+30000);
+          }
+          migrated=true;
+        }
+        if (room.startAt && !room.dinner && !room.finishUntil && room.expires>now) {
+          room.finishUntil=room.expires=room.startAt+room.course.timeLimit*1000+finishWindow;
+          migrated=true;
+        }
         for (const p of room.previous?.players||[]) p.nickname??='';
-        if (room.players.some(p=>p.connection && !open(this.links.get(p)))) this.changed(room);
+        if (migrated || room.players.some(p=>p.connection && !open(this.links.get(p)))) this.changed(room);
       }
       if (stored && stored.length!==this.rooms.size) this.checkpoint();
       else this.schedule();
@@ -146,6 +170,7 @@ export class Rooms extends DurableObject {
   }
   snapshot(room) {
     return {
+      resume:true,now:Date.now(),
       room:room.code,host:room.host,round:room.round,course:room.course,startAt:room.startAt,
       previous:room.previous,dinner:room.dinner??null,
       players:room.players.map(p=>({
@@ -153,6 +178,7 @@ export class Rooms extends DurableObject {
         // template ID. The server never receives or stores a portrait.
         id:p.id,...(isSelf(p.role)?{role:'chen',selfRole:p.role}:{role:p.role}),
         nickname:p.nickname,ready:p.ready,online:open(this.links.get(p)),finished:p.finished,
+        tableReady:p.tableReady!==false && open(this.links.get(p)),until:p.until||0,
         dnf:p.dnf,left:Boolean(p.left),last:p.last
       })),
       ranking:room.players.slice().sort(compare).map(p=>p.id)
@@ -164,10 +190,15 @@ export class Rooms extends DurableObject {
     const {round,course,players,ranking}=this.snapshot(room);
     room.previous={round,course,players,ranking};
     if (room.dinner) {
-      const {scores,turn,season}=room.dinner;
-      room.previous.dinner={scores,turn,season};
+      const {scores,turn,season,phase}=room.dinner;
+      const played=phase==='open' || phase==='outcome'?turn:turn-1;
+      if (played) room.previous.dinner={scores,turn:played,season};
       delete room.dinner;
     }
+    if (room.dinnerReason) room.previous.dinnerReason=room.dinnerReason;
+    delete room.dinnerReason;
+    delete room.tableWaitAt;
+    delete room.finishUntil;
     room.round++;
     room.course=newCourse(course);
     room.startAt=0;
@@ -175,38 +206,54 @@ export class Rooms extends DurableObject {
     room.players=room.players.filter(p=>!p.left);
     for (const p of room.players) {
       p.ready=p.finished=p.dnf=false;
+      p.tableReady=false;
+      delete p.deferred;
       p.last=null;
     }
   }
   broadcast(room,data,except) {
     const raw=JSON.stringify(data);
+    let legacy;
     for (const p of room.players) {
       const ws=this.links.get(p);
-      if (ws!==except) write(ws,raw);
+      if (ws===except) continue;
+      if (!p.supportsResume && data.state?.dinner?.phase==='waiting') {
+        legacy??=JSON.stringify({...data,state:compatible(data.state,p)});
+        write(ws,legacy);
+      } else write(ws,raw);
     }
+  }
+  reserve(room,p) {
+    this.links.delete(p);
+    delete p.connection;
+    p.tableReady=false;
+    p.until=Date.now()+reconnectWindow;
+    // A lobby close to expiry must still allow a full reconnect window
+    // and time to use the restored seat. Empty rooms end with the last seat.
+    if (!room.startAt) room.expires=Math.max(room.expires,p.until+30000);
   }
   changed(room,welcome) {
     // A socket may already be closing before its close event arrives.
     for (const p of room.players) if (p.connection && !open(this.links.get(p))) {
-      this.links.delete(p);
-      delete p.connection;
-      p.until=Date.now()+reconnectWindow;
+      this.reserve(room,p);
     }
     const online=room.players.filter(p=>open(this.links.get(p)));
-    if (!online.some(p=>p.id===room.host)) room.host=online[0]?.id??null;
+    if (!room.players.some(p=>p.id===room.host && (p.until || open(this.links.get(p)))))
+      room.host=online[0]?.id??null;
     if (!online.length && !room.players.some(p=>p.until)) {
       this.rooms.delete(room.code);
     } else {
       if (room.startAt && room.players.every(p=>p.finished) && !continueDinner(room,Date.now()))
         this.nextRound(room);
       const state=this.snapshot(room);
-      if (welcome) send(this.links.get(welcome),{t:'welcome',id:welcome.id,state});
+      if (welcome) send(this.links.get(welcome),{t:'welcome',id:welcome.id,state:compatible(state,welcome)});
       this.broadcast(room,{t:'state',state});
     }
     this.checkpoint();
   }
   remove(room,p) {
     delete p.until;
+    p.tableReady=false;
     if (!room.startAt) {
       // Reusing a vacated seat must not give a newcomer the old player's
       // result when they open the previous standings in the lobby.
@@ -262,6 +309,7 @@ export class Rooms extends DurableObject {
     if (m.t!=='join' || typeof m.key!=='string' || !/^[a-f0-9]{32}$/.test(m.key)
       || !roles.includes(m.role) || typeof m.create!=='boolean') return this.reject(ws,'join');
     let p=room?.players.find(x=>x.key===m.key);
+    if (m.rejoin===true && !p) return this.reject(ws,room?'lostSeat':'missing');
     if (!room) {
       if (!m.create) return this.reject(ws,'missing');
       if (this.rooms.size>=maxRooms) return this.reject(ws,'busy');
@@ -288,8 +336,14 @@ export class Rooms extends DurableObject {
     this.pending.delete(ws);
     const previous=this.links.get(p);
     this.links.set(p,ws);
-    if (previous) close(previous);
+    if (previous) {
+      if (p.supportsResume) error(previous,'replaced');
+      close(previous);
+    }
     delete p.until;
+    p.supportsResume=m.resume===true;
+    p.tableReady=!p.supportsResume;
+    if (p.tableReady) delete p.deferred;
     p.connection=crypto.randomUUID();
     ws.serializeAttachment({room:code,connection:p.connection,round:room.round,last:p.last});
     this.changed(room,p);
@@ -339,7 +393,19 @@ export class Rooms extends DurableObject {
     }
     if (m.t==='ping' && Number.isFinite(m.n)) return send(ws,{t:'pong',n:m.n,now:Date.now()});
     // A delayed message, including a retried finish, belongs only to its round.
-    if (m.round!==room.round) return;
+    if (m.round!==room.round) {
+      if (p.supportsResume && m.round<room.round && ['ready','finish','tableReady'].includes(m.t))
+        send(ws,{t:'state',state:this.snapshot(room)});
+      return;
+    }
+    if (m.t==='tableReady' || m.t==='tableAway') {
+      if (!p.supportsResume || !room.startAt || !room.course.dinnerRounds || !p.finished) return;
+      const ready=m.t==='tableReady';
+      if (p.tableReady===ready) return send(ws,{t:'state',state:this.snapshot(room)});
+      p.tableReady=ready;
+      if (ready) delete p.deferred;
+      return this.changed(room);
+    }
     if (m.t==='grab') {
       if (open(ws) && grab(room,p,m,Date.now())) this.changed(room);
       return;
@@ -359,7 +425,10 @@ export class Rooms extends DurableObject {
       return this.changed(room);
     }
     if (m.t==='ready') {
-      if (room.startAt || p.ready===m.ready) return;
+      if (room.startAt || p.ready===m.ready) {
+        if (p.supportsResume) send(ws,{t:'state',state:this.snapshot(room)});
+        return;
+      }
       if (typeof m.ready!=='boolean') return error(ws,'ready');
       p.ready=m.ready;
       return this.changed(room);
@@ -373,6 +442,8 @@ export class Rooms extends DurableObject {
         return error(ws,'ready');
       room.startAt=Date.now()+3000;
       room.expires=room.startAt+room.course.timeLimit*1000+finishWindow;
+      room.finishUntil=room.expires;
+      for (const x of room.players) x.tableReady=!x.supportsResume && open(this.links.get(x));
       room.previous=null;
       return this.changed(room);
     }
@@ -380,7 +451,11 @@ export class Rooms extends DurableObject {
     if (!room.startAt || Date.now()<room.startAt) return error(ws,'early');
     const {seq,meters,score}=m;
     const seconds=room.course.timeLimit;
-    if (p.finished || !integer(seq,seconds*120+1) || seq<=(p.last?.seq??0)) return;
+    if (p.finished) {
+      if (m.t==='finish' && p.supportsResume) send(ws,{t:'state',state:this.snapshot(room)});
+      return;
+    }
+    if (!integer(seq,seconds*120+1) || seq<=(p.last?.seq??0)) return;
     // Medium race pace with a gold drink is under 90 game meters per second.
     if (!Number.isFinite(meters) || meters<(p.last?.meters??0) || meters>seconds*100
       || !count(score,1000000)) return error(ws,'progress');
@@ -408,10 +483,11 @@ export class Rooms extends DurableObject {
     const member=this.member(ws);
     if (!member) return;
     const {room,p}=member;
-    this.links.delete(p);
-    delete p.connection;
-    if (leave) this.remove(room,p);
-    else p.until=Date.now()+reconnectWindow;
+    if (leave) {
+      this.links.delete(p);
+      delete p.connection;
+      this.remove(room,p);
+    } else this.reserve(room,p);
     this.changed(room);
   }
   webSocketClose(ws,code) {

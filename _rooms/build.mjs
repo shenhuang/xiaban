@@ -98,8 +98,13 @@ const engine=[
   .replace('if (s.crush) s.crush=newCrush();','')
   .replace('tickHunger(stopped);','')
   .replace(/if \(!s\.fall\.blast && !s\.fall\.hurdle\) s\.distance=.*?;/,'');
+// Share the challenge portrait, pixel arrow and metre label verbatim. Rooms
+// supply the already privacy-safe face and lay out up to three markers.
+const marker=between(source('challenge.js'),"  const ink='#161640', glow='#80ffff';",'  return true;')
+  .replace("  const face=art[rival.runner.prefix+'avatar'];",'');
 const compiled=imports+'\n'+read('_rooms/adapter.js')
   .replace('/*TRACK*/',()=>engine)
+  .replace('/*EDGE_MARKER*/',()=>marker)
   .replace('"TRACK_HUD"',()=>JSON.stringify('<style>'+sheet+'</style>'+hud));
 if(/localStorage|sessionStorage|saves\.|\.innerHTML\s*=\s*[^"']|eval\(/.test(compiled))throw Error('Unexpected dependency on browser storage or runtime injection');
 const {outputFiles}=await build({

@@ -1,7 +1,7 @@
 import {createProgress} from '../progression.js?v=night23';
 import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night40';
 import {selfSheet} from '../self-art.js?v=night41';
-import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night41';
+import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=resume1';
 import {normalizeNickname} from './nickname.js?v=names1';
 
 const $=id=>document.getElementById(id);
@@ -164,12 +164,16 @@ function invitationCode(input){
   const code=value.replace(/[\s-]/g,'').toUpperCase();
   return valid(code)?code:'';
 }
+// Automatic recovery belongs to this history entry. A fresh visit in this
+// tab can explicitly resume, but opening an invitation never takes a seat.
+const seatKey='night-run-seat';
+function lastSeat(){
+  try{return JSON.parse(sessionStorage.getItem(seatKey))}catch{return null}
+}
 function remember(a){
-  // The URL contains only the public code. Session identity never leaves this history entry.
-  try{
-    const entry=a?{nightRoom:{v:3,code:a.code,key:a.key,role:a.role,round:a.state.round}}:null;
-    history.replaceState(entry,'',shareUrl(a?.code));
-  }catch{}
+  const seat=a?{v:3,code:a.code,key:a.key,role:a.role,round:a.state.round}:null;
+  try{history.replaceState(seat?{nightRoom:seat}:null,'',shareUrl(a?.code))}catch{}
+  if(seat)try{sessionStorage.setItem(seatKey,JSON.stringify(seat))}catch{}
 }
 function saveLog(a,log){
   try{
@@ -190,7 +194,7 @@ function stopTrack(a){
   a.load?.abort();
   a.load=null;a.loadRole=null;a.engine=null;a.started=false;
   a.tracks=new Map();a.peers=[];
-  $('board').replaceChildren();
+  $('connected').textContent='';
 }
 function home(msg='',invite=''){
   const a=current;
@@ -198,56 +202,73 @@ function home(msg='',invite=''){
   stopFeast();
   if(a){
     clearTimeout(a.rosterTimer);clearTimeout(a.retry);clearTimeout(a.timeout);clearInterval(a.watch);clearInterval(a.back);
-    send(a,{t:'leave'});a.ws?.close();stopTrack(a);saveLog(a,null);
+    if(a.connected)send(a,{t:'leave'});
+    a.ws?.close();stopTrack(a);saveLog(a,null);
+    if(lastSeat()?.key===a.key)try{sessionStorage.removeItem(seatKey)}catch{}
     remember(null);
   }
   $('players').replaceChildren();$('ranking').replaceChildren();
   $('roles').replaceChildren();$('dinnerRanking').replaceChildren();
   $('roomInput').value=valid(invite)?invite:'';
+  hide('retryConnection',true);
+  const seat=lastSeat();
+  hide('resumeRoom',!canRestore(seat)||!!invite&&invite!==seat.code);
+  $('resumeRoom').onclick=()=>enter(seat.code,false,seat);
   hide('hostOptions',!!$('roomInput').value);hide('instead',!$('roomInput').value);
   $('createRoom').disabled=$('joinRoom').disabled=false;
   phase('home');text(msg);
 }
 function send(a,m){
-  if(a.ws?.readyState===1)a.ws.send(JSON.stringify({...m,round:a.state?.round}));
+  if(a.ws?.readyState!==1)return;
+  try{a.ws.send(JSON.stringify({...m,round:a.state?.round}))}catch{a.disconnect()}
 }
 const errors={
+  lostSeat:'原座位已过期，可以用邀请码重新加入。',replaced:'你已在另一个页面恢复了房间，请在那里继续。',
   missing:'邀请已失效，房间已关闭或邀请码有误。',full:'房间已满，最多 4 人。',busy:'两个房间都在使用中，请稍后重试。',
   expired:'房间已过期，邀请已失效。',started:'这场比赛已经开跑，请等本局结束后加入。',join:'无法加入，请重新进入。',host:'只有房主可以开跑。',
   players:'至少需要两位玩家在线。',ready:'准备状态有变化，请重新确认。',course:'竞速设置不可用，请刷新页面。',limit:'操作过于频繁，请稍后重试。',
   exists:'邀请码已被使用，请重新建房。',version:'竞速已更新，请刷新页面。',role:'该角色无法参加竞速。'
 };
 function connect(a){
-  if(current!==a)return;
+  if(current!==a||a.ws||a.suspended)return;
+  clearTimeout(a.retry);
+  hide('retryConnection',true);
   const ws=a.ws=new WebSocket(urls[a.route]+a.code);
   let welcomed=false;
   const active=()=>a===current&&ws===a.ws;
   a.timeout=setTimeout(()=>{if(!welcomed)disconnect()},a.route?3200:5200);
   ws.onopen=()=>{
-    if(active())send(a,{t:'join',v:3,dinnerRounds:a.dinnerRounds,role:a.role,nickname:a.nickname,key:a.key,create:a.create,scene:'stadium',timeLimit:a.timeLimit,hurdles:a.hurdles});
+    if(active())send(a,{t:'join',v:3,resume:true,rejoin:!!(a.id||a.savedRound),dinnerRounds:a.dinnerRounds,role:a.role,nickname:a.nickname,key:a.key,create:a.create,scene:'stadium',timeLimit:a.timeLimit,hurdles:a.hurdles});
   };
   ws.onmessage=e=>{
     if(!active())return;
     const m=JSON.parse(e.data);
     if(m.t==='error'){
       if(m.code==='exists'&&a.create&&a.tries++<2){
-        a.code=newCode();ws.close();clearTimeout(a.timeout);connect(a);return;
+        a.ws=null;a.code=newCode();ws.close();clearTimeout(a.timeout);connect(a);return;
       }
       if(welcomed&&['host','ready','players','started','role'].includes(m.code)){
         resetRequests(a);controls(a);text(errors[m.code]);return;
       }
       if(m.code==='early')return;
+      if(m.code==='replaced')a.connected=false;
+      if(m.code==='limit'&&(a.id||a.savedRound))return disconnect();
       home(errors[m.code]||'联机中断，请重新进入。',a.create?'':a.code);return;
     }
     if(m.t==='pong'){
       const now=Date.now(),rtt=now-m.n;
       a.lastPong=Math.max(a.lastPong,m.n);
+      if(m.n>=a.probe)a.probe=0;
       if(!a.started&&rtt<a.rtt){a.rtt=rtt;a.offset=m.now-(now+m.n)/2}
       return;
     }
     if(m.t==='welcome'){
       clearTimeout(a.timeout);a.connected=welcomed=true;a.create=false;
-      a.lastPong=a.lastPing=Date.now();
+      a.lastPong=a.lastPing=a.checked=Date.now();
+      a.probe=0;
+      if(m.state.now&&a.rtt===Infinity)a.offset=m.state.now-a.lastPing;
+      a.retrySince=a.sentReady=a.sentFinish=a.sentTable=0;
+      hide('retryConnection',true);
       a.id=m.id;a.fails=0;text('');
       for(const ms of [0,160,400])setTimeout(()=>{if(active())send(a,{t:'ping',n:Date.now()})},ms);
     }
@@ -272,16 +293,84 @@ function connect(a){
     if(ws.readyState<2)ws.close();
     if(!welcomed){
       a.route=(a.route+1)%urls.length;
-      if(++a.fails>=(a.id?5:3)){home('连不上房间服务，请检查网络后重试。',a.create?'':a.code);return}
+      if(++a.fails>=3&&!a.id&&!a.savedRound){home('连不上房间服务，请检查网络后重试。',a.create?'':a.code);return}
     }
     $('force').close();
     if(a.state)controls(a);
     $('connected').textContent='重连中';
-    text(a.id?'网络中断，正在重连…':'正在尝试重新连接…');
-    a.retry=setTimeout(()=>connect(a),welcomed?400:350*a.fails);
+    const resume=a.id||a.savedRound;
+    a.retrySince||=Date.now();
+    const paused=Date.now()-a.retrySince>=90000;
+    hide('retryConnection',!resume);
+    text(paused?'暂时连不上，网络恢复后可重试。':resume?'网络中断，正在返回原房间…':'正在尝试重新连接…');
+    if(!paused&&!a.suspended&&document.visibilityState==='visible'){
+      const delay=Math.min(5000,350*2**a.fails)*(.8+Math.random()*.2);
+      a.retry=setTimeout(()=>connect(a),delay);
+    }
   }
   a.disconnect=ws.onclose=disconnect;
 }
+// Only re-send idempotent actions until the authoritative snapshot confirms
+// them. Never replay old positions, starts or taps on a dish.
+function syncActions(a,now=Date.now()){
+  if(!a.connected||a.suspended)return;
+  const s=a.state,p=me(a);
+  if(!s.startAt){
+    if(a.setting!=null&&now-a.sentReady>=1500){
+      a.sentReady=now;
+      send(a,{t:'ready',ready:a.setting});
+    }
+    return;
+  }
+  if(a.packet&&!p.finished&&now-a.sentFinish>=1500){
+    a.sentFinish=now;
+    send(a,a.packet);
+  }
+  if(!s.resume||!p.finished||!s.course.dinnerRounds)return;
+  const ready=document.visibilityState==='visible';
+  // If visibility reverses before the ACK, supersede the in-flight signal.
+  const reversed=a.tableIntent!==undefined&&a.tableIntent!==ready;
+  if((!!p.tableReady!==ready||reversed)&&now-a.sentTable>=1000){
+    a.tableIntent=ready;
+    a.sentTable=now;
+    send(a,{t:ready?'tableReady':'tableAway'});
+  }
+}
+function resumeConnection(){
+  const a=current;
+  if(!a?.loaded||a.suspended||document.visibilityState!=='visible')return;
+  if(!a.connected){
+    if(!a.ws)connect(a);
+    return;
+  }
+  // Time spent suspended is not a failed heartbeat. Give this socket a
+  // fresh probe before deciding whether the network has actually changed.
+  a.probe=a.checked=a.lastPong=a.lastPing=Date.now();
+  a.sentTable=0;
+  send(a,{t:'ping',n:a.lastPing});
+  syncActions(a);
+}
+function watchConnection(a){
+  if(!a.connected||a.suspended||document.visibilityState!=='visible')return;
+  const now=Date.now(),race=!!a.state?.startAt;
+  if(now-a.checked>3500)return resumeConnection();
+  a.checked=now;
+  if(now-a.lastPong>(race||a.probe?4900:19000))return a.disconnect();
+  if(now-a.lastPing>=(race?1750:7400)){
+    a.lastPing=now;send(a,{t:'ping',n:now});
+  }
+  syncActions(a,now);
+}
+$('retryConnection').onclick=resumeConnection;
+window.addEventListener('online',resumeConnection);
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible')return resumeConnection();
+  const a=current;
+  if(!a)return;
+  clearTimeout(a.retry);
+  a.sentTable=0;
+  syncActions(a);
+});
 async function enter(code,create=false,restore=null){
   if(current)return;
   const a=current={code,create,role:restore?.role||lastRole,key:restore?.key||newKey(),savedRound:restore?.round,
@@ -293,16 +382,9 @@ async function enter(code,create=false,restore=null){
   if(current!==a)return;
   setProfile(a,profile);
   if(!restore&&!a.choices.includes(a.role))a.role=choices[0];
+  a.loaded=true;
   connect(a);
-  a.watch=setInterval(()=>{
-    if(!a.connected)return;
-    const now=Date.now(),race=!!a.state?.startAt;
-    if(!race&&document.visibilityState!=='visible')return;
-    if(now-a.lastPong>(race?4900:19000))return a.disconnect();
-    if(now-a.lastPing>=(race?1750:7400)){
-      a.lastPing=now;send(a,{t:'ping',n:now});
-    }
-  },1000);
+  a.watch=setInterval(()=>watchConnection(a),1000);
 }
 
 // A role change invalidates ready. Send just the latest choice once the server
@@ -430,7 +512,7 @@ $('readyRoom').onclick=()=>{
   if(!a||$('readyRoom').disabled)return;
   commitName();
   a.setting=!me(a).ready;controls(a);text('');
-  send(a,{t:'ready',ready:a.setting});
+  a.sentReady=0;syncActions(a);
 };
 $('startRoom').onclick=()=>start(current,false);
 $('forceCancel').onclick=()=>$('force').close();
@@ -449,11 +531,17 @@ function update(a,s,welcome=false){
   }
   if(changed){
     stopTrack(a);stopFeast();clearInterval(a.back);
-    a.packet=null;a.showing=false;
+    a.packet=null;a.showing=false;a.tableIntent=undefined;
+    a.sentFinish=a.sentTable=0;
     if(prior!==s.round)saveLog(a,null);
   }
-  if(welcome||changed||s.startAt)resetRequests(a);
+  if(welcome||changed||s.startAt){
+    const pending=!changed&&!s.startAt&&a.role===p.role?a.setting:null;
+    resetRequests(a);
+    a.setting=pending;
+  }
   if(a.setting===p.ready)a.setting=null;
+  syncActions(a);
   if(welcome||changed||p.role!==a.role){
     a.role=lastRole=p.role;remember(a);
   }
@@ -465,7 +553,7 @@ function update(a,s,welcome=false){
     clearInterval(a.back);a.showing=false;
     if(s.dinner){
       if(a.load)stopTrack(a);
-      if(s.dinner.phase==='intro')results(a,s,true,true);
+      if(s.dinner.phase==='intro'||s.dinner.phase==='waiting')results(a,s,true,true);
       else phase('dinner');
       showFeast({
         players:s.players.map(x=>({...x,name:label(s.players,x)})),dinner:s.dinner,me:a.id,profile:a.profile,
@@ -475,7 +563,6 @@ function update(a,s,welcome=false){
       return;
     }
     if(p.finished||a.packet){
-      if(welcome&&!p.finished)send(a,a.packet);
       return results(a,s,false);
     }
     if(a.started)return draw(a);
@@ -485,6 +572,10 @@ function update(a,s,welcome=false){
     if(changed&&s.previous&&prior===s.previous.round)results(a,s.previous,true);
     if(a.refresh){a.refresh=false;refreshProfile(a)}
     if(!a.showing)lobby(a);
+    if(old?.host&&s.host&&old.host!==s.host){
+      const host=s.players.find(x=>x.id===s.host);
+      if(host)text(s.host===a.id?'你已成为房主':label(s.players,host)+' 已成为房主');
+    }
     if(!a.changing&&isSelf(p.role)&&!a.choices.includes(p.role))choose(a,choices[0]);
   }
   if((a.loadRole!==p.role||s.startAt&&a.loadFailed&&!old?.startAt)&&!a.changing)prepare(a);
@@ -500,7 +591,7 @@ async function prepare(a){
   controls(a);
   let imported=false;
   try{
-    const {prepareRace}=await import('./engine.js?v=night41'+(a.reloadModule?'&retry='+Date.now():''));
+    const {prepareRace}=await import('./engine.js?v=resume1'+(a.reloadModule?'&retry='+Date.now():''));
     if(!active())return;
     imported=true;a.reloadModule=false;
     const race=await prepareRace({
@@ -518,7 +609,7 @@ async function prepare(a){
       onFinish:f=>{
         if(!active()||a.packet)return;
         a.packet={...f,t:'finish'};
-        send(a,a.packet);results(a,a.state,false);
+        syncActions(a);results(a,a.state,false);
       },
       onError:()=>{if(active())home('赛道绘制中断，请重新进入。',a.code)}
     });
@@ -548,7 +639,6 @@ function begin(a){
   const at=a.state.startAt-a.offset;
   a.lastPong=a.lastPing=Date.now();
   send(a,{t:'ping',n:a.lastPing});
-  $('trackName').textContent='第 '+a.state.round+' 局 · '+event(a.state.course);
   phase('countdown');text('');draw(a);
   a.go=setTimeout(()=>{if(a===current&&a.started&&!a.packet)phase('running')},Math.max(0,at-Date.now()));
   a.engine.start(at);
@@ -563,10 +653,8 @@ function fitNames(container,selector){
   });
   for(const [name,ratio] of sizes)name.style.transform=ratio<1?'scaleX('+ratio+')':'';
 }
-function fitBoard(){fitNames($('board'),'.peerName')}
 function fitRoster(){fitNames($('players'),'.member b')}
-const layout=new ResizeObserver(()=>{fitBoard();fitRoster()});
-layout.observe($('board'));layout.observe($('players'));
+new ResizeObserver(fitRoster).observe($('players'));
 function nearby(a){
   if(!a.connected||a!==current)return [];
   const now=performance.now();
@@ -611,34 +699,12 @@ function draw(a){
       observedAt:now-Math.max(0,(me(a).last?.seq||0)-seq)*1000/120});
   }
   for(const [id,m] of meters)meters.set(id,Math.round(m));
-  if(!$('board').children.length){
-    for(const p of s.players){
-      const c=document.createElement('div');
-      c.className='peer'+(p.id===a.id?' me':'');
-      c.innerHTML='<img><i></i><span></span><em></em>';
-      c.firstChild.src=icon(a,p.role,p.id===a.id);
-      c.firstChild.alt=p.id===a.id?'我':roles[p.role];
-      if(p.id!==a.id){
-        const box=document.createElement('div'),name=document.createElement('bdi');
-        box.className='peerName';name.textContent=label(s.players,p);
-        box.append(name);c.insertBefore(box,c.lastChild);
-      }
-      $('board').append(c);
-    }
-    fitBoard();
-  }
-  const lead=Math.max(1,...meters.values());
-  s.players.forEach((p,i)=>{
-    const c=$('board').children[i],m=meters.get(p.id);
-    const ahead=x=>!x.dnf&&meters.get(x.id)>m;
-    const pos=s.players.filter(ahead).length+1;
-    c.children[1].textContent=p.dnf||syncing?'–':pos;
-    c.children[2].textContent=p.dnf?'退出':p.finished?'结束':!p.online?'离线':delayed(p)?'延迟':m+'m';
-    c.lastChild.style.transform='scaleX('+Math.min(1,m/lead)+')';
-    c.dataset.pose=p.last?.pose||'run';
-    if(p.id===a.id)$('place').textContent=syncing?'同步中':(s.players.some(x=>x!==p&&!x.dnf&&meters.get(x.id)===m)?'并列第 ':'第 ')+pos+' 名';
-  });
-  $('connected').textContent=a.connected?s.players.filter(p=>p.online).length+'/'+s.players.length+' 在线':'重连中';
+  const mine=meters.get(a.id);
+  const others=s.players.filter(p=>p.id!==a.id&&!p.dnf);
+  const pos=others.filter(p=>meters.get(p.id)>mine).length+1;
+  const tie=others.some(p=>meters.get(p.id)===mine);
+  $('place').textContent=!a.connected?'':syncing?'同步中':(tie?'并列第 ':'第 ')+pos+' 名';
+  $('connected').textContent=a.connected?'':'重连中';
 }
 
 function backToLobby(a){
@@ -680,7 +746,9 @@ function results(a,round,done,intro=false){
     prev=distance;return row;
   }));
   const tenths=Math.round((mine?.last?.meters||0)*10);
-  $('laps').textContent=!done?'等待全员结算…':!mine||mine.dnf?'':'我跑了 '+Math.floor(tenths/8000)+' 圈 + '+tenths%8000/10+' 米';
+  const waiting=!mine?.finished?'正在确认成绩…':course.dinnerRounds?'等好友完赛后一起开饭…':'等待全员结算…';
+  $('laps').textContent=!done?waiting:!mine||mine.dnf?'':'我跑了 '+Math.floor(tenths/8000)+' 圈 + '+tenths%8000/10+' 米';
+  if(round.dinnerReason)$('laps').textContent+=(round.dinnerReason==='left'?' 好友已退出':' 等待好友超时')+'，本次抢菜结束。';
   hide('backRoom',!done||intro);
   if(!done||intro)return;
   // The socket stays in the room. The local results view never blocks a new start.
@@ -789,10 +857,20 @@ async function showInvite(a){
 }
 $('shareLink').onclick=()=>showInvite(current);
 $('inviteClose').onclick=()=>$('roomInvite').close();
-window.addEventListener('pagehide',()=>{if(current)current.ws?.close()});
-window.addEventListener('pageshow',e=>{if(e.persisted&&current)location.reload()});
+window.addEventListener('pagehide',()=>{
+  if(!current)return;
+  current.suspended=true;
+  clearTimeout(current.retry);
+  current.disconnect?.();
+});
+window.addEventListener('pageshow',e=>{
+  if(e.persisted&&current){current.suspended=false;resumeConnection()}
+});
+function canRestore(seat){
+  return seat?.v===3&&valid(seat.code)&&Object.hasOwn(roles,seat.role)&&/^[a-f0-9]{32}$/.test(seat.key);
+}
 const restore=history.state?.nightRoom;
 const rawCode=new URL(location.href).searchParams.get('room');
 const code=invitationCode(rawCode||'');
-if(restore?.v===3&&restore.code===code&&valid(code)&&(choices.includes(restore.role)||isSelf(restore.role)||restore.role==='surf'&&get('unlocked-surf')==='yes')&&/^[a-f0-9]{32}$/.test(restore.key))enter(code,false,restore);
+if(canRestore(restore)&&restore.code===code)enter(code,false,restore);
 else home(rawCode!==null&&!code?'邀请链接无效，请向房主索取新邀请。':'',code);

@@ -61,9 +61,11 @@ export async function prepareRace(options) {
   // The shared track is cosmetic. Remote runners do not enter collision,
   // score or replay state, and their sheets never delay the countdown.
   const nearby=new Map(), loading=new Set(), failed=new Set();
-  let lastPeerTime=0,boardBounds;
+  let lastPeerTime=0,boardBounds,hudBounds;
   function measureBoard(){
-    if(getPeers)boardBounds=document.getElementById('leader')?.getBoundingClientRect();
+    if(!getPeers)return;
+    boardBounds=document.getElementById('leader')?.getBoundingClientRect();
+    hudBounds=$('hud').getBoundingClientRect();
   }
   function peerSheet(runner,sheet){
     const key=runner.prefix+sheet;
@@ -147,16 +149,73 @@ export async function prepareRace(options) {
     peerName(sample.name,x,y-unit*(fall?.seated ? .82 : 1.04),opacity);
     ctx.restore();
   }
+  function edgeMarker(face,left,cx,cy,r,u,gap){
+    const s=state;
+    /*EDGE_MARKER*/
+  }
+  function edgeName(name,left,x,y,maxWidth){
+    ctx.save();
+    if(state.reverse){ctx.translate(width,0);ctx.scale(-1,1)}
+    const font=clamp(Math.round(unit*.135),12,16);
+    ctx.font='bold '+font+'px -apple-system, "PingFang SC", sans-serif';
+    const w=Math.min(Math.ceil(ctx.measureText(name).width)+12,maxWidth);
+    const start=left?x:x-w;
+    ctx.fillStyle='#161640';
+    ctx.fillRect(start,y-Math.ceil(font/2)-3,w,font+6);
+    ctx.fillStyle='#f4fffe';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(name,start+w/2,y,w-8);
+    ctx.restore();
+  }
+  function drawMarkers(group,left){
+    if(!group.length)return;
+    // Same anchors as challenge mode. Use the sky above the drink lane,
+    // stacking around the anchor on phones and fanning inwards on short screens.
+    const r=Math.round(clamp(Math.min(width,floorY)*.06,15,32));
+    const u=Math.max(1.5,Math.round(r/10));
+    const side=Math.max(hudBounds.left,width-hudBounds.right);
+    const margin=Math.round(r+8*u+side);
+    const label=Math.max(14,Math.round(r*.72))+4;
+    const row=2*r+label+2*u+6, bottom=floorY-2.06*unit-r-label;
+    const top=hudBounds.bottom+10+r;
+    const rows=clamp(1+Math.floor((bottom-top)/row),1,group.length);
+    const cols=Math.ceil(group.length/rows),span=(rows-1)*row;
+    const first=Math.round(clamp(floorY*.405-span/2,top,bottom-span));
+    const step=Math.max(2*r+11*u,Math.ceil((label-4)*.74*(String(group.at(-1).gap).length+1))+16);
+    const besideRank=boardBounds&&first-r-4<boardBounds.bottom&&first+span+r+label+4>boardBounds.top;
+    const space=(besideRank?(left?boardBounds.left:width-boardBounds.right):width/2)-5;
+    const needed=margin+(cols-.5)*step;
+    const scale=clamp(space/needed,.5,1);
+    const names=group.some((a,i)=>group.some((b,j)=>i!==j&&a.runner===b.runner));
+    const spare=names?Math.min(96,Math.floor((space-needed)/cols)):0;
+    const extra=spare>=48?spare:0;
+    // Short square viewports can leave less than one row beside the rank.
+    ctx.save();
+    if(scale<1){
+      const x=(state.reverse?!left:left)?0:width;
+      ctx.translate(x,first);ctx.scale(scale,scale);ctx.translate(-x,-first);
+    }
+    for(let i=0;i<group.length;i++){
+      const {runner,gap,name}=group[i];
+      const offset=margin+(step+extra)*Math.floor(i/rows);
+      const cx=left?offset:width-offset;
+      const cy=first+row*(i%rows);
+      const face=peerSheet(runner,'avatar')||(!runner.self&&art[runner.prefix+'jogger']);
+      edgeMarker(face,left,cx,cy,r,u,gap);
+      if(name&&extra&&group.some((p,j)=>j!==i&&p.runner===runner))
+        edgeName(name,left,cx+(left?1:-1)*(r+5),cy,extra-6);
+    }
+    ctx.restore();
+  }
   function drawPeers(t){
     if(!getPeers||mode!=='running')return;
     const dt=clamp(t-lastPeerTime,0,.25);
     lastPeerTime=t;
-    const chosen=[];
+    const chosen=[],left=[],right=[];
     // Keep a stable selection on ties. Reserve the player's position and
     // split the nearest pack horizontally without moving anyone off the ground.
-    const peers=(getPeers()||[]).filter(p=>Number.isFinite(p.delta)&&Math.abs(p.delta)<55)
+    const peers=(getPeers()||[]).filter(p=>Number.isFinite(p.delta))
       .sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta)+(nearby.has(b.id)?2:0)-(nearby.has(a.id)?2:0));
-    const limit=width>unit*6?3:2;
     for(const sample of peers){
       const {id,role,delta,pose}=sample;
       const runner=runners.find(r=>r.id===role);
@@ -166,10 +225,18 @@ export async function prepareRace(options) {
       const split=tied&&chosen.some(v=>v>0)&&!chosen.some(v=>v<0);
       const side=distance<-.025||split?-1:1;
       const gap=side<0?Math.min(1.04,heroX/unit-.39):1.04;
-      let target=side*Math.max(gap,Math.abs(distance));
-      for(let i=0;i<limit&&chosen.some(v=>Math.abs(v-target)<1.02);i++)target+=side*1.04;
+      const edge=(side<0?heroX:width-heroX)/unit;
+      let target=side*Math.max(gap,Math.min(Math.abs(distance),edge-.13));
+      for(const v of chosen)if(Math.abs(v-target)<1.02)target=v+side*1.04;
       const center=heroX+target*unit;
-      if(center<unit*.13||center>width-unit*.13)continue;
+      if(Math.abs(distance)>=edge+.6||center<unit*.12||center>width-unit*.12){
+        // A runner and their HUD marker are mutually exclusive, even on
+        // the frame they leave the road or switch sides after a turn.
+        nearby.delete(id);
+        const group=(state.reverse?side>0:side<0)?left:right;
+        group.push({runner,name:sample.name,gap:Math.round(Math.abs(delta))});
+        continue;
+      }
       chosen.push(target);
       let peer=nearby.get(id);
       if(!peer||peer.runner!==runner){
@@ -184,8 +251,9 @@ export async function prepareRace(options) {
       peer.sample=sample;
       peer.target=target;
       peer.seen=t;
-      if(chosen.length>=limit)break;
     }
+    drawMarkers(left,true);
+    drawMarkers(right,false);
     const occupied=[0];
     for(const [id,peer] of nearby){
       peer.opacity=clamp(peer.opacity+(peer.seen===t?1:-1)*dt*7,0,1);
@@ -193,7 +261,7 @@ export async function prepareRace(options) {
       peer.offset+=(peer.target-peer.offset)*(1-Math.exp(-dt*12));
       const separation=Math.min(...occupied.map(x=>Math.abs(x-peer.offset)));
       const clear=clamp((separation-.46)*5,0,1);
-      if(clear){
+      if(clear&&peer.opacity){
         occupied.push(peer.offset);
         peerRunner(peer,t,peer.opacity*clear);
       }
@@ -264,8 +332,10 @@ export async function prepareRace(options) {
     try{onInput(log.map(row=>row.slice()))}
     catch{ /* Unavailable tab storage should not interrupt a live race. */ }
   }
+  let restoring=false,replayIndex=0,queuedJump=false;
   function pointer(){
     if(mode!=='running'||stopped)return;
+    if(restoring){queuedJump=true;return}
     if(soundOn&&music?.paused)syncAudio();
     const count=state.jumps,queued=state.queued;
     tap();
@@ -279,22 +349,22 @@ export async function prepareRace(options) {
     paint();
   }
   function restore(due){
-    log=readInputs(inputsLog,due);
-    const audio=soundOn;
-    let index=0;
+    const audio=soundOn,deadline=performance.now()+6;
     soundOn=false;
     try{
-      // Replay missed physics silently, including input at tick zero. Only
-      // new frames after this loop are passed to the network callback.
+      // Replay silently in short slices. A long lock or refresh can mean
+      // thousands of ticks. Yield between slices without sending stale data.
       while(mode!=='over'){
-        while(log[index]?.[0]===tick){
-          index++;
+        while(log[replayIndex]?.[0]===tick){
+          replayIndex++;
           tap();
         }
         if(tick>=due)break;
         tick++;
         update(fixedStep);
+        if((tick&127)===0&&tick<due&&performance.now()>=deadline)return false;
       }
+      return true;
     } finally {
       soundOn=audio;
     }
@@ -317,23 +387,28 @@ export async function prepareRace(options) {
       if(e.composedPath().some(n=>n.matches?.('button,input,select,textarea')))return;
       e.preventDefault();pointer();
     });
-    listen(window,'pagehide',stopCues);
+    listen(window,'online',()=>failed.clear());
     listen(game,'contextmenu',e=>e.preventDefault());
     // Some mobile engines suspend performance.now while the screen is off.
-    // Restore the missing part of a short background interval once.
+    // Restore only the missing part of the room's 90s recovery window.
+    // Both page and visibility events can fire during a single suspension.
     let hiddenAt=document.hidden?Date.now()-performance.now():null;
+    function hidden(){
+      stopCues();
+      hiddenAt??=Date.now()-performance.now();
+    }
+    function visible(){
+      if(hiddenAt==null||document.hidden)return;
+      const missing=Date.now()-performance.now()-hiddenAt;
+      if(missing>40&&missing<=90000)origin-=missing;
+      hiddenAt=null;
+      resized();
+    }
+    listen(window,'pagehide',hidden);
+    listen(window,'pageshow',visible);
     listen(document,'visibilitychange',()=>{
-      if(document.hidden)stopCues();
+      if(document.hidden)hidden();else visible();
       syncAudio();
-      if(document.hidden)hiddenAt=Date.now()-performance.now();
-      else{
-        if(hiddenAt!=null){
-          const missing=Date.now()-performance.now()-hiddenAt;
-          if(missing>40&&missing<15000)origin-=missing;
-          hiddenAt=null;
-        }
-        resized();
-      }
     });
     listen(window,'resize',resized);
   }
@@ -353,10 +428,24 @@ export async function prepareRace(options) {
         const due=Math.floor(delta*120/1000),sampleAt=due-due%24;
         if(mode==='countdown'){
           modeTo('running');
-          restore(due);
+          log=readInputs(inputsLog,due);
+          restoring=true;
           if(delta<350)showCount(0);
+        }else if(!restoring&&due-tick>60){
+          // This page was suspended in place. Its recorded inputs have
+          // already been applied, unlike a replay after a reload.
+          replayIndex=log.length;
+          restoring=true;
         }
         countdown.hidden=delta>=350;
+        if(restoring){
+          if(!restore(due)){
+            if(!stopped)raf=requestAnimationFrame(frame);
+            return;
+          }
+          restoring=false;
+          if(queuedJump){queuedJump=false;pointer()}
+        }
         let sample;
         while(tick<due&&mode!=='over'){
           tick++;

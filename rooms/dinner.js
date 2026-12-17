@@ -41,7 +41,7 @@ export function showFeast({players,dinner,me,profile,now,count,grab}){
   const seats=players.filter(p=>!p.left);
   active={players:seats,dinner,me,profile,now,count,grab,winner:players.find(p=>p.id===dinner.winner)?.name||'对手'};
   warmFeast(true);
-  $('dinnerIntro').hidden=dinner.phase!=='intro';
+  $('dinnerIntro').hidden=dinner.phase!=='intro'&&dinner.phase!=='waiting';
   $('dishTurn').textContent='第 '+dinner.turn+' / '+count+' 轮';
   $('feastTitle').textContent=title(dinner.season);
   $('fallbackSeats').replaceChildren(...seats.map(p=>{
@@ -88,13 +88,15 @@ function paint(time){
   if(!active)return;
   frame=requestAnimationFrame(paint);
   const {players,dinner:d,me,now,count}=active;
-  const intro=d.phase==='intro';
+  const intro=d.phase==='intro'||d.phase==='waiting';
   if(lastDraw&&time-lastDraw<(intro?100:reduced.matches?50:15))return;
   lastDraw=time;
   const at=now();
   if(intro){
-    const seconds=Math.max(1,Math.min(5,Math.ceil((d.until-at)/1000)));
-    const message=title(d.season)+' · '+count+' 轮 · '+seconds+' 秒后开饭';
+    const seconds=Math.ceil((d.until-at)/1000);
+    const message=active.offline?'正在重新连接饭桌…':seconds<=0?'正在同步饭桌…':
+      d.phase==='waiting'?(d.waiting?.includes(me)?'正在入席':'等好友回到饭桌')+' · '+seconds+' 秒':
+      title(d.season)+' · '+count+' 轮 · '+seconds+' 秒后开饭';
     if($('dinnerCountdown').textContent!==message)$('dinnerCountdown').textContent=message;
     return;
   }
