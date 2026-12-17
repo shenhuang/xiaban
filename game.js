@@ -13,7 +13,7 @@ import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounter
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {presets, sceneFor, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night32';
 import {createModePicker} from './modes.js?v=night32';
-import {renderRun} from './summary.js?v=night32';
+import {renderRun} from './summary.js?v=night33';
 import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night28';
 import {drawStadium} from './stadium.js?v=night32';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';

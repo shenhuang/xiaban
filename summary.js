@@ -2,8 +2,10 @@ import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
 import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night32';
 
-// A lap is 400 game meters. The moving marker shows the final partial lap.
-function stadiumMap(distance) {
+// Jiangwan's outer running loop. Only the result and poster use this estimate.
+const stadiumLap=800;
+const lapLabel='每圈约 '+stadiumLap+' 米';
+function stadiumMap(meters,partialLap) {
   const canvas=document.getElementById('route'), c=canvas.getContext('2d');
   const block=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)};
   const field='#12816c',cream='#ffe3b8';
@@ -24,11 +26,11 @@ function stadiumMap(distance) {
   for(const x of [92,211]){
     block(x,44,18,1,'#70dca3');block(x,68,18,1,'#70dca3');block(x===92?109:x,44,1,24,'#70dca3');
   }
-  block(116,43,88,26,'#10425a');block(118,45,84,22,'#15264f');
-  c.font='16px Arcade,sans-serif';c.textAlign='center';c.textBaseline='middle';
-  c.fillStyle='#fff4ca';c.fillText('400 m',160,56);
+  block(111,43,98,26,'#10425a');block(113,45,94,22,'#15264f');
+  c.font='14px Arcade,sans-serif';c.textAlign='center';c.textBaseline='middle';
+  c.fillStyle='#fff4ca';c.fillText(lapLabel,160,56,88);
   const arc=36*Math.PI;
-  const pos=(distance%400)/400*(308+arc*2);
+  const pos=partialLap/stadiumLap*(308+arc*2);
   const point=d=>{
     if (d<=154) return [83+d,92];
     d-=154;
@@ -46,7 +48,7 @@ function stadiumMap(distance) {
   const [x,y]=point(pos);
   block(x-6,y-6,13,13,'#162051');block(x-4,y-4,9,9,'#fffce5');block(x-2,y-2,5,5,'#ff4762');
   c.restore();
-  canvas.setAttribute('aria-label','江湾体育场 400 米跑道，跑了 '+Math.round(distance)+' 米');
+  canvas.setAttribute('aria-label','江湾体育场，'+lapLabel+'，跑了 '+meters+' 米');
 }
 
 // Illustrated course for this game's accelerated evening run.
@@ -236,9 +238,11 @@ export function renderRun(run) {
   const event=course.hurdles?'跨栏':course.id==='sprint'?'竞速':'限时';
   const mode=timed ? event+' '+durationLabel(course.timeLimit) : course.hurdles?'自定义跨栏':course.name;
   write('finishState',run.duelResult?.title ?? (mode+' · '+(finished ? '完赛' : '结束')));
-  const meters=Math.round(distance*10)/10;
+  // Round once so the marker returns to the start when the displayed lap rolls over.
+  const tenths=Math.round(distance*10), meters=tenths/10;
+  const partialLap=(tenths%(stadiumLap*10))/10;
   write('resultScore',sprint ? meters+' 米' : coins ? '收入 ¥'+score : score+' 分');
-  write('comboBest',sprint ? Math.floor(meters/400)+' 圈 + '+Math.round((meters%400)*10)/10+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
+  write('comboBest',sprint ? Math.floor(meters/stadiumLap)+' 圈 + '+partialLap+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
   const sprintLine=course.hurdles ? (run.hurdleHits?'跨过 '+run.hurdlesCleared+' 道栏，撞倒 '+run.hurdleHits+' 道。':'稳稳跨过 '+run.hurdlesCleared+' 道栏，一次都没碰！') : run.drinks?'风从耳边追上来，我又加了一档！':'这一圈没借风，全靠两条腿。';
   write('comment',run.duelResult?.detail ?? (sprint?sprintLine:runQuip(run,formatKm(distance))));
   write('durationLabel',timed?'实跑时长':'运动时长');
@@ -262,7 +266,7 @@ export function renderRun(run) {
   write('finalLifts',sprint?run.drinks:lifts);
   write('personalBest',formatKm(best));
   write('runTitle',run.scene==='stadium'?district:sea?(sea.canSwim?'海岛跑泳':'海滩跑步'):district+'夜跑');
-  if (run.scene==='stadium') stadiumMap(distance);
+  if (run.scene==='stadium') stadiumMap(meters,partialLap);
   else drawCourse(distance,district,tokyo,sea);
   const button=document.getElementById('makeRecap');
   button.disabled=false;
