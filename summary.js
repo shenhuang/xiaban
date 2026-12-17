@@ -4,7 +4,8 @@ import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night32';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;
-const lapLabel='每圈约 '+stadiumLap+' 米';
+const lapCaption='每圈约', lapDistance=stadiumLap+' 米';
+const lapLabel=lapCaption+' '+lapDistance;
 function stadiumMap(meters,partialLap) {
   const canvas=document.getElementById('route'), c=canvas.getContext('2d');
   const block=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)};
@@ -26,9 +27,15 @@ function stadiumMap(meters,partialLap) {
   for(const x of [92,211]){
     block(x,44,18,1,'#70dca3');block(x,68,18,1,'#70dca3');block(x===92?109:x,44,1,24,'#70dca3');
   }
-  block(111,43,98,26,'#10425a');block(113,45,94,22,'#15264f');
-  c.font='14px Arcade,sans-serif';c.textAlign='center';c.textBaseline='middle';
-  c.fillStyle='#fff4ca';c.fillText(lapLabel,160,56,88);
+  // Keep the lap distance legible even when the poster is scaled down.
+  block(118,35,84,46,'#10425a');
+  block(120,33,80,46,'#70dca3');
+  block(122,35,76,42,'#15264f');
+  c.textAlign='center';c.textBaseline='middle';
+  c.font='14px Arcade,sans-serif';c.fillStyle='#98f1df';
+  c.fillText(lapCaption,160,45,68);
+  c.font='22px Arcade,sans-serif';c.fillStyle='#ffdb5e';
+  c.fillText(lapDistance,160,64,70);
   const arc=36*Math.PI;
   const pos=partialLap/stadiumLap*(308+arc*2);
   const point=d=>{
