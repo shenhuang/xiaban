@@ -1,4 +1,4 @@
-import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night28';
+import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night29';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];

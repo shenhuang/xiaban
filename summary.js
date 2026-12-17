@@ -1,5 +1,5 @@
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night28';
+import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night29';
 
 // A lap is 400 game meters. The moving marker shows the final partial lap.
 function stadiumMap(distance) {
@@ -165,7 +165,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const suffix='?v=night28'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night29'+(exportAttempt ? '&retry='+exportAttempt : '');
   return Promise.all([import('./recap.js'+suffix),import('./vendor/qrcode-generator.js'+suffix)]).catch(error=>{
     exportAttempt++;
     throw error;

@@ -1,21 +1,21 @@
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night28';
-import {drinks,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night27';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night29';
+import {drinks,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night29';
 import {createJoin} from './invites.js?v=night26';
-import {recordGhost} from './ghost.js?v=night28';
+import {recordGhost} from './ghost.js?v=night29';
 import {createSettings} from './settings.js?v=night19';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
-import {createPersistence} from './persistence.js?v=night28';
+import {createPersistence} from './persistence.js?v=night29';
 import {createWaves} from './waves.js?v=night18';
 import {createMusic} from './music.js?v=night24';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
-import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night28';
+import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night29';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
-import {presets, sceneFor, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night28';
-import {createModePicker} from './modes.js?v=night28';
-import {renderRun} from './summary.js?v=night28';
+import {presets, sceneFor, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night29';
+import {createModePicker} from './modes.js?v=night29';
+import {renderRun} from './summary.js?v=night29';
 import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night28';
-import {drawStadium} from './stadium.js?v=night28';
+import {drawStadium} from './stadium.js?v=night29';
 
 import {createLoader,spriteUrl} from './assets.js?v=night21';
 import {createRoster} from './secrets.js?v=night28';
@@ -311,7 +311,7 @@ function play(kind) {
 
 let width, height, unit, stepX, heroX, floorY, pixel, hudSize;
 let mode = 'loading';
-let state, lastTime = 0, idle = 0;
+let state, stadiumSeed, lastTime = 0, idle = 0;
 const runners = [
   {id:'lufei', name:'璐飞', prefix:'', maxLives:3,
     trait:'不吃羊肉', description:'路过羊肉串不掉心，也不吃香菜、芹菜和胡萝卜。',
@@ -584,6 +584,11 @@ function homePreview() {
   }
   selectedRunner=courseRunner(selectedMode);
   newRound();
+  // A new course gets one preview. Swapping runners keeps its match,
+  // and a shared challenge always uses its own course seed.
+  if (state.scene==='stadium' && !state.course.duel) {
+    stadiumSeed??=crypto.getRandomValues(new Uint32Array(1))[0];
+  } else stadiumSeed=undefined;
   modeTo('ready');
   layoutChoices();
   warmHomeScenes(()=>mode==='ready');
@@ -603,9 +608,10 @@ function startRun(course,day) {
   accumulated = 0;
   lastTime = performance.now();
   const duel=course.duel?.locked ? course.duel : {
-    seed:crypto.getRandomValues(new Uint32Array(1))[0],day,
+    seed:stadiumSeed ?? crypto.getRandomValues(new Uint32Array(1))[0],day,
     scene:sceneFor(selectedRunner,course),ownerId:selectedRunner.id
   };
+  stadiumSeed=undefined;
   newRound(day,{...course,duel});
   state.runId=saves.begin(day);
   if (!surfUnlocked && !pendingSurf && !state.sea && ['medium','hard','endless'].includes(course.id)) {
@@ -678,7 +684,7 @@ function modeTo(value) {
       ? '还剩 '+remainingTime(state) : '中场休息';
     $('comboSteps').hidden = choosing || state.course.weights==='none';
     if (choosing) rosterControl.open(selectedRunner,sprint,preferredRunner);
-    else if (sprint) $('quip').textContent='江湾体育场 · 全员同配速。跳起来拿饮料加速，连续拾取会替换上一次效果。';
+    else if (sprint) $('quip').textContent='江湾体育场 · 全员同配速。跳起拿饮料，金罐优先，同款刷新。';
     else if (isDrinkTrack(state.course)) {
       const tip=state.runner.power?'经过饮料自动拾取。':state.runner.flight?'长按悬停，松手落地。':'跳起来拿饮料加速。';
       $('quip').textContent='江湾体育场 · 保留角色能力。'+(state.course.sport || state.course.energy ? tip : '本场没有道具。');
@@ -713,7 +719,7 @@ function modeTo(value) {
       runner:state.runner, scene:state.scene, culprit:state.culprit, lives:state.lives, thoughtHeals:state.thoughtHeals,
       avatar:art[state.runner.prefix+'avatar'],
       drawBackdrop(ctx,w,h) {
-        if (state.scene==='stadium') drawStadium(ctx,w,h,Math.round(h*.85),0,0);
+        if (state.scene==='stadium') drawStadium(ctx,w,h,Math.round(h*.85),0,0,state.time,state.course.duel?.seed);
         else if (state.sea) drawCoast(ctx,w,h,h*.88,80,state.time,state.distance,state.sea.wet);
         else drawRiver(ctx,art.ferry,w,h,state.time,state.meters,80,state.course.target===null,
           state.scene==='tokyo',state.course.target,state.scene==='festival',state.scene==='christmas');
@@ -1081,9 +1087,14 @@ function reward(weight) {
   weight.eaten = true;
   if (weight.drink) {
     const kind=weight.drink;
-    takeDrink(state,kind);
+    const applied=takeDrink(state,kind);
     state.drinkCount=(state.drinkCount ?? 0)+1;
     if (isDrinkTrack(state.course)) updateLiftCount();
+    if (!applied) {
+      // Count the collected bottle without announcing a slower boost.
+      particles(.08,state.air+.67,4,'gold');
+      return;
+    }
     state.queuedLine=null;
     say(drinks[kind].name+' +'+Math.round(drinks[kind].extra*100)+'%！',1.15);
     particles(.08,state.air+.67,9,kind==='sport'?'prism':'gold');
@@ -1541,7 +1552,7 @@ function sparkle(x,y,size,color) {
 }
 function landscape(t,scroll) {
   if (state.scene==='stadium') {
-    drawStadium(ctx,width,height,floorY,state.reverse?-scroll:scroll,stepX,reduceMotion?0:t);
+    drawStadium(ctx,width,height,floorY,state.reverse?-scroll:scroll,stepX,reduceMotion?0:t,state.course.duel?.seed ?? stadiumSeed);
     if (state.reverse) {ctx.translate(width,0);ctx.scale(-1,1);}
     return;
   }

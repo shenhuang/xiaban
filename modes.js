@@ -1,5 +1,5 @@
-import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night28';
-import {drinks, drinkIcon} from './drinks.js?v=night27';
+import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night29';
+import {drinks, drinkIcon} from './drinks.js?v=night29';
 import {spriteUrl} from './assets.js?v=night21';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';

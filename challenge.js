@@ -1,8 +1,8 @@
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night28';
-import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night28';
-import {drawBoost} from './drinks.js?v=night27';
+import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night29';
+import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night29';
+import {drawBoost} from './drinks.js?v=night29';
 
 const base='https://shenhuang.github.io/xiaban/?c=';
 // Stay below 500 ASCII characters, including the URL, header and checksum.

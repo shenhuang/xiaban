@@ -1,4 +1,4 @@
-import {drinks,boostExtra} from './drinks.js?v=night27';
+import {drinks,boostExtra} from './drinks.js?v=night29';
 
 // Distance targets use meters. The timed goal uses active seconds, stored
 // as milliseconds in the challenge's unsigned 32-bit elapsed time field.

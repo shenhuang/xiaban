@@ -1,6 +1,6 @@
 // Jiangwan at dusk. Paint the detailed stands and skyline once, then move the
 // infield and lane markings independently. The poster uses the same scenery.
-let background, pitch, track;
+let background, pitch, pitchSport, track, fence;
 function layer(w,h) {
   const canvas=document.createElement('canvas');
   canvas.width=w;canvas.height=h;
@@ -76,21 +76,23 @@ function grandstand(width) {
     const x=rand(width),y=208+rand(15),r=2+rand(6);
     box(x+1,y-2,r,4,'#345171');box(x,y,r+2,16,night);
   }
-  // Steel floodlight towers.
+  // Warm floodlights on copper-coloured pylons.
   function tower(x,top) {
-    for (let i=-1;i<=1;i+=2) {
-      box(x+i*3,top,2,228-top,night);
-      box(x+i*3,top,1,228-top,'#657abe');
+    box(x-4,top,9,224-top,'#402848');
+    box(x-3,top,6,224-top,'#914455');
+    box(x-2,top,3,224-top,'#d5744c');
+    box(x-2,top,1,46,'#ffc780');
+    for(let y=top+8;y<211;y+=24) {
+      box(x-4,y,8,2,'#432943');box(x-3,y,5,1,'#e39a75');
     }
-    for (let i=0;i<224-top;i++) box(x+Math.abs(i%12-6)-2,top+i,2,1,'#373d80');
     box(x-16,top-18,34,19,night);
     box(x-15,top-17,32,16,'#658dcd');
-    halo(x,top-8,54,'#a6f9ffad');
+    halo(x,top-8,58,'#ffe89ebf');
     for (let i=0;i<6;i++) for (let j=0;j<3;j++) {
       const l=x-14+5*i,h=top-16+5*j;
-      box(l,h,4,4,'#9adfff');box(l,h,4,3,'#fffde8');
+      box(l,h,4,4,'#ffda92');box(l,h,4,3,'#fffde8');
     }
-    halo(x,top-8,23,'#ddffffb0');
+    halo(x,top-8,28,'#ffffcec8');
     box(x-22,top-10,45,1,'#e7ffff82');
     box(x-7,top-24,1,30,'#e7ffff80');
   }
@@ -175,42 +177,220 @@ function grandstand(width) {
     box(mid+x*i,228,1,24,'#20245d');
     box(mid+x*i,228,1,1,light);
   }
-  box(0,252,width,21,'#172455');box(0,252,width,2,'#a4b8e6');
+  box(0,252,width,21,'#312c4a');box(0,252,width,2,'#b2afbc');
   for(let x=mid%54-54;x<width;x+=54) {
-    box(x,256,51,9,'#354894');
-    for(let i=0;i<4;i++) for(let y=-3;y<=3;y++)
-      box(x+7+i*10-Math.abs(y),260+y,5,1,i===0?'#49dbc6':i===1?'#77f5e4':'#d8ffeb');
+    box(x,256,51,9,'#93565c');
+    for(let i=0;i<3;i++) {
+      box(x+4+i*16,256,11,9,'#282943');
+      for(let j=0;j<4;j++) box(x+4+i*16,256+2*j,11,1,'#697086');
+    }
+    box(x,246,1,7,'#60617a');
+    box(x,246,54,1,'#beb5a0');
+    box(x+22,248,10,5,'#28656b');box(x+25,249,4,1,'#e6efbc');
   }
   box(0,266,width,2,'#ffc5ac');box(0,268,width,4,'#a7466f');
   return c.canvas;
 }
 
-function infield() {
-  const c=layer(480,62);
+// All positions on the grass are independent of the runner's physics.
+// Project the same match into a tighter view when the phone is upright.
+function infield(w,sport) {
+  const c=layer(w,72);
   const {box,rand,sky}=painter(c);
-  sky(0,62,['#197678','#26ad87','#4aca88','#168470']);
-  for(let i=0;i<8;i++) box(i*60,0,30,62,'#baff8c28');
-  for(let i=0;i<700;i++) box(rand(480),rand(62),1+rand(5),1,'#14376126');
-  for(const y of [3,53]) box(0,y,480,1,'#edffb9');
-  for(let y=0;y<50;y++) {
-    box(240,3+y,2,1,'#efffce');
-    if (y>=12 && y<=38) {
-      const dx=Math.sqrt(1-((y-25)/13)**2)*53;
-      for (const sign of [-1,1]) box(240+sign*dx,y+3,3,1,'#efffce');
-    }
+  const middle=w/2, line='#d8efbb', grass='#397856';
+  const half=middle-22, rugby=sport===2;
+  sky(0,72,['#435e46','#739945','#80a343','#618d3c','#426734']);
+  for(let i=-10;i<10;i++) box(middle+i*half/5,0,half/10,72,'#d5f75d27');
+  for(let i=0;i<w*2;i++) box(rand(w),rand(72),1+rand(4),1,rand(2)?'#e8e9a737':'#142f4c29');
+  for(const y of [4,62]) box(22,y,w-44,1,line);
+  for(const x of [22,middle,w-22]) box(x,4,1,59,line);
+  if (!rugby) {
+    c.strokeStyle=line;c.lineWidth=1.2;
+    c.beginPath();c.ellipse(middle,33,half*.18,9,0,0,2*Math.PI);c.stroke();
+    box(middle-1,32,3,2,line);
   }
-  box(0,59,480,2,'#c9efa0');box(0,61,480,1,'#304b67');
+  for(let side of [-1,1]) {
+    const goal=middle+half*side;
+    if (rugby) {
+      for(let y=6;y<62;y+=6) {
+        box(middle+side*half*.22,y,1,3,line);
+        box(middle+side*half*.67,y,1,3,line);
+      }
+      for (let off of [-6,6]) {
+        const x=goal+off*side;
+        box(x-1,1,3,34+off,'#2b3e56');box(x,1,2,33+off,'#fff4c4');
+        box(x-1,25+off,4,10,'#255ba4');box(x,25+off,2,10,'#81caff');
+      }
+      box(goal-6,14,14,2,'#fffaca');
+    } else {
+      const depth=Math.round(half*.22);
+      for(const y of [16,50]) box(goal-(side>0?depth:0),y,depth,1,line);
+      box(goal-side*depth,16,1,35,line);
+      for(const y of [23,43]) box(goal-(side>0?12:0),y,12,1,line);
+      if (sport) {
+        const x=side>0?goal-3:goal-12;
+        box(x,10,16,31,'#d9fbff4d');
+        for(let j=3;j<16;j+=4) box(x+j,10,1,30,'#edf7ff99');
+        for(let j=4;j<30;j+=4) box(x,10+j,16,1,'#edf7ff99');
+        box(x,9,16,2,'#fff6d6');box(x,10,2,31,'#ffedce');box(x+14,10,2,31,'#fff9db');
+        box(x+2,11,12,1,'#343963aa');
+      }
+    }
+    box(goal-1,1,2,6,grass);box(goal,0,5,3,'#fff396');
+  }
+  // Grass verge and slotted drainage channel just inside lane one.
+  box(0,65,w,7,'#365337');
+  for(let i=0;i<w;i+=2) box(i,64+rand(4),2,2,rand(2)?'#9fa954':'#597242');
+  box(0,68,w,4,'#635657');box(0,68,w,1,'#b29878');
+  for(let x=0;x<w;x+=5) box(x,69,3,2,'#333343');
   return c.canvas;
+}
+
+// The near net slides past faster than the far touchline. Cache the fine mesh
+// at double resolution so its strands never become stripes over the players.
+function wireFence() {
+  const c=layer(384,140);
+  const {box}=painter(c);
+  for(let x=0;x<384;x+=192) {
+    for (let i=0;i<192;i++) {
+      const dip=Math.round(5*Math.sin(i*Math.PI/192));
+      box(x+i,dip+7,1,2,'#0c423ccc');
+      box(x+i,dip+6,1,1,'#91c6a7aa');
+      for(let y=17;y<=132;y+=10)
+        box(x+i,y+Math.round(dip*(132-y)/125),1,1,'#0937336b');
+      if (i%10===6) box(x+i,9+dip,1,125-dip,'#08333279');
+    }
+    box(x,131,192,3,'#082d31b8');
+    box(x,4,8,133,'#082730');box(x+1,2,6,3,'#082730');
+    box(x+2,4,5,130,'#17574f');box(x+2,4,2,129,'#377f6d');
+    box(x+2,2,4,1,'#8cc8a4');
+    for(const y of [8,72,128]) {
+      box(x,y,9,2,'#092e32');box(x+1,y-1,5,1,'#8bba95');
+    }
+    box(x,134,12,3,'#172f2c');
+  }
+  return c.canvas;
+}
+
+const kits=[
+  ['#bf273e','#ff5354','#ffb185','#fff1d2'],
+  ['#203e98','#2479ed','#65d7ff','#dfedff'],
+  ['#ca6b23','#ffca31','#fff6a5','#392e4b']
+];
+const sprites=new Map();
+// Each cached pose has independent arm, thigh and shin positions. The
+// kicking foot extends, whereas a ball carrier keeps both hands high.
+function uniform(team,pose,dark,rugby) {
+  const key=team*100+pose*4+dark*2+Number(rugby);
+  if(sprites.has(key)) return sprites.get(key);
+  const c=layer(24,26);
+  const {box}=painter(c);
+  const [shade,jersey,trim,shorts]=kits[team], ink='#232039';
+  const skin=dark?'#c7764c':'#ffb572', hair=dark?'#241d2e':'#442136';
+  const boot=pose===6, carry=pose===7;
+  const stride=[0,2,4,2,0,-3,5,3][pose];
+  const bob=pose===2 || pose===5 ? -1:0;
+  const x=12;
+  function limb(a,b,d,e,color,size=2) {
+    const n=Math.max(1,Math.abs(a-d),Math.abs(b-e));
+    for(let i=0;i<=n;i++) box(a+(d-a)*i/n,b+(e-b)*i/n,size,size,color);
+  }
+  for(const side of [-1,1]) {
+    const knee=x+side*stride-1,high=side*stride>0;
+    const foot=boot && high?22:knee+(high?1:stride? -3:0);
+    const bottom=boot && high?16:!high && Math.abs(stride)>2?19:23;
+    limb(x-2,15+bob,knee,high?17:19,side<0?shade:skin,3);
+    limb(knee,high?18:20,foot-1,bottom-1,shorts);
+    box(foot-2,bottom,4,2,ink);box(foot,bottom,2,1,trim);
+  }
+  box(9,13+bob,7,4,ink);box(10,14+bob,5,3,shorts);
+  box(9,8+bob,8,6,shade);box(11,8+bob,6,5,jersey);box(10,8+bob,7,1,trim);
+  if(rugby)box(10,11+bob,7,1,shorts);
+  else box(14,9+bob,1,3,'#fff8cd');
+  const elbow=carry?14:11-stride, hand=carry?18:elbow+3;
+  limb(10,9+bob,elbow,12+bob,shade,3);
+  limb(elbow,13+bob,hand,11+bob,skin);
+  box(12,2+bob,6,6,hair);box(13,4+bob,5,4,skin);box(15,5+bob,1,1,ink);
+  box(11,3+bob,2,3,hair);box(13,1+bob,4,2,hair);
+  sprites.set(key,c.canvas);
+  return c.canvas;
+}
+
+// Each side gets a possession. Football ends with a shot at the keeper;
+// rugby moves down a staggered line in backward passes before a long kick.
+const footballX=[-159,-95,-32,43,107], footballY=[32,21,45,18,41,34,24,50,28,45];
+const rugbyGap=[0,17,29,48,60], rugbyY=[17,29,35,48,54,53,41,33,26,15];
+function matchFrame(sport,seconds) {
+  const rugby=sport===2, beat=rugby?1.54:1.38;
+  const t=seconds/beat, step=Math.floor(t)%10, u=t%1;
+  const owner=step, next=(step+1)%10;
+  const players=[], phase=t*Math.PI/5;
+  for(let i=0;i<10;i++) {
+    const k=i%5, side=i<5?1:-1, keep=!rugby && !k;
+    const run=phase-1.55+(i%4-1.5)*.21;
+    const x=rugby ? 103*Math.sin(phase-1.43)-side*rugbyGap[k]+5*Math.sin(t*2+i)
+      : side*footballX[k]+(keep?2:25)*Math.sin(run)+7*Math.sin(2.15*t+i);
+    const row=rugby ? rugbyY[i] : footballY[i];
+    const y=row+Math.sin(2*t+i)*(keep?5:3);
+    const dir=rugby || keep || i===owner || (i===next && u>.5) ? side :
+      Math.cos(run)+Math.cos(2.15*t+i)>0 ? 1 : -1;
+    let pose=Math.floor(seconds*11+i*1.6)%6;
+    const passing=u>.48 && u<.64;
+    if (i===owner && rugby && u<.5) pose=7;
+    if (i===owner && passing && (!rugby || k===4)) pose=6;
+    players.push({x,y,dir,pose,kit:keep?2:Number(i>=5),dark:k%2});
+  }
+  const a=players[owner], b=players[next];
+  const f=Math.max(0,2*u-1), kick=owner%5===4;
+  const x=a.x+(b.x-a.x)*f;
+  const offset=(a.dir+(b.dir-a.dir)*f)*(rugby?5:9);
+  const y=a.y+(b.y-a.y)*f;
+  const arc=4*f*(1-f)*(kick?23:rugby?5:12);
+  const z=(rugby?12:3+Math.abs(Math.sin(t*8))*2)+arc;
+  players.sort((a,b)=>a.y-b.y);
+  return {x,y,z,offset,players};
+}
+function drawMatch(ctx,frame,rugby,unit,sx,mid,top,width) {
+  const X=x=>Math.round(mid+x*sx), Y=y=>Math.round(top+y*unit);
+  for (const p of frame.players) {
+    const x=X(p.x),y=Y(p.y),r=unit*(.72+p.y*.005);
+    const w=Math.round(24*r),h=Math.round(26*r);
+    if (x<-w || x>width+w) continue;
+    ctx.fillStyle='#13393577';
+    ctx.fillRect(x-Math.round(7*r),y-Math.round(2*r),Math.round(14*r),Math.max(1,Math.round(3*r)));
+    ctx.save();ctx.translate(x,y);
+    if (p.dir<0)ctx.scale(-1,1);
+    ctx.drawImage(uniform(p.kit,p.pose,p.dark,rugby),-Math.floor(w/2),1-h,w,h);
+    ctx.restore();
+  }
+  const ballX=X(frame.x), ground=Y(frame.y), size=unit*(.72+frame.y*.005);
+  const small=(x,y,w,h,color)=>{
+    ctx.fillStyle=color;ctx.fillRect(Math.round(x*size),Math.round(y*size),Math.ceil(w*size),Math.ceil(h*size));
+  };
+  ctx.save();ctx.translate(ballX+Math.round(size*frame.offset),ground);
+  small(-4,-1,9,2,'#1e342d77');
+  ctx.translate(0,-Math.round(frame.z*size));
+  if (rugby) {
+    ctx.rotate(-.38);
+    small(-6,-2,12,5,'#472138');small(-4,-3,8,7,'#472138');
+    small(-5,-1,10,3,'#b95225');small(-3,-2,6,5,'#ee8636');
+    small(-4,-1,1,3,'#fff6d4');small(3,-1,1,3,'#fff6d4');small(-2,-1,4,1,'#fff6d4');
+  } else {
+    small(-4,-2,9,5,'#1f2044');small(-2,-4,5,9,'#1f2044');small(-3,-3,7,7,'#1f2044');
+    small(-3,-2,7,5,'#fffce6');small(-2,-3,5,7,'#fffce6');
+    small(-1,-1,3,2,'#28263b');small(-2,2,2,1,'#28263b');small(1,-3,2,1,'#28263b');
+  }
+  ctx.restore();
 }
 function runningTrack() {
   const c=layer(480,128);
   const {box,rand,sky}=painter(c);
-  sky(0,128,['#bf4858','#f46b55','#da4a51','#992c4f','#642454']);
-  for (let i=0;i<1350;i++) box(rand(480),rand(128),1+rand(4),1,rand(2)?'#ffda9b33':'#61164638');
+  sky(0,128,['#8f3c4b','#cc5945','#b84a40','#842c40','#542035']);
+  for (let i=0;i<1350;i++) box(rand(480),rand(128),1+rand(4),1,rand(2)?'#ffda9b2d':'#61164632');
   const lines=[1,14,33,59,93,127];
   for(let i=0;i<lines.length;i++) {
     const y=lines[i];
-    box(0,y,480,1,'#a6385b');box(0,y+1,480,i<3?2:3,'#ffedcc');
+    box(0,y,480,1,'#a6385b');box(0,y+1,480,i<3?2:3,'#f9d6b7');
     if (!i) continue;
     const top=lines[i-1]+3, h=y-top;
     const x=90-i*17;
@@ -221,15 +401,21 @@ function runningTrack() {
   }
   return c.canvas;
 }
-export function drawStadium(ctx,w,h,floor,scroll,step,time=0) {
+export function drawStadium(ctx,w,h,floor,scroll,step,time=0,seed=0) {
   const unit=h/432;
   const scale=Math.min(unit,w/203);
   const width=Math.max(232,Math.ceil(w/scale)+30);
+  const sport=seed%3; // 0 for practice nights, 1 for football, 2 for rugby
   if (!background || background.width!==width) background=grandstand(width);
-  pitch??=infield();
+  const fieldWidth=Math.max(388,Math.ceil(w/unit)+40);
+  if (!pitch || pitch.width!==fieldWidth || pitchSport!==sport) {
+    pitch=infield(fieldWidth,sport);
+    pitchSport=sport;
+  }
   track??=runningTrack();
+  fence??=wireFence();
   const ground=Math.round(floor-23*unit);
-  const turf=Math.round(ground-53*unit);
+  const turf=Math.round(ground-72*unit);
   const shift=Math.round(10*scale*Math.sin(scroll*.044));
   const bw=Math.ceil(width*scale);
   ctx.drawImage(background,Math.round((w-bw)/2)-shift,0,bw,turf+1);
@@ -240,11 +426,26 @@ export function drawStadium(ctx,w,h,floor,scroll,step,time=0) {
         ctx.fillRect(Math.round(w*((i*17)%23)/23)-shift,Math.round(turf*(.82+(i%4)*.021)),2*scale,scale);
     }
   }
-  function strip(canvas,y,height,offset) {
-    const span=Math.max(1,Math.round(canvas.width*unit));
+  const phase=time+(seed%17)*.72;
+  const frame=sport && matchFrame(sport,phase);
+  const sx=unit*(fieldWidth-44)/344;
+  const span=Math.ceil(fieldWidth*unit);
+  // Pan gently with the attack, not with each kick or pass.
+  const follow=Math.min(1,Math.max(0,span-w-2*Math.ceil(10*scale))/(200*unit));
+  const pan=frame ? -Math.cos(phase*Math.PI/(sport===2?7.7:6.9))*follow*100 : 0;
+  const left=Math.min(0,Math.max(w-span,Math.round((w-span)/2-pan*unit-shift)));
+  ctx.drawImage(pitch,left,turf,span,ground-turf);
+  if (frame) drawMatch(ctx,frame,sport===2,unit,sx,left+span/2,turf,w);
+  function strip(canvas,y,height,offset,span) {
     for(let x=-((Math.round(offset)%span+span)%span);x<w;x+=span)
       ctx.drawImage(canvas,x,y,span,height);
   }
-  strip(pitch,turf,ground-turf,scroll*step*.20);
-  strip(track,ground,h-ground,scroll*step);
+  // Sub-pixel filtering is confined to the net so it stays legible in
+  // landscape without aliasing across the ball and player sprites.
+  const spacing=Math.min(144*unit,Math.max(96*unit,w/6));
+  const smoothing=ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled=true;
+  strip(fence,turf,ground-turf-2*unit,scroll*Math.min(step,160*unit)*.36-29*unit,Math.max(1,Math.round(spacing*2)));
+  ctx.imageSmoothingEnabled=smoothing;
+  strip(track,ground,h-ground,scroll*step,Math.max(1,Math.round(track.width*unit)));
 }

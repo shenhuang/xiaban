@@ -12,8 +12,14 @@ export function boostExtra({kind,elapsed,from}) {
   return extra;
 }
 export function takeDrink(s,kind) {
-  const from=s.boost ? boostExtra(s.boost) : 0;
+  const active=s.boost;
+  // Compare rated strength even during the ramp up and the final fade.
+  // A weaker pickup must leave the active clock and replay segment intact.
+  if (active && active.elapsed<drinks[active.kind].seconds &&
+      drinks[active.kind].extra>drinks[kind].extra) return false;
+  const from=active ? boostExtra(active) : 0;
   s.boost={kind,elapsed:0,from};
+  return true;
 }
 
 // Original 24-pixel sprites. Draw on demand so neither the menu nor a shared

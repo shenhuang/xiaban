@@ -1,8 +1,8 @@
-import {foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night28';
-import {fruits,seafoodMenu} from './surf.js?v=night28';
-import {validTrace} from './ghost.js?v=night28';
-import {validRoute} from './challenge.js?v=night28';
-import {drinks} from './drinks.js?v=night27';
+import {foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night29';
+import {fruits,seafoodMenu} from './surf.js?v=night29';
+import {validTrace} from './ghost.js?v=night29';
+import {validRoute} from './challenge.js?v=night29';
+import {drinks} from './drinks.js?v=night29';
 
 const namespace='xiaban:', runs=namespace+'run:';
 const version=1;

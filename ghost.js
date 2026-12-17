@@ -1,4 +1,4 @@
-import {drinks,boostExtra} from './drinks.js?v=night27';
+import {drinks,boostExtra} from './drinks.js?v=night29';
 
 // Record only changes in pace, actual actions, and in-water height. Coordinates
 // use the 120 Hz game clock, never wall time or the report's scaled duration.
