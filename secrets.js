@@ -1,5 +1,5 @@
 // One card per runner. Secret forms replace the artwork on that same card.
-export function createRoster({roster,runners,available,variants,art,preview,heartRow,read,store,sound,reduced,progress,slot,editSelf}) {
+export function createRoster({roster,runners,variants,art,warmPreview,preview,heartRow,read,store,sound,reduced,progress,slot,editSelf}) {
   let standardOnly=false, preferred;
   let chosen, lastCard, count=0, lastTime=0;
   const cardFace='<div class="runnerFace"><canvas class="portrait" aria-hidden="true" style="image-rendering:pixelated"></canvas><span class="runnerName"></span><div class="lifePreview"></div><b aria-hidden="true">✓</b></div>';
@@ -32,11 +32,25 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
     if (a.top<b.top+3) roster.scrollTop+=a.top-b.top-3;
     if (a.bottom>b.bottom-5) roster.scrollTop+=a.bottom-b.bottom+5;
   }
-  // The same decoded sprites are used on the card and the track. Swapping
-  // forms must not trigger an asynchronous image fetch or show the old face.
+  // A delayed unlock may finish after another tap, a sprint selection or
+  // closing the picker. Only update the card if it still shows that form.
+  const displayed=new WeakMap();
   function portrait(card,runner) {
+    displayed.set(card,runner);
     const image=art[runner.prefix+'avatar'], canvas=card.querySelector('.portrait');
-    if (!image || (!runner.self && canvas.dataset.runnerId===runner.id)) return;
+    // An invitation can have cached the avatar but not the home animation.
+    if (image && !runner.self && !art['home-'+runner.id]) warmPreview(runner);
+    if (!image) {
+      card.dataset.loading='•••';
+      warmPreview(runner).then(loaded=>{
+        if (displayed.get(card)!==runner) return;
+        if (loaded) portrait(card,runner);
+        else card.dataset.loading='重试';
+      });
+      return;
+    }
+    delete card.dataset.loading;
+    if (!runner.self && canvas.dataset.runnerId===runner.id) return;
     if (runner.surf) {
       // drawSurfCard uses the original portrait to animate a separate rider.
       image.className='portrait';
@@ -108,6 +122,11 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
     sort();
     card.addEventListener('click',()=>{
       sound('menu');
+      if (card.dataset.loading==='重试') {
+        const runner=displayed.get(card);
+        portrait(card,runner);
+        return select(runner);
+      }
       if (standardOnly) return select(base);
       const now=performance.now();
       count=lastCard===base.id && now-lastTime<1400 ? count+1 : 1;
@@ -138,7 +157,6 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
       select(active(base));
     });
   }
-  runners.filter(available).forEach(add);
   const custom=document.createElement('button');
   custom.type='button';
   custom.dataset.runner='self';
@@ -163,6 +181,12 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
   });
   updateSelf();
   return {
+    // Sprint displays a base form but keeps the preferred form for other
+    // modes. Resolve that preference before loading or committing anything.
+    get selection(){
+      if (!standardOnly || chosen.self) return chosen;
+      return baseId(preferred)===chosen.id ? preferred : active(chosen);
+    },
     add,
     updateSelf,
     sort,
@@ -183,22 +207,13 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
       }
       select(current);
     },
-    confirm() {
-      // Sprint cards only preview base forms. Preserve the actual form
-      // choice for the next run outside the competition.
-      if (chosen.self) {
-        store('runner',chosen.id);
-        return chosen;
+    confirm(next) {
+      if (!standardOnly && !next.self) {
+        for(const [id,runner] of faces) store('form-'+id,runner.id);
       }
-      if (standardOnly) {
-        standardOnly=false;
-        const next=baseId(preferred)===chosen.id ? preferred : active(chosen);
-        store('runner',next.id);
-        return next;
-      }
-      for(const [id,runner] of faces) store('form-'+id,runner.id);
-      store('runner',chosen.id);
-      return chosen;
+      standardOnly=false;
+      store('runner',next.id);
+      return next;
     }
   };
 }

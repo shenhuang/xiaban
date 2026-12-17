@@ -3,7 +3,7 @@
 const pending=new Map(), partial=new Map();
 const idleMs=8000;
 export function spriteUrl(name) {
-  if (name==='home-runners') return './assets/home-runners.webp?v=night19';
+  if (name.startsWith('home-')) return './assets/'+name+'.webp?v=night42';
   if (name==='shore-hurt') return './assets/shore-hurt.png?v=night19';
   const suffix=name.startsWith('bao-') ? '?v=night12' : ['taxi','coupe'].includes(name) ? '?v=night8' : '';
   return './assets/'+name+'.png'+suffix;

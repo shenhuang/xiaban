@@ -220,6 +220,11 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   background:#c8f9f4; box-shadow:inset 0 0 0 4px #44d4c4, 0 4px #16767e;
   color:#113f52;
 }
+.roster button[data-loading] .portrait {visibility:hidden;}
+.roster button[data-loading]::after {
+  content:attr(data-loading);position:absolute;inset:27% 0 auto;z-index:2;
+  font-size:clamp(12px,3.1vmin,17px);text-align:center;color:#312d69;pointer-events:none;
+}
 .roster button:active {filter:brightness(.96);}
 .roster button:focus-visible {outline-color:#4f59a1;outline-offset:3px;}
 .roster b {

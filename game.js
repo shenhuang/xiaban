@@ -12,15 +12,15 @@ import {drawCoast,drawBreaker} from './coast.js?v=night14';
 import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night32';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {presets, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night32';
-import {createModePicker} from './modes.js?v=night40';
+import {createModePicker} from './modes.js?v=night42';
 import {sceneForToday,untilMidnight} from './calendar.js?v=night35';
 import {renderRun} from './summary.js?v=night39';
-import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night28';
+import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night42';
 import {drawStadium} from './stadium.js?v=night32';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
-import {createLoader,spriteUrl} from './assets.js?v=night21';
-import {createRoster} from './secrets.js?v=night40';
+import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night42';
+import {createRoster} from './secrets.js?v=night42';
 
 import {createSelfSlot} from './self-slot.js?v=night41';
 import {openSelfEditor} from './self-editor.js?v=night41';
@@ -368,6 +368,27 @@ const chen={id:'chen',name:'小陈',prefix:'chen-',maxLives:4,speedFactor:1.2,fo
 runners.push(surfer,chen);
 const slot=createSelfSlot(art,debugMode);
 const allRunners=[...runners,...Object.values(variants),...slot.runners];
+function homeImages(runner) {
+  if (runner.self) return [];
+  const names=[runner.prefix+'avatar','home-'+runner.id];
+  if (runner.duo) names.push('duo-buddy');
+  return names;
+}
+// The results screen and unlock animation give new sprites a head start.
+// Share in-flight downloads with prepare(), without taking over its progress
+// UI. Confirming a runner will retry any assets that are still missing.
+async function prefetchImage(name) {
+  if (art[name]) return art[name];
+  try {
+    const image=await decodeImage(spriteUrl(name));
+    return art[name]??=image;
+  } catch {return null;}
+}
+function warmPreview(runner) {
+  const [avatar,...motion]=homeImages(runner);
+  for (const name of motion) prefetchImage(name);
+  return prefetchImage(avatar);
+}
 function avatarUrl(runner) {
   return runner.self ? slot.avatar(runner) : spriteUrl(runner.prefix+'avatar');
 }
@@ -420,7 +441,7 @@ function previewRunner(runner) {
   $('trait').dataset.icon=runner.fortune ? 'coin' : (runner.steadyPace || runner.speedFactor) ? 'speed' : runner.immuneTo || 'heart';
   $('quip').textContent=runner.description;
 }
-const rosterControl=createRoster({roster,runners,available,variants,art,progress,slot,editSelf,preview:previewRunner,
+const rosterControl=createRoster({roster,runners,variants,art,progress,slot,editSelf,warmPreview,preview:previewRunner,
   heartRow,read:readPreference,store:storePreference,sound:play,reduced:reduceMotion});
 // Refresh every UI copy together. A different template has a different
 // replay ID, while changing the photo alone must replace the same atlas.
@@ -710,7 +731,7 @@ function startRun(course) {
   stadiumSeed=undefined;
   newRound(course);
   state.runId=saves.begin(course.duel.day);
-  if (!surfUnlocked && !pendingSurf && !state.sea && ['medium','hard','endless'].includes(course.id)) {
+  if (canMeetSurfer(state)) {
     scheduleVisit(state,0);
   }
   modeTo('running');
@@ -813,6 +834,9 @@ function modeTo(value) {
     (choosing ? roster.querySelector('[aria-pressed=true]') : again).focus({preventScroll:true});
   } else if (value === 'over') {
     progress.end(state.finished,state.slowed);
+    for (const runner of runners) {
+      if (available(runner) && !art['home-'+runner.id]) warmPreview(runner);
+    }
     $('reportAvatar').src=avatarUrl(state.runner);
     $('reportAvatar').alt=state.runner.name;
     renderRun({
@@ -943,8 +967,14 @@ function tap() {
   unlockSound();
   if (mode === 'paused') { resume(); return; }
   if (mode === 'choosing') {
-    preferredRunner=rosterControl.confirm();
-    return returnHome();
+    const runner=rosterControl.selection;
+    const images=homeImages(runner);
+    if (runner.base) images.push(...homeImages(runners.find(r=>r.id===runner.base)));
+    return prepare({label:runner.name+' · 准备角色',images,begin:beginLoading,
+      complete:()=>{
+        preferredRunner=rosterControl.confirm(runner);
+        returnHome();
+      },back:returnHome});
   }
   if (mode === 'ready' || mode === 'over') return prepareRun();
   if (mode !== 'running' || state.pit>0 || state.sea?.transition || state.sea?.wet || (state.crush && state.crush.phase!=='waiting')) return;
@@ -1501,6 +1531,9 @@ function knockAway(s,foe,dx) {
   particles(.74,foe.air?1.42:.48,11,'star');
   tone(135,34,.15,0,'sawtooth',.058);
 }
+function canMeetSurfer(s) {
+  return !surfUnlocked && !pendingSurf && !s.sea && ['medium','hard','endless'].includes(s.course.id);
+}
 function scheduleVisit(s,minute) {
   s.nextVisitRoll=(minute+1)*60;
   s.visitor=encounterRoll(s.course,minute);
@@ -1906,7 +1939,6 @@ function landingPoint() {
 }
 const legacyRows=['lufei','bao','shiwu','nezha','cy','sophia','power','flight','duo'];
 const shoreRows=[...legacyRows,'chen'];
-const homeRows=[...legacyRows,'surf','chen'];
 function drawSpikes(elapsed) {
   const p=Math.min(1,elapsed/.53);
   const back=clamp((elapsed-1.40)/.55,0,1);
@@ -2241,8 +2273,8 @@ function drawHero(t) {
       Math.round(y-232*scale+pixel*2),Math.round(256*scale),Math.round(240*scale));
   } else {
     const preview=['ready','choosing','modes'].includes(mode);
-    const sheet=s.runner.self ? slot.preview(s.runner) : preview ? art['home-runners'] : art[s.runner.prefix+'jogger'];
-    drawPose(sheet,col*192,(preview && !s.runner.self?homeRows.indexOf(s.runner.id):row)*176,192,176,Math.round(x-w/2),
+    const sheet=s.runner.self ? slot.preview(s.runner) : preview ? art['home-'+s.runner.id] : art[s.runner.prefix+'jogger'];
+    drawPose(sheet,col*192,(preview?0:row)*176,192,176,Math.round(x-w/2),
       Math.round(y-h*168/176+pixel*2),w,h);
   }
   ctx.globalAlpha = 1;
@@ -2422,6 +2454,7 @@ game.addEventListener('pointerdown',event => {
       event.clientY>=hit.y && event.clientY<=hit.y+hit.h) {
     pendingSurf=v.claimed=true;
     storePreference('surf-found','yes');
+    warmPreview(surfer);
     play('finish');
     return;
   }
@@ -2505,11 +2538,14 @@ function prepareRun(snapshot=null) {
   const source=snapshot?.state ?? state;
   const runner=snapshot?.runner ?? selectedRunner, course=source.course;
   const festival=source.scene==='festival', christmas=source.scene==='christmas';
-  const images=['heart-empty',runner.prefix+'jogger'];
+  const images=['heart-empty',runner.prefix+'jogger',...homeImages(runner)];
+  // A locked visitor needs a portrait in eligible runs, including resumes.
+  if (canMeetSurfer(source) || source.visitor) images.push('surf-avatar');
   const recorded=snapshot?opponent(course.duel?.code):rival;
   const other=recorded?.runner;
   if (other) {
-    images.push(other.prefix+'jogger');
+    // The off-screen marker uses the opponent's portrait even when locked.
+    images.push(other.prefix+'avatar',other.prefix+'jogger');
     if (recorded.lastHit || recorded.trace.stops.some(stop=>stop[2]===1)) {
       images.push(source.sea && !other.self ? (other.surf?'surf-cry':'shore-hurt') :
         other.surf?'surf-sit':other.power?'shore-hurt':other.prefix+'cry');
@@ -2557,8 +2593,6 @@ function prepareRun(snapshot=null) {
 async function boot() {
   game.dataset.booted='true';
   resize();
-  // Cache every character's preview before enabling the menus. A slow
-  // panorama can never hold up the roster, or overwrite a later selection.
   openingScene(sceneForToday(selectedRunner,selectedMode))?.prefetch();
   if (await slot.sync(()=>true)) {
     if (slot.runner) {
@@ -2567,11 +2601,13 @@ async function boot() {
     }
     rosterControl.updateSelf();
   }
-  const characters=allRunners.filter(r=>!r.self);
-  const images=['track','embankment','ferry','coin','dumbbell','heart','duo-buddy','trophy',
-    'lobster','skewers','sushi','jiaozi','gingerbread','xmas-embankment','xmas-track','home-runners',...characters.map(r=>r.prefix+'avatar')];
+  // Also cover a visitor claimed just before the page closed.
+  const characters=allRunners.filter(r=>available(r) || (r.surf && pendingSurf));
+  const images=['track','embankment','ferry','coin','dumbbell','heart','trophy',
+    'lobster','skewers','sushi','jiaozi','gingerbread','xmas-embankment','xmas-track',...characters.flatMap(homeImages)];
   prepare({label:'集合夜跑队员',images,begin:beginLoading,complete:()=>{
     updateSoundButton();
+    runners.filter(available).forEach(rosterControl.add);
     homePreview();
     refreshCalendar();
     start.disabled=false;
