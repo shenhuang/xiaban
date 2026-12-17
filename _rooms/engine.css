@@ -1,11 +1,13 @@
-#game { font-family:Arcade,"PingFang SC","Microsoft YaHei",sans-serif; color:#fff8e2; background:#08104e; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
-#hud { pointer-events:none; }
-#controls { pointer-events:auto; }
-.coastal #points {background:#102552a6;padding:4px 9px;}
-@media(max-width:400px) { .meters {font-size:26px} }
-@media(max-width:345px) { .meters {font-size:22px} #gameInfo {font-size:14px} }
-@media(orientation:landscape) and (max-height:530px) {
-  #gameInfo {bottom:max(2.5%,env(safe-area-inset-bottom));font-size:14px;}
-  #points {display:flex; align-items:center; justify-content:flex-end; gap:6px;}
-  #timeBar {width:55px;}
+#game {font-family:Arcade,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff8e2;background:#08104e;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#hud {top:var(--safe-top);pointer-events:none}
+#controls {pointer-events:auto}
+.meters {font-size:clamp(23px,6.4vmin,36px)}
+#weights {font-size:clamp(16px,4.2vmin,25px);gap:4px}
+#weights img {width:clamp(24px,6.3vmin,36px)}
+#raceClock {font-size:clamp(17px,4vmin,22px)}
+#boostGauge {right:max(var(--side),env(safe-area-inset-right));top:auto;bottom:max(var(--safe-top),env(safe-area-inset-bottom));position:fixed}
+@media(orientation:landscape) and (max-height:540px){
+  #score {flex-direction:row;gap:14px;align-items:center;top:3px}
+  #boostGauge {font-size:14px}
+  #hud {top:max(9px,env(safe-area-inset-top))}
 }

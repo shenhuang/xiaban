@@ -1,22 +1,18 @@
 // This file is assembled at build time, never evaluated as a script string.
 // One closure per race keeps the simulated world, input and audio separate.
 import {decodeImage,spriteUrl} from '../assets.js?v=night21';
-import {courseRandom} from '../race.js?v=night24';
-import {drawCrush} from '../sophia.js?v=night12';
-
-const maxInputs=4096;
-const portraitScale=.289/.268;
+const maxInputs=8192;
+// A track unit spans the same runner heights on phones, tablets and wide screens.
+// Only the renderer converts this ratio to pixels.
+const trackScale=.289/.268;
 function readInputs(rows,due){
   if(!Array.isArray(rows)||rows.length>maxInputs)return [];
   const copy=[];
   let last=0;
   for(const row of rows){
     if(!Array.isArray(row))return [];
-    const [at,kind,scale]=row;
-    if(!Number.isSafeInteger(at)||at<last||at>36000)return [];
-    if(kind===2){
-      if(row.length!==3||!Number.isFinite(scale)||scale<.8||scale>64)return [];
-    }else if(row.length!==2||(kind!==0&&kind!==1))return [];
+    const [at,kind]=row;
+    if(row.length!==2||kind!==1||!Number.isSafeInteger(at)||at<last||at>1800*120)return [];
     if(at>due)break; // Never schedule future actions from saved data.
     copy.push(row.slice());
     last=at;
@@ -27,39 +23,73 @@ function readInputs(rows,due){
 let previousStop;
 let soundPreference=false;
 export async function prepareRace(options) {
-  const {role,course,onFrame,onFinish,onError,progress:report=()=>{},inputsLog,onInput}=options;
-  const {target,scene,seed,day,ownerId}=course;
-  if(!['shanghai','beach'].includes(scene)||![1000,2000].includes(target))throw Error('比赛配置无效');
+  const {role,course,onFrame,onFinish,onError,progress:report=()=>{},inputsLog,onInput,signal}=options;
+  const {scene,seed,day,timeLimit,hurdles}=course;
+  if(scene!=='stadium'||!Number.isSafeInteger(timeLimit)||timeLimit<30||timeLimit>1800||
+     timeLimit%30||typeof hurdles!=='boolean'||!Number.isSafeInteger(seed))throw Error('比赛配置无效');
+  if(signal?.aborted)throw new DOMException('已取消比赛','AbortError');
   previousStop?.();
   const host=document.getElementById('raceRoot');
   if(!host)throw Error('缺少赛道容器');
   const root=host.shadowRoot||host.attachShadow({mode:'open'});
   root.innerHTML="TRACK_HUD";
   const $=id=>root.getElementById(id);
-  const game=$('game'),canvas=$('track'),hearts=$('lives'),sound=$('sound');
+  const game=$('game'),canvas=$('track'),sound=$('sound');
   const ctx=canvas.getContext('2d',{alpha:false});
   const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const art={},levels={effects:.7};
-  const waves=createWaves();
   let soundOn=soundPreference,synth,effectsBus,music;
-  const progress=createProgress((key,fallback)=>fallback,()=>{},0);
-  const selectedMode={...presets.find(p=>p.id==='custom'),target,scene,pace:'fast',
-    food:scene==='beach'?'many':'none',weights:'many',fruit:true,wells:false,coffee:false,
-    duel:{locked:true,ownerId,day,seed,scene}};
+  const selectedMode={...presets.find(p=>p.id==='sprint'),timeLimit,hurdles,
+    duel:{locked:true,ownerId:'lufei',day,seed,scene}};
   let stopped=false,scheduled=false,raf=0,origin=0,tick=0;
   previousStop=stop;
   const remove=[];
-  const thoughtSeed={layoutRng:(seed^0x59df0b7d)>>>0};
-  let log=[],scale=portraitScale;
+  let log=[];
   /*TRACK*/
-  const selectedRunner=allRunners.find(r=>r.id===role);
+  const selectedRunner=runners.find(r=>r.id===role&&sprintAllowed(role));
+  function updateHud(){
+    updateLiftCount();
+    updateProgress();
+  }
+  function finishRun(){
+    modeTo('over');
+    play('finish');
+  }
+  function drawTrackItems(t){
+    for(const item of state.weights){
+      if(item.eaten)continue;
+      const x=Math.round(heroX+(item.x-state.distance)*stepX);
+      const size=Math.round(unit*.65);
+      if(x< -size||x>width+size)continue;
+      const y=Math.round(floorY-unit*item.y+Math.sin(4*t+item.phase)*unit*.028);
+      drawDrink(ctx,item.drink,x,y,size,reduceMotion?0:t);
+    }
+    for(const foe of state.foes){
+      const x=Math.round(heroX+(foe.x-state.distance)*stepX);
+      if(x< -unit||x>width+unit)continue;
+      const tip=foe.tipped?Math.min(1,(stopTime-state.pit)/.34):0;
+      drawHurdle(ctx,x,floorY,unit,tip*tip);
+    }
+  }
+  function drawHero(t){
+    const s=state;
+    if(s.fall)return drawHurdleFall(stopTime-s.pit);
+    const x=heroX,y=floorY-s.air*unit;
+    const col=s.leap<0?Math.floor(runPhase(s))%8:s.leap<.32?8:s.leap<.55?9:10;
+    const h=Math.round(unit*176/160),w=Math.round(h*192/176);
+    shadow(x,unit*(.35-.08*s.air));
+    if(s.boost)drawBoost(ctx,s.boost.kind,x,y-unit*.48,unit,t,reduceMotion);
+    drawPose(art[s.runner.prefix+'jogger'],col*192,0,192,176,Math.round(x-w/2),
+      Math.round(y-h*168/176+pixel*2),w,h);
+    const bubbleY=y-unit*1.105;
+    if(s.messageTime>0&&bubbleY>hudSize*2.4+unit*.56)speech(s.message,x+unit*.07,bubbleY);
+  }
   function stop(){
     if(stopped)return;
-    if(scheduled)lift();
     stopped=true;
     cancelAnimationFrame(raf);
     for(const unsubscribe of remove)unsubscribe();
-    waves.stop();
+    stopCues();
     if(music){music.pause();music.removeAttribute('src');music.load()}
     synth?.close().catch(()=>{});
     if(previousStop===stop){root.replaceChildren();previousStop=null}
@@ -70,11 +100,10 @@ export async function prepareRace(options) {
   }
   function syncAudio(){
     if(!soundOn||document.hidden||mode!=='running'){
-      music?.pause();waves.stop();return;
+      music?.pause();return;
     }
     if(!music){
-      const track=scene==='beach'?'island-sway':'bund-lights';
-      music=new Audio('./assets/'+track+'.mp3');
+      music=new Audio('./assets/bund-lights.mp3');
       music.loop=true;music.volume=.3;
     }
     if(music.paused)music.play().catch(()=>{});
@@ -83,47 +112,29 @@ export async function prepareRace(options) {
     mode=game.dataset.mode=next;
     syncAudio();
   }
-  // Events take effect between simulation ticks. A tap with no game effect
-  // never enters the log. Held input is only relevant to flight and swimming.
-  function record(...event){
+  // Store successful jumps at their physics tick, independent of the display.
+  function recordJump(){
     if(!onInput||log.length>=maxInputs)return;
-    log.push([tick,...event]);
+    log.push([tick,1]);
     try{onInput(log.map(row=>row.slice()))}
     catch{ /* Unavailable tab storage should not interrupt a live race. */ }
   }
-  function press(source){
-    if((state.runner.flight||state.sea?.wet)&&!state.pit&&!state.sea?.transition)state.input=source;
-    tap();
-  }
-  function pointer(source){
+  function pointer(){
     if(mode!=='running'||stopped)return;
     if(soundOn&&music?.paused)syncAudio();
-    const count=state.jumps+state.punches,queued=state.queued,held=!!state.input;
-    press(source);
-    if(count!==state.jumps+state.punches||queued!==state.queued||held!==!!state.input)record(1);
-  }
-  function lift(source){
-    if(state.input==null||(source!==undefined&&source!==state.input))return;
-    releaseInput(source);
-    if(mode==='running')record(0);
-  }
-  function rememberScale(){
-    // Only collisions use the ratio, so a rotation needs one scalar, never
-    // any device dimensions or identifying information.
-    const value=stepX/unit;
-    if(mode==='running'&&Math.abs(scale-value)>1e-7){
-      scale=value;
-      record(2,scale);
-    }
+    const count=state.jumps,queued=state.queued;
+    tap();
+    if(count!==state.jumps||queued!==state.queued)recordJump();
   }
   function resized(){
     if(!game.clientWidth||!game.clientHeight)return;
     resize();
-    rememberScale();
+    // Resizing clears the backing canvas, including during the countdown.
+    paint();
   }
   function restore(due){
     log=readInputs(inputsLog,due);
-    const currentStep=stepX,audio=soundOn;
+    const audio=soundOn;
     let index=0;
     soundOn=false;
     try{
@@ -131,23 +142,16 @@ export async function prepareRace(options) {
       // new frames after this loop are passed to the network callback.
       while(mode!=='over'){
         while(log[index]?.[0]===tick){
-          const [,kind,value]=log[index++];
-          if(kind===2)scale=value;
-          else if(kind===0)releaseInput();
-          else if(mode==='running')press(true);
+          index++;
+          tap();
         }
         if(tick>=due)break;
-        stepX=scale*unit;
         tick++;
         update(fixedStep);
       }
     } finally {
-      stepX=currentStep;
       soundOn=audio;
     }
-    // On an abrupt reload the old held pointer may not have sent pointerup.
-    lift();
-    rememberScale();
   }
   function inputs() {
     listen(sound,'click',()=>{
@@ -160,24 +164,21 @@ export async function prepareRace(options) {
     listen(game,'pointerdown',event=>{
       if(mode!=='running'||event.button!==0||!event.isPrimary||event.target.closest('button'))return;
       event.preventDefault();
-      if(state.runner.flight||state.sea?.wet)game.setPointerCapture(event.pointerId);
-      pointer(event.pointerId);
+      pointer();
     });
-    for(const kind of ['pointerup','pointercancel','lostpointercapture'])listen(window,kind,e=>lift(e.pointerId));
     listen(window,'keydown',e=>{
       if(e.repeat||mode!=='running'||!['Space','ArrowUp','Enter'].includes(e.code))return;
       if(e.composedPath().some(n=>n.matches?.('button,input,select,textarea')))return;
-      e.preventDefault();pointer(e.code);
+      e.preventDefault();pointer();
     });
-    listen(window,'keyup',e=>lift(e.code));
-    listen(window,'blur',()=>lift());
-    listen(window,'pagehide',()=>lift());
+    listen(window,'pagehide',stopCues);
     listen(game,'contextmenu',e=>e.preventDefault());
     // Some mobile engines suspend performance.now while the screen is off.
     // Restore the missing part of a short background interval once.
     let hiddenAt=document.hidden?Date.now()-performance.now():null;
     listen(document,'visibilitychange',()=>{
-      lift();syncAudio();
+      if(document.hidden)stopCues();
+      syncAudio();
       if(document.hidden)hiddenAt=Date.now()-performance.now();
       else{
         if(hiddenAt!=null){
@@ -191,7 +192,7 @@ export async function prepareRace(options) {
     listen(window,'resize',resized);
   }
   function packet(){
-    return {seq:tick,meters:Math.round(state.meters*100)/100,score:Math.round(state.score)};
+    return {seq:tick,meters:Math.round(state.meters*100)/100,score:Math.round(state.score),drinks:state.drinkCount,hits:state.hurdleHits};
   }
   // A shared deadline anchors ticks. Replay missed physics after a short
   // background interval, sending only the newest sample to the room.
@@ -216,7 +217,7 @@ export async function prepareRace(options) {
           update(fixedStep);
           // Compare players at the same 120 Hz simulation tick on every display.
           if(mode==='running'&&tick===sampleAt){
-            const pose=state.pit>0?'sit':state.sea?.wet?'swim':state.leap>=0?'jump':'run';
+            const pose=state.pit>0?'sit':state.leap>=0?'jump':'run';
             sample={...packet(),pose};
           }
         }
@@ -240,59 +241,36 @@ export async function prepareRace(options) {
     origin=performance.now()+(startAtLocalMs-Date.now());
     resize();
     inputs();
-    $('gameInfo').hidden=false;
-    $('hunger').hidden=!state.hungry;
-    $('buddyStatus').hidden=!selectedRunner.duo;
-    $('punchMeter').hidden=!selectedRunner.power;
     modeTo('countdown');
     countdown.hidden=false;
     paint();
     frame();
   }
-  let drawCoast,drawBreaker,drawRiver,drawTraffic,openingScene;
   try{
     if(!selectedRunner)throw Error('角色不存在');
+    if(signal)listen(signal,'abort',stop);
     report(0);
     updateSoundButton();
+    $('weights').querySelector('img').src=drinkIcon('sport');
+    $('weights').querySelector('img').alt='饮料';
+    $('raceClock').hidden=false;
+    canvas.setAttribute('aria-label',selectedRunner.name+'，点击或按空格跳跃，'+
+      (hurdles?'躲避栏架，':'')+'拾取饮料加速');
     newRound(day);
-    const runner=selectedRunner;
-    const names=['heart','heart-empty',state.coins?'coin':'dumbbell',runner.prefix+'jogger',runner.prefix+'dumbbell-lift'];
-    if(runner.duo)names.push('duo-buddy');
-    if(runner.power)names.push('power-punch','fist');
-    if(runner.flight)names.push('flight-flight');
-    if(runner.daydream)names.push('sophia-think');
-    if(state.sea){
-      if(runner.surf)names.push(...marineArt);
-      else names.push(...beachMeals,...fruits,'urchin','shore-hurt');
-      if(runner.duo)names.push('duo-urchin');
-    }else{
-      names.push('track','embankment','ferry','taxi','coupe','bus',...foodFor(runner,state.course,day));
-      if(runner.fortune&&state.hungry)names.push('cy-snacks');
-    }
-    const tasks=[async()=>{
-      if(state.sea)({drawCoast,drawBreaker}=await import('../coast.js?v=night14'));
-      else{
-        ({drawRiver,drawTraffic,openingScene}=await import('../scenery.js?v=night21'));
-        await openingScene(scene).load();
-      }
-    },...[...new Set(names)].map(name=>async retry=>{
-      art[name]=await decodeImage(spriteUrl(name),()=>{},retry);
-    })];
-    const total=tasks.length;
+    const names=[selectedRunner.prefix+'jogger'];
+    if(hurdles)names.push(selectedRunner.surf?'surf-sit':selectedRunner.prefix+'cry');
     let completed=0;
-    async function one(){
-      while(!stopped&&tasks.length){
-        const task=tasks.shift();
-        try{await task(false)}
-        catch(err){
-          if(stopped)break;
-          if(!navigator.onLine)throw err;
-          await task(true);
-        }
-        if(!stopped)report(Math.round(++completed/total*100));
+    // Superseded requests may share the same image download, but must not
+    // touch the new HUD or report completion to the current room.
+    await Promise.all(names.map(async name=>{
+      const url=spriteUrl(name);
+      try{art[name]=await decodeImage(url)}
+      catch(err){
+        if(stopped||!navigator.onLine)throw err;
+        art[name]=await decodeImage(url,()=>{},true);
       }
-    }
-    await Promise.all(Array.from({length:6},one));
+      if(!stopped)report(Math.round(++completed/names.length*100));
+    }));
     if(stopped)throw new DOMException('已取消比赛','AbortError');
     return {start,stop};
   }catch(err){stop();throw err}

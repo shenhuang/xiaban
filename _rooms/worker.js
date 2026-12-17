@@ -6,16 +6,24 @@ const origins = new Set([
   'https://shenhuang.github.io','https://xiaban-rooms.pages.dev','https://xiaban-rooms.shenhuang-games.workers.dev',
   'http://127.0.0.1:8794','http://localhost:8794'
 ]);
-const roles = ['lufei','bao','shiwu','nezha','cy','sophia','surf','chen','power','flight','duo'];
-const poses = ['run','jump','sit','swim'];
+const roles = ['lufei','bao','shiwu','nezha','cy','sophia','surf','chen'];
+const poses = ['run','jump','sit'];
 const maxRooms = 2, maxPlayers = 8;
 const joinWindow = 10000, reconnectWindow = 15000;
-const lobbyLifetime = 600000, raceLifetime = 300000, resultLifetime = 120000;
+const lobbyLifetime = 600000, finishWindow = 15000;
+// Identical displayed distances share a place. Seat number only stabilizes
+// the order of tied rows. Drinks, penalties and arrival time do not break ties.
 const compare = (a,b) => Number(a.dnf)-Number(b.dnf)
   || Math.round((b.last?.meters||0)*10)-Math.round((a.last?.meters||0)*10)
-  || (a.last?.ms??Infinity)-(b.last?.ms??Infinity)
-  || (b.last?.score||0)-(a.last?.score||0) || a.id-b.id;
+  || a.id-b.id;
 const integer = (n,max) => Number.isSafeInteger(n) && n>0 && n<=max;
+const count = (n,max) => n===0 || integer(n,max);
+function newCourse({timeLimit,hurdles,seed:previous}) {
+  let seed;
+  do { seed=crypto.getRandomValues(new Uint32Array(1))[0]; } while (!seed || seed===previous);
+  return {id:'sprint',scene:'stadium',timeLimit,hurdles,seed,
+    ownerId:'lufei',day:new Date(Date.now()+28800000).getUTCDay()};
+}
 const open = ws => ws?.readyState===1;
 const close = ws => {
   if (open(ws)) try { ws.close(1000,'bye'); } catch { /* Already disconnected */ }
@@ -42,7 +50,7 @@ export default {
     if (!origins.has(request.headers.get('Origin'))) return new Response('Forbidden',{status:403});
     if (request.method!=='GET' || request.headers.get('Upgrade')?.toLowerCase()!=='websocket')
       return new Response('WebSocket required',{status:426});
-    return env.ROOMS.getByName('friends-v1').fetch(request);
+    return env.ROOMS.getByName('friends-v2').fetch(request);
   }
 };
 
@@ -56,6 +64,9 @@ export class Rooms extends DurableObject {
       const [stored,alarm]=await Promise.all([ctx.storage.get('rooms'),ctx.storage.getAlarm()]);
       this.nextAlarm=alarm;
       this.rooms=new Map(stored||[]);
+      // New sessions use friends-v2. A dormant v1 coordinator can still
+      // wake on an old socket or alarm after the deployment.
+      for (const [code,room] of this.rooms) if (!room.round) this.rooms.delete(code);
       for (const ws of ctx.getWebSockets()) {
         if (!open(ws)) continue;
         const saved=ws.deserializeAttachment();
@@ -64,16 +75,21 @@ export class Rooms extends DurableObject {
           this.pending.set(ws,saved);
           continue;
         }
-        const player=this.rooms.get(saved.room)?.players.find(p=>p.connection===saved.connection);
-        if (!player) { close(ws); continue; }
+        const room=this.rooms.get(saved.room);
+        const player=room?.players.find(p=>p.connection===saved.connection);
+        if (!player) { error(ws,saved.round?'expired':'version'); close(ws); continue; }
         this.links.set(player,ws);
-        if ((saved.last?.seq??0)>(player.last?.seq??0)) player.last=saved.last;
+        // A socket stays connected across rounds. Its last attachment can
+        // predate a rollover when the object hibernates in the waiting room.
+        if (saved.round===room.round && !player.finished &&
+            (saved.last?.seq??0)>(player.last?.seq??0)) player.last=saved.last;
       }
       // A worker restart may lose a connection without a close event.
       // Give only those missing players the normal reconnect window.
       for (const room of this.rooms.values()) {
         if (room.players.some(p=>p.connection && !open(this.links.get(p)))) this.changed(room);
       }
+      if (stored && stored.length!==this.rooms.size) this.checkpoint();
     });
   }
   fetch(request) {
@@ -109,12 +125,29 @@ export class Rooms extends DurableObject {
   }
   snapshot(room) {
     return {
-      room:room.code,host:room.host,course:room.course,startAt:room.startAt,
+      room:room.code,host:room.host,round:room.round,course:room.course,startAt:room.startAt,
+      previous:room.previous,
       players:room.players.map(p=>({
-        id:p.id,role:p.role,ready:p.ready,online:open(this.links.get(p)),finished:p.finished,dnf:p.dnf,last:p.last
+        id:p.id,role:p.role,ready:p.ready,online:open(this.links.get(p)),finished:p.finished,
+        dnf:p.dnf,left:Boolean(p.left),last:p.last
       })),
       ranking:room.players.slice().sort(compare).map(p=>p.id)
     };
+  }
+  nextRound(room) {
+    // Freeze only public results, never session keys or a nested match history.
+    // Keep the original player objects because live sockets are keyed by them.
+    const {round,course,players,ranking}=this.snapshot(room);
+    room.previous={round,course,players,ranking};
+    room.round++;
+    room.course=newCourse(course);
+    room.startAt=0;
+    room.expires=Date.now()+lobbyLifetime;
+    room.players=room.players.filter(p=>!p.left);
+    for (const p of room.players) {
+      p.ready=p.finished=p.dnf=false;
+      p.last=null;
+    }
   }
   broadcast(room,data,except) {
     const raw=JSON.stringify(data);
@@ -135,10 +168,7 @@ export class Rooms extends DurableObject {
     if (!online.length && !room.players.some(p=>p.until)) {
       this.rooms.delete(room.code);
     } else {
-      if (room.startAt && room.players.every(p=>p.finished) && !room.settled) {
-        room.settled=true;
-        room.expires=Date.now()+resultLifetime;
-      }
+      if (room.startAt && room.players.every(p=>p.finished)) this.nextRound(room);
       const state=this.snapshot(room);
       if (welcome) send(this.links.get(welcome),{t:'welcome',id:welcome.id,state});
       this.broadcast(room,{t:'state',state});
@@ -147,15 +177,24 @@ export class Rooms extends DurableObject {
   }
   remove(room,p) {
     delete p.until;
-    if (!room.startAt) room.players=room.players.filter(x=>x!==p);
-    else if (!p.finished) p.finished=p.dnf=true;
+    if (!room.startAt) {
+      // Reusing a vacated seat must not give a newcomer the old player's
+      // result when they open the previous standings in the lobby.
+      const former=room.previous?.players.find(x=>x.id===p.id);
+      if (former) former.left=true;
+      room.players=room.players.filter(x=>x!==p);
+    } else {
+      p.left=true;
+      delete p.key;
+      if (!p.finished) p.finished=p.dnf=true;
+    }
   }
   sweep(force=false) {
     const now=Date.now();
     if (!force && (!this.nextAlarm || now<this.nextAlarm)) return;
     for (const [ws,item] of this.pending) if (item.until<=now) this.reject(ws,'expired');
     for (const room of this.rooms.values()) {
-      if (room.expires<=now) {
+      if (!room.startAt && room.expires<=now) {
         for (const p of room.players) {
           const ws=this.links.get(p);
           if (ws) { this.links.delete(p); error(ws,'expired'); close(ws); }
@@ -166,7 +205,11 @@ export class Rooms extends DurableObject {
       }
       const expired=room.players.filter(p=>p.until<=now);
       for (const p of expired) this.remove(room,p);
-      if (expired.length) this.changed(room);
+      if (room.startAt && room.expires<=now) {
+        // Never hold an entire room for a phone that never submitted a result.
+        for (const p of room.players) if (!p.finished) p.finished=p.dnf=true;
+        this.changed(room);
+      } else if (expired.length) this.changed(room);
     }
     this.schedule();
   }
@@ -181,6 +224,7 @@ export class Rooms extends DurableObject {
     this.schedule();
   }
   join(ws,code,m) {
+    if (m.v!==2) return this.reject(ws,'version');
     if (m.t!=='join' || typeof m.key!=='string' || !/^[a-f0-9]{32}$/.test(m.key)
       || !roles.includes(m.role) || typeof m.create!=='boolean') return this.reject(ws,'join');
     let room=this.rooms.get(code);
@@ -188,11 +232,11 @@ export class Rooms extends DurableObject {
     if (!room) {
       if (!m.create) return this.reject(ws,'missing');
       if (this.rooms.size>=maxRooms) return this.reject(ws,'busy');
-      const {scene='shanghai',target=1000}=m;
-      if (!['shanghai','beach'].includes(scene) || ![1000,2000].includes(target)) return this.reject(ws,'course');
-      const seed=crypto.getRandomValues(new Uint32Array(1))[0]||1;
-      const course={scene,target,seed,ownerId:m.role,day:new Date(Date.now()+28800000).getUTCDay()};
-      room={code,course,players:[],host:null,startAt:0,expires:Date.now()+lobbyLifetime};
+      const {scene='stadium',timeLimit,hurdles}=m;
+      if (scene!=='stadium' || !integer(timeLimit,1800) || timeLimit%30 || typeof hurdles!=='boolean')
+        return this.reject(ws,'course');
+      room={code,course:newCourse({timeLimit,hurdles}),players:[],host:null,
+        round:1,previous:null,startAt:0,expires:Date.now()+lobbyLifetime};
       this.rooms.set(code,room);
     } else if (!p && m.create) return this.reject(ws,'exists');
     if (!p) {
@@ -209,7 +253,7 @@ export class Rooms extends DurableObject {
     if (previous) close(previous);
     delete p.until;
     p.connection=crypto.randomUUID();
-    ws.serializeAttachment({room:code,connection:p.connection,last:p.last});
+    ws.serializeAttachment({room:code,connection:p.connection,round:room.round,last:p.last});
     this.changed(room,p);
   }
   // Permit short bursts when the phone wakes or buffers data. Never use
@@ -256,37 +300,54 @@ export class Rooms extends DurableObject {
       return close(ws);
     }
     if (m.t==='ping' && Number.isFinite(m.n)) return send(ws,{t:'pong',n:m.n,now:Date.now()});
+    // A delayed message, including a retried finish, belongs only to its round.
+    if (m.round!==room.round) return;
+    if (m.t==='role') {
+      if (room.startAt || p.role===m.role) return;
+      if (!roles.includes(m.role)) return error(ws,'role');
+      p.role=m.role;
+      p.ready=false;
+      return this.changed(room);
+    }
     if (m.t==='ready') {
-      if (room.startAt || p.ready) return;
-      p.ready=true;
+      if (room.startAt || p.ready===m.ready) return;
+      if (typeof m.ready!=='boolean') return error(ws,'ready');
+      p.ready=m.ready;
       return this.changed(room);
     }
     if (m.t==='start') {
       if (p.id!==room.host) return error(ws,'host');
       if (room.startAt) return error(ws,'started');
-      if (room.players.length<2) return error(ws,'players');
-      if (!room.players.every(x=>x.ready && open(this.links.get(x)))) return error(ws,'ready');
+      const online=room.players.filter(x=>open(this.links.get(x)));
+      if (online.length<2) return error(ws,'players');
+      if (m.force!==true && (online.length!==room.players.length || !online.every(x=>x.ready)))
+        return error(ws,'ready');
       room.startAt=Date.now()+3000;
-      room.expires=room.startAt+raceLifetime;
+      room.expires=room.startAt+room.course.timeLimit*1000+finishWindow;
+      room.previous=null;
       return this.changed(room);
     }
     if (m.t!=='frame' && m.t!=='finish') return error(ws,'message');
     if (!room.startAt || Date.now()<room.startAt) return error(ws,'early');
     const {seq,meters,score}=m;
-    if (p.finished || !integer(seq,raceLifetime*120/1000+1) || seq<=(p.last?.seq??0)) return;
-    if (!Number.isFinite(meters) || meters<(p.last?.meters??0) || meters>room.course.target
-      || !Number.isSafeInteger(score) || score<0 || score>1000000) return error(ws,'progress');
+    const seconds=room.course.timeLimit;
+    if (p.finished || !integer(seq,seconds*120+1) || seq<=(p.last?.seq??0)) return;
+    // Medium race pace with a gold drink is under 90 game meters per second.
+    if (!Number.isFinite(meters) || meters<(p.last?.meters??0) || meters>seconds*100
+      || !count(score,1000000)) return error(ws,'progress');
     if (m.t==='finish') {
-      if (!integer(m.ms,raceLifetime)) return error(ws,'time');
-      p.last={seq,meters,score,ms:m.ms};
+      if (m.ms!==seconds*1000) return error(ws,'time');
+      const {drinks=0,hits=0}=m;
+      if (!count(drinks,seconds) || !count(hits,room.course.hurdles?seconds:0)) return error(ws,'progress');
+      p.last={seq,meters,score,ms:m.ms,drinks,hits};
       p.finished=true;
       return this.changed(room);
     }
     if (!poses.includes(m.pose)) return error(ws,'pose');
     if (!this.allow(ws,true)) return;
     p.last={seq,meters,score,pose:m.pose};
-    ws.serializeAttachment({room:room.code,connection:p.connection,last:p.last});
-    this.broadcast(room,{t:'frame',id:p.id,...p.last},ws);
+    ws.serializeAttachment({room:room.code,connection:p.connection,round:room.round,last:p.last});
+    this.broadcast(room,{t:'frame',id:p.id,round:room.round,...p.last},ws);
   }
   detach(ws,leave=false) {
     if (this.pending.delete(ws)) return this.schedule();
