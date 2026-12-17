@@ -1,5 +1,6 @@
 // One card per runner. Secret forms replace the artwork on that same card.
 export function createRoster({roster,runners,available,variants,art,preview,heartRow,read,store,sound,reduced,progress}) {
+  let standardOnly=false, preferred;
   let chosen, lastCard, count=0, lastTime=0;
   const options=new Map(), faces=new Map(), unlocked=new Set();
   const baseId=r=>r.base || r.id;
@@ -47,9 +48,9 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
     canvas.dataset.runnerId=runner.id;
   }
   function display(card,runner) {
-    faces.set(baseId(runner),runner);
+    if (!standardOnly || !faces.has(baseId(runner))) faces.set(baseId(runner),runner);
     card.classList.toggle('awakened',Boolean(runner.base));
-    card.setAttribute('aria-label','选择'+runner.name+'，'+runner.maxLives+'颗心，'+runner.trait);
+    card.setAttribute('aria-label','选择'+runner.name+(standardOnly?'':'，'+runner.maxLives+'颗心，'+runner.trait));
     portrait(card,runner);
     card.querySelector('.runnerName').textContent=runner.name;
     heartRow(card.querySelector('.lifePreview'),runner.maxLives);
@@ -104,6 +105,7 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
     sort();
     card.addEventListener('click',()=>{
       sound('menu');
+      if (standardOnly) return select(base);
       const now=performance.now();
       count=lastCard===base.id && now-lastTime<1400 ? count+1 : 1;
       lastCard=base.id;
@@ -138,19 +140,30 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
     add,
     sort,
     reveal,
-    open(current) {
+    open(current,standard=false,preference=current) {
+      standardOnly=standard;
+      preferred=preference;
+      roster.classList.toggle('standard',standardOnly);
       sort();
       count=0;
       lastCard=null;
       for (const [id,card] of options) {
         delete card.dataset.rumble;
         card.querySelector('.shards')?.remove();
-        if (id===baseId(current)) display(card,current);
-        else portrait(card,faces.get(id));
+        const runner=standardOnly ? runners.find(r=>r.id===id) : id===baseId(current) ? current : faces.get(id);
+        display(card,runner);
       }
       select(current);
     },
     confirm() {
+      // Sprint cards only preview base forms. Preserve the actual form
+      // choice for the next run outside the competition.
+      if (standardOnly) {
+        standardOnly=false;
+        const next=baseId(preferred)===chosen.id ? preferred : active(chosen);
+        store('runner',next.id);
+        return next;
+      }
       for(const [id,runner] of faces) store('form-'+id,runner.id);
       store('runner',chosen.id);
       return chosen;

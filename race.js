@@ -3,6 +3,11 @@ import {drinks,boostExtra} from './drinks.js?v=night27';
 // Distance targets use meters. The timed goal uses active seconds, stored
 // as milliseconds in the challenge's unsigned 32-bit elapsed time field.
 export const maxMinutes=Math.floor(0xffffffff/60000);
+export function durationLabel(seconds) {
+  const whole=Math.floor(seconds/60), rest=seconds%60;
+  return !rest ? whole+' 分钟' : (whole?whole+' 分 ':'')+rest+' 秒';
+}
+export const sprintAllowed=id=>id!=='power' && id!=='duo' && id!=='flight';
 // Keep a knockout just before the buzzer distinct from a full-length run.
 export function timedSeconds(elapsed,limit) {
   return elapsed>=limit ? limit : Math.min(limit-1,Math.round(elapsed));
@@ -10,6 +15,7 @@ export function timedSeconds(elapsed,limit) {
 export const presets = [
   {id:'warmup', sport:false, energy:false, name:'热身', target:1000, pace:'slow', food:'none', weights:'few', wells:false, coffee:false},
   {id:'timed', sport:true, energy:true, name:'限时', target:null, timeLimit:60, pace:'medium', food:'few', weights:'many', wells:false, coffee:true},
+  {id:'sprint', name:'竞速', scene:'stadium', target:null, timeLimit:60, pace:'medium', food:'none', weights:'none', wells:false, coffee:false, sport:true, energy:true},
   {id:'beginner', sport:false, energy:false, name:'小白', target:5000, pace:'slow', food:'none', weights:'few', wells:false, coffee:false},
   {id:'easy', sport:true, energy:false, name:'简单', target:10000, pace:'slow', food:'few', weights:'few', wells:false, coffee:true},
   {id:'medium', sport:true, energy:true, name:'中等', target:21097.5, pace:'medium', food:'normal', weights:'normal', wells:false, coffee:true},
@@ -26,9 +32,17 @@ const christmasMeals=['gingerbread','cocoa','candy-cane','roast-turkey','xmas-pu
 export const christmasFood=[...christmasMeals,'mulled-wine'];
 export const wineDuration=3;
 export const isHoliday=scene=>scene==='festival'||scene==='christmas';
-export const scenes=['shanghai','tokyo','festival','christmas','beach'];
+export const scenes=['shanghai','tokyo','festival','christmas','beach','stadium'];
+// A custom stadium run may share the drink layout, but never removes
+// character abilities or limits the roster like the competitive preset.
+export const isSprint=c=>c.id==='sprint';
+export function isDrinkTrack(c) {
+  return isSprint(c) || ((c.duel?.scene ?? c.scene)==='stadium' &&
+    c.food==='none' && c.weights==='none' && !c.wells && !c.coffee);
+}
 export function sceneFor(runner,course) {
   if (course.duel && scenes.includes(course.duel.scene)) return course.duel.scene;
+  if (course.id==='sprint') return 'stadium';
   if (course.id==='custom' && scenes.includes(course.scene)) return course.scene;
   return runner?.surf?'beach':runner?.fortune?'festival':runner?.tokyo?'tokyo':'shanghai';
 }
@@ -42,9 +56,11 @@ export function courseRandom(s) {
   return ((value^(value>>>14))>>>0)/4294967296;
 }
 function fortuneRoute(runner,course) {
+  if (sceneFor(runner,course)==='stadium') return false;
   return course.duel?.ownerId ? course.duel.ownerId==='cy' : runner?.fortune;
 }
 function layoutFactor(s) {
+  if (isSprint(s.course)) return 1;
   // All swimmers follow the same shore/reef cycle, including when the
   // original beach runner was Chen. Shore-only runners share the host pace.
   if (s.scene==='beach' && s.runner.surf) return 1;
@@ -155,6 +171,13 @@ function nextDrink(s) {
   const c=s.course,i=s.drinkIndex;
   if (!c.sport && !c.energy) return Infinity;
   const jitter=courseRandom({layoutRng:(c.duel?.seed^Math.imul(i+1,0x517cc1b7))>>>0})-.5;
+  if (isDrinkTrack(c)) {
+    // Alternate long and short gaps to suit the 5 s bottle and 3 s can.
+    // Only the seed and distance decide where a drink sits, even on a miss.
+    const seconds=4.5+Math.floor(i/2)*9.8+(i%2)*5.7+jitter*1.55;
+    const at=seconds*speed(tiers[c.pace])*metersPerUnit;
+    return at<(c.target??Infinity)-25 ? at : Infinity;
+  }
   let at;
   switch (c.id) {
     case 'timed': at=([380,1040,1850][i] ?? Infinity)+jitter*80;break;
@@ -206,7 +229,7 @@ export function startCourse(s,course,day=new Date().getDay()) {
   s.layoutOffset=0;
   s.scene=sceneFor(s.runner,course);
   s.holiday=isHoliday(s.scene);
-  s.coins=Boolean(s.runner?.fortune || s.holiday);
+  s.coins=!isSprint(course) && Boolean(s.runner?.fortune || s.holiday);
   if (s.scene==='beach') course={...course,coffee:false,food:course.food==='none'?'few':course.food};
   // Festival meals apply to all runners. Never mutate the saved custom course.
   if (s.holiday || fortuneRoute(s.runner,course)) {
@@ -221,9 +244,9 @@ export function startCourse(s,course,day=new Date().getDay()) {
   Object.assign(s, {
     meals:0, hungerRemaining:mealInterval, mealCapacity:mealInterval,
     snack:null,snackTime:0,blasts:0,lastBlast:-Infinity,lastHazard:-Infinity,lastGround:-Infinity,
-    boost:null, drinkIndex:0,
+    boost:null, drinkIndex:0, drinkCount:0,
     meters:0, skipped:0, recovery:Infinity, pit:0, fall:null, falls:0,
-    speedFactor:s.runner.speedFactor || 1, slowed:false,
+    speedFactor:isSprint(course) ? 1 : s.runner.speedFactor || 1, slowed:false,
     bucketDay:s.scene==='shanghai' && day===4 && course.food!=='none',
     dizzy:0, nextWine:s.scene==='christmas' ? 3+Math.floor(courseRandom(s)*2) : Infinity,
     score:0, topCombo:0, calories:0, sweets:0, finished:false,
@@ -257,7 +280,7 @@ function placeGroup(s) {
   let density = 0;
   if (ramping) density=tier;
   else if (course.food==='many' || course.weights==='many') density=2;
-  else if (course.food==='normal') density=1;
+  else if (course.food==='normal' || course.weights==='normal') density=1;
   const maxSpeed=speed(ramping ? courseTier(course,at+180) : tier);
   // CY has time to jump for either food or coins, land, and then jump again.
   const feast=s.holiday || fortuneRoute(s.runner,course);
@@ -362,6 +385,12 @@ function placeGroup(s) {
 }
 export function fillCourse(s) {
   if (s.scene==='beach') return;
+  if (isDrinkTrack(s.course)) {
+    while (s.drinkAt/metersPerUnit<s.distance+5.5) {
+      placeDrink(s,s.drinkAt/metersPerUnit);
+    }
+    return;
+  }
   // On a fall the camera advances, but race meters do not. Keep the layout
   // cursor in race coordinates and translate only the pending objects.
   s.layoutOffset ??= 0; // pre-challenge checkpoint

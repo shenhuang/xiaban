@@ -1,5 +1,52 @@
 import {shortLink} from './invites.js?v=night26';
-import {timedSeconds} from './race.js?v=night27';
+import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night28';
+
+// A lap is 400 game meters. The moving marker shows the final partial lap.
+function stadiumMap(distance) {
+  const canvas=document.getElementById('route'), c=canvas.getContext('2d');
+  const block=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)};
+  const field='#12816c',cream='#ffe3b8';
+  c.save();
+  block(0,0,320,112,'#15264f');
+  for (let y=2;y<112;y+=5) for (let x=y%2*4;x<320;x+=9)
+    block(x,y,7,2,(x+y)%3?'#334677':'#516298');
+  for (const [r,color] of [[53,'#151b45'],[50,'#798eca'],[47,'#532451'],[44,cream],[43,'#ce4d55'],[39,cream],[38,'#c34258'],[34,cream],[33,'#ad3755'],[29,cream],[28,field]]) {
+    for(let i=-r;i<=r;i++) {
+      const n=Math.round(Math.sqrt(r*r-i*i));
+      block(83-n,56+i,154+n*2,1,color);
+    }
+  }
+  for(let i=0;i<9;i++) block(92+16*i,29,8,55,'#198873');
+  for(const y of [34,78]) block(92,y,136,1,'#70dca3');
+  for(const x of [92,228]) block(x,34,1,44,'#70dca3');
+  block(160,35,1,43,'#70dca3');
+  for(const x of [92,211]){
+    block(x,44,18,1,'#70dca3');block(x,68,18,1,'#70dca3');block(x===92?109:x,44,1,24,'#70dca3');
+  }
+  block(116,43,88,26,'#10425a');block(118,45,84,22,'#15264f');
+  c.font='16px Arcade,sans-serif';c.textAlign='center';c.textBaseline='middle';
+  c.fillStyle='#fff4ca';c.fillText('400 m',160,56);
+  const arc=36*Math.PI;
+  const pos=(distance%400)/400*(308+arc*2);
+  const point=d=>{
+    if (d<=154) return [83+d,92];
+    d-=154;
+    if (d<=arc) return [237+Math.sin(d/36)*36,56+Math.cos(d/36)*36];
+    d-=arc;
+    if (d<=154) return [237-d,20];
+    d-=154;
+    return [83-Math.sin(d/36)*36,56-Math.cos(d/36)*36];
+  };
+  for (let i=0;i<pos;i++) {
+    const [x,y]=point(i);
+    block(x-2,y-2,5,5,'#ffdb5e');
+  }
+  for(let y=0;y<6;y++) for(let x=0;x<2;x++) block(80+3*x,84+3*y,3,3,(x+y)%2?'#fff':'#20183c');
+  const [x,y]=point(pos);
+  block(x-6,y-6,13,13,'#162051');block(x-4,y-4,9,9,'#fffce5');block(x-2,y-2,5,5,'#ff4762');
+  c.restore();
+  canvas.setAttribute('aria-label','江湾体育场 400 米跑道，跑了 '+Math.round(distance)+' 米');
+}
 
 // Illustrated course for this game's accelerated evening run.
 function drawCourse(distance,district,tokyo,sea) {
@@ -118,7 +165,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const suffix='?v=night26'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night28'+(exportAttempt ? '&retry='+exportAttempt : '');
   return Promise.all([import('./recap.js'+suffix),import('./vendor/qrcode-generator.js'+suffix)]).catch(error=>{
     exportAttempt++;
     throw error;
@@ -150,7 +197,7 @@ function runQuip(r,km) {
     if (scene==='tokyo') return '跑了 '+km+' 公里，还是绕回了东京小吃街。';
     return '跑到 '+km+' 公里，'+r.comment;
   }
-  if (r.course.timeLimit) return '时间到！'+who+'在 '+r.course.timeLimit/60+' 分钟里跑了 '+km+' 公里。';
+  if (r.course.timeLimit) return '时间到！'+who+'在 '+durationLabel(r.course.timeLimit)+'里跑了 '+km+' 公里。';
   if (runner.daydream && thoughtHeals) return '想了前男友 '+thoughtHeals+' 次，回了 '+thoughtHeals+' 颗心。值了。';
   if (runner.steadyPace && falls) return '掉井 '+falls+' 次，配速照旧。井盖先服了。';
   if (runner.fortune && score) return 'CY 这一趟赚了 ¥'+score+'，夜宵我请！';
@@ -173,7 +220,7 @@ function runQuip(r,km) {
 export function renderRun(run) {
   const {district,distance,best,lifts,jumps,duration,startedAt,course,finished,score,topCombo,calories,
     sweets,falls,speedFactor=1,fortune=false,coins=fortune,meals=0,punches=null,tokyo=false,sea=null}=run;
-  const timed=Boolean(course.timeLimit);
+  const timed=Boolean(course.timeLimit), sprint=isDrinkTrack(course);
   const total = timed ? timedSeconds(run.elapsed,course.timeLimit) : Math.round(duration);
   const fastest=course.energy ? 1.35 : course.sport ? 1.2 : 1;
   const pace = Math.max(Math.round(300/(speedFactor*fastest)), Math.round(duration / (Math.max(1,distance)/1000)));
@@ -184,11 +231,13 @@ export function renderRun(run) {
     startedAt.getDate() + '日  ' + pad(startedAt.getHours()) + ':' + pad(startedAt.getMinutes());
   const formatKm = m => [42195,21097.5].includes(m) ? String(m/1000) : (m/1000).toFixed(2);
   write('finalKm',formatKm(distance));
-  const mode=timed ? '限时 '+course.timeLimit/60+' 分钟' : course.name;
+  const mode=timed ? (course.id==='sprint'?'竞速 ':'限时 ')+durationLabel(course.timeLimit) : course.name;
   write('finishState',run.duelResult?.title ?? (mode+' · '+(finished ? '完赛' : '结束')));
-  write('resultScore',coins ? '收入 ¥'+score : score+' 分');
-  write('comboBest',fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
-  write('comment',run.duelResult?.detail ?? runQuip(run,formatKm(distance)));
+  const meters=Math.round(distance*10)/10;
+  write('resultScore',sprint ? meters+' 米' : coins ? '收入 ¥'+score : score+' 分');
+  write('comboBest',sprint ? Math.floor(meters/400)+' 圈 + '+Math.round((meters%400)*10)/10+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
+  const sprintLine=run.drinks?'风从耳边追上来，我又加了一档！':'这一圈没借风，全靠两条腿。';
+  write('comment',run.duelResult?.detail ?? (sprint?sprintLine:runQuip(run,formatKm(distance))));
   write('durationLabel',timed?'实跑时长':'运动时长');
   write('paceLabel',timed?'模拟配速':'平均配速');
   write('duration',[Math.floor(total/3600), Math.floor(total/60)%60, total%60].map(pad).join(':'));
@@ -197,18 +246,19 @@ export function renderRun(run) {
   write('calories',fortune ? burned-sweets : Math.max(0,burned-sweets));
   const deduction=sea ? '美食 '+(meals-sea.fish)+' 份'+(sea.canSwim?' · 鱼 '+sea.fish+' 条':'')+' · 水果 '+sea.fruit+' 份' :
     fortune ? '吃了 '+meals+' 份，共 '+sweets+' 千卡' : '甜食抵扣 '+sweets+' 千卡';
-  write('energyDetails','模拟消耗 '+burned+' 千卡'+(sea?'\n':' · ')+deduction);
+  write('energyDetails','模拟消耗 '+burned+' 千卡'+(sprint?'':(sea?'\n':' · ')+deduction));
   const pitCount = document.getElementById('pitCount');
   pitCount.hidden = sea ? !(sea.spikes+sea.stings) : !falls;
   pitCount.textContent = sea ? '踩刺 '+sea.spikes+(sea.canSwim?' · 被蜇 '+sea.stings:'') : '掉井 '+falls+' 次';
   write('actionType',punches===null ? '跳跃次数' : '出拳次数');
   write('jumps',punches ?? jumps);
-  write('liftLabel',coins ? '捡到金币' : '举起哑铃');
-  write('liftUnit',coins ? '枚' : '次');
-  write('finalLifts',lifts);
+  write('liftLabel',sprint?'加速饮料':coins ? '捡到金币' : '举起哑铃');
+  write('liftUnit',sprint?'份':coins ? '枚' : '次');
+  write('finalLifts',sprint?run.drinks:lifts);
   write('personalBest',formatKm(best));
-  write('runTitle',sea?(sea.canSwim?'海岛跑泳':'海滩跑步'):district+'夜跑');
-  drawCourse(distance,district,tokyo,sea);
+  write('runTitle',run.scene==='stadium'?district:sea?(sea.canSwim?'海岛跑泳':'海滩跑步'):district+'夜跑');
+  if (run.scene==='stadium') stadiumMap(distance);
+  else drawCourse(distance,district,tokyo,sea);
   const button=document.getElementById('makeRecap');
   button.disabled=false;
   button.textContent='晒战报';

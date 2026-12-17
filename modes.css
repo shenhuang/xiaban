@@ -5,6 +5,7 @@
   --pad: clamp(16px, 4.8vw, 25px);
   --gap: clamp(8px, 2vw, 13px);
   --slot: clamp(43px, 6.4vh, 52px);
+  --room:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
   position:fixed;
   inset:0;
   margin:auto;
@@ -65,10 +66,10 @@
 }
 #modePicker #modeList {
   display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-columns:repeat(3,minmax(0,1fr));
   gap:var(--gap);
 }
-#modePicker .mode-option, #modePicker #modeForm button {
+#modePicker .mode-option, #modePicker #modeForm button, #modePicker #sprintLength button {
   position:relative;
   border:3px solid var(--rim);
   background:#303f75;
@@ -76,17 +77,17 @@
   box-shadow:inset 0 3px #4a5b99, inset 0 -4px #222d57;
 }
 #modePicker .mode-option {
-  height:clamp(73px,10.3vh,91px);
-  justify-content:flex-start;
-  padding:4px clamp(5px,2vw,14px);
-  gap:clamp(5px,2.1vw,11px);
-  text-align:left;
+  flex-direction:column;
+  height:clamp(114px,14vh,120px);
+  padding:3px;
+  gap:2px;
+  text-align:center;
 }
 #modePicker .mode-option b, #modePicker .mode-option small {
   display:block; white-space:nowrap; font-weight:400;
 }
 #modePicker .mode-option b {font-size:clamp(20px,5.2vw,25px);line-height:1.3;text-shadow:1px 2px #14224b;}
-#modePicker .mode-option small {font-size:clamp(15px,4vw,18px); color:#c7d4ff; margin-top:2px; line-height:1.35;}
+#modePicker .mode-option small {font-size:clamp(13px,3.75vw,17px); color:#c7d4ff; line-height:1.22;}
 #modePicker .mode-icon, #modePicker .mode-sliders {
   display:block; width:clamp(33px,9.6vw,46px); aspect-ratio:1;
   background:center/contain no-repeat; image-rendering:pixelated;
@@ -125,7 +126,28 @@
 #modePicker #modeSummary {font-size:1.1em;line-height:1.42;font-weight:400;color:var(--aqua);white-space:nowrap;}
 #modePicker #modeNotes {min-height:0;overflow-y:auto;overflow-wrap:anywhere;touch-action:pan-y;text-wrap:balance;}
 #modePicker #modeStart {min-width:65%;font-size:clamp(22px,5.3vw,26px);}
-#modePicker #modeStart:disabled {opacity:.55;cursor:default;}
+#modePicker #modeStart:disabled, #modePicker #sprintLength button:disabled {opacity:.5;cursor:default;}
+#modePicker #sprintLength {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+}
+#modePicker #sprintLength button {
+  font-size:22px;
+  height:100%;
+  min-width:2.15em;
+}
+#modePicker #sprintLength output {
+  min-width:7.7em;
+  padding:.35em;
+  color:var(--accent);
+  background:#10173b;
+  line-height:1.2;
+  white-space:nowrap;
+  font-size:1.12em;
+}
+#modePicker #sprintLength button:active {filter:brightness(1.15);}
 #modePicker #modeStart i {
   width:.85em; height:.65em; background:var(--ink);
   clip-path:polygon(0 33%,20% 33%,20% 55%,40% 55%,40% 33%,56% 33%,56% 15%,73% 15%,73% 0,100% 0,
@@ -133,10 +155,29 @@
 }
 #modePicker #modeStart:active, #modePicker .mode-option:active,
 #modePicker #modeForm button:active {filter:brightness(1.13);}
+/* Scroll only the options, leaving the header and save action in reach. */
+#modePicker.editing .mode-panel {
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto auto;
+  max-height:var(--room);
+  justify-items:stretch;
+}
+#modePicker.editing #modeStart {justify-self:center;}
 #modePicker #modeForm {
   display:grid; gap:10px;
+  align-content:start;
+  overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
+  scrollbar-width:thin; scrollbar-color:#778bdb #151d46;
+  scroll-padding:3px;
   font-size:clamp(17px,4.4vw,21px);
 }
+#modePicker #modeForm button {touch-action:pan-y;}
+#modePicker.editing.scrollable header::after {
+  content:"上下滑动";
+  justify-self:end;
+  color:var(--aqua);
+  font-size:clamp(12px,3.2vw,14px);
+}
+#modePicker #modeForm :focus-visible {outline-offset:-2px;}
 #modePicker .mode-row, #modePicker .mode-switches {display:flex; align-items:center; gap:6px;}
 #modePicker .mode-row > :first-child {
   width:2.75em; text-align:left; color:#dae5ff; flex-shrink:0;
@@ -175,9 +216,9 @@
 }
 @media (max-width:360px) {
   #modePicker {--pad:14px; --gap:6px;}
-  #modePicker .mode-option {padding:3px;gap:3px;height:66px;}
+  #modePicker .mode-option {padding:2px;gap:1px;}
   #modePicker .mode-icon, #modePicker .mode-sliders {width:30px;}
-  #modePicker .mode-option small {font-size:14px;}
+  #modePicker .mode-option small {font-size:13px;}
   #modePicker #modeForm {gap:7px;}
   #modePicker .mode-row {gap:3px;}
   #modePicker #modeDetails {font-size:14px;}
@@ -187,8 +228,7 @@
   #modePicker header { margin-bottom:8px; }
   #modePicker #modeBack {width:34px;height:34px;}
   #modePicker h2 {font-size:25px;}
-  #modePicker #modeList {grid-template-columns:repeat(4,minmax(0,1fr));}
-  #modePicker .mode-option {height:55px;gap:7px;padding:1px 6px;}
+  #modePicker .mode-option {flex-direction:row;text-align:left;justify-content:flex-start;height:clamp(53px,14.5vh,65px);gap:7px;padding:1px 6px;}
   #modePicker .mode-option b {font-size:19px;}
   #modePicker .mode-option small {font-size:15px;margin-top:0;}
   #modePicker .mode-icon, #modePicker .mode-sliders {width:32px;}
@@ -206,7 +246,10 @@
 @media (max-height:350px) and (orientation:landscape) {
   #modePicker {--pad:12px;--slot:36px;--gap:5px;}
   #modePicker header {margin-bottom:5px}
-  #modePicker .mode-option {height:51px;}
+  #modePicker .mode-option {height:44px;gap:5px;padding-block:0;}
+  #modePicker .mode-icon, #modePicker .mode-sliders {width:26px;}
+  #modePicker .mode-option b {font-size:16px;line-height:1.25;}
+  #modePicker .mode-option small {font-size:13px;}
   #modePicker #modeDetails {margin:5px 0;padding-top:3px;font-size:13px;}
 }
 
@@ -223,14 +266,8 @@
   grid-template-rows:repeat(2,var(--slot));
 }
 #modePicker .mode-scene > span {grid-row:1/3;}
-#modePicker .mode-scene [data-value="shanghai"],
-#modePicker .mode-scene [data-value="tokyo"] {grid-column:span 2;}
-#modePicker .mode-scene [data-value="beach"] {grid-column:6/-1;grid-row:1;}
-#modePicker .mode-scene :is([data-value="christmas"],[data-value="festival"]) {
-  grid-column:span 3;
-  grid-row:2;
-}
-#modePicker .mode-scene:has([data-value="beach"][hidden]) :is([data-value="shanghai"],[data-value="tokyo"]) {grid-column:span 3;}
+#modePicker .mode-scene [data-setting="scene"] {grid-column:span 2;}
+#modePicker .mode-scene:has([data-value="beach"][hidden]) :is([data-value="christmas"],[data-value="festival"]) {grid-column:span 3;}
 #modePicker [data-setting="scene"] small {
   font-size:clamp(11px,3vw,13px);
   line-height:1.2;
@@ -262,9 +299,6 @@
   #modePicker {--pad:12px;--slot:34px;--gap:5px;}
   #modePicker #modeBack {width:34px;height:34px;}
   #modePicker header {margin-bottom:4px;}
-  #modePicker .mode-option {height:57px;}
-  #modePicker .mode-option b {font-size:20px;}
-  #modePicker .mode-option small {font-size:14px;margin-top:1px;}
   #modePicker #modeForm {gap:3px;font-size:17px;}
   #modePicker input {font-size:18px;}
   #modePicker #modeDetails {margin:4px 0;padding-top:3px;font-size:13px;}
@@ -274,22 +308,22 @@
   #modePicker.editing .mode-panel {
     display:grid;
     grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto minmax(0,1fr) auto;
     align-items:center;
     gap:8px 10px;
   }
   #modePicker.editing header {grid-column:1/-1;margin:0;}
-  #modePicker.editing #modeForm {grid-column:1/-1;}
+  #modePicker.editing #modeForm {grid-column:1/-1;align-self:stretch;}
   #modePicker.editing #modeForm .mode-distance button {min-width:34px;}
   #modePicker.editing #modeForm .mode-scene {
     grid-column:1/-1;
     grid-row:1;
-    grid-template-columns:2.75em repeat(2,minmax(0,1fr)) repeat(2,minmax(0,1.95fr)) minmax(0,1fr);
-    grid-template-rows:var(--slot);
+    grid-template-columns:2.75em; grid-auto-columns:minmax(0,1fr);
+    grid-template-rows:var(--slot); grid-auto-flow:column;
   }
   #modePicker.editing #modeForm .mode-scene > * {grid-row:1;grid-column:auto;}
-  #modePicker.editing #modeForm [data-setting="scene"] {font-size:16px;flex-direction:row;}
-  #modePicker.editing #modeForm [data-setting="scene"] small {font-size:12px;margin:0;}
-  #modePicker.editing #modeForm .mode-scene [data-value="christmas"]:has(+ [hidden]) {grid-column:5/-1;}
+  #modePicker.editing #modeForm [data-setting="scene"] {font-size:15px;}
+  #modePicker.editing #modeForm [data-setting="scene"] small {font-size:11px;margin:0;}
   #modePicker.editing #modeForm .mode-switches {gap:5px;}
   #modePicker.editing #modeForm [data-toggle] {padding-inline:3px;font-size:clamp(13px,2.5vw,16px);}
   #modePicker.editing #modeDetails {
@@ -343,14 +377,13 @@
 }
 
 @media (max-aspect-ratio:6/5), (min-height:661px) {
-  #modePicker {--room:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);}
-  #modePicker.editing {--slot:clamp(34px,calc((var(--room) - 356px)/9),52px);}
+  #modePicker.editing {--slot:clamp(40px,calc((var(--room) - 356px)/9),52px);}
   #modePicker.editing #modeForm {gap:8px;}
   #modePicker.editing header {margin-bottom:10px;}
 }
 @media (max-height:800px) and (max-aspect-ratio:6/5), (min-height:661px) and (max-height:800px) {
   #modePicker {--pad:14px;}
-  #modePicker.editing {--slot:clamp(34px,calc((var(--room) - 294px)/9),50px);}
+  #modePicker.editing {--slot:clamp(40px,calc((var(--room) - 294px)/9),50px);}
   #modePicker.editing #modeForm {gap:6px;}
   #modePicker #modeDetails {font-size:clamp(14px,3.75vw,16px);margin:8px 0;padding-top:6px;}
   #modePicker #modeStart {font-size:20px;}
@@ -362,13 +395,15 @@
 }
 @media (max-height:650px) and (max-aspect-ratio:6/5) {
   #modePicker {--pad:12px;}
-  #modePicker.editing {--slot:clamp(34px,calc((var(--room) - 242px)/9),43px);}
+  #modePicker.editing {--slot:40px;}
   #modePicker.editing #modeForm {gap:4px;}
   #modePicker header, #modePicker.editing header {margin-bottom:5px;}
   #modePicker #modeBack {width:36px;height:36px;}
-  #modePicker .mode-option {height:clamp(50px,10.4vh,65px);}
-  #modePicker .mode-option b {font-size:19px;}
-  #modePicker .mode-option small {font-size:14px;margin-top:0;}
+  #modePicker .mode-option {height:clamp(72px,14.5vh,92px);gap:0;padding:1px;}
+  #modePicker .mode-option b {font-size:19px;line-height:1.26;}
+  #modePicker .mode-option small {font-size:13px;}
+  #modePicker .mode-icon, #modePicker .mode-sliders {width:clamp(24px,5vh,31px);}
+  #modePicker .mode-sliders {gap:5px;}
   #modePicker #modeDetails {margin:5px 0;font-size:14px;padding-top:4px;}
   #modePicker #modeStart {font-size:18px;padding-block:.47em .6em;}
   #modePicker #modeForm [data-toggle] {font-size:14px;}
@@ -376,19 +411,13 @@
   #modePicker #modeForm .mode-drinks button {font-size:13px;}
 }
 @media (max-height:555px) and (max-aspect-ratio:6/5) {
-  #modePicker.editing {--slot:clamp(33px,calc((var(--room) - 203px)/8),40px);}
   #modePicker.editing #modeForm {gap:3px;}
-  #modePicker header, #modePicker.editing header {margin-bottom:3px;}
+  #modePicker header {margin-bottom:3px;}
+  #modePicker.editing header {margin-bottom:6px;}
   #modePicker #modeBack {width:33px;height:33px;}
   #modePicker h2 {font-size:23px;}
   #modePicker #modeDetails {margin:3px 0;font-size:13px;padding-top:2px;}
   #modePicker #modeStart {font-size:17px;padding-block:.42em .56em;}
-  #modePicker #modeForm .mode-scene {
-    grid-template-columns:2.75em; grid-auto-columns:minmax(0,1fr);
-    grid-template-rows:var(--slot); grid-auto-flow:column;
-  }
-  #modePicker.editing #modeForm .mode-scene > * {grid-row:1;grid-column:auto;}
-  #modePicker [data-setting="scene"] small span {display:none;}
   #modePicker #modeSupply {margin-top:2px;min-height:3.8em;}
   #modePicker.editing .mode-panel {padding-block:11px;}
 }
@@ -405,15 +434,24 @@
   #modePicker.editing #modeForm {row-gap:4px;}
   #modePicker.editing #modeForm .mode-drinks button {font-size:14px;}
 }
+@media (min-aspect-ratio:6/5) and (max-height:485px) {
+  #modePicker:not(.editing) .mode-panel {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    column-gap:9px;
+  }
+  #modePicker:not(.editing) :is(header,#modeList) {grid-column:1/-1;}
+  #modePicker:not(.editing) #modeStart {min-width:0;}
+  #modePicker:not(.editing) #modeDetails {margin:5px 0 0;border:0;padding-top:0;}
+}
 @media (min-aspect-ratio:6/5) and (max-height:400px) {
-  #modePicker {--pad:12px;--slot:clamp(33px,calc((100dvh - 156px)/5),40px);}
-  #modePicker #modeDetails {font-size:13px;grid-template-rows:1.5em 1.4em;margin:4px 0;padding-top:3px;}
+  #modePicker {--pad:12px;--slot:40px;}
+  #modePicker #modeDetails {font-size:13px;grid-template-rows:1.5em 2.65em;margin:4px 0;padding-top:3px;}
   #modePicker.editing #modeDetails {font-size:13px;grid-template-rows:1.5em 2.65em;}
   #modePicker.editing #modeForm {row-gap:3px;}
   #modePicker.editing #modeForm .mode-drinks button {font-size:13px;}
-  #modePicker #modeSupply {flex-wrap:nowrap;min-height:2.65em;gap:3px;font-size:12px;}
-  #modePicker #modeSupply > span, #modePicker #modeSupply .mode-rule {flex:0 1 auto;}
-  #modePicker #modeSupply .mode-rule {padding-inline:5px;text-wrap:balance;}
+  #modePicker #modeSupply {min-height:3.85em;gap:3px;font-size:12px;}
   #modePicker header {margin-bottom:4px;}
   #modePicker #modeStart {font-size:17px;}
 }
@@ -426,4 +464,22 @@
   #modePicker.editing #modeForm .mode-drinks img {width:18px;height:21px;}
   #modePicker.editing #modeForm .mode-drinks small {word-spacing:-.25em;}
   #modePicker.editing #modeForm .mode-drinks button::after {width:8px;height:8px;}
+}
+
+@media (max-width:400px), (max-height:660px) and (max-width:620px) {
+  #modePicker [data-setting="scene"] small span {display:none;}
+}
+@media (min-aspect-ratio:6/5) and (max-height:360px) {
+  #modePicker:not(.editing) #modeDetails {grid-template-rows:1.5em 1.4em;}
+  #modePicker.editing {--slot:44px;}
+  #modePicker:not(.editing) #modeDetails:has(#sprintLength:not([hidden])) {
+    grid-template-columns:auto 1fr;
+    grid-template-rows:2.9em;
+    align-items:center;
+  }
+  #modePicker #modeDetails:has(#sprintLength:not([hidden])) #modeSummary span {display:none;}
+  #modePicker #modeSupply {grid-column:1/-1;}
+  #modePicker #sprintLength {gap:3px; height:100%;}
+  #modePicker #sprintLength button {min-width:35px;}
+  #modePicker #sprintLength output {font-size:13px;min-width:6.7em;}
 }

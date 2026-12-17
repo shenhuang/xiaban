@@ -1,4 +1,4 @@
-import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, maxMinutes} from './race.js?v=night27';
+import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night28';
 import {drinks, drinkIcon} from './drinks.js?v=night27';
 import {spriteUrl} from './assets.js?v=night21';
 
@@ -17,6 +17,7 @@ function drinkLabel(kind,amount='') {
 
 const timedNote='比谁跑得远！心用完提前结束，暂停不计时。';
 const details = {
+  sprint: ['江湾体育场', '跳起来捡饮料加速'],
   warmup: ['慢速 · 少量哑铃', '先跑 1 公里热热身，跳起来捡哑铃。'],
   timed: ['中速 · 大量哑铃', timedNote],
   beginner: ['慢速 · 少量哑铃', '没有食物挡路，跳起来捡哑铃。'],
@@ -47,8 +48,14 @@ const coastDetails = {
   custom:['自由设置','选海滩可以下海游泳，选城市就专心跑步。']
 };
 const icons = {beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
-// A running shoe and a stopwatch on the same 20px grid.
+// Shoe, stopwatch and finish flag on the same 20px grid.
 const quickIcons = {
+  sprint:`
+    <path fill="#15153d" d="M2 1h3v1h6v1h6V2h2v11h-2v1h-6v-1H5v6H2z"/>
+    <path fill="#ffce42" d="M3 2h1v16H3zM2 17h3v1H2z"/>
+    <path fill="#fff6dc" d="M5 3h6v1h6V3h1v9h-1v1h-6v-1H5z"/>
+    <path fill="#202453" d="M5 3h3v3H5zM8 6h3v3H8zM5 9h3v3H5zM11 4h3v3h-3zM14 7h3v3h-3zM11 10h3v3h-3z"/>
+    <path fill="#72eadd" d="M6 15h4v1H6zM9 17h6v1H9z"/>`,
   warmup:`
     <path fill="#ffdc55" d="M1 4h5v1H1zM0 7h4v1H0zM1 10h2v1H1z"/>
     <path fill="#15153d" d="M5 6h2v1h2V6h2V5h2v3h1v1h2v1h2v1h1v1h1v3h-2v1H9v-1H6v-1H3V9h1V7h1z"/>
@@ -64,11 +71,12 @@ const quickIcons = {
     <path fill="#75f7ef" d="M8 8h4v1h2v5h-2v1H8v-1H6V9h2z"/>
     <path fill="#172459" d="M9 8h1v3h2v1h1v1h-2v-1H9z"/>`
 };
+const amounts = [['none','无'],['few','少'],['normal','中'],['many','多']];
 const fields = [
-  ['scene','背景',[['shanghai','上海'],['tokyo','东京'],['festival','上海<small><span>（</span>新年<span>限定）</span></small>'],['christmas','上海<small><span>（</span>圣诞<span>限定）</span></small>'],['beach','海滩']]],
+  ['scene','背景',[['shanghai','上海'],['tokyo','东京'],['stadium','江湾<small>体育场</small>'],['festival','上海<small><span>（</span>新年<span>限定）</span></small>'],['christmas','上海<small><span>（</span>圣诞<span>限定）</span></small>'],['beach','海滩']]],
   ['pace','配速',[['slow','慢'],['medium','中'],['fast','快']]],
-  ['food','食物',[['none','无'],['few','少'],['many','多']]],
-  ['weights','哑铃',[['few','少'],['many','多']]]
+  ['food','食物',amounts],
+  ['weights','哑铃',amounts]
 ];
 
 function modeButton(preset) {
@@ -113,7 +121,7 @@ export function createModePicker(onStart, onBack) {
         <div class="mode-row mode-distance">
           <label id="modeUnit" for="modeDistance">公里</label>
           <button type="button" id="modeMinus" aria-label="减少一公里">−</button>
-          <input id="modeDistance" aria-label="自定义公里数" type="number" inputmode="numeric"
+          <input id="modeDistance" aria-label="自定义公里数" type="number" inputmode="decimal"
                  autocomplete="off" min="1" step="1" required>
           <button type="button" id="modePlus" aria-label="增加一公里">+</button>
         </div>
@@ -131,6 +139,11 @@ export function createModePicker(onStart, onBack) {
       <div id="modeDetails" aria-live="polite">
         <strong id="modeSummary"></strong>
         <p id="modeNotes"></p>
+        <div id="sprintLength" role="group" aria-label="竞速时长" hidden>
+          <button id="sprintMinus" type="button" aria-label="竞速减少 30 秒">−</button>
+          <output id="sprintDuration" aria-label="竞速时长"></output>
+          <button id="sprintPlus" type="button" aria-label="竞速增加 30 秒">+</button>
+        </div>
         <div id="modeSupply"></div>
       </div>
       <button id="modeStart" class="action" type="button">
@@ -144,12 +157,22 @@ export function createModePicker(onStart, onBack) {
   const start = get('modeStart');
   const list = get('modeList');
   const form = get('modeForm');
+  // Mobile scrollbars disappear when idle. Keep a cue until every
+  // option fits, including after rotating while the picker is open.
+  const overflow=new ResizeObserver(()=>{
+    modal.classList.toggle('scrollable',form.scrollHeight>form.clientHeight+1);
+  });
+  overflow.observe(form);
   const quantity = get('modeDistance');
   const byDistance = get('modeByDistance');
   const byTime = get('modeByTime');
   const infinity = get('modeInfinity');
   const minus = get('modeMinus');
   const plus = get('modePlus');
+  const sprintLength=get('sprintLength');
+  const sprintLabel=list.querySelector('[data-mode-id="sprint"] small');
+  const sprint=presets.find(mode=>mode.id==='sprint');
+  let sprintDraft;
   const options = [...modal.querySelectorAll('[data-mode-id]')];
   const settings = [...modal.querySelectorAll('[data-setting]')];
   const toggles = [...modal.querySelectorAll('[data-toggle]')];
@@ -159,24 +182,46 @@ export function createModePicker(onStart, onBack) {
   const [danger,heal]=toggles;
   let selected;
   let runner;
-  let custom = {...presets.find(mode => mode.id === 'custom')};
-  let finiteKm = custom.target / 1000;
+  const template=presets.find(mode=>mode.id==='custom');
+  let custom={...template};
+  let finiteKm = Number((custom.target/1000).toFixed(4));
   let minutes = 1;
   let beforeCustom;
+
+  // Keep the preset immutable when the player edits or cancels a race.
+  function adjustSprint(delta) {
+    sprintDraft.timeLimit=Math.max(30,Math.min(maxMinutes*60,sprintDraft.timeLimit+delta));
+    const seconds=sprintDraft.timeLimit;
+    const label=durationLabel(seconds);
+    sprintLabel.textContent=label.length>8 ? Math.floor(seconds/60)+':'+(seconds%60?'30':'00') : label;
+    get('sprintDuration').value=label;
+    get('sprintMinus').disabled=seconds===30;
+    get('sprintPlus').disabled=seconds===maxMinutes*60;
+  }
+  get('sprintMinus').addEventListener('click',()=>adjustSprint(-30));
+  get('sprintPlus').addEventListener('click',()=>adjustSprint(30));
 
   function setDescription(heading, note) {
     const course = selected.id === 'custom' ? custom : selected;
     const windowLabel = course.id === 'endless'
       ? '10 公里后连击 10→5 秒'
       : comboLimit({course}) + ' 秒连击';
-    const noCoins=runner?.fortune && (course.id==='warmup' || course.id==='beginner');
-    get('modeSummary').textContent = start.disabled || noCoins ? heading : heading + ' · ' + windowLabel;
+    const noReward=course.weights==='none' || (runner?.fortune && (course.id==='warmup' || course.id==='beginner'));
+    get('modeSummary').textContent = start.disabled || noReward ? heading : heading + ' · ' + windowLabel;
     if (form.hidden && !course.timeLimit && runner?.power) {
       note=course.food==='none' ? '自动捡起高低两处的哑铃，井盖已封好。' :
         '点击出拳打飞小吃，每 1 秒补一拳。';
     } else if (form.hidden && !course.timeLimit && runner?.noCoffee) {
-      if (course.id==='hard') note='跳过井盖，从空中食物下跑过。哪吒不能喝冰美式。';
+      if (course.id==='hard') note='跳井盖，躲食物。哪吒不能喝冰美式。';
       else if (course.coffee && course.id!=='endless') note='哪吒不能喝冰美式，路过咖啡不会回血。';
+    }
+    const competitive=course.id==='sprint';
+    sprintLength.hidden=!competitive;
+    get('modeNotes').hidden=competitive;
+    if (competitive) {
+      const tip=document.createElement('span');
+      tip.textContent=' · '+note;
+      get('modeSummary').append(tip);
     }
     get('modeNotes').textContent = note;
     get('modeNotes').scrollTop=0;
@@ -199,18 +244,17 @@ export function createModePicker(onStart, onBack) {
       option.setAttribute('aria-pressed',String(option.dataset.modeId === selected.id));
     }
     start.disabled = false;
-    setDescription(...(runner?.surf ? coastDetails : runner?.fortune ? fortuneDetails : details)[selected.id]);
+    const copy=runner?.surf ? coastDetails : runner?.fortune ? fortuneDetails : details;
+    setDescription(...(copy[selected.id] || details[selected.id]));
     start.querySelector('span').textContent = '确认难度';
   }
 
-  // The selected native scene is a preview. Only tapping a scene pins it
-  // to the custom run, so changing runners still works before that.
   function syncScene() {
     const scene=sceneFor(runner,custom);
     const beach=scene==='beach';
     const coins=runner.fortune || isHoliday(scene);
     const reward=coins?'金币':'哑铃';
-    noFood.disabled=Boolean(beach || coins);
+    noFood.disabled=Boolean(beach || (coins && scene!=='stadium'));
     rewardRow.firstElementChild.textContent=reward;
     rewardRow.setAttribute('aria-label',reward);
     modal.classList.toggle('beachSettings',beach);
@@ -228,6 +272,14 @@ export function createModePicker(onStart, onBack) {
   }
 
   function customNote(scene) {
+    if (scene==='stadium') {
+      if (runner.fortune && custom.food!=='none') return '吃小吃续饭点。食物选「无」可关闭饭点。';
+      if (runner.power && (custom.sport || custom.energy)) return '在江湾体育场跑步，路过饮料就能自动拿到。';
+      if (isDrinkTrack(custom)) {
+        return custom.sport || custom.energy ? '在江湾体育场跳起来捡饮料，冲刺加速！' : '在江湾体育场自由跑，全程没有道具。';
+      }
+      return '在江湾体育场自由跑，保留角色原有能力。';
+    }
     if (scene==='beach') {
       if (runner.power) return custom.wells ? '海鲜管饱，食物和海胆都能打飞。' : '吃海鲜管饱。打飞的食物不算吃到。';
       if (runner.duo && custom.wells) return '海鲜管饱。同伴吞海胆后，肚子长刺 10 秒。';
@@ -242,11 +294,17 @@ export function createModePicker(onStart, onBack) {
     if (scene==='festival') {
       if (runner.duo) return '吃年货续饭点。同伴代吃不管饱，小心鞭炮！';
       if (runner.noCoffee && custom.coffee) return '吃年货续饭点，躲鞭炮。哪吒不能喝冰美式。';
-      return '捡金币，躲鞭炮。年货管饱 10 秒，大餐 15 秒。';
+      return '躲开鞭炮。年货管饱 10 秒，大餐 15 秒。';
     }
     const meal=scene==='tokyo'?'寿司和团子':'夜市小吃';
-    if (runner.fortune) return '吃'+meal+'续饭点，沿途捡金币。';
-    if (runner.power) return custom.food==='none' ? '沿途自动捡哑铃，井盖已封好。' : '出拳打飞'+meal+'，每秒补一拳。';
+    if (runner.fortune) return '记得吃'+meal+'补充体力。';
+    if (custom.weights==='none' && !custom.wells) {
+      return custom.food==='none' ? '沿途没有食物和井盖。' : '跳过'+meal+'，避开空中食物。';
+    }
+    if (runner.power) {
+      if (custom.food!=='none') return '出拳打飞'+meal+'，每秒补一拳。';
+      return custom.weights==='none' ? '井盖已封好。' : '沿途自动捡哑铃，井盖已封好。';
+    }
     if (custom.wells && runner.steadyPace) return '十五掉井起身后，保持原来的配速。';
     if (custom.wells) return custom.pace==='slow' ? '掉进井盖后停下哭一会儿，计时继续。' :
       '掉井后从慢速起步，每 '+recoveryStep(runner)+' 秒提一档。';
@@ -262,11 +320,14 @@ export function createModePicker(onStart, onBack) {
     byTime.setAttribute('aria-pressed',String(timed));
     infinity.setAttribute('aria-pressed',String(unlimited));
     get('modeUnit').textContent=unit;
-    minus.setAttribute('aria-label','减少一'+unit);
-    plus.setAttribute('aria-label','增加一'+unit);
+    const step=timed?' 30 秒':'一公里';
+    minus.setAttribute('aria-label','减少'+step);
+    plus.setAttribute('aria-label','增加'+step);
     quantity.setAttribute('aria-label','自定义'+unit+'数');
     quantity.disabled=unlimited;
     quantity.placeholder=unlimited?'不限':'';
+    quantity.step=timed?'0.5':'0.0001';
+    quantity.min=timed?'0.5':'1';
     if (timed) quantity.max=maxMinutes;
     else quantity.removeAttribute('max');
     quantity.value=timed?minutes:unlimited?'':finiteKm;
@@ -278,10 +339,13 @@ export function createModePicker(onStart, onBack) {
     const timed=Boolean(custom.timeLimit);
     const unlimited=quantity.disabled;
     const value=quantity.valueAsNumber;
-    const valid=unlimited || (value>=1 && Number.isInteger(value) &&
-      (timed ? value<=maxMinutes : Number.isSafeInteger(value*1000)));
+    // Convert once in tenths of a meter, preserving the exact half-marathon target.
+    const tenths=Math.round(value*10000);
+    const distanceOk=Number.isSafeInteger(tenths) && tenths/10000===value ||
+      Number.isInteger(value) && Number.isSafeInteger(value*1000);
+    const valid=unlimited || (value>=Number(quantity.min) && (timed ? Number.isInteger(value*2) && value<=maxMinutes : distanceOk));
     quantity.setAttribute('aria-invalid',String(!valid));
-    minus.disabled = unlimited || value<=1;
+    minus.disabled = unlimited || value<=Number(quantity.min);
     plus.disabled = unlimited || (timed && value>=maxMinutes);
     for (const button of settings) {
       const key=button.dataset.setting;
@@ -293,21 +357,21 @@ export function createModePicker(onStart, onBack) {
     }
     start.disabled = !valid;
     if (!valid) {
-      if (timed) setDescription('检查分钟数','请输入 1 到 '+maxMinutes+' 之间的整数分钟数。');
-      else setDescription('检查公里数', '请输入大于 0 的整数公里数。');
+      if (timed) setDescription('检查分钟数','每次增减半分钟，可填 0.5 到 '+maxMinutes+' 分钟。');
+      else setDescription('检查公里数', '至少 1 公里，可输入四位小数。');
       return;
     }
     if (timed) {
       minutes=value;
       custom.timeLimit=minutes*60;
-      setDescription('限时 '+minutes+' 分钟',timedNote);
+      setDescription('限时 '+durationLabel(custom.timeLimit),scene==='stadium'?customNote(scene):timedNote);
       return;
     }
     if (!unlimited) {
       finiteKm=value;
-      custom.target=finiteKm*1000;
+      custom.target=Number.isInteger(value) ? value*1000 : tenths/10;
     }
-    const amount=(custom.weights==='many'?'大量':'少量')+reward;
+    const amount=({none:'无',few:'少量',normal:'适量',many:'大量'})[custom.weights]+reward;
     const coffee=custom.coffee && !beach;
     const healing=scene==='christmas' ? '平安果补心' : runner.noCoffee ? '' : '咖啡加血';
     const heading=coffee && healing ? amount+' · '+healing : amount;
@@ -318,6 +382,24 @@ export function createModePicker(onStart, onBack) {
 
   function showCustom() {
     beforeCustom = {selected, custom:{...custom}, finiteKm, minutes};
+    if (selected.id!=='custom') {
+      // Copy the selected course and its effective scene, including character
+      // rules. Switching to a preset must replace any prior custom draft.
+      const scene=sceneFor(runner,selected);
+      custom={...selected,id:template.id,name:template.name,scene};
+      const safe=selected.id==='warmup' || selected.id==='beginner';
+      if (scene==='beach') {
+        custom.coffee=false;
+        custom.fruit=true;
+        custom.wells=!safe;
+        if (custom.food==='none') custom.food='few';
+      } else if (scene!=='stadium' && safe && (runner.fortune || isHoliday(scene))) {
+        custom.food='few';
+        custom.weights='none';
+      }
+    }
+    if (custom.timeLimit) minutes=custom.timeLimit/60;
+    else if (custom.target!==null) finiteKm=Number((custom.target/1000).toFixed(4));
     selected = custom;
     list.hidden = true;
     modal.classList.add('editing');
@@ -327,6 +409,7 @@ export function createModePicker(onStart, onBack) {
     back.setAttribute('aria-label','返回难度选择');
     start.querySelector('span').textContent = '保存设置';
     showGoal();
+    form.scrollTop=0;
     back.focus({preventScroll:true});
   }
 
@@ -360,14 +443,16 @@ export function createModePicker(onStart, onBack) {
       'url(./assets/'+(surf?'urchin':runner?.power?'lid':'well')+'.png)';
     list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
       'url(./assets/'+(fortune ? 'coin' : 'dumbbell')+'.png)';
-    selected = presets.find(mode => mode.id === initial?.id) || presets[0];
+    sprintDraft={...sprint};
+    if (initial?.id==='sprint') sprintDraft.timeLimit=initial.timeLimit;
+    adjustSprint(0);
+    selected=initial?.id==='sprint' ? sprintDraft : presets.find(mode=>mode.id===initial?.id) || presets[0];
     if (initial?.id === 'custom') {
       // Pre-drink saved runs have neither flag. Keep their original route.
       custom = {sport:false,energy:false,...initial};
-      if (custom.timeLimit) minutes=custom.timeLimit/60;
-      else if (custom.target !== null) finiteKm = custom.target / 1000;
+      delete custom.duel;
     }
-    if (initial?.id!=='custom' || (custom.scene==='beach' && beachButton.hidden)) delete custom.scene;
+    if (custom.scene==='beach' && beachButton.hidden) delete custom.scene;
     showModes();
     if (!modal.open) modal.showModal();
     modal.scrollTop = 0;
@@ -377,7 +462,7 @@ export function createModePicker(onStart, onBack) {
   for (const option of options) {
     option.addEventListener('click', () => {
       if (option.dataset.modeId === 'custom') return showCustom();
-      selected = presets.find(mode => mode.id === option.dataset.modeId);
+      selected = option.dataset.modeId==='sprint' ? sprintDraft : presets.find(mode=>mode.id===option.dataset.modeId);
       showModes();
     });
   }
@@ -395,7 +480,8 @@ export function createModePicker(onStart, onBack) {
     });
   }
   function changeQuantity(delta) {
-    quantity.value=Math.max(1,(custom.timeLimit?minutes:finiteKm)+delta);
+    const next=custom.timeLimit ? minutes+delta/2 : finiteKm+delta;
+    quantity.value=Math.max(Number(quantity.min),Number(next.toFixed(4)));
     updateSettings();
   }
   minus.addEventListener('click',()=>changeQuantity(-1));
@@ -421,7 +507,7 @@ export function createModePicker(onStart, onBack) {
     if (selected.id === 'custom') {
       selected={...custom};
       const scene=sceneFor(runner,custom);
-      if ((runner.fortune || isHoliday(scene) || scene==='beach') && selected.food==='none') selected.food='few';
+      if (noFood.disabled && selected.food==='none') selected.food='few';
       if (scene==='beach') selected.coffee=false;
     }
     close();

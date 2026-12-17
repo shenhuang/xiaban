@@ -1,7 +1,7 @@
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds} from './race.js?v=night27';
-import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night27';
+import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night28';
+import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night28';
 import {drawBoost} from './drinks.js?v=night27';
 
 const base='https://shenhuang.github.io/xiaban/?c=';
@@ -10,9 +10,14 @@ const header=40, maxTrace=293;
 const maxCodeLength=Math.ceil((header+maxTrace+4)*4/3);
 // Wire indices must stay stable even if the roster or menu is rearranged.
 const roles=['lufei','bao','shiwu','nezha','cy','sophia','surf','chen','power','flight','duo'];
-const maps=['shanghai','tokyo','festival','christmas','beach'];
+const maps=['shanghai','tokyo','festival','christmas','beach','stadium'];
 const outcomes=[null,'well','spike','blast'];
-const modes=['beginner','easy','medium','hard','endless','custom','warmup','timed'];
+const modes=['beginner','easy','medium','hard','endless','custom','warmup','timed','sprint'];
+// v4 fits nine modes into the same six route bits (9 × 7 slots). Keep
+// v2/3's eight-slot stride and whole-kilometer goals for existing links.
+const mapSlots=version=>version===4 ? 7 : 8;
+const needsV4=(scene,mode,{target,timeLimit})=>scene==='stadium' || mode==='sprint' ||
+  (mode==='custom' && (timeLimit!==undefined ? timeLimit%60!==0 : target!==null && target%1000!==0));
 const paces=['slow','medium','fast'], amounts=['none','few','normal','many'];
 const duration=s=>s.course.timeLimit ? timedSeconds(s.time,s.course.timeLimit) : Math.round((s.time-s.protectedStop)*paceScale);
 const completed=({course,seconds,meters})=>course.timeLimit ? seconds===course.timeLimit : meters===course.target;
@@ -20,10 +25,19 @@ const base64=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').repl
 
 // Invitations and checkpoints accept exactly the same goals as the picker.
 export function validGoal({target,timeLimit},preset) {
-  if (preset.id!=='custom') return target===preset.target && timeLimit===preset.timeLimit;
-  if (timeLimit!==undefined) return target===null && Number.isInteger(timeLimit) &&
-    timeLimit>0 && timeLimit%60===0 && timeLimit<=maxMinutes*60;
-  return target===null || (Number.isSafeInteger(target) && target>0 && target%1000===0);
+  if (!isSprint(preset) && preset.id!=='custom') return target===preset.target && timeLimit===preset.timeLimit;
+  if (isSprint(preset) || timeLimit!==undefined) return target===null && Number.isInteger(timeLimit) &&
+    timeLimit>=30 && timeLimit%30===0 && timeLimit<=maxMinutes*60;
+  return target===null || (Number.isFinite(target) && target>=1000 &&
+    (Number.isSafeInteger(target*10) || (Number.isSafeInteger(target) && target%1000===0)));
+}
+
+export function validRoute(course,preset,goal=course) {
+  if (!validGoal(goal,preset)) return false;
+  const scene=course.duel?.scene ?? course.scene;
+  if (preset.id!=='sprint') return scene!=='stadium' || preset.id==='custom';
+  return scene===preset.scene && ['pace','food','weights','wells','coffee','sport','energy']
+    .every(key=>course[key]===preset[key]);
 }
 
 // Detect a truncated or damaged scan. This is a friendly race, not verification
@@ -43,12 +57,12 @@ export function makeChallengeUrl(s) {
     const data=new Uint8Array(header+trace.length+4), view=new DataView(data.buffer);
     const lastHit=s.finished || !s.fall ? null : s.fall.spike?'spike':s.fall.blast?'blast':'well';
     const finished=s.meters===c.target;
-    const customTime=c.id==='custom' && !!c.timeLimit;
-    // Only opt into v3 when a drink is enabled. A legacy course can still
-    // be reshared with its original rules and v2 decoder.
+    const variableTime=isSprint(c) || (c.id==='custom' && !!c.timeLimit);
     const drinks=(c.sport?64:0) | (c.energy?128:0);
-    data.set([drinks?3:2,roles.indexOf(s.runner.id) | roles.indexOf(d.ownerId)<<4,
-      maps.indexOf(d.scene) | modes.indexOf(c.id)<<3 | Number(finished)<<6 | Number(customTime)<<7,
+    const version=needsV4(d.scene,c.id,c) ? 4 : drinks ? 3 : 2;
+    const route=modes.indexOf(c.id)*mapSlots(version)+maps.indexOf(d.scene);
+    data.set([version,roles.indexOf(s.runner.id) | roles.indexOf(d.ownerId)<<4,
+      route | Number(finished)<<6 | Number(variableTime)<<7,
       paces.indexOf(c.pace) | amounts.indexOf(c.food)<<2 | amounts.indexOf(c.weights)<<4 | drinks,
       Number(c.wells) | Number(c.coffee)<<1 | Number(c.fruit!==false)<<2 | outcomes.indexOf(lastHit)<<3 | d.day<<5]);
     view.setUint32(5,d.seed);
@@ -58,7 +72,12 @@ export function makeChallengeUrl(s) {
       while (n>=128) {data[pos++]=(n&127)|128;n=Math.floor(n/128);}
       data[pos++]=n;
     }
-    if (c.id==='custom') write(customTime ? c.timeLimit/60 : (c.target??0)/1000);
+    // v4 stores time in half-minutes and distance in tenths of a meter.
+    if (variableTime) write(c.timeLimit/(version===4 ? 30 : 60));
+    else if (c.id==='custom') {
+      const meters=c.target??0;
+      write(version===4 ? meters*10 : meters/1000);
+    }
     write(Math.round(s.time*1000));
     write(duration(s));
     write(s.score);
@@ -80,10 +99,11 @@ function unpack(data,view) {
       seconds:view.getUint32(20)/1000,meters:view.getFloat64(24),total:view.getUint32(32),
       score:view.getUint32(36),offset:header};
   }
-  if (data[0]!==2 && data[0]!==3) return null;
-  const mode=modes[(data[2]>>3)&7], preset=presets.find(p=>p.id===mode);
-  const customTime=data[2]&128;
-  if (!preset || (customTime && mode!=='custom')) return null;
+  if (data[0]!==2 && data[0]!==3 && data[0]!==4) return null;
+  const route=data[2]&63, slots=mapSlots(data[0]);
+  const mode=modes[Math.floor(route/slots)], preset=presets.find(p=>p.id===mode);
+  const variableTime=Boolean(data[2]&128);
+  if (!preset || (mode!=='custom' && variableTime!==isSprint(preset))) return null;
   let pos=9;
   function read(max=0xffffffff) {
     let n=0;
@@ -97,15 +117,18 @@ function unpack(data,view) {
     throw Error('Invalid challenge number');
   }
   const goal={target:preset.target};
-  if (preset.timeLimit) goal.timeLimit=preset.timeLimit;
-  if (mode==='custom') {
-    if (customTime) {goal.target=null;goal.timeLimit=read(maxMinutes)*60;}
+  if (variableTime) {
+    goal.target=null;
+    goal.timeLimit=data[0]===4 ? read(maxMinutes*2)*30 : read(maxMinutes)*60;
+  } else if (preset.timeLimit) goal.timeLimit=preset.timeLimit;
+  else if (mode==='custom') {
+    if (data[0]===4) goal.target=read(Number.MAX_SAFE_INTEGER)/10 || null;
     else goal.target=read(Math.floor(Number.MAX_SAFE_INTEGER/1000))*1000 || null;
   }
   const seconds=read()/1000, total=read(), score=read();
   let meters=goal.target;
   if (!(data[2]&64)) {meters=view.getFloat64(pos);pos+=8;}
-  return {id:roles[data[1]&15],ownerId:roles[data[1]>>4],scene:maps[data[2]&7],mode,
+  return {id:roles[data[1]&15],ownerId:roles[data[1]>>4],scene:maps[route%slots],mode,
     day:data[4]>>5,settings:data[3],flags:data[4]&31,seed:view.getUint32(5),
     goal,seconds,meters,total,score,offset:pos};
 }
@@ -126,7 +149,9 @@ export function readChallenge(code) {
     const sport=Boolean(settings&64), energy=Boolean(settings&128);
     const pace=paces[settings&3], food=amounts[(settings>>2)&3], weights=amounts[(settings>>4)&3];
     if (!id || !ownerId || !scene || !preset || day>6 || !pace || !weights || flags>31) return null;
-    if (!validGoal(goal,preset) || data.length-offset-4>maxTrace) return null;
+    if (data[0]<4 && needsV4(scene,mode,goal)) return null;
+    if (isSprint(preset) && (!sprintAllowed(id) || !sprintAllowed(ownerId))) return null;
+    if (data.length-offset-4>maxTrace) return null;
     const maxSpeed=energy?90:sport?80:70;
     if (!seconds || !Number.isFinite(meters) || meters<=0 || meters>seconds*maxSpeed+1 ||
         (goal.target!==null && meters>goal.target) || total>Math.ceil(seconds*paceScale)+1 || !total) return null;
@@ -140,6 +165,7 @@ export function readChallenge(code) {
     const duel={seed,ownerId,scene,day,code,locked:true};
     const course={...preset,...goal,duel,scene,pace,food,weights,sport,energy,
       wells:Boolean(flags&1),coffee:Boolean(flags&2),fruit:Boolean(flags&4)};
+    if (!validRoute(course,preset,goal)) return null;
     const trace=decodeGhost(data.subarray(offset,data.length-4),seconds,meters);
     if (trace.boosts.some(([,,kind])=>!course[kind])) return null;
     return {id,course,trace,seconds,meters,total,score,lastHit:outcomes[flags>>3]};
@@ -149,12 +175,14 @@ export function readChallenge(code) {
 export function resultAgainst(s,rival) {
   if (!rival) return null;
   const distance=Math.round(s.meters*10)-Math.round(rival.meters*10);
-  const time=s.course.timeLimit ? 0 : rival.total-duration(s), score=s.score-rival.score;
+  const drinksOnly=isDrinkTrack(s.course);
+  const time=s.course.timeLimit ? 0 : rival.total-duration(s), score=drinksOnly ? 0 : s.score-rival.score;
   const lead=distance || time || score;
   const title=lead>0?'挑战成功':lead<0?'挑战惜败':'挑战平局';
   const detail=distance ? (distance>0?'多跑了 ':'少跑了 ')+Math.abs(distance)/10+' 米' :
     time ? (time>0?'快了 ':'慢了 ')+Math.abs(time)+' 秒' :
     score ? (score>0?'多拿了 ':'少拿了 ')+Math.abs(score)+' 分' :
+    drinksOnly ? (s.course.timeLimit ? '跑了相同的距离！' : '距离和用时都相同！') :
     s.course.timeLimit ? '距离和得分都相同！' : '距离、用时和得分都相同！';
   return {title,detail:'对阵'+rival.runner.name+'，'+detail};
 }
@@ -162,17 +190,21 @@ export function resultAgainst(s,rival) {
 export function showInvitation(rival,avatar,km) {
   const el=id=>document.getElementById(id);
   const c=rival.course;
-  const scene={shanghai:'上海',tokyo:'东京',festival:'新年上海',christmas:'圣诞上海',beach:'海滩'}[c.scene];
+  const scene={shanghai:'上海',tokyo:'东京',festival:'新年上海',christmas:'圣诞上海',beach:'海滩',stadium:'江湾体育场'}[c.scene];
   const pace=c.id==='endless'?'逐级提速':{slow:'慢速',medium:'中速',fast:'快速'}[c.pace];
-  const target=c.timeLimit ? c.timeLimit/60+' 分钟' : c.target===null?'无限':c.target/1000+' km';
+  const target=c.timeLimit ? durationLabel(c.timeLimit) : c.target===null?'无限':Number((c.target/1000).toFixed(4))+' km';
   const duration=[Math.floor(rival.total/3600),Math.floor(rival.total/60)%60,rival.total%60]
     .map(n=>String(n).padStart(2,'0')).join(':');
   el('rivalAvatar').src=avatar;
   el('rivalName').textContent=rival.runner.name+' · '+(completed(rival)?'已完赛':'本局成绩');
   el('rivalKm').textContent=km+' km';
-  el('rivalStats').textContent=duration+' · '+rival.score+' 分';
-  el('duelCourse').textContent=[scene,c.name,target,pace].join(' · ');
-  el('duelTiebreak').textContent=c.timeLimit?'距离相同再比得分。':'距离相同先比用时，再比得分。';
+  const drinksOnly=isDrinkTrack(c);
+  el('rivalStats').textContent=drinksOnly ? duration : duration+' · '+rival.score+' 分';
+  const labels=[scene,c.name,target];
+  if (c.id!=='sprint') labels.push(pace);
+  el('duelCourse').textContent=labels.join(' · ');
+  el('duelTiebreak').textContent=drinksOnly ? (c.timeLimit?'距离相同算平局。':'距离相同再比用时。') :
+    c.timeLimit?'距离相同再比得分。':'距离相同先比用时，再比得分。';
   el('challengeInvite').showModal();
 }
 

@@ -1,4 +1,4 @@
-import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night27';
+import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night28';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
@@ -79,6 +79,7 @@ export function fillSea(s,metersPerUnit) {
     if (danger) s.foes.push({x,kind:a.wet?'jellyfish':'urchin',air:high});
     const elevated=!nearDrink && (danger ? !high : s.rewardGroups%2===1);
     // A fruit replaces a bonus slot, keeping both lanes unobstructed.
+    if (course.weights==='none') continue;
     if (!fruit) {
       const count=extra?3:1;
       for(let i=0;i<count;i++){

@@ -84,7 +84,7 @@ function imageName(index) {
   return index===0 ? openingImage() : route[index].image;
 }
 export function openingScene(scene,meters=0,shuttle=false) {
-  if (scene==='beach') return null;
+  if (scene==='beach' || scene==='stadium') return null;
   const name=special[scene] || imageName(routePosition(meters,shuttle).index);
   return {ready:()=>scenes.has(name)||scenes.has(alternate[name]),load:(notify,reload)=>loadPanorama(name,notify,reload),
     prefetch:()=>prefetch(name)};

@@ -1,7 +1,7 @@
-import {foodFor,isHoliday,presets,sceneFor,scenes} from './race.js?v=night27';
-import {fruits,seafoodMenu} from './surf.js?v=night27';
-import {validTrace} from './ghost.js?v=night27';
-import {validGoal} from './challenge.js?v=night27';
+import {foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night28';
+import {fruits,seafoodMenu} from './surf.js?v=night28';
+import {validTrace} from './ghost.js?v=night28';
+import {validRoute} from './challenge.js?v=night28';
 import {drinks} from './drinks.js?v=night27';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -25,15 +25,21 @@ function decode(key,value) {
 }
 
 function validCourse(c) {
-  return c && presets.some(p=>p.id===c.id && p.name===c.name && validGoal(c,p)) &&
+  return c && presets.some(p=>p.id===c.id && p.name===c.name && validRoute(c,p)) &&
     typeof c.sport==='boolean' && typeof c.energy==='boolean' &&
     ['slow','medium','fast'].includes(c.pace) &&
     ['none','few','normal','many'].includes(c.food) &&
     ['none','few','normal','many'].includes(c.weights);
 }
 
+function validEntrants(course,id) {
+  return !isSprint(course) || (sprintAllowed(id) && (!course.duel || sprintAllowed(course.duel.ownerId)));
+}
+
 // An old race must keep its original layout even if today's preset has drinks.
 function restoreDrinks(s,course) {
+  if (s.drinkCount===undefined) s.drinkCount=0;
+  if (!Number.isSafeInteger(s.drinkCount) || s.drinkCount<0) return false;
   for (const key of ['sport','energy']) {
     if (course[key]===undefined) course[key]=false;
     if (s.course[key]===undefined) s.course[key]=false;
@@ -66,13 +72,16 @@ function validLayout(s,course,day,runners) {
 }
 // A stale or damaged entry must not put the player into an unrenderable run.
 function validState(s,runner,course,day,runners) {
-  if (!s || s.finished!==false || !validCourse(course) || !validCourse(s.course) ||
-      !validLayout(s,course,day,runners) ||
+  if (!s || s.finished!==false || !validCourse(course) || !validCourse(s.course)) return false;
+  const sprint=isSprint(s.course), drinksOnly=isDrinkTrack(s.course);
+  if (!validEntrants(course,runner.id) || !validLayout(s,course,day,runners) ||
       s.course.id!==course.id || s.course.target!==course.target || s.course.timeLimit!==course.timeLimit ||
       s.scene!==sceneFor(runner,course) || s.scene!==sceneFor(runner,s.course) ||
       !Number.isInteger(s.lives) || s.lives<1 || s.lives>runner.maxLives ||
       ![s.meters,s.distance,s.time,s.score,s.lifts,s.jumps,s.pit,s.meals,s.velocity,s.streak].every(nonnegative) ||
-      s.nextX+(course.duel?s.layoutOffset:0)<s.distance-20 || ![s.nextX,s.recovery].every(v=>nonnegative(v)||v===Infinity) ||
+      // Drink-only courses don't advance the food and obstacle cursor.
+      (drinksOnly ? !(s.drinkAt>=s.meters) : s.nextX+(course.duel?s.layoutOffset:0)<s.distance-20) ||
+      ![s.nextX,s.recovery].every(v=>nonnegative(v)||v===Infinity) ||
       (course.target!==null && s.meters>=course.target) || (course.timeLimit && s.time>=course.timeLimit) ||
       !finite(Date.parse(s.startedAt))) return false;
   const coast=s.scene==='beach';
@@ -82,10 +91,11 @@ function validState(s,runner,course,day,runners) {
       (course.duel && (!nonnegative(s.sea.nextFruit) || (s.sea.slotTime!=null && !nonnegative(s.sea.slotTime)))) ||
       (course.duel && s.sea.canSwim ? !finite(s.sea.breakMeters) || s.sea.breakMeters<s.meters : s.sea.breakMeters!=null) ||
       s.sea.duration!==(s.sea.canSwim ? (s.sea.wet?12:15) : Infinity)))) return false;
-  if (Boolean(s.crush)!==Boolean(runner.daydream) ||
+  if (drinksOnly!==isDrinkTrack(course) || (sprint && s.speedFactor!==1) ||
+      Boolean(s.crush)!==Boolean(runner.daydream && !sprint) ||
       (s.crush && !['waiting','hearts','thinking'].includes(s.crush.phase)) ||
       Boolean(s.fall)!==(s.pit>0) || (s.fall && ![s.fall.start,s.fall.hole,s.fall.air].every(finite))) return false;
-  if (s.holiday!==isHoliday(s.scene) || s.coins!==Boolean(runner.fortune||s.holiday) ||
+  if (s.holiday!==isHoliday(s.scene) || s.coins!==Boolean(!sprint && (runner.fortune || s.holiday)) ||
       s.hungry!==((s.coins&&s.course.food!=='none')||coast) || s.bucketDay!==(s.scene==='shanghai' && day===4 && s.course.food!=='none')) return false;
   const kinds=new Set(coast ? [...fruits,...Object.keys(seafoodMenu),'urchin','jellyfish'] : foodFor(runner,s.course,day));
   if (!coast && (s.course.wells || s.course.id==='endless')) kinds.add('well');
@@ -95,7 +105,7 @@ function validState(s,runner,course,day,runners) {
     Array.isArray(s.flying) && s.flying.every(item) &&
     Array.isArray(s.effects) && s.effects.every(p=>finite(p?.age)) &&
     Array.isArray(s.weights) && s.weights.every(w=>finite(w?.x) && finite(w.y) &&
-      (w.drink===undefined || (allowedDrink(course,w.drink) && !w.heal && finite(w.phase))) &&
+      (w.drink===undefined ? !drinksOnly : allowedDrink(course,w.drink) && !w.heal && finite(w.phase)) &&
       (!w.heal || w.heal===(s.scene==='christmas'?'apple':'coffee'))) &&
     (!s.snack || kinds.has(s.snack));
 }
@@ -155,7 +165,7 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
     return active?.id;
   }
   function save(state,course) {
-    if (!active || !state || state.finished || state.lives<=0) return false;
+    if (!active || !state || state.finished || state.lives<=0 || !validEntrants(course,state.runner.id)) return false;
     const {id,day}=active;
     try {
       if (localStorage.getItem(runs+id)!==active.raw) {active=null;return false;}
