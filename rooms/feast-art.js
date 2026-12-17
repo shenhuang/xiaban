@@ -1,3 +1,6 @@
+import {restaurant} from './restaurant.js?v=table1';
+import {banquetTable} from './banquet-table.js?v=table1';
+
 // The room clock drives the whole scene. Rendering a frame is also safe after a
 // reconnect, a skipped animation frame, or a viewport change in mid-flight.
 const menu=['chicken','burger','cake','skewers','sushi','shrimp-skewer','firecracker',
@@ -41,182 +44,60 @@ function glint(c,x,y,s,color=ivory){
   box(c,color,x-s*2,y-s/2,s*4,s);
   box(c,color,x-s/2,y-s*2,s,s*4);
 }
-function gradient(c,h,stops) {
-  const g=c.createLinearGradient(0,0,0,h);
-  stops.forEach((x,i)=>g.addColorStop(i/(stops.length-1),x));
-  return g;
-}
 function layout(w,h,count){
-  const row=w/h>1.20||count<=2;
-  const rim=round(h*(row?.425:.332));
-  const cx=w/2,cy=round(h*(row?.723:.602));
-  const dish=min(w*(row?.51:.345),(cy-rim)*1.30);
-  const top=count===3?1:2;
-  const size=min(rim-41,h*.34,w*(row?min(.324,.80/count):.268));
+  // The far edge of the table is the waist line for every guest. Even on a
+  // narrow phone, reserve a full place setting in a single row for each seat.
+  const wide=w/h>1.32;
+  const rim=round(h*(wide?.535:count===2?.49:.46));
+  const cx=w/2,cy=round(h*(wide?.806:.702));
+  const dish=round(min(w*(count===2?.53:.48),(cy-rim)*(count===3?1.22:1.55),(h-cy)*2.48));
+  const s=clamp(min((rim-(wide?38:47))/161,(w-4)/(count*139)),.24,1.36);
+  const step=min((w-2)/count,wide?max(144,s*212):s*178);
   const seats=Array.from({length:count},(_,i)=>{
-    const side=!row&&i>=top;
-    const n=row?count:top;
-    const x=side?(i===top?.145:.855)*w:n===2?(i===0?.254:.746)*w:n===1?w*.5:w*(.166+.668*i/(n-1));
-    const y=side?round(h*.740):rim;
-    const tall=side?min(w*.24,h*.215):size;
-    const maxLabel=side?w*.28:n>2?w*.668/(n-1)-5:w*.47;
-    return {x,y,side,s:max(0.16,tall/123),dir:x<=cx?1:-1,maxLabel};
+    const x=round(cx+(i-(count-1)/2)*step);
+    return {x,y:rim,s,dir:x<=cx?1:-1,maxLabel:Math.floor(step)-5,index:i};
   });
-  return {w,h,row,rim,cx,cy,dish,seats};
+  return {w,h,rim,cx,cy,dish,seats,wide};
+}
+function room(scene,season,dpr){
+  const {w,h,rim,seats}=scene;
+  const grid=clamp(min(w,h)/218,1.28,2.6);
+  const window=surface(round(w/grid),round(rim/grid));
+  const decor=window.getContext('2d');
+  decor.imageSmoothingEnabled=false;
+  restaurant(decor,window.width,window.height,season);
+  const back=surface(round(w*dpr),round(h*dpr)),front=surface(back.width,back.height);
+  const behind=back.getContext('2d'),table=front.getContext('2d');
+  for(const ctx of [behind,table]){
+    ctx.setTransform(back.width/w,0,0,back.height/h,0,0);
+    ctx.imageSmoothingEnabled=false;
+  }
+  behind.drawImage(window,0,0,w,rim+1);
+  for(const {x,y,s} of seats){
+    const wood=season==='festival'?'#b64232':'#834333';
+    const fabric=season==='normal'?'#116464':season==='festival'?'#b31f39':'#276046';
+    behind.save();behind.translate(x,y);behind.scale(s,s);
+    panel(behind,ink,-56,-87,112,110,10);
+    panel(behind,wood,-53,-84,106,108,8);
+    panel(behind,'#cf8651',-49,-81,98,103,7);
+    panel(behind,'#52213a',-46,-78,92,100,6);
+    panel(behind,fabric,-42,-75,84,100,5);
+    for(const k of [-1,1]){
+      const dx=k*55;
+      panel(behind,ink,dx-6,-84,12,88,2);
+      box(behind,wood,dx-3,-80,6,81);
+      panel(behind,ink,dx-7,-90,14,13,3);
+      panel(behind,'#d99143',dx-5,-88,10,9,3);
+      box(behind,gold,dx-3,-87,5,4);
+      box(behind,gold,dx-4,-74,8,3);
+    }
+    behind.restore();
+  }
+  banquetTable(table,scene,season);
+  return {back,front};
 }
 
-// Render the window, lanterns and carved table once, on a deliberately small
-// pixel grid. Dynamic labels are drawn separately at the display's real DPR.
-function room(scene,season){
-  const unit=clamp(min(scene.w,scene.h)/200,1.5,3.25);
-  const canvas=surface(round(scene.w/unit),round(scene.h/unit));
-  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
-  const rim=scene.rim/unit,cy=scene.cy/unit,cx=w/2,R=scene.dish/unit;
-  const xmas=season==='christmas',newYear=season==='festival';
-  const paint=(...a)=>box(c,...a),dot=(...a)=>oval(c,...a);
-  let seed=2919;
-  const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
-  paint(gradient(c,rim,['#101544','#332d85','#9661be','#ff927d']),0,0,w,h);
-  for(let i=0;i<w*.52;i++)paint(i%3?'#a4b9ff':'#fffcd2',rnd()*w,rnd()*rim,1,1);
-  dot(ivory,cx,rim*.27,6,6);
-  dot('#342d82',cx-2,rim*.27-2,5,5);
-  for(let j=0;j<2;j++){
-    for(let x=0;x<w;){
-      const bw=4+Math.floor(rnd()*11),y=round(rim*(.38+.18*j+rnd()*.27));
-      paint(j?'#282564':'#65449c',x,y,bw,rim-y+4);
-      paint(j?'#473786':'#8258b9',x,y,bw,1);
-      for(let i=x+2;i<x+bw-1;i+=3)for(let m=y+3;m<rim;m+=3){
-        if(rnd()<.48)paint(rnd()<.5?'#ffa377':'#89d1fa',i,m,1,1);
-      }
-      x+=bw+1;
-    }
-  }
-  const wood='#682637',shadow='#371b39',edge='#c96240';
-  paint(shadow,0,rim-2,w,h);
-  for(let y=rim;y<h;y+=9){
-    paint(y%2?'#713042':'#803947',0,y,w,8);
-    paint('#a44a42',0,y,w,1);
-    for(let x=y%2?15:46;x<w;x+=61){
-      paint('#53233c',x,y,1,8);
-      paint('#9b4444',x+4,y+3,10+rnd()*12,1);
-    }
-  }
-  for(const x of [1,w-10]){
-    paint(shadow,x,0,9,rim+4);paint(wood,x+1,0,7,rim+3);paint(edge,x+1,0,2,rim+2);
-    paint(gold,x+1,rim-2,7,1);
-  }
-  for(let x=6;x<w-5;x+=max(26,round((w-10)/4))){
-    paint('#462345',x,0,2,rim);paint('#a84949',x,0,1,rim);
-  }
-  paint(shadow,0,0,w,5);paint(edge,0,3,w,1);
-  paint(edge,0,rim,w,2);paint('#f19453',0,rim,w,1);
-  for(const x of [w*.077,w*.923]){
-    const y=rim*.33;
-    paint(gold,x-1,3,1,y+10);
-    paint('#de4639',x-1,y+7,2,9);
-    paint(gold,x-2,y+9,4,2);
-    dot(shadow,x,y,9,9);dot('#d22d47',x,y,8,8);
-    dot('#ff7340',x,y,6,8);dot('#ffd36a',x,y,3,8);
-    for(const i of [-9,7]){
-      paint('#462033',x-5,y+i,10,3);paint(gold,x-4,y+i+1,8,1);
-    }
-  }
-  if(xmas||newYear){
-    for(let i=0;i<w;i+=5){
-      const y=6+3*sin(i*.14);
-      paint(xmas?'#19766d':'#ad2741',i,y,5,3);
-      if(i%2===0)paint(i%3?gold:ivory,i+2,y+3,2,2);
-    }
-  }
-  const rx=w*(scene.row?.524:.448),ry=scene.row?h*.248:cy-rim;
-  const base=rim+ry;
-  const table=(color,x,y,r,v)=>{
-    for(let i=-round(v);i<=round(v);i++){
-      const half=round(r*(1-(abs(i)/(v+.6))**4)**.25);
-      paint(color,x-half,y+i,2*half,1);
-    }
-  };
-  const drop=round((h-base-ry)*.66);
-  table('#47213c',cx,base+drop+2,rx+1,ry);
-  table(ink,cx,base+drop,rx,ry);
-  table('#bf593d',cx,base+drop-1,rx-1,ry);
-  table('#752338',cx,base+drop-3,rx-1,ry);
-  for(let i=1;i<16;i++){
-    const x=cx-rx*(1-i/8),y=base+ry*(1-(1-i/8)**4)**.25;
-    paint('#9f2d3a',x-2,y,4,drop-3);
-    if(drop>8)paint('#f0a04c',x-1,y+drop-6,2,2);
-  }
-  table(shadow,cx,base+1,rx,ry);dot(gold,cx,base,rx-1,ry);
-  table('#c25a33',cx,base-1,rx-2,ry-1);dot('#ffa956',cx,base-1,rx-4,ry-2);
-  table('#ab2938',cx,base-1,rx-5,ry-3);
-  table('#d34241',cx,base-1,rx-8,ry-5);
-  table('#ec6245',cx,base-2,rx-9,ry-6);
-  for(let i=0;i<64;i++){
-    const a=cos(i*PI/32),b=sin(i*PI/32);
-    const x=cx+(rx-7)*Math.sign(a)*sqrt(abs(a)),y=base-1+(ry-4)*Math.sign(b)*sqrt(abs(b));
-    paint('#ffe083',x-1,y,2,1);
-  }
-  for(let i=0;i<220;i++){
-    const angle=rnd()*PI*2,t=.54+.34*rnd();
-    const x=cx+rx*t*cos(angle),y=base+ry*t*sin(angle);
-    paint('#db4f42',x,y,2,1);
-  }
-  // Tiny porcelain side plates, folded napkins and tea.
-  const left=cx-w*.215,right=cx+w*.215;
-  paint('#bc3340',left,rim+2,right-left,ry*2+drop-4);
-  for(const x of [left,right]){
-    paint('#842541',x-2,rim+1,5,ry*2+drop-3);
-    paint('#ffbe51',x-1,rim+1,3,ry*2+drop-3);
-    paint('#e76e3f',x,rim+1,1,ry*2+drop-3);
-  }
-  for(let y=rim+5;y<base+ry+drop-4;y+=9){
-    for(let x=left+6;x<right-4;x+=9)glint(c,x,y,.7,'#d75044');
-  }
-  paint(shadow,left+1,base+ry,right-left-2,drop-2);
-  paint('#87203a',left+1,base+ry,right-left-2,drop-3);
-  paint('#f8a348',left+1,base+ry-1,right-left-2,2);
-  for(let x=left+5;x<right-1;x+=5)paint('#de7343',x,base+ry+2,1,drop-6);
-  const plate=(x,y,s)=>{
-    dot('#ac3040',x,y+2,s+1,s*.4);
-    dot('#5b3050',x,y+1,s,s*.4);
-    dot('#b6d9f3',x,y,s,s*.4);
-    dot('#fff9dc',x,y-1,s,s*.38);
-    dot('#538ccc',x,y-1,s*.79,s*.295);
-    dot('#e8f3fa',x,y-1,s*.68,s*.245);
-    paint('#218d89',x-s*.4,y-3,s*.8,4);
-    paint('#65e8c0',x-s*.4,y-3,s*.8,1);
-    paint(gold,x-1,y-3,2,4);
-  };
-  const cup=(x,y)=>{
-    dot('#a73335',x,y+1,5,2);
-    paint('#614160',x-4,y-5,8,6);paint('#bee6fa',x-3,y-5,6,6);
-    paint('#5484cf',x-3,y-2,6,1);dot('#fff7e1',x,y-5,4,2);dot('#b9592c',x,y-5,3,1);
-  };
-  const isRow=scene.row;
-  for(const sign of [-1,1]){
-    const x=cx+sign*w*(isRow?.315:.296),y=base-ry*(isRow?.36:.63);
-    plate(x,y,min(13,w*.057));cup(x+sign*min(21,w*.092),y+3);
-    if(isRow&&scene.seats.length>=3){
-      plate(cx+sign*w*.14,rim+ry*.35,min(12,w*.055));
-    }else if(!isRow){
-      plate(cx+sign*w*.192,cy+ry*.578,min(13,w*.057));
-      cup(cx+sign*w*.088,cy+ry*.72);
-    }
-  }
-  // A raised rotating jade serving tray.
-  const tray=R*.61;
-  dot('#a12d40',cx,cy+4,tray+1,tray*.38);
-  dot(ink,cx,cy+1,tray,tray*.37);
-  dot('#176270',cx,cy,tray-1,tray*.37);
-  dot('#4ac7b1',cx,cy-2,tray-1,tray*.37);
-  dot('#c6f7d8',cx,cy-3,tray-2,tray*.35);
-  dot('#20978e',cx,cy-3,tray-4,tray*.33);
-  dot('#f0a74f',cx,cy-3,tray*.83,tray*.27);
-  dot(ivory,cx,cy-4,tray*.81,tray*.26);
-  dot('#afc9e1',cx,cy-4,tray*.69,tray*.205);
-  dot('#f9f5ed',cx,cy-3,tray*.65,tray*.18);
-  return canvas;
-}
+
 function makeLid(){
   const canvas=surface(84,63),c=canvas.getContext('2d');
   const arc=(color,x,y,r,h)=>oval(c,color,x,y,r,h);
@@ -280,45 +161,88 @@ function line(c,color,width,x,y,x2,y2){
   c.strokeStyle=color;c.lineWidth=width;
   c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.stroke();
 }
-// The fork extends from a moving shoulder. Its tines stay attached to the dish
-// as the handle turns from stabbing down to lifting toward the winner's mouth.
-function fork(c,seat,target,time){
-  const {x,y,s,dir,role}=seat;
-  const startX=x+dir*s*24,startY=y-26*s;
-  const reach=target?.reach||0,lift=target?.lift||0;
-  const idle=1-reach-lift;
-  const aimX=(target?.cx||0)-startX,aimY=(target?.cy||0)-startY;
-  const extension=min(.42,78*s/max(1,Math.hypot(aimX,aimY)));
-  const wristX=startX+idle*dir*s*20+reach*aimX*extension+lift*dir*s*38;
-  const wristY=startY+idle*s*(6+sin(time*3)*3)+reach*aimY*extension+lift*s*36;
-  const dx=idle*(wristX+s*dir*32)+(1-idle)*(target?.x||0);
-  const dy=idle*(wristY-s*67)+(1-idle)*(target?.y||0);
-  const angle=Math.atan2(dy-wristY,dx-wristX),len=Math.hypot(dy-wristY,dx-wristX);
+function arm(c,seat,side,wx,wy,bend){
+  const {role,soot,s}=seat;
+  const [base,shade,trim]=costumes[role];
+  const [x,y]=seat.shoulder;
+  const sx=x+side*34*s,sy=y-36*s;
+  const ex=mix(x+side*47*s,mix(sx,wx,.18)-side*5*s,bend);
+  const ey=mix(seat.y+2*s,mix(sy,wy,.57)+5*s,bend);
+  const skin=soot?'#392b37':role==='surf'?'#e59364':'#ffbb80';
   c.save();
   c.lineCap='round';
-  const elbowX=mix(startX,wristX,.42)-dir*s*9*reach;
-  const elbowY=mix(startY,wristY,.42)+s*10*(lift+reach);
-  line(c,ink,20*s,startX,startY,elbowX,elbowY);
-  line(c,ink,18*s,elbowX,elbowY,wristX,wristY);
-  line(c,faces[role][4],14*s,startX,startY,elbowX,elbowY);
-  line(c,'#ffbc8b',12*s,elbowX,elbowY,wristX,wristY);
-  c.translate(wristX,wristY);c.rotate(angle);c.scale(s,s);
-  const tip=len/s;
-  c.lineCap='butt';
-  box(c,ink,-18,-5,tip-2,10);box(c,'#7ca6cc',-16,-3,tip-2,6);
-  box(c,'#fffbe8',-15,-3,tip-4,3);
-  box(c,'#dd6333',-16,-3,34,6);box(c,gold,-14,-3,32,2);
-  box(c,gold,14,-5,4,10);
-  panel(c,ink,tip-31,-13,16,26,4);
-  panel(c,'#95bfdf',tip-28,-10,12,20,3);
-  for(const offset of [-10,0,10]){
-    box(c,ink,tip-20,offset-4,21,8);
-    box(c,ivory,tip-23,offset-2,22,4);
+  // The two cuffs, elbow and palm sit across the rim on the table surface.
+  line(c,ink,26*s,sx,sy,ex,ey);
+  line(c,soot?'#21182c':shade,20*s,sx,sy,ex,ey);
+  line(c,soot?'#35253a':base,16*s,sx-s,sy-s,ex-s,ey-s);
+  line(c,soot?'#493948':trim,5*s,sx+side*3*s,sy-2*s,ex+side*3*s,ey-3*s);
+  line(c,ink,21*s,ex,ey,wx,wy);
+  line(c,soot?'#241c32':'#bd5f48',15*s,ex,ey,wx,wy);
+  line(c,skin,12*s,ex,ey-2*s,wx,wy-2*s);
+  if(role!=='surf'){
+    const t=.27;
+    line(c,ink,24*s,ex,ey,mix(ex,wx,t),mix(ey,wy,t));
+    line(c,soot?'#35253a':base,19*s,ex,ey,mix(ex,wx,t),mix(ey,wy,t));
+    line(c,soot?'#493948':trim,6*s,ex,ey-s,mix(ex,wx,t),mix(ey,wy,t)-s);
   }
-  panel(c,ink,-10,-11,22,22,4);panel(c,'#e87758',-7,-8,16,16,3);
-  panel(c,'#ffcea0',-7,-8,13,12,3);box(c,ivory,-4,-6,7,3);
   c.restore();
 }
+function fingers(c,seat,x,y,side,holding){
+  const {s,soot}=seat;
+  c.save();c.translate(x,y);c.scale(s*side,s);
+  const shadow=soot?'#23192f':'#ba6446',skin=soot?'#463443':'#ffc08a';
+  panel(c,ink,-12,-11,26,23,5);
+  panel(c,shadow,-9,-8,20,17,4);
+  panel(c,skin,-8,-8,18,13,4);
+  box(c,soot?'#645365':'#ffe0b0',-6,-6,10,3);
+  if(holding){
+    panel(c,shadow,-2,-3,14,6);
+    box(c,skin,-1,-4,11,4);
+  }else{
+    for(const k of [-3,3])box(c,shadow,k,2,2,6);
+  }
+  c.restore();
+}
+function restHand(c,seat,side){
+  const {x,y,s}=seat;
+  const wx=x+side*s*30,wy=y+5*s;
+  oval(c,'#331a354a',x+side*s*39,y+s*10,24*s,6*s);
+  arm(c,seat,side,wx,wy,0);
+  fingers(c,seat,wx,wy,side,false);
+}
+function fork(c,seat,target,time){
+  const {x,y,s,dir}=seat;
+  const reach=target?.reach||0,lift=target?.lift||0;
+  const idle=1-reach-lift;
+  const impactX=target?.cx||0,impactY=target?.cy||0;
+  const sx=x+dir*s*32,sy=y-20*s;
+  // During the reach the forearm projects toward the viewer. Bring the
+  // wrist back alongside the cheek as the tines arrive at the mouth.
+  const extension=clamp(.58-24*s/max(1,Math.hypot(impactX-sx,impactY-sy)),.30,.45);
+  const wristX=idle*(x+dir*41*s)+reach*mix(sx,impactX,extension)+lift*(x+dir*52*s);
+  const wristY=idle*(y+s*(-13+sin(time*3+seat.id)*2))+reach*mix(sy,impactY,extension)+lift*(y-17*s);
+  const dx=idle*(wristX+s*dir*16)+(1-idle)*(target?.x||0);
+  const dy=idle*(wristY-s*57)+(1-idle)*(target?.y||0);
+  const angle=Math.atan2(dy-wristY,dx-wristX),len=Math.hypot(dy-wristY,dx-wristX);
+  arm(c,seat,dir,wristX,wristY,reach);
+  const size=s*(1+reach*.18);
+  c.save();
+  c.translate(wristX,wristY);c.rotate(angle);c.scale(size,size);
+  const tip=len/size;
+  box(c,ink,-14,-5,tip+1,10);box(c,'#5992b0',-12,-3,tip,6);
+  box(c,ivory,-12,-3,tip-2,3);
+  box(c,'#be452b',-12,-3,26,6);box(c,gold,-12,-3,25,3);
+  box(c,gold,13,-5,4,10);
+  panel(c,ink,tip-24,-12,12,24,4);
+  panel(c,'#94bed8',tip-21,-9,11,18,3);
+  for(const offset of [-8,0,8]){
+    box(c,ink,tip-16,offset-4,17,8);
+    box(c,ivory,tip-18,offset-2,17,4);
+  }
+  c.restore();
+  fingers(c,seat,wristX,wristY,dir,true);
+}
+
 function express(c,role,mood,t){
   const [mx,my,ex,ey]=faces[role];
   if(mood==='soot'){
@@ -372,94 +296,164 @@ function express(c,role,mood,t){
   box(c,ivory,mx-12,my-h+3,24,4);
   panel(c,'#ff7180',mx-10,my+1,20,h-1);
 }
-function character(c,seat,art,mood,time){
-  const {x,y,s,dir,role,side}=seat;
+// Seated costumes are drawn independently of the running sprites. The only
+// part taken from the selection portraits is the head (including hair/hats).
+// Coordinates are measured in each original 192×176 portrait.
+const costumes={
+  lufei: ['#ff8734','#cf3c26','#ffbd50',102,92,1.02,
+    [50,0,155,0,155,83,138,95,121,99,98,97,81,90,74,96,54,87]],
+  bao: ['#ffca27','#c66d1f','#ffe680',98,91,.98,
+    [33,0,165,0,165,51,132,52,141,87,130,94,121,89,108,96,84,91,78,85,43,96,31,56]],
+  shiwu: ['#faf6eb','#8baaba','#ffffff',101,92,1.06,
+    [48,0,147,0,147,86,128,96,112,98,85,87,64,80,49,57]],
+  nezha: ['#1972df','#213276','#79ccff',97,92,1.04,
+    [43,0,144,0,144,57,133,63,131,84,114,96,87,91,73,84,66,91,42,86]],
+  cy: ['#ed2858','#981440','#ff6b6a',98,95,1.02,
+    [48,0,145,0,145,90,130,86,125,82,111,98,80,98,72,83,64,91,48,87]],
+  sophia: ['#91ddbb','#398f97','#d6ffe0',98,88,1.03,
+    [43,0,152,0,152,89,129,95,117,86,105,92,83,87,51,98,44,85]],
+  chen: ['#255080','#182649','#608bc0',100,91,1.06,
+    [57,0,141,0,141,68,116,90,99,96,85,93,65,72,57,38]],
+  surf: ['#df8e5c','#a54f45','#ffc486',98,74,1.21,
+    [62,0,138,0,129,63,111,81,84,77,69,65,65,42]]
+};
+function poly(c,color,points){
+  c.beginPath();c.moveTo(points[0],points[1]);
+  for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+  c.closePath();c.fillStyle=color;c.fill();
+}
+function tunic(c,role,soot){
+  const [base,shade,trim]=costumes[role];
+  const main=soot?'#271e30':base,dark=soot?'#100f23':shade,light=soot?'#473445':trim;
+  // Broad shoulders with a seated waist disappearing behind the table lip.
+  poly(c,ink,[-48,12,-48,-30,-44,-45,-35,-54,-20,-58,-15,-69,15,-69,19,-58,35,-54,44,-45,48,-30,48,12]);
+  poly(c,dark,[-44,12,-44,-32,-39,-45,-29,-51,29,-51,40,-45,44,-32,44,12]);
+  poly(c,main,[-32,4,-32,-32,-40,-38,-34,-48,-21,-53,24,-53,37,-47,41,-34,33,-27,33,8]);
+  box(c,light,-27,-48,53,4);
+  poly(c,ink,[-19,-65,18,-65,20,-53,10,-44,-9,-44,-20,-52]);
+  poly(c,soot?'#3b2c35':'#ef9662',[-14,-68,14,-68,15,-54,8,-48,-7,-48,-15,-54]);
+  if(soot)return;
+  // Details echo each runner's outfit, without any part of the standing pose.
+  if(role==='surf'){
+    poly(c,shade,[-28,-42,-16,-35,-3,-34,0,-28,3,-34,18,-35,30,-42,21,-31,2,-29,2,-12,-2,-12,-2,-29,-22,-31]);
+    for(const x of [-26,8])box(c,light,x,-26,18,4);
+    box(c,shade,-28,-12,55,3);
+    return;
+  }
+  if(role==='nezha'||role==='shiwu'){
+    for(const x of [-24,15]){
+      box(c,ink,x,-54,11,45);
+      box(c,role==='nezha'?'#0954b3':'#0c826e',x+2,-53,7,42);
+      box(c,gold,x+4,-34,4,4);
+    }
+    if(role==='nezha'){
+      panel(c,ink,-27,-31,55,41,4);panel(c,main,-24,-27,49,36,4);
+      box(c,shade,-14,-22,28,14);box(c,trim,-12,-21,24,3);
+    }else{
+      poly(c,'#e3376e',[-10,-37,-3,-37,0,-33,4,-37,12,-37,12,-29,0,-17,-10,-29]);
+      box(c,ivory,-7,-35,5,4);
+    }
+  }else if(role==='cy'){
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      poly(c,'#ac1039',[17,-54,30,-50,8,-19,0,-25]);
+      line(c,gold,4,0,-26,22,-52);
+      for(let i=0;i<4;i++)panel(c,'#4d1832',side>0?24:22,-52+i*11,13,12,3);
+      c.restore();
+    }
+    oval(c,ink,0,-20,15,15);oval(c,gold,0,-20,12,12);
+    box(c,'#dc6331',-5,-25,10,10);box(c,ivory,-6,-28,12,3);
+  }else if(role==='chen'){
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      poly(c,light,[0,-37,16,-54,28,-50,17,-31]);
+      c.restore();
+    }
+    box(c,ink,0,-35,3,40);
+    for(const y of [-30,-20,-10])box(c,ivory,3,y,3,3);
+  }else if(role==='sophia'){
+    panel(c,ink,-19,-38,38,29,7);panel(c,ivory,-16,-35,32,24,6);
+    for(const x of [-11,5])box(c,ink,x,-25,4,5);
+    box(c,gold,-3,-20,6,3);
+    panel(c,'#dd3256',4,-39,17,10,3);
+  }else if(role==='bao'){
+    box(c,'#166f66',-17,-34,34,6);box(c,'#166f66',-11,-27,22,12);
+    box(c,'#126759',-17,-14,34,4);box(c,ivory,-7,-25,6,4);
+  }else{
+    poly(c,light,[-28,-31,-8,-20,26,-38,27,-32,-9,-11,-28,-25]);
+    box(c,shade,-23,-9,47,4);glint(c,19,-31,2.5);
+  }
+}
+function character(c,seat,art,mood,time,bend){
+  const {x,y,s,dir,role}=seat;
   const [mx,my]=faces[role];
-  const bounce=mood==='laugh'?abs(sin(time*12))*8:mood==='eat'?abs(sin(time*9))*6:0;
-  const turn=mood==='reject'?-8:0;
-  const sway=mood==='soot'?sin(time*60)*3:turn;
-  const top=y-(123+bounce+sin(time*3+seat.id)*2)*s;
-  seat.mouth=[x+dir*s*(mx-96+sway),top+s*my];
-  c.save();c.translate(x,0);c.scale(dir,1);
-  if(side){
-    c.save();c.translate(0,y);c.scale(s,s);
-    oval(c,'#632535',0,58,63,14);
-    panel(c,ink,-61,-59,100,97,8);panel(c,'#b0443a',-57,-55,92,85,6);
-    panel(c,gold,-52,-50,82,68,6);panel(c,'#973447',-47,-45,72,60,5);
-    for(const dx of [-54,25]){
-      box(c,ink,dx,16,13,42);
-      box(c,'#b85339',dx+3,20,7,34);
-      box(c,gold,dx+3,45,7,4);
-    }
-    panel(c,ink,-61,7,112,19);
-    panel(c,'#ee8644',-58,9,106,13);
-    box(c,'#ffcb58',-54,10,98,3);
-    c.restore();
-  }else{
-    c.beginPath();c.rect(-110*s,top-10,220*s,y-top+13*s);c.clip();
-  }
-  c.translate(sway*s,top);c.scale(s,s);
+  const [, , ,ax,ay,size,mask]=costumes[role];
+  const bounce=mood==='laugh'?abs(sin(time*12))*7:mood==='eat'?abs(sin(time*9))*4:0;
+  const shift=mood==='soot'?sin(time*60)*3:mood==='reject'?-8:0;
+  const nod=sin(time*3.1+seat.id)*1.5-bounce;
+  seat.soot=mood==='soot';
+  seat.lean=dir*7*bend;
+  // A tilted head, a separate torso and a forward lean make the mouth and
+  // the moving utensil meet in the same coordinate system.
+  const dx=shift+2*bend,dy=-57+nod+6*bend;
+  const tilt=mood==='reject'?-.24:mood==='laugh'?-.1: .035+.14*bend+sin(time*2.7+seat.id)*.026;
+  const a=cos(tilt)*size,b=sin(tilt)*size;
+  const tx=x+s*seat.lean,ty=y+s*(bend*5+nod*.32);
+  seat.shoulder=[tx,ty];
+  seat.mouth=[tx+dir*s*(dx+(mx-ax)*a-(my-ay)*b),ty+s*(dy+(mx-ax)*b+(my-ay)*a)];
+  c.save();
+  c.translate(tx,ty);c.scale(s*dir,s);
+  tunic(c,role,seat.soot);
+  c.translate(dx,dy);c.rotate(tilt);c.scale(size,size);c.translate(-ax,-ay);
   if(art){
-    // The static selection pose has a raised arm on two characters. Keep the
-    // original hair, hat and costumes, replacing the front arm with the fork.
     c.save();
-    c.beginPath();
-    const edge=role==='surf'?31:role==='nezha'?43:79;
-    const outer=role==='surf'?-76:-96;
-    c.moveTo(outer,0);c.lineTo(edge,0);c.lineTo(edge,84);
-    c.lineTo(32,94);c.lineTo(23,113);c.lineTo(23,137);
-    c.lineTo(outer,137);c.closePath();c.clip();
-    c.drawImage(art,-96,0,192,176);
+    c.beginPath();c.moveTo(mask[0],mask[1]);
+    for(let i=2;i<mask.length;i+=2)c.lineTo(mask[i],mask[i+1]);
+    c.closePath();c.clip();
+    c.drawImage(art,0,0,192,176);
     c.restore();
-    if(side){
-      // Bent knees in front of the stool. Each foot uses the avatar's own shoe.
-      const pants=role==='surf'?'#36caed':role==='sophia'?'#c63050':role==='cy'?'#38344c':'#26375e';
-      for(const leg of [1,-1]){
-        const hx=leg*17,kx=hx+20;
-        c.lineCap='round';
-        for(const [color,width] of [[ink,23],[pants,17]]){
-          line(c,color,width,hx,127,kx,134);
-          line(c,color,width,kx,134,kx+6,152);
-        }
-        if(role==='cy'){
-          panel(c,ink,kx-5,147,26,13);
-          panel(c,gold,kx-2,151,20,7);
-        }else c.drawImage(art,leg===1?100:62,148,34,21,kx-8,146,34,21);
-      }
-      if(role==='cy')c.drawImage(art,46,124,92,29,-50,122,92,29);
-    }
   }else{
-    panel(c,ink,-36,63,72,60,6);panel(c,faces[role][4],-32,68,64,54,6);
-    oval(c,ink,0,46,44,44);oval(c,'#ffbc8b',0,52,38,36);
-    box(c,ink,-11,45,7,10);box(c,ink,15,45,7,10);
+    oval(c,ink,ax,ay-41,44,44);oval(c,'#ffbc8b',ax,ay-39,38,36);
+    box(c,ink,ax-13,ay-46,7,10);box(c,ink,ax+15,ay-46,7,10);
   }
-  c.translate(-96,0);
   if(mood)express(c,role,mood,time);
   c.restore();
 }
+
 function seatLabel(c,seat,dinner,me){
   const {x,y,s,id,name,maxLabel,online}=seat;
   const self=id===me,skip=dinner.skip===id;
   const points=dinner.scores?.[id]||0;
-  const score=skip?'休息 '+points:online===false?'离线':String(points);
-  const size=round(clamp(maxLabel*.12,11,15));
-  const h=size+10,z=round(y-128*s-h-5);
+  const note=online===false?'离线':skip?'休息':'';
+  const stack=maxLabel<150&&y-156*s>=45;
+  const size=!stack&&maxLabel<150?12:round(clamp(maxLabel*.115,11,14));
+  const score=(note?note+' ':'')+points+(stack?' 分':'');
+  const h=size+(stack?23:10),z=max(2,round(y-156*s-h-6));
   c.save();
   c.font='bold '+size+'px '+font;
-  const sw=round(c.measureText(score).width)+10;
-  const wide=min(maxLabel,round(c.measureText(name).width)+sw+19);
-  const left=round(x-wide/2),right=left+wide;
-  panel(c,ink,left-1,z-1,wide+2,h+4);
-  panel(c,self?gold:'#638ebf',left,z,wide,h);
-  panel(c,self?'#ffde80':'#11244b',left+1,z+1,wide-2,h-2);
-  panel(c,skip||online===false?'#87314a':'#153654',right-sw-3,z+3,sw,h-6);
+  const nameWidth=round(c.measureText(name).width);
+  const smallScore=stack||note&&maxLabel<180;
+  if(smallScore)c.font='bold 11px '+font;
+  const sw=round(c.measureText(score).width)+9;
+  c.font='bold '+size+'px '+font;
+  const wide=min(maxLabel,nameWidth+(stack?14:sw+19));
+  const width=stack?min(maxLabel,max(wide,sw+4,53)):wide;
+  const left=round(x-width/2),right=left+width;
+  panel(c,ink,left-1,z-1,width+2,h+4);
+  panel(c,self?gold:'#89aeb7',left,z,width,h);
+  panel(c,self?'#ffdf86':'#142340',left+1,z+1,width-2,h-2);
   c.textBaseline='middle';c.textAlign='center';
   c.fillStyle=self?ink:'#fffdea';
-  c.fillText(name,left+(wide-sw-3)/2,z+h/2+.5,wide-sw-10);
-  c.fillStyle=skip||online===false?ivory:points<0?'#ff9989':aqua;
-  c.fillText(score,right-sw/2-3,z+h/2+.5);
+  c.fillText(name,stack?x:left+(width-sw-3)/2,stack?z+size/2+4:z+h/2+.5,stack?width-6:width-sw-10);
+  const badge=note?'#842943':'#123e4a';
+  if(stack)panel(c,badge,left+2,z+size+7,width-4,h-size-9);
+  else panel(c,badge,right-sw-3,z+3,sw,h-6);
+  c.fillStyle=note?ivory:points<0?'#ff9989':aqua;
+  if(smallScore)c.font='bold 11px '+font;
+  c.fillText(score,stack?x:right-sw/2-3,stack?z+h-8:z+h/2+.5,stack?width-7:sw-3);
   c.restore();
 }
+
 function tint(art,mood){
   const canvas=surface(192,176),c=canvas.getContext('2d');
   c.drawImage(art,0,0);
@@ -495,7 +489,7 @@ function celebration(c,seat,result,t){
   const boom=result==='boom',a=t-.87;
   if(a<0)return;
   c.save();
-  c.translate(x,y-60*s);c.scale(s,s);
+  c.translate(x,y-85*s);c.scale(s,s);
   for(let i=0;i<12;i++){
     const r=(i+a)*PI*2/12,h=30+min(1,a*3)*55;
     const dx=cos(r)*h,dy=sin(r)*h-5;
@@ -544,7 +538,7 @@ function celebration(c,seat,result,t){
 }
 function tease(c,seat,t){
   const {x,y,s,dir}=seat;
-  c.save();c.translate(x-52*dir*s,y-90*s);c.rotate(-dir*.21);
+  c.save();c.translate(x-49*dir*s,y-110*s);c.rotate(-dir*.21);
   c.font='900 '+round(max(13,24*s))+'px '+font;
   c.lineJoin='round';c.strokeStyle=ink;c.fillStyle=gold;
   c.lineWidth=max(3,s*6);c.textAlign='center';
@@ -579,7 +573,7 @@ export function createFeastArt(canvas){
       c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
       c.imageSmoothingEnabled=false;
       scene=layout(w,h,players.length);
-      backdrop=room(scene,dinner.season);layoutKey=key;
+      backdrop=room(scene,dinner.season,dpr);layoutKey=key;
     }
     const {cx,cy,dish,seats}=scene;
     const t=max(0,(now-dinner.at)/1000);
@@ -590,7 +584,7 @@ export function createFeastArt(canvas){
     const reacted=resolving&&t>=.87;
     const hit=resolving&&result!=='miss';
     let winner;
-    c.drawImage(backdrop,0,0,w,h);
+    c.drawImage(backdrop.back,0,0,w,h);
     for(let i=0;i<players.length;i++){
       const seat=seats[i],p=players[i];
       seat.name=p.name;seat.role=p.role;seat.id=p.id;seat.online=p.online;
@@ -605,32 +599,43 @@ export function createFeastArt(canvas){
         if(!reactions.has(expression))reactions.set(expression,tint(art,mood));
         art=reactions.get(expression);
       }
-      character(c,seat,art,mood,clock);
-      if(!got&&p.id!==dinner.skip)fork(c,seat,null,clock);
+      const lean=got&&!reduce?ease(t/.22)*(1-ease((t-.40)/.6)):0;
+      character(c,seat,art,mood,clock,lean);
       if(mood==='laugh')tease(c,seat,clock);
     }
-    const plateY=cy-dish*.258,foodSize=dish*.52;
+    // The tabletop is a separate foreground layer. Only sleeves, hands and
+    // utensils may cross the far edge. All seats share that same edge.
+    c.drawImage(backdrop.front,0,0,w,h);
+    for(const seat of seats){
+      restHand(c,seat,-seat.dir);
+      if(seat.id===dinner.skip)restHand(c,seat,seat.dir);
+      else if(seat!==winner)fork(c,seat,null,clock);
+    }
+    const plateY=cy-dish*.155,foodSize=dish*.49;
     if(closed){
-      c.drawImage(lid,cx-dish/2,cy-dish*.57,dish,dish*.75);
+      c.drawImage(lid,cx-dish*.44,cy-dish*.48,dish*.88,dish*.66);
       const k=1+.7*cos(clock*3);
       glint(c,cx-dish*.23,cy-dish*.29,k);
     }else{
       let x=cx,y=plateY,size=foodSize;
       if(winner){
         const [mx,my]=winner.mouth;
-        const stab=ease(t/.245),pull=ease((t-.30)/.56),back=ease((t-1)/.25);
-        const avoid=result==='reject'?winner.dir*40*winner.s:0;
-        x=mix(cx,mx+avoid,pull);
-        y=mix(plateY,my,pull)-sin(PI*pull)*min(h*.12,dish*.48);
-        size*=1-pull*.48;
+        const stab=ease(t/.245),pull=ease((t-.30)/.56),back=ease((t-.97)/.27);
+        const avoid=result==='reject'?winner.dir*47*winner.s:0;
+        // Guide the bite over its own setting before lifting it, leaving
+        // neighboring faces clear. A mouthful is smaller than the whole dish.
+        x=mix(cx,mx+avoid,1-(1-pull)**1.50);
+        y=mix(plateY,my,pull)-sin(PI*pull)*min(16*winner.s,dish*.13);
+        size=mix(size,min(size*.48,43*winner.s),pull);
         if(result==='eat')size*=1-ease((t-.79)/.25);
         if(result==='boom'&&reacted)size=0;
+        const tipX=x,tipY=y;
         if(result==='reject'&&t>.88){
           const fall=ease((t-.88)/.52);
           x=mix(x,cx,fall);y=mix(y,plateY,fall)-dish*.25*sin(PI*fall);
           size=mix(size,foodSize*.88,fall);
         }
-        fork(c,winner,{x,y,cx,cy:plateY,reach:stab*(1-pull),lift:pull*(1-back)},clock);
+        fork(c,winner,{x:tipX,y:tipY,cx,cy:plateY,reach:stab*(1-pull),lift:pull*(1-back)},clock);
       }else{
         y+=sin(clock*5)*2;
         for(let i=0;i<6;i++){
@@ -644,13 +649,21 @@ export function createFeastArt(canvas){
         if(gone)glint(c,cx,plateY,4*(1-gone));
       }
       if(size>1&&food)morsel(c,food,load(food),x,y,size,clock);
-      if(winner)celebration(c,winner,result,t);
+      if(winner){
+        if(!reduce&&result==='eat'&&t>.86&&t<1.20){
+          const [mouthX,mouthY]=winner.mouth;
+          const p=(t-.86)/.34,r=winner.s;
+          for(let i=-2;i<=2;i++)box(c,i%2?ivory:gold,
+            mouthX+i*r*(6+p*12),mouthY+r*p*(p*57-14-6*abs(i)),4*r,4*r);
+        }
+        celebration(c,winner,result,t);
+      }
       // Slide the cover clear fast enough to expose the food on the first open frame.
       if(!reduce&&phase==='open'&&t<.24){
         const p=ease(t/.24);
         c.save();c.globalAlpha=.78*(1-p);
         c.translate(cx+dish*(.26+p),cy-dish*(.62+p*.46));c.rotate(.34+p*.8);
-        c.drawImage(lid,-dish*.5,-dish*.4,dish,dish*.75);
+        c.drawImage(lid,-dish*.44,-dish*.335,dish*.88,dish*.66);
         c.restore();
       }
     }

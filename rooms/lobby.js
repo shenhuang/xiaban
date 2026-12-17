@@ -1,5 +1,5 @@
 import {createProgress} from '../progression.js?v=night23';
-import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=feast1';
+import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=table1';
 import {normalizeNickname} from './nickname.js?v=names1';
 
 const $=id=>document.getElementById(id);

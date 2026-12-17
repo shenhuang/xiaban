@@ -20,7 +20,7 @@ export function warmFeast(retry=false){
   if(loading||art||retried)return;
   retried=retry;
   const version=revision;
-  loading=import('./feast-art.js?v=feast1'+(retry?'&retry='+Date.now():''))
+  loading=import('./feast-art.js?v=table1'+(retry?'&retry='+Date.now():''))
     .then(m=>{if(version===revision)art=m.createFeastArt($('feastCanvas'))})
     .catch(()=>{})
     .finally(()=>{if(version===revision)loading=null});
