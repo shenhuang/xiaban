@@ -112,6 +112,7 @@ body[data-phase=loading] .panel{padding-bottom:24px}
   #roomInvite .inviteActions{flex-direction:column;margin-top:6px}
 }
 #roles:has(button:nth-child(5)){grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}
+#roles:has(button:nth-child(9)){grid-template-columns:repeat(5,minmax(0,1fr))}
 #roles button{font-size:12px;padding:4px 0;gap:2px}
 #roles button[aria-pressed=true]:after{width:13px;height:13px;line-height:13px;right:2px;top:2px;font-size:10px}
 #roles button:only-child,#roles:has(button:nth-child(2):last-child) button{flex-direction:row;font-size:14px;gap:7px}

@@ -1,5 +1,7 @@
 import {createProgress} from '../progression.js?v=night23';
-import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=table1';
+import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night40';
+import {selfSheet} from '../self-art.js?v=night40';
+import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night40';
 import {normalizeNickname} from './nickname.js?v=names1';
 
 const $=id=>document.getElementById(id);
@@ -14,11 +16,29 @@ const get=k=>{try{return localStorage.getItem('xiaban:'+k)}catch{return null}};
 const progress=createProgress(get,()=>{},Number(get('night-best'))||0);
 const roles={lufei:'璐飞',bao:'堡主',shiwu:'十五',nezha:'哪吒',cy:'CY',sophia:'Sophia',chen:'小陈',surf:'大聪明'};
 const choices=Object.keys(roles).filter(id=>progress.available(id)).sort((a,b)=>progress.order(a)-progress.order(b));
-if(get('unlocked-surf')==='yes')choices.push('surf');
+for(const kind of selfKinds)roles['self-'+kind]='自定义';
 const saved=get('runner');
 const preferred=({power:'lufei',flight:'shiwu',duo:'nezha'})[saved]||saved;
-let lastRole=choices.includes(preferred)?preferred:choices[0];
-const icon=x=>'./assets/'+(x==='lufei'?'':x+'-')+'avatar.png'+(x==='bao'?'?v=night12':'');
+let lastRole=preferred;
+function icon(a,id,mine){
+  const kind=selfKind(id);
+  if(!kind)return './assets/'+(id==='lufei'?'':id+'-')+'avatar.png'+(id==='bao'?'?v=night12':'');
+  const local=mine&&kind===a.profile?.kind,key=local?'mine':id;
+  if(!a.icons.has(key))a.icons.set(key,selfSheet(kind,local?a.profile.photo:null,'avatar').toDataURL());
+  return a.icons.get(key);
+}
+function setProfile(a,profile){
+  a.profile=profile;
+  a.icons=new Map();
+  a.choices=choices.slice();
+  if(profile){
+    const order=progress.order('self');
+    const next=choices.findIndex(id=>progress.order(id)>order);
+    a.choices.splice(next<0?choices.length:next,0,'self-'+profile.kind);
+  }
+  if(get('unlocked-surf')==='yes')a.choices.push('surf');
+  $('roles').replaceChildren();
+}
 const urls=['127.0.0.1','localhost'].includes(location.hostname)?['ws://127.0.0.1:8793/room/']:
   ['wss://xiaban-rooms.pages.dev/room/','wss://xiaban-rooms.shenhuang-games.workers.dev/room/'];
 const me=a=>a.state.players.find(p=>p.id===a.id);
@@ -179,6 +199,7 @@ function home(msg='',invite=''){
     remember(null);
   }
   $('players').replaceChildren();$('ranking').replaceChildren();
+  $('roles').replaceChildren();$('dinnerRanking').replaceChildren();
   $('roomInput').value=valid(invite)?invite:'';
   hide('hostOptions',!!$('roomInput').value);hide('instead',!$('roomInput').value);
   $('createRoom').disabled=$('joinRoom').disabled=false;
@@ -229,6 +250,10 @@ function connect(a){
     }
     if(m.state){
       if(m.state.course.id!=='sprint'||m.state.course.scene!=='stadium')return home(errors.version);
+      // The fallback role keeps earlier v3 clients compatible.
+      for(const round of [m.state,m.state.previous]){
+        for(const p of round?.players||[])if(isSelf(p.selfRole))p.role=p.selfRole;
+      }
       update(a,m.state,m.t==='welcome');
     }
     if(m.t==='frame'&&m.round===a.state?.round){
@@ -254,13 +279,17 @@ function connect(a){
   }
   a.disconnect=ws.onclose=disconnect;
 }
-function enter(code,create=false,restore=null){
+async function enter(code,create=false,restore=null){
   if(current)return;
   const a=current={code,create,role:restore?.role||lastRole,key:restore?.key||newKey(),savedRound:restore?.round,
     nickname:restore?undefined:readName(),dinnerRounds:mealEnabled?turns:0,timeLimit,hurdles,tries:0,fails:0,route:0,rtt:Infinity,offset:0};
   composing=false;
   $('nameHint').textContent=nameHint;
   phase('loading');text('正在连接好友房…');
+  const profile=await readSelf();
+  if(current!==a)return;
+  setProfile(a,profile);
+  if(!restore&&!a.choices.includes(a.role))a.role=choices[0];
   connect(a);
   a.watch=setInterval(()=>{
     if(!a.connected)return;
@@ -289,11 +318,24 @@ function choose(a,id){
   }
   controls(a);
 }
-function roleButtons(){
+async function refreshProfile(a){
+  const version=a.readVersion=Symbol();
+  const profile=await readSelf();
+  if(current!==a||a.readVersion!==version)return;
+  // Keep the current race consistent. Apply edits from another tab on return.
+  if(!a.state||a.state.startAt){a.refresh=true;return}
+  setProfile(a,profile);
+  if(isSelf(a.role))a.loadRole=null;
+  update(a,a.state);
+}
+window.addEventListener('storage',event=>{
+  if(current&&(!event.key||event.key===selfKey))refreshProfile(current);
+});
+function roleButtons(a){
   if($('roles').children.length)return;
-  for(const id of choices){
+  for(const id of a.choices){
     const b=document.createElement('button'),img=new Image();
-    b.dataset.role=id;img.alt='';img.src=icon(id);b.append(img,roles[id]);
+    b.dataset.role=id;img.alt='';img.src=icon(a,id,true);b.append(img,isSelf(id)?'自己':roles[id]);
     b.onclick=()=>choose(current,id);
     $('roles').append(b);
   }
@@ -336,7 +378,7 @@ function lobby(a){
     const row=document.createElement('div');
     row.className='member'+(x.id===a.id?' me':'');
     row.innerHTML='<img alt=""><b></b><span></span>';
-    row.children[0].src=icon(x.role);
+    row.children[0].src=icon(a,x.role,x.id===a.id);
     const name=document.createElement('bdi');
     name.textContent=label(s.players,x)+(x.id===a.id?' · 我':'');
     row.children[1].append(name);
@@ -360,7 +402,7 @@ function lobby(a){
   }
   fitRoster();
   hide('previous',!s.previous);
-  roleButtons();controls(a);
+  roleButtons(a);controls(a);
 }
 function describeForce(a){
   const s=a.state;
@@ -423,7 +465,7 @@ function update(a,s,welcome=false){
       if(s.dinner.phase==='intro')results(a,s,true,true);
       else phase('dinner');
       showFeast({
-        players:s.players.map(x=>({...x,name:label(s.players,x)})),dinner:s.dinner,me:a.id,
+        players:s.players.map(x=>({...x,name:label(s.players,x)})),dinner:s.dinner,me:a.id,profile:a.profile,
         now:()=>Date.now()+a.offset,count:s.course.dinnerRounds,
         grab:m=>{if(current===a&&a.connected)send(a,m)}
       });
@@ -438,7 +480,9 @@ function update(a,s,welcome=false){
     if($('reloadRace').hidden)text('正在进入赛道…');
   }else{
     if(changed&&s.previous&&prior===s.previous.round)results(a,s.previous,true);
+    if(a.refresh){a.refresh=false;refreshProfile(a)}
     if(!a.showing)lobby(a);
+    if(!a.changing&&isSelf(p.role)&&!a.choices.includes(p.role))choose(a,choices[0]);
   }
   if((a.loadRole!==p.role||s.startAt&&a.loadFailed&&!old?.startAt)&&!a.changing)prepare(a);
   else if(s.startAt&&a.engine)begin(a);
@@ -453,11 +497,12 @@ async function prepare(a){
   controls(a);
   let imported=false;
   try{
-    const {prepareRace}=await import('./engine.js?v=names1'+(a.reloadModule?'&retry='+Date.now():''));
+    const {prepareRace}=await import('./engine.js?v=night40'+(a.reloadModule?'&retry='+Date.now():''));
     if(!active())return;
     imported=true;a.reloadModule=false;
     const race=await prepareRace({
       role,course,signal:load.signal,inputsLog:getLog(a),
+      photo:selfKind(role)===a.profile?.kind?a.profile?.photo:null,
       getPeers:()=>nearby(a),
       onInput:log=>{if(active())saveLog(a,log)},
       progress:n=>{if(active())$('progress').textContent='加载赛道 '+n+'%'},
@@ -568,7 +613,7 @@ function draw(a){
       const c=document.createElement('div');
       c.className='peer'+(p.id===a.id?' me':'');
       c.innerHTML='<img><i></i><span></span><em></em>';
-      c.firstChild.src=icon(p.role);
+      c.firstChild.src=icon(a,p.role,p.id===a.id);
       c.firstChild.alt=p.id===a.id?'我':roles[p.role];
       if(p.id!==a.id){
         const box=document.createElement('div'),name=document.createElement('bdi');
@@ -607,7 +652,7 @@ function results(a,round,done,intro=false){
   const combined=done&&!intro&&!!round.dinner;
   $('finishTitle').textContent=combined?'本局成绩':done?'完赛排名':'正在结算';
   $('results').classList.toggle('combined',combined);
-  if(combined)dinnerRanking(round,mine,label,icon);
+  if(combined)dinnerRanking(round,mine,label,(role,own)=>icon(a,role,own));
   else hide('dinnerSummary',true);
   hide('dinnerIntro',!intro);
   $('resultNote').textContent='第 '+round.round+' 局 · '+courseName(course);
@@ -620,7 +665,7 @@ function results(a,round,done,intro=false){
     const distance=Math.round((f?.meters||0)*10);
     if(prev!==distance)pos=i+1;
     row.firstChild.textContent=!done||p.dnf?'–':pos;
-    row.children[1].src=icon(p.role);
+    row.children[1].src=icon(a,p.role,p===mine);
     row.children[2].textContent=label(players,p)+(mine===p?' · 我':'');
     if(!p.finished||p.dnf)row.lastChild.textContent=p.dnf?'未完赛':p.online?'结算中':'重连中';
     else{
@@ -632,7 +677,7 @@ function results(a,round,done,intro=false){
     prev=distance;return row;
   }));
   const tenths=Math.round((mine?.last?.meters||0)*10);
-  $('laps').textContent=!done?'等待全员结算…':!mine||mine.dnf?'':'我跑了 '+Math.floor(tenths/8000)+' 圈 + '+tenths%8000/10+' 米（每圈约 800 米）';
+  $('laps').textContent=!done?'等待全员结算…':!mine||mine.dnf?'':'我跑了 '+Math.floor(tenths/8000)+' 圈 + '+tenths%8000/10+' 米';
   hide('backRoom',!done||intro);
   if(!done||intro)return;
   // The socket stays in the room. The local results view never blocks a new start.
@@ -746,5 +791,5 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&current)location.reload()
 const restore=history.state?.nightRoom;
 const rawCode=new URL(location.href).searchParams.get('room');
 const code=invitationCode(rawCode||'');
-if(restore?.v===3&&restore.code===code&&valid(code)&&choices.includes(restore.role)&&/^[a-f0-9]{32}$/.test(restore.key))enter(code,false,restore);
+if(restore?.v===3&&restore.code===code&&valid(code)&&(choices.includes(restore.role)||isSelf(restore.role)||restore.role==='surf'&&get('unlocked-surf')==='yes')&&/^[a-f0-9]{32}$/.test(restore.key))enter(code,false,restore);
 else home(rawCode!==null&&!code?'邀请链接无效，请向房主索取新邀请。':'',code);

@@ -11,7 +11,8 @@
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
   <link rel="preload" href="./assets/pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=night39-rooms">
+  <link rel="stylesheet" href="./style.css?v=night40">
+  <link rel="stylesheet" href="./self-editor.css?v=night40">
   <link rel="stylesheet" href="./modes.css?v=night34">
 </head>
 <body>
@@ -98,7 +99,9 @@
         <h2 id="dialogTitle">休息一下</h2>
         <div id="picker" hidden>
           <div class="roster" role="group" aria-label="可选角色"></div>
-          <div id="trait" aria-live="polite"></div>
+          <div class="traitLine"><div id="trait" aria-live="polite"></div>
+            <button type="button" id="editSelf" aria-haspopup="dialog" hidden>编辑角色</button>
+          </div>
         </div>
         <p id="quip"></p>
         <div id="comboSteps" hidden></div>
@@ -260,6 +263,6 @@
       window.setTimeout(recover,12000);
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.js?v=night39-rooms"></script>
+  <script id="gameModule" type="module" src="./game.js?v=night40"></script>
 </body>
 </html>

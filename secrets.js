@@ -1,9 +1,10 @@
 // One card per runner. Secret forms replace the artwork on that same card.
-export function createRoster({roster,runners,available,variants,art,preview,heartRow,read,store,sound,reduced,progress}) {
+export function createRoster({roster,runners,available,variants,art,preview,heartRow,read,store,sound,reduced,progress,slot,editSelf}) {
   let standardOnly=false, preferred;
   let chosen, lastCard, count=0, lastTime=0;
+  const cardFace='<div class="runnerFace"><canvas class="portrait" aria-hidden="true" style="image-rendering:pixelated"></canvas><span class="runnerName"></span><div class="lifePreview"></div><b aria-hidden="true">✓</b></div>';
   const options=new Map(), faces=new Map(), unlocked=new Set();
-  const baseId=r=>r.base || r.id;
+  const baseId=r=>r.self ? 'self' : r.base || r.id;
   const active=r=>faces.get(baseId(r));
   function sort() {
     // Stable ties keep the original roster order for legacy saves. Sort the
@@ -11,6 +12,8 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
     const cards=runners.filter(r=>options.has(r.id)).map(r=>({
       card:options.get(r.id),hidden:Boolean(r.hidden),order:progress.order(r.id)
     }));
+    const custom=options.get('self');
+    if (custom) cards.push({card:custom,hidden:false,order:slot.runner?progress.order('self'):Infinity});
     cards.sort((a,b)=>a.hidden-b.hidden || a.order-b.order);
     const focused=document.activeElement;
     let changed=false;
@@ -33,7 +36,7 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
   // forms must not trigger an asynchronous image fetch or show the old face.
   function portrait(card,runner) {
     const image=art[runner.prefix+'avatar'], canvas=card.querySelector('.portrait');
-    if (!image || canvas.dataset.runnerId===runner.id) return;
+    if (!image || (!runner.self && canvas.dataset.runnerId===runner.id)) return;
     if (runner.surf) {
       // drawSurfCard uses the original portrait to animate a separate rider.
       image.className='portrait';
@@ -42,13 +45,13 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
       canvas.replaceWith(image);
       return;
     }
-    canvas.width=image.naturalWidth;
-    canvas.height=image.naturalHeight;
+    canvas.width=image.naturalWidth || image.width;
+    canvas.height=image.naturalHeight || image.height;
     canvas.getContext('2d').drawImage(image,0,0);
     canvas.dataset.runnerId=runner.id;
   }
   function display(card,runner) {
-    if (!standardOnly || !faces.has(baseId(runner))) faces.set(baseId(runner),runner);
+    if (!runner.self && (!standardOnly || !faces.has(baseId(runner)))) faces.set(baseId(runner),runner);
     card.classList.toggle('awakened',Boolean(runner.base));
     card.setAttribute('aria-label','选择'+runner.name+(standardOnly?'':'，'+runner.maxLives+'颗心，'+runner.trait));
     portrait(card,runner);
@@ -86,7 +89,7 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
     const card=document.createElement('button');
     card.type='button';
     card.dataset.runner=base.id;
-    card.innerHTML='<div class="runnerFace"><canvas class="portrait" aria-hidden="true" style="image-rendering:pixelated"></canvas><span class="runnerName"></span><div class="lifePreview"></div><b aria-hidden="true">✓</b></div>';
+    card.innerHTML=cardFace;
     if (base.surf) {
       roster.classList.add('withSurf');
       for (const [cls,w,h] of [['rider',132,126],['breakers',96,144]]) {
@@ -136,8 +139,32 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
     });
   }
   runners.filter(available).forEach(add);
+  const custom=document.createElement('button');
+  custom.type='button';
+  custom.dataset.runner='self';
+  options.set('self',custom);
+  function updateSelf() {
+    const runner=slot.runner;
+    if (!runner) {
+      custom.innerHTML='<div class="runnerFace selfEmpty" aria-hidden="true"><span>+</span></div>';
+      custom.setAttribute('aria-label','创建自定义角色');
+      custom.setAttribute('aria-haspopup','dialog');
+    } else {
+      custom.innerHTML=cardFace;
+      custom.removeAttribute('aria-haspopup');
+      display(custom,runner);
+    }
+    sort();
+  }
+  custom.addEventListener('click',()=>{
+    sound('menu');
+    if (!slot.runner || chosen?.self) return editSelf();
+    select(slot.runner);
+  });
+  updateSelf();
   return {
     add,
+    updateSelf,
     sort,
     reveal,
     open(current,standard=false,preference=current) {
@@ -148,6 +175,7 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
       count=0;
       lastCard=null;
       for (const [id,card] of options) {
+        if (id==='self') continue;
         delete card.dataset.rumble;
         card.querySelector('.shards')?.remove();
         const runner=standardOnly ? runners.find(r=>r.id===id) : id===baseId(current) ? current : faces.get(id);
@@ -158,6 +186,10 @@ export function createRoster({roster,runners,available,variants,art,preview,hear
     confirm() {
       // Sprint cards only preview base forms. Preserve the actual form
       // choice for the next run outside the competition.
+      if (chosen.self) {
+        store('runner',chosen.id);
+        return chosen;
+      }
       if (standardOnly) {
         standardOnly=false;
         const next=baseId(preferred)===chosen.id ? preferred : active(chosen);

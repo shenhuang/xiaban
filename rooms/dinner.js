@@ -20,7 +20,7 @@ export function warmFeast(retry=false){
   if(loading||art||retried)return;
   retried=retry;
   const version=revision;
-  loading=import('./feast-art.js?v=table1'+(retry?'&retry='+Date.now():''))
+  loading=import('./feast-art.js?v=night40'+(retry?'&retry='+Date.now():''))
     .then(m=>{if(version===revision)art=m.createFeastArt($('feastCanvas'))})
     .catch(()=>{})
     .finally(()=>{if(version===revision)loading=null});
@@ -36,10 +36,10 @@ export function stopFeast(){
 export function offlineFeast(){
   if(active){active.offline=true;attempt=undefined}
 }
-export function showFeast({players,dinner,me,now,count,grab}){
+export function showFeast({players,dinner,me,profile,now,count,grab}){
   if(active?.dinner.token!==dinner.token)attempt=undefined;
   const seats=players.filter(p=>!p.left);
-  active={players:seats,dinner,me,now,count,grab,winner:players.find(p=>p.id===dinner.winner)?.name||'对手'};
+  active={players:seats,dinner,me,profile,now,count,grab,winner:players.find(p=>p.id===dinner.winner)?.name||'对手'};
   warmFeast(true);
   $('dinnerIntro').hidden=dinner.phase!=='intro';
   $('dishTurn').textContent='第 '+dinner.turn+' / '+count+' 轮';
@@ -99,7 +99,7 @@ function paint(time){
     return;
   }
   if(art){
-    try{art.draw({players,dinner:d,me,now:at})}
+    try{art.draw({players,dinner:d,me,profile:active.profile,now:at})}
     catch{art.destroy();art=null}
   }
   $('feastFallback').hidden=!!art;
@@ -146,7 +146,7 @@ export function dinnerRanking(round,mine,label,icon){
     row.className='mealScore'+(p===mine?' me':'');
     row.innerHTML='<b></b><img alt=""><bdi></bdi><strong></strong>';
     row.children[0].textContent=rank;
-    row.children[1].src=icon(p.role);
+    row.children[1].src=icon(p.role,p===mine);
     row.children[2].textContent=label(round.players,p)+(mine===p?' · 我':'');
     row.lastChild.textContent=value+' 分';
     return row;

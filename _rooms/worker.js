@@ -1,6 +1,7 @@
 // A single coordinator enforces the two-room limit atomically. These are
 // friend races: the client runs the game and reports its own score.
 import { DurableObject } from 'cloudflare:workers';
+import { isSelf, selfKinds } from '../self-runner.js';
 import { normalizeNickname } from '../rooms/nickname.js';
 import { continueDinner, grab } from './dinner.js';
 
@@ -8,7 +9,7 @@ const origins = new Set([
   'https://shenhuang.github.io','https://xiaban-rooms.pages.dev','https://xiaban-rooms.shenhuang-games.workers.dev',
   'http://127.0.0.1:8794','http://localhost:8794'
 ]);
-const roles = ['lufei','bao','shiwu','nezha','cy','sophia','surf','chen'];
+const roles = ['lufei','bao','shiwu','nezha','cy','sophia','surf','chen',...selfKinds.map(kind=>'self-'+kind)];
 const poses = ['run','jump','sit'];
 const maxRooms = 2, maxPlayers = 4;
 const joinWindow = 10000, reconnectWindow = 15000;
@@ -147,7 +148,10 @@ export class Rooms extends DurableObject {
       room:room.code,host:room.host,round:room.round,course:room.course,startAt:room.startAt,
       previous:room.previous,dinner:room.dinner??null,
       players:room.players.map(p=>({
-        id:p.id,role:p.role,nickname:p.nickname,ready:p.ready,online:open(this.links.get(p)),finished:p.finished,
+        // Cached v3 clients know Chen's sprite. New clients prefer the
+        // template ID. The server never receives or stores a portrait.
+        id:p.id,...(isSelf(p.role)?{role:'chen',selfRole:p.role}:{role:p.role}),
+        nickname:p.nickname,ready:p.ready,online:open(this.links.get(p)),finished:p.finished,
         dnf:p.dnf,left:Boolean(p.left),last:p.last
       })),
       ranking:room.players.slice().sort(compare).map(p=>p.id)

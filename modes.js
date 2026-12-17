@@ -457,6 +457,7 @@ export function createModePicker(onStart, onBack) {
 
   function close() {
     if (modal.open) modal.close();
+    if (runner?.self) list.querySelector('[data-mode-id="beginner"] .mode-icon').style.removeProperty('background-image');
   }
 
   function focusOption(option) {
@@ -484,7 +485,7 @@ export function createModePicker(onStart, onBack) {
     if (modal.open && form.hidden) showModes();
   }
 
-  function open(initial,activeRunner,surfUnlocked=false) {
+  function open(initial,activeRunner,surfUnlocked=false,avatarUrl) {
     runner=activeRunner;
     const surf=Boolean(runner.surf);
     modal.classList.toggle('surfModes',surf);
@@ -492,7 +493,7 @@ export function createModePicker(onStart, onBack) {
     list.querySelector('[data-mode-id="medium"] .mode-icon').style.backgroundImage=
       'url(./assets/'+(surf?'lobster':'burger')+'.png)';
     list.querySelector('[data-mode-id="beginner"] .mode-icon').style.backgroundImage=
-      'url('+spriteUrl((runner?.prefix || '')+'avatar')+')';
+      'url('+(avatarUrl || spriteUrl((runner?.prefix || '')+'avatar'))+')';
     list.querySelector('[data-mode-id="hard"] .mode-icon').style.backgroundImage=
       'url(./assets/'+(surf?'urchin':runner?.power?'lid':'well')+'.png)';
     refreshCalendar();

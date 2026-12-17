@@ -10,7 +10,8 @@ const base='https://shenhuang.github.io/xiaban/?c=';
 const header=40, maxTrace=293;
 const maxCodeLength=Math.ceil((header+maxTrace+4)*4/3);
 // Wire indices must stay stable even if the roster or menu is rearranged.
-const roles=['lufei','bao','shiwu','nezha','cy','sophia','surf','chen','power','flight','duo'];
+const roles=['lufei','bao','shiwu','nezha','cy','sophia','surf','chen','power','flight','duo',
+  'self-male','self-female','self-heli','self-bag'];
 const maps=['shanghai','tokyo','festival','christmas','beach','stadium'];
 // The seventh v4 map slot is the same stadium with hurdles. Keep the
 // original stadium slot for running and all previously shared courses.
@@ -538,7 +539,7 @@ function drawGhostFall(ctx,art,rival,view,rawX,body,hit,at,age,terminal,gap,s) {
     ctx.drawImage(frame,-w/2,-h/2,w,h);
     ctx.restore();
   } else if (!terminal || !well) {
-    const sheet=spike ? (runner.surf?'surf-cry':'shore-hurt') :
+    const sheet=spike && !runner.self ? (runner.surf?'surf-cry':'shore-hurt') :
       runner.surf?'surf-sit':runner.power?'shore-hurt':runner.prefix+'cry';
     const row=sheet==='shore-hurt'?shoreRows.indexOf(runner.id):0;
     const seated=age-seatedAt;

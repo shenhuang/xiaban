@@ -1,0 +1,59 @@
+// A device has one custom slot. Only the public template ID can be a runner
+// in a replay or a room. The local portrait is never a property of a runner.
+export const selfKinds=['male','female','heli','bag'];
+export const selfKey='xiaban:self-runner';
+export function selfKind(id) {
+  return selfKinds.find(kind=>id==='self-'+kind);
+}
+export const isSelf=id=>Boolean(selfKind(id));
+export function selfRunner(kind) {
+  if (!selfKinds.includes(kind)) throw new Error('未知造型');
+  return {id:'self-'+kind,name:'自己',prefix:'self-'+kind+'-',maxLives:3,self:true,
+    trait:'自定义角色',description:'三颗心，普通配速。碰到羊肉串也会掉心。'};
+}
+
+// Save just the aligned square, without file metadata or a camera roll URL.
+// One small record makes a change of costume and portrait atomic.
+let draft=null;
+export function selfRecord(temporary=false) {
+  try {return temporary ? draft : localStorage.getItem(selfKey);}
+  catch {return null;}
+}
+export async function readSelf(temporary=false,record=selfRecord(temporary)) {
+  if (!record) return null;
+  try {
+    const {kind,image}=JSON.parse(record);
+    if (!selfKinds.includes(kind) || typeof image!=='string' || image.length>400000 ||
+        !/^data:image\/(png|jpeg);base64,/.test(image)) return null;
+    const imageFile=new Image();
+    imageFile.src=image;
+    await imageFile.decode();
+    if (imageFile.naturalWidth!==256 || imageFile.naturalHeight!==256) return null;
+    // Use the same opaque drawing surface and resampling path as the editor.
+    const photo=document.createElement('canvas');
+    photo.width=photo.height=256;
+    photo.getContext('2d',{alpha:false}).drawImage(imageFile,0,0);
+    return {kind,photo};
+  } catch {return null;}
+}
+
+export async function saveSelf(kind,portrait,temporary=false) {
+  const square=document.createElement('canvas');
+  square.width=square.height=256;
+  square.getContext('2d').drawImage(portrait,0,0,256,256);
+  const record=JSON.stringify({kind,image:square.toDataURL()});
+  const profile=await readSelf(temporary,record);
+  if (!profile) throw new Error('照片无法读取，请重新拍摄');
+  try {
+    if (temporary) draft=record;
+    else localStorage.setItem(selfKey,record);
+  } catch {throw new Error('本机空间不足或浏览器禁止存储，无法保存照片');}
+  return profile;
+}
+
+export function deleteSelf(temporary=false) {
+  try {
+    if (temporary) draft=null;
+    else localStorage.removeItem(selfKey);
+  } catch {throw new Error('无法删除照片，请检查浏览器存储设置');}
+}

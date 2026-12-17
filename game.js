@@ -1,18 +1,18 @@
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night32';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night40';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
 import {recordGhost} from './ghost.js?v=night32';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
-import {createPersistence} from './persistence.js?v=night32';
+import {createPersistence} from './persistence.js?v=night40';
 import {createWaves} from './waves.js?v=night36';
 import {createMusic} from './music.js?v=night24';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
 import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night32';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {presets, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night32';
-import {createModePicker} from './modes.js?v=night35';
+import {createModePicker} from './modes.js?v=night40';
 import {sceneForToday,untilMidnight} from './calendar.js?v=night35';
 import {renderRun} from './summary.js?v=night39';
 import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night28';
@@ -20,7 +20,10 @@ import {drawStadium} from './stadium.js?v=night32';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,spriteUrl} from './assets.js?v=night21';
-import {createRoster} from './secrets.js?v=night28';
+import {createRoster} from './secrets.js?v=night40';
+
+import {createSelfSlot} from './self-slot.js?v=night40';
+import {openSelfEditor} from './self-editor.js?v=night40';
 
 const $ = id => document.getElementById(id);
 const game = $('game');
@@ -363,8 +366,13 @@ const progress=createProgress(readPreference,storePreference,best);
 const chen={id:'chen',name:'小陈',prefix:'chen-',maxLives:4,speedFactor:1.2,foodDamage:2,
   trait:'快人一步',description:'同档快 20%，吃到伤血的食物一次掉两颗心。'};
 runners.push(surfer,chen);
-const allRunners=[...runners,...Object.values(variants)];
+const slot=createSelfSlot(art,debugMode);
+const allRunners=[...runners,...Object.values(variants),...slot.runners];
+function avatarUrl(runner) {
+  return runner.self ? slot.avatar(runner) : spriteUrl(runner.prefix+'avatar');
+}
 function available(runner) {
+  if (runner.self) return runner===slot.runner;
   if (runner.surf) return surfUnlocked;
   if (!progress.available(runner.base || runner.id)) return false;
   return !runner.base || readPreference('unlocked-'+runner.base,'')==='yes';
@@ -399,6 +407,7 @@ function heartRow(row,lives,maximum=lives) {
   }
 }
 function previewRunner(runner) {
+  $('editSelf').hidden=!runner.self;
   openingScene(sceneForToday(runner,selectedMode))?.prefetch();
   again.disabled=false;
   if (isSprint(selectedMode)) {
@@ -411,8 +420,59 @@ function previewRunner(runner) {
   $('trait').dataset.icon=runner.fortune ? 'coin' : (runner.steadyPace || runner.speedFactor) ? 'speed' : runner.immuneTo || 'heart';
   $('quip').textContent=runner.description;
 }
-const rosterControl=createRoster({roster,runners,available,variants,art,progress,preview:previewRunner,
+const rosterControl=createRoster({roster,runners,available,variants,art,progress,slot,editSelf,preview:previewRunner,
   heartRow,read:readPreference,store:storePreference,sound:play,reduced:reduceMotion});
+// Refresh every UI copy together. A different template has a different
+// replay ID, while changing the photo alone must replace the same atlas.
+function updateSelf(select=false) {
+  if (slot.runner) progress.acquired('self');
+  rosterControl.updateSelf();
+  const fallback=slot.runner || runners[0];
+  if (preferredRunner.self) {
+    preferredRunner=fallback;
+    storePreference('runner',preferredRunner.id);
+  }
+  if (selectedRunner.self && mode==='choosing') {
+    selectedRunner=fallback;
+    newRound(planCourse());
+    layoutChoices();
+    paint();
+  }
+  for (const id of ['resumeAvatar','reportAvatar']) {
+    const image=$(id);
+    if (image.src.startsWith('data:')) image.removeAttribute('src');
+  }
+  if (offer?.runner.self && restoreDialog.open) {
+    if (available(offer.runner)) $('resumeAvatar').src=avatarUrl(offer.runner);
+    else {restoreDialog.close();offer=null;}
+  }
+  if (mode==='choosing') {
+    rosterControl.open(select ? slot.runner : selectedRunner,isSprint(selectedMode),preferredRunner);
+  } else if (mode==='ready') returnHome();
+}
+const canSyncSelf=()=>!$('selfEditor') && (mode==='ready' || mode==='choosing');
+async function syncSelf() {
+  if (canSyncSelf() && await slot.sync(canSyncSelf)) updateSelf();
+}
+function editSelf() {
+  if (mode!=='choosing' || $('selfEditor')) return;
+  openSelfEditor({
+    kind:slot.profile?.kind || null,photo:slot.profile?.photo || null,
+    async onSave(kind,photo) {
+      await slot.save(kind,photo);
+      updateSelf(true);
+    },
+    onDelete() {
+      slot.remove();
+      updateSelf();
+    },
+    onClose() {
+      syncSelf();
+      roster.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+    }
+  });
+}
+$('editSelf').addEventListener('click',editSelf);
 const villains = {
   ...Object.fromEntries(Object.entries(seafoodMenu).map(([kind,[,line]])=>[kind,{size:.63,line}])),
   urchin:{size:.63,pain:'我的脚！',over:'海胆扎脚，海边单脚跳。'},
@@ -628,6 +688,7 @@ function homePreview() {
   modeTo('ready');
   layoutChoices();
   warmHomeScenes(()=>mode==='ready');
+  if (slot.changed()) syncSelf();
 }
 
 function showModePicker() {
@@ -635,7 +696,7 @@ function showModePicker() {
   unlockSound();
   if (rival) return inviteToRace(rival);
   modeTo('modes');
-  modePicker.open(selectedMode,preferredRunner,surfUnlocked);
+  modePicker.open(selectedMode,preferredRunner,surfUnlocked,avatarUrl(preferredRunner));
 }
 
 function startRun(course) {
@@ -673,6 +734,10 @@ function keepActionSheets(runner) {
 }
 
 function modeTo(value) {
+  if (mode==='over' && value!=='over') {
+    $('makeRecap').onclick=null;
+    $('reportAvatar').removeAttribute('src');
+  }
   if (value==='dying' || value==='over') saves.clear();
   if (value==='running') keepActionSheets(state.runner);
   if (value!=='countdown') countdown.hidden=true;
@@ -748,7 +813,7 @@ function modeTo(value) {
     (choosing ? roster.querySelector('[aria-pressed=true]') : again).focus({preventScroll:true});
   } else if (value === 'over') {
     progress.end(state.finished,state.slowed);
-    $('reportAvatar').src=spriteUrl(state.runner.prefix+'avatar');
+    $('reportAvatar').src=avatarUrl(state.runner);
     $('reportAvatar').alt=state.runner.name;
     renderRun({
       challengeUrl:makeChallengeUrl(state),duelResult:resultAgainst(state,rival),
@@ -963,7 +1028,10 @@ const restoreDialog=$('resumeRun');
 let offer=null;
 function opponent(code) {
   const race=readChallenge(code);
-  if (race) race.runner=allRunners.find(r=>r.id===race.id);
+  if (race) {
+    const who=allRunners.find(r=>r.id===race.id);
+    race.runner=who?.self ? slot.opponent(who) : who;
+  }
   return race?.runner ? race : null;
 }
 let invitation=null;
@@ -973,9 +1041,10 @@ function inviteToRace(race) {
   $('duelTitle').textContent=details?'夜跑挑战':'收到夜跑挑战！';
   $('acceptDuel').querySelector('span').textContent=details?'返回挑战':'接受挑战';
   $('leaveDuel').textContent=details?'退出挑战':'自由夜跑';
-  showInvitation(race,spriteUrl(race.runner.prefix+'avatar'),km(race.meters));
+  showInvitation(race,avatarUrl(race.runner),km(race.meters));
 }
 function setRival(next) {
+  if (rival?.runner.id!==next?.runner.id) slot.forgetPeer(rival?.runner);
   if (!rival && next) regularMode=selectedMode;
   rival=next;
   selectedMode=next?.course ?? regularMode;
@@ -1036,7 +1105,7 @@ function offerRun(scan=false,resolved=null) {
   if (!offer) return;
   const {runner,state:s,course}=offer;
   const map={shanghai:'上海',festival:'新年上海',christmas:'圣诞上海',tokyo:'东京',beach:'海滩',stadium:'江湾体育场'};
-  $('resumeAvatar').src=spriteUrl(runner.prefix+'avatar');
+  $('resumeAvatar').src=avatarUrl(runner);
   $('resumeWho').textContent=runner.name+' · '+map[s.scene];
   $('resumeKm').textContent=km(s.meters)+' km';
   const title=course.duel?.locked?'幽灵挑战':course.id==='sprint'?'竞速':course.timeLimit?'限时':course.name;
@@ -1096,7 +1165,10 @@ function syncProgress() {
   rosterControl.sort();
   if (state) $('recordTotal').textContent=km(best)+' km';
 }
-saves.onChange(syncProgress);
+saves.onChange(key=>{
+  syncProgress();
+  if (!key || key==='self-runner') syncSelf();
+});
 
 function particles(x,y,count,kind) {
   if (reduceMotion) return;
@@ -1856,7 +1928,7 @@ function drawSpikes(elapsed) {
     }
   } else {
     const row=shoreRows.indexOf(state.runner.id);
-    ctx.drawImage(art[row<0?'surf-cry':'shore-hurt'],stamp*192,Math.max(0,row)*176,192,176,x-96*k,y-168*k,192*k,176*k);
+    ctx.drawImage(art[row<0?state.runner.prefix+'cry':'shore-hurt'],stamp*192,Math.max(0,row)*176,192,176,x-96*k,y-168*k,192*k,176*k);
     if (state.messageTime>0 && state.lives) speech(state.message,x,y-k*181,'pain');
   }
 }
@@ -2169,8 +2241,8 @@ function drawHero(t) {
       Math.round(y-232*scale+pixel*2),Math.round(256*scale),Math.round(240*scale));
   } else {
     const preview=['ready','choosing','modes'].includes(mode);
-    const sheet=preview ? art['home-runners'] : art[s.runner.prefix+'jogger'];
-    drawPose(sheet,col*192,(preview?homeRows.indexOf(s.runner.id):row)*176,192,176,Math.round(x-w/2),
+    const sheet=s.runner.self ? slot.preview(s.runner) : preview ? art['home-runners'] : art[s.runner.prefix+'jogger'];
+    drawPose(sheet,col*192,(preview && !s.runner.self?homeRows.indexOf(s.runner.id):row)*176,192,176,Math.round(x-w/2),
       Math.round(y-h*168/176+pixel*2),w,h);
   }
   ctx.globalAlpha = 1;
@@ -2331,6 +2403,7 @@ choose.addEventListener('click',() => {
   unlockSound();
   play('menu');
   modeTo('choosing');
+  syncSelf();
 });
 dialog.addEventListener('click',event => {
   if (event.target === dialog && mode === 'choosing') returnHome();
@@ -2370,7 +2443,7 @@ for (const event of ['pointerup','pointercancel','lostpointercapture']) {
 window.addEventListener('keyup',e=>releaseInput(e.code));
 window.addEventListener('blur',()=>releaseInput());
 window.addEventListener('keydown',event => {
-  if (join.dialog.open || invite.open || restoreDialog.open || event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
+  if ($('selfEditor') || join.dialog.open || invite.open || restoreDialog.open || event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
   if (['Escape','KeyP'].includes(event.code)) {
     if (mode==='running' || mode==='countdown') suspend();
     else if (mode==='paused') resume();
@@ -2394,10 +2467,12 @@ function refreshCalendar() {
   calendarTimer=setTimeout(refreshCalendar,untilMidnight()+50);
 }
 window.addEventListener('pageshow',refreshCalendar);
+window.addEventListener('pageshow',syncSelf);
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) suspend();
   else {
     syncProgress();
+    syncSelf();
     refreshCalendar();
   }
   lastTime=performance.now();
@@ -2436,7 +2511,7 @@ function prepareRun(snapshot=null) {
   if (other) {
     images.push(other.prefix+'jogger');
     if (recorded.lastHit || recorded.trace.stops.some(stop=>stop[2]===1)) {
-      images.push(source.sea ? (other.surf?'surf-cry':'shore-hurt') :
+      images.push(source.sea && !other.self ? (other.surf?'surf-cry':'shore-hurt') :
         other.surf?'surf-sit':other.power?'shore-hurt':other.prefix+'cry');
       if (other.tokyo) images.push('bao-hat','bao-fall');
     }
@@ -2454,6 +2529,7 @@ function prepareRun(snapshot=null) {
     else {
       images.push(...beachMeals,...fruits,'urchin','shore-hurt');
       if (runner.duo) images.push('duo-urchin');
+      if (runner.self) images.push(runner.prefix+'cry');
     }
   } else {
     if (source.scene!=='stadium') images.push('taxi','coupe','bus');
@@ -2470,19 +2546,28 @@ function prepareRun(snapshot=null) {
     }
     if (course.coffee || course.id==='endless') images.push(christmas?'apple':'coffee');
   }
+  slot.prepare(runner,images);
+  slot.prepare(other,images);
   if (!snapshot) syncMusic(true);
   const scene=openingScene(source.scene,snapshot ? source.meters : 0,course.target===null);
   prepare({label:runner.name+(snapshot?' · 准备续跑':' · 准备开跑'),images,scene,begin:beginLoading,
     complete:()=>snapshot ? restoreReady(snapshot) : startRun(planned),
     back:snapshot ? cancelRestore : returnHome});
 }
-function boot() {
+async function boot() {
   game.dataset.booted='true';
   resize();
   // Cache every character's preview before enabling the menus. A slow
   // panorama can never hold up the roster, or overwrite a later selection.
   openingScene(sceneForToday(selectedRunner,selectedMode))?.prefetch();
-  const characters=allRunners;
+  if (await slot.sync(()=>true)) {
+    if (slot.runner) {
+      progress.acquired('self');
+      if (savedRunner===slot.runner.id) preferredRunner=selectedRunner=slot.runner;
+    }
+    rosterControl.updateSelf();
+  }
+  const characters=allRunners.filter(r=>!r.self);
   const images=['track','embankment','ferry','coin','dumbbell','heart','duo-buddy','trophy',
     'lobster','skewers','sushi','jiaozi','gingerbread','xmas-embankment','xmas-track','home-runners',...characters.map(r=>r.prefix+'avatar')];
   prepare({label:'集合夜跑队员',images,begin:beginLoading,complete:()=>{

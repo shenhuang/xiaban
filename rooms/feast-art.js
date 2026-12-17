@@ -1,3 +1,5 @@
+import {selfKind} from '../self-runner.js?v=night40';
+import {selfSheet} from '../self-art.js?v=night40';
 import {restaurant} from './restaurant.js?v=table1';
 import {banquetTable} from './banquet-table.js?v=table1';
 
@@ -8,6 +10,8 @@ const menu=['chicken','burger','cake','skewers','sushi','shrimp-skewer','firecra
   'jiaozi','tangyuan','niangao','fish','orange'];
 // Avatar atlas coordinates for mouth, eyes and shirt sleeve.
 const faces={
+  'self-male':[104,69,104,44,'#25cfc9'],'self-female':[104,69,104,44,'#ff5080'],
+  'self-heli':[104,76,104,55,'#669282'],'self-bag':[104,75,104,52,'#ffae37'],
   lufei:[120,75,113,46,'#ff8f33'],bao:[111,74,108,58,'#ffca2f'],
   shiwu:[118,74,113,55,'#fff4e9'],nezha:[108,72,111,49,'#3d72f8'],
   cy:[98,75,98,57,'#fa2653'],sophia:[109,75,105,55,'#8cedcc'],
@@ -299,7 +303,12 @@ function express(c,role,mood,t){
 // Seated costumes are drawn independently of the running sprites. The only
 // part taken from the selection portraits is the head (including hair/hats).
 // Coordinates are measured in each original 192×176 portrait.
+const headMask=[0,0,192,0,192,176,0,176];
 const costumes={
+  'self-male':['#25cfc9','#2075ac','#97fff3',104,93,1,headMask],
+  'self-female':['#ff5080','#b12767','#ffa7b6',104,93,1,headMask],
+  'self-heli':['#669282','#324960','#9ccb9c',104,93,1,headMask],
+  'self-bag':['#ffae37','#dd5939','#ffe580',104,93,1,headMask],
   lufei: ['#ff8734','#cf3c26','#ffbd50',102,92,1.02,
     [50,0,155,0,155,83,138,95,121,99,98,97,81,90,74,96,54,87]],
   bao: ['#ffca27','#c66d1f','#ffe680',98,91,.98,
@@ -416,7 +425,7 @@ function character(c,seat,art,mood,time,bend){
     oval(c,ink,ax,ay-41,44,44);oval(c,'#ffbc8b',ax,ay-39,38,36);
     box(c,ink,ax-13,ay-46,7,10);box(c,ink,ax+15,ay-46,7,10);
   }
-  if(mood)express(c,role,mood,time);
+  if(mood&&!selfKind(role))express(c,role,mood,time);
   c.restore();
 }
 
@@ -562,7 +571,7 @@ export function createFeastArt(canvas){
   }
   sheets.set('lamb',makeLamb());
   for(const key of menu)load(key);
-  function draw({players,dinner,me,now}){
+  function draw({players,dinner,me,profile,now}){
     if(stopped||!players.length||!dinner)return;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
@@ -593,9 +602,15 @@ export function createFeastArt(canvas){
       const mood=reacted?(got?(result==='boom'?'soot':result):
         result==='boom'?'laugh':result==='eat'?'envy':null):
         got&&t>.68&&result==='eat'?'bite':null;
-      let art=load((p.role==='lufei'?'':p.role+'-')+'avatar');
+      const kind=selfKind(p.role),local=kind&&p.id===me&&kind===profile?.kind;
+      const portraitKey=local?'mine-'+p.role:p.role;
+      let art;
+      if(kind){
+        if(!sheets.has(portraitKey))sheets.set(portraitKey,selfSheet(kind,local?profile.photo:null,'head'));
+        art=sheets.get(portraitKey);
+      }else art=load((p.role==='lufei'?'':p.role+'-')+'avatar');
       if((mood==='soot'||mood==='reject')&&art){
-        const expression=p.role+mood;
+        const expression=portraitKey+mood;
         if(!reactions.has(expression))reactions.set(expression,tint(art,mood));
         art=reactions.get(expression);
       }

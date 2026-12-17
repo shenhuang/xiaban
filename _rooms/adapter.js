@@ -1,6 +1,8 @@
 // This file is assembled at build time, never evaluated as a script string.
 // One closure per race keeps the simulated world, input and audio separate.
 import {decodeImage,spriteUrl} from '../assets.js?v=night21';
+import {selfKind,selfKinds,selfRunner} from '../self-runner.js?v=night40';
+import {selfSheet} from '../self-art.js?v=night40';
 const maxInputs=8192;
 // A track unit spans the same runner heights on phones, tablets and wide screens.
 // Only the renderer converts this ratio to pixels.
@@ -46,6 +48,7 @@ export async function prepareRace(options) {
   const remove=[];
   let log=[];
   /*TRACK*/
+  runners.push(...selfKinds.map(selfRunner));
   const selectedRunner=runners.find(r=>r.id===role&&sprintAllowed(role));
   function updateHud(){
     updateLiftCount();
@@ -62,7 +65,11 @@ export async function prepareRace(options) {
   function measureBoard(){
     if(getPeers)boardBounds=document.getElementById('leader')?.getBoundingClientRect();
   }
-  function peerSheet(key){
+  function peerSheet(runner,sheet){
+    const key=runner.prefix+sheet;
+    // Peers can wear the same template as the player. Never look up their
+    // art in the player's slot, including the seated hurdle-hit pose.
+    if(runner.self)return art['peer-'+key]??=selfSheet(selfKind(runner.id),null,sheet);
     if(art[key])return art[key];
     if(loading.size<2&&!loading.has(key)&&!failed.has(key)){
       loading.add(key);
@@ -109,7 +116,7 @@ export async function prepareRace(options) {
   }
   function peerRunner(peer,t,opacity){
     const {runner,sample}=peer;
-    const jogger=peerSheet(runner.prefix+'jogger');
+    const jogger=peerSheet(runner,'jogger');
     if(!jogger)return;
     const updateAge=Number.isFinite(sample.updateAge)?sample.updateAge:t-peer.sampleAt;
     const age=clamp(updateAge,0,.35);
@@ -125,7 +132,7 @@ export async function prepareRace(options) {
     ctx.globalAlpha=opacity*.77;
     shadow(x,unit*(.35-.08*air));
     if(fall){
-      const seat=fall.seated&&peerSheet(runner.surf?'surf-sit':runner.prefix+'cry');
+      const seat=fall.seated&&peerSheet(runner,runner.surf?'sit':'cry');
       ctx.save();
       ctx.translate(Math.max(unit*.4,x-fall.back*unit),y-unit*.5);
       if(!reduceMotion)ctx.rotate(fall.angle);
@@ -406,11 +413,15 @@ export async function prepareRace(options) {
     // Superseded requests may share the same image download, but must not
     // touch the new HUD or report completion to the current room.
     await Promise.all(names.map(async name=>{
-      const url=spriteUrl(name);
-      try{art[name]=await decodeImage(url)}
-      catch(err){
-        if(stopped||!navigator.onLine)throw err;
-        art[name]=await decodeImage(url,()=>{},true);
+      if(selectedRunner.self){
+        art[name]=selfSheet(selfKind(role),options.photo??null,name.slice(selectedRunner.prefix.length));
+      }else{
+        const url=spriteUrl(name);
+        try{art[name]=await decodeImage(url)}
+        catch(err){
+          if(stopped||!navigator.onLine)throw err;
+          art[name]=await decodeImage(url,()=>{},true);
+        }
       }
       if(!stopped)report(Math.round(++completed/names.length*100));
     }));

@@ -953,3 +953,14 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #boostGauge[data-kind="energy"] {--accent:#ffdc56;}
 #boostGauge img {width:1.38em; height:1.38em; image-rendering:pixelated;}
 #boostGauge i {position:absolute; left:0; bottom:0; width:100%; height:4px; background:var(--accent); transform-origin:left;}
+
+/* One custom runner slot, including the unconfigured state. */
+.roster .selfEmpty {display:flex;align-items:center;justify-content:center;color:#444582;}
+.roster .selfEmpty span {font-size:clamp(32px,9vmin,54px);line-height:1;text-shadow:0 3px #a5acdb;}
+.traitLine {display:flex;align-items:center;justify-content:center;gap:12px;}
+#editSelf {
+  color:#242353;background:#90f1e1;border:2px solid #292452;
+  padding:4px 9px 5px;box-shadow:0 3px #227877;font-size:clamp(14px,2.5vmin,18px);
+  line-height:1.05;white-space:nowrap;
+}
+#editSelf:active {transform:translateY(2px);box-shadow:0 1px #227877;}
