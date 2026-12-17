@@ -1,4 +1,4 @@
-import {decodeImage} from './assets.js?v=night42';
+import {decodeImage} from './assets.js?v=night43';
 // All distances in this module are simulated meters, including between restarts.
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
 const legLength = 10000;
@@ -93,22 +93,6 @@ function prefetch(name,priority='auto') {
   if (!navigator.onLine || inFlight.has(name) || scenes.has(name) || performance.now()<(retryAfter.get(name)||0)) return;
   loadPanorama(name,null,false,priority).catch(()=>retryAfter.set(name,performance.now()+4000));
 }
-let warmTimer;
-export function warmHomeScenes(atHome) {
-  // Stagger optional requests. Never queue a batch behind a slow connection,
-  // or start another one when the player is already running.
-  clearTimeout(warmTimer);
-  const names=[openingImage(),...Object.values(special)].filter(name=>!scenes.has(name));
-  function next() {
-    const net=navigator.connection;
-    if (!atHome() || document.hidden || !navigator.onLine || net?.saveData ||
-        (net?.effectiveType && net.effectiveType!=='4g')) return;
-    if (!inFlight.size) prefetch(names.shift(),'low');
-    if (names.length) warmTimer=setTimeout(next,4000);
-  }
-  if (names.length) warmTimer=setTimeout(next,4000);
-}
-
 // A small pixel skyline keeps the newly confirmed runner visible immediately,
 // including on connections where the destination panorama is still in flight.
 function previewSky(ctx,w,h,name) {

@@ -4,7 +4,11 @@ const pending=new Map(), partial=new Map();
 const idleMs=8000;
 export function spriteUrl(name) {
   if (name.startsWith('home-')) return './assets/'+name+'.webp?v=night42';
-  if (name==='shore-hurt') return './assets/shore-hurt.png?v=night19';
+  // Lossless action sheets. Keep the individual PNGs for older clients.
+  if (/(?:^|-)(?:jogger|dumbbell-lift|cry|sit)$/.test(name) ||
+      ['duo-buddy','power-punch','flight-flight','shore-hurt','duo-urchin','cy-snacks','surf-swim','sophia-think'].includes(name)) {
+    return './assets/'+name+'.webp?v=night43';
+  }
   const suffix=name.startsWith('bao-') ? '?v=night12' : ['taxi','coupe'].includes(name) ? '?v=night8' : '';
   return './assets/'+name+'.png'+suffix;
 }

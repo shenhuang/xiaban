@@ -1,6 +1,6 @@
 import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night32';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
-import {spriteUrl} from './assets.js?v=night42';
+import {spriteUrl} from './assets.js?v=night43';
 import {sceneForToday} from './calendar.js?v=night35';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';
@@ -144,8 +144,8 @@ export function createModePicker(onStart, onBack) {
         </div>
         ${fields.slice(1).map(settingRow).join('')}
         <div class="mode-switches">
-          <button type="button" data-toggle="wells"><img src="./assets/well.png" alt="">井盖</button>
-          <button type="button" data-toggle="coffee"><img src="./assets/coffee.png" alt="">冰美式</button>
+          <button type="button" data-toggle="wells"><img alt="">井盖</button>
+          <button type="button" data-toggle="coffee"><img alt="">冰美式</button>
         </div>
         <div class="mode-switches mode-drinks" role="group" aria-describedby="modeDrinkRule" aria-label="加速饮料">
           <button type="button" data-toggle="sport">${drinkLabel('sport')}</button>

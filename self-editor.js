@@ -7,7 +7,8 @@ const stopTracks=stream=>stream?.getTracks().forEach(track=>track.stop());
 // The runner always uses the very same square that will be saved. Guides
 // sit over the square in the DOM and never become part of a photo.
 export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
-  if (document.getElementById('selfEditor')) return;
+  const existing=document.getElementById('selfEditor');
+  if (existing) return existing;
   const dialog=document.createElement('dialog');
   dialog.id='selfEditor';
   dialog.setAttribute('aria-labelledby','selfTitle');
@@ -16,16 +17,35 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
       <header>
         <button class="control" id="selfBack" aria-label="返回角色选择"><span></span></button>
         <h2 id="selfTitle">自定义角色</h2>
-        <button id="selfDelete" hidden>删除</button>
+        <button id="selfDelete" hidden>
+          <svg viewBox="0 0 14 16" aria-hidden="true"><path fill-rule="evenodd" d="M4 0h6v2h4v2H0V2h4zM1 5h12v10h-1v1H2v-1H1zM4 7v6h2V7zM8 7v6h2V7z"/></svg>
+          删除
+        </button>
       </header>
       <div id="selfBody">
         <div class="self-stage">
           <div id="selfScene">
-            <div id="selfGuide" hidden>
-              <canvas id="selfPhoto" width="256" height="256" tabindex="0" aria-label="拖动照片或使用方向键调整位置"></canvas>
-              <span aria-hidden="true"></span>
+            <svg class="self-moon" viewBox="0 0 26 24" aria-hidden="true">
+              <path fill="#ffbc69" d="M8 3h3v2H9v9h2v2h2v1h6v-2h2v-2h2v4h-2v2h-2v2h-3v1H8v-1H6v-2H4v-2H2V8h2V6h2V4h2z"/>
+              <path fill="#fff5ad" d="M8 3h3v2H9v8h2v2h2v1h6v-1h2v-2h2v2h-1v2h-3v2h-3v1H9v-1H7v-2H5v-2H4V8h1V6h1V4h2zM19 1h1v2h2v1h-2v2h-1V4h-2V3h2z"/>
+            </svg>
+            <div class="self-cast">
+              <div id="selfGuide" hidden>
+                <canvas id="selfPhoto" width="256" height="256" tabindex="0" aria-label="拖动照片或使用方向键调整位置"></canvas>
+                <span aria-hidden="true"></span>
+              </div>
+              <div class="self-runner">
+                <svg class="self-podium" viewBox="0 0 112 22" aria-hidden="true">
+                  <path fill="#090e34" d="M16 0h80v2h6v2h5v2h4v10h-4v2h-5v2h-8v2H18v-2h-8v-2H5v-2H1V6h4V4h5V2h6z"/>
+                  <path fill="#4754ac" d="M3 8h106v7h-4v2h-6v1h-8v2H21v-2h-8v-1H7v-2H3z"/>
+                  <path fill="#a6ebff" d="M17 2h78v2h7v2h5v2h2v2h-4v2h-6v2h-8v1H21v-1h-8v-2H7v-2H3V8h2V6h5V4h7z"/>
+                  <path fill="#627ed1" d="M19 3h74v2h7v2h4v2h-6v2h-8v1H22v-1h-8V9H8V7h4V5h7z"/>
+                  <path fill="#232d74" d="M33 5h46v1h6v3h-8v1H35V9h-8V6h6zM24 16h64v4H24z"/>
+                  <path fill="#72fff0" d="M30 17h12v2H30zM46 17h20v2H46zM70 17h12v2H70z"/>
+                </svg>
+                <canvas id="selfPreview" width="192" height="176" role="img"></canvas>
+              </div>
             </div>
-            <canvas id="selfPreview" width="192" height="176" role="img"></canvas>
           </div>
           <div id="selfAdjust" hidden>
             <button id="selfMinus" aria-label="缩小照片">−</button>
@@ -34,31 +54,34 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
           </div>
         </div>
         <div class="self-options">
-          <div id="selfKinds" role="group" aria-label="选择性别或造型"></div>
           <p id="selfTip" role="status"></p>
+          <div id="selfKinds" role="group" aria-label="选择性别或造型"></div>
+          <footer>
+            <div id="selfTools">
+              <button id="selfStop" hidden>取消</button>
+              <button id="selfCamera">
+                <svg viewBox="0 0 22 18" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M0 4h5V2h2V0h8v2h2v2h5v12h-2v2H2v-2H0zM8 6v2H6v5h2v2h6v-2h2V8h-2V6zM9 9h4v3H9z"/></svg>
+                <span>自拍</span>
+              </button>
+              <button id="selfPick">
+                <svg viewBox="0 0 22 18" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h22v18H0zM2 2v14h18V2zM4 4h4v4H4zM4 12h2v-2h4v2h2V9h2V7h2v2h2v5H4z"/></svg>
+                相册
+              </button>
+              <button id="selfCapture" class="action" hidden>拍下</button>
+              <button id="selfSave" class="action" hidden>保存角色</button>
+            </div>
+            <div id="selfConfirm" hidden>
+              <p>删除这个角色和本机保存的头像？</p>
+              <button id="selfKeep">取消</button>
+              <button id="selfConfirmDelete">确认删除</button>
+            </div>
+            <p id="selfPrivacy">
+              <svg viewBox="0 0 14 16" aria-hidden="true"><path fill-rule="evenodd" d="M4 0h6v2h2v5h2v9H0V7h2V2h2zm0 7h6V3H9V2H5v1H4zm2 3v3h2v-3z"/></svg>
+              照片只保存在本机，分享战报会显示头像。
+            </p>
+          </footer>
         </div>
       </div>
-      <footer>
-        <p id="selfPrivacy">照片只保存在本机，分享战报会显示头像。</p>
-        <div id="selfTools">
-          <button id="selfStop" hidden>取消</button>
-          <button id="selfCamera">
-            <svg viewBox="0 0 22 18" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M0 4h5V2h2V0h8v2h2v2h5v12h-2v2H2v-2H0zM8 6v2H6v5h2v2h6v-2h2V8h-2V6zM9 9h4v3H9z"/></svg>
-            <span>自拍</span>
-          </button>
-          <button id="selfPick">
-            <svg viewBox="0 0 22 18" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h22v18H0zM2 2v14h18V2zM4 4h4v4H4zM4 12h2v-2h4v2h2V9h2V7h2v2h2v5H4z"/></svg>
-            相册
-          </button>
-          <button id="selfCapture" class="action" hidden>拍下</button>
-          <button id="selfSave" class="action" hidden>保存角色</button>
-        </div>
-        <div id="selfConfirm" hidden>
-          <p>删除这个角色和本机保存的头像？</p>
-          <button id="selfKeep">取消</button>
-          <button id="selfConfirmDelete">确认删除</button>
-        </div>
-      </footer>
       <input type="file" accept="image/*" id="selfFile" hidden>
       <input type="file" accept="image/*" capture="user" id="selfNative" hidden>
       <video muted playsinline aria-hidden="true"></video>
@@ -283,7 +306,8 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
   function confirmDelete(show) {
     el('Confirm').hidden=!show;
     el('Tools').hidden=el('Privacy').hidden=show;
-    el('Body').inert=show;
+    dialog.querySelector('.self-stage').inert=el('Kinds').inert=show;
+    if (show) el('Confirm').scrollIntoView({block:'nearest'});
     el(show?'Keep':'Delete').focus({preventScroll:true});
   }
   el('Delete').onclick=()=>confirmDelete(true);
@@ -324,4 +348,5 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
   document.body.append(dialog);
   update();
   dialog.showModal();
+  return dialog;
 }

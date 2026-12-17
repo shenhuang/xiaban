@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08104e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>自定义角色 · 漫游家夜跑</title>
+  <link rel="icon" href="./assets/night-icon.png">
+  <link rel="preload" href="./assets/game-ui.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css?v=night43">
+</head>
+<body>
+  <main id="studioHome">
+    <a href="./?v=night43" class="action">返回夜跑</a>
+    <button type="button" onclick="location.reload()">重新加载</button>
+  </main>
+  <script type="module">
+    import {openStudio} from './self-page.js?v=night43';
+    import {readSelf,saveSelf,deleteSelf} from './self-runner.js?v=night40';
+    const temporary=new URLSearchParams(location.search).get('debug')==='on';
+    const profile=await readSelf(temporary);
+    let saved=false;
+    openStudio({
+      kind:profile?.kind, photo:profile?.photo,
+      async onSave(kind,photo) {
+        await saveSelf(kind,photo,temporary);
+        saved=true;
+      },
+      onDelete:()=>deleteSelf(temporary),
+      onClose() {
+        if (history.state?.fromRoster && history.length>1) return history.back();
+        const home=new URL('./?v=night43',location.href);
+        if (temporary) home.searchParams.set('debug','on');
+        home.searchParams.set('roster',saved?'self':'open');
+        location.replace(home);
+      }
+    });
+  </script>
+</body>
+</html>

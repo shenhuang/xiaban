@@ -1,6 +1,14 @@
 @font-face {
   font-family: Arcade;
   src: url("./assets/pixel.woff2") format("woff2");
+  /* Extra glyphs only. Exclude characters missing from the source font so
+     falling back to the system font never fetches the entire file. */
+  unicode-range: U+100-1EFF,U+2010-2027,U+2030-2037,U+203B-209C,U+2103-21FF,U+230C-2709,U+2766-5372,U+5375-62D5,U+62D7-62F2,U+62F4-65C9,U+65CC-6867,U+6869-6ED9,U+6EDC-70EC,U+70EE-7135,U+7137-8069,U+806D-990F,U+9911-FAD9,U+FE10-30F91;
+  font-display: swap;
+}
+@font-face {
+  font-family: Arcade;
+  src: url("./assets/game-ui.woff2") format("woff2");
   font-display: swap;
 }
 :root {
@@ -969,3 +977,14 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   line-height:1.05;white-space:nowrap;
 }
 #editSelf:active {transform:translateY(2px);box-shadow:0 1px #227877;}
+
+/* The editor's separate stylesheet is fetched only when opened. */
+#selfWait, #studioHome {
+  color:var(--paper); background:#08104e; text-align:center;
+  font-size:clamp(16px,4.7vmin,22px); padding:20px;
+}
+#studioHome {display:grid; place-content:center; height:100%; gap:24px;}
+#selfWait {margin:auto; border:3px solid #80caff; box-shadow:0 5px #21184b;}
+#selfWait::backdrop {background:#060c37bb;}
+#selfWait div {display:flex; gap:20px; justify-content:center; margin-top:12px;}
+#selfWait button {font-size:18px; min-height:44px;}
