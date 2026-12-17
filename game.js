@@ -2,7 +2,7 @@ import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,sw
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
 import {recordGhost} from './ghost.js?v=night32';
-import {createSettings} from './settings.js?v=night31';
+import {createSettings} from './settings.js?v=night34';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
 import {createPersistence} from './persistence.js?v=night32';
@@ -12,7 +12,7 @@ import {drawCoast,drawBreaker} from './coast.js?v=night14';
 import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night32';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {presets, sceneFor, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night32';
-import {createModePicker} from './modes.js?v=night32';
+import {createModePicker} from './modes.js?v=night34';
 import {renderRun} from './summary.js?v=night33';
 import {drawRiver,drawTraffic,districtAt,openingScene,warmHomeScenes} from './scenery.js?v=night28';
 import {drawStadium} from './stadium.js?v=night32';

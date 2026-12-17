@@ -5,6 +5,20 @@ export function createSettings({read,store,onChange,onPreview,onClose,isEnabled,
   const module=byId('gameModule');
   if (module) byId('gameVersion').textContent=new URL(module.src).searchParams.get('v') || '';
   const unmute=byId('enableSound');
+  const controls=byId('audioControls');
+  const musicRow=byId('musicVolume').closest('.volume-row');
+  function layout() {
+    if (!dialog.open) return;
+    // Keep the original height through the music row in either orientation.
+    // Additional settings below it scroll without displacing the footer.
+    const height=musicRow.getBoundingClientRect().bottom-controls.getBoundingClientRect().top+controls.scrollTop;
+    controls.style.maxHeight=height+'px';
+    dialog.classList.toggle('scrollable',controls.scrollHeight>controls.clientHeight+1);
+  }
+  const overflow=new ResizeObserver(()=>{if (dialog.open) requestAnimationFrame(layout);});
+  overflow.observe(dialog);
+  overflow.observe(controls);
+  overflow.observe(musicRow);
   const defaults={music:70,effects:70};
   const levels={};
   const lastPreview={music:-Infinity,effects:-Infinity};
@@ -42,6 +56,7 @@ export function createSettings({read,store,onChange,onPreview,onClose,isEnabled,
     enable();
     unmute.hidden=isEnabled();
     if (unmute.hidden) {
+      layout();
       byId('effectsVolume').focus({preventScroll:true});
       sample(levels.effects?'effects':'music');
     }
@@ -66,7 +81,8 @@ export function createSettings({read,store,onChange,onPreview,onClose,isEnabled,
       lastPreview.music=lastPreview.effects=-Infinity;
       dialog.showModal();
       dialog.scrollTop=0;
-      byId('audioControls').scrollTop=0;
+      controls.scrollTop=0;
+      layout();
     }
   };
 }

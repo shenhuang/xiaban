@@ -73,7 +73,7 @@ const quickIcons = {
 };
 const amounts = [['none','无'],['few','少'],['normal','中'],['many','多']];
 const fields = [
-  ['scene','背景',[['shanghai','上海'],['tokyo','东京'],['stadium','江湾<small>体育场</small>'],['festival','上海<small><span>（</span>新年<span>限定）</span></small>'],['christmas','上海<small><span>（</span>圣诞<span>限定）</span></small>'],['beach','海滩']]],
+  ['scene','背景',[['shanghai','上海'],['tokyo','东京'],['beach','海滩'],['festival','上海<small><span>（</span>新年<span>限定）</span></small>'],['christmas','上海<small><span>（</span>圣诞<span>限定）</span></small>'],['stadium','江湾<small>体育场</small>']]],
   ['pace','配速',[['slow','慢'],['medium','中'],['fast','快']]],
   ['food','食物',amounts],
   ['weights','哑铃',amounts]
@@ -87,9 +87,10 @@ function modeButton(preset) {
     : '<span class="mode-sliders"><i></i><i></i><i></i></span>';
   const label = preset.id === 'custom' ? '自由设置' : preset.timeLimit ? preset.timeLimit/60+' 分钟' :
     preset.target === null ? '无限' : preset.target/1000+' km';
+  const venue=preset.id==='sprint' ? '<span class="mode-venue">江湾体育场<small>跑步 · 跨栏</small></span>' : '';
   return '<button type="button" class="mode-option" data-mode-id="' + preset.id + '">' +
     '<span aria-hidden="true">' + glyph + '</span>' +
-    '<span><b>' + preset.name + '</b><small>' + label + '</small></span></button>';
+    '<span><b>' + preset.name + '</b><small>' + label + '</small></span>'+venue+'</button>';
 }
 
 function discipline(id) {
@@ -106,6 +107,9 @@ function settingRow([key, title, options]) {
 }
 
 export function createModePicker(onStart, onBack) {
+  // Keep the original eight choices in place. New rows scroll below them.
+  const sprint=presets.find(mode=>mode.id==='sprint');
+  const menu=[...presets.filter(mode=>mode!==sprint),sprint];
   const modal = document.createElement('dialog');
   modal.id = 'modePicker';
   modal.setAttribute('aria-labelledby','modeTitle');
@@ -116,7 +120,7 @@ export function createModePicker(onStart, onBack) {
         <h2 id="modeTitle">选择难度</h2>
       </header>
       <div id="modeList" role="group" aria-label="跑步模式">
-        ${presets.map(modeButton).join('')}
+        ${menu.map(modeButton).join('')}
       </div>
       <div id="modeForm" hidden>
         <div class="mode-row" role="group" aria-label="跑步目标">
@@ -197,7 +201,6 @@ export function createModePicker(onStart, onBack) {
     get(id+'Hurdles').setAttribute('aria-pressed',String(Boolean(hurdles)));
   }
   const sprintLabel=list.querySelector('[data-mode-id="sprint"] small');
-  const sprint=presets.find(mode=>mode.id==='sprint');
   let sprintDraft;
   const options = [...modal.querySelectorAll('[data-mode-id]')];
   const settings = [...modal.querySelectorAll('[data-setting]')];
@@ -248,7 +251,7 @@ export function createModePicker(onStart, onBack) {
       showDiscipline('sprint',course.hurdles);
       if (course.hurdles) note='撞栏会坐倒减速';
       const tip=document.createElement('span');
-      tip.textContent=' · '+note;
+      tip.textContent=note;
       get('modeSummary').append(tip);
     }
     get('modeNotes').textContent = note;
