@@ -462,9 +462,10 @@ export function advanceRun(s,dt,speedScale=1,jumpVelocity) {
   refreshPace(s);
   if (speedScale<1) s.slowed=true;
   s.velocity=jumpVelocity ?? s.velocity*speedScale;
-  // A seeded wave starts at the exact same meter for runners at any pace.
+  // The surfer stops exactly at the wave. CY keeps the entire jump
+  // and checks her distance on landing, even when she passes 500 m.
   const target=s.course.target ?? Infinity;
-  const wave=s.sea?.breakMeters ?? Infinity;
+  const wave=s.seal ? Infinity : s.sea?.breakMeters ?? Infinity;
   const end=wave<target-1e-7 ? wave : target;
   const remaining = end-s.meters;
   const stepMeters = dt*s.velocity*metersPerUnit;

@@ -1,10 +1,11 @@
-import {drawSeal} from './seal-art.js?v=night51';
-import {breakerTime,sceneCut} from './surf.js?v=night52';
+import {drawSeal} from './seal-art.js?v=night53';
+import {breakerTime,sceneCut} from './surf.js?v=night53';
 import {clearWater} from './coast.js?v=night51';
 
 // Times are relative to the game's saved tide clock. Neither the second
 // bounce nor the return from the reef is a scored, energy-consuming jump.
-const hop=.15, plunge=.74, breach=.82;
+export const diveHop=.15;
+const plunge=.74, breach=.82;
 const clamp=x=>Math.min(1,Math.max(0,x));
 const mix=(a,b,u)=>a+(b-a)*u;
 function ease(x) { const u=clamp(x); return u*u*(3-2*u); }
@@ -14,7 +15,7 @@ export function waterCover(sea) {
 export function crossingSound(sea,dt) {
   const t=sea.transition+1e-7;
   const crossed=at=>t>=at && t-dt<at;
-  if (sea.entering) return crossed(hop)?'hop':crossed(plunge)?'plunge':null;
+  if (sea.entering) return crossed(diveHop)?'hop':crossed(plunge)?'plunge':null;
   return crossed(breach)?'breach':null;
 }
 
@@ -92,7 +93,7 @@ function inReef(ctx,avatar,s,w,f,unit,x,reduced) {
 export function drawCrossing(ctx,avatar,s,w,f,unit,x,shadow,reduced) {
   const {entering,transition:t,wet}=s.sea;
   if (wet) return inReef(ctx,avatar,s,w,f,unit,x,reduced);
-  if (entering && t<hop) {
+  if (entering && t<diveHop) {
     shadow(x,unit*.35);
     drawSeal(ctx,avatar,x,f,unit,s.time,{land:.65-t});
     return;
@@ -101,7 +102,7 @@ export function drawCrossing(ctx,avatar,s,w,f,unit,x,shadow,reduced) {
   // recedes to about one third of her original size between those lines.
   const surface=.704*f, farSize=unit*.34;
   const target=clearWater(w,entering ? mix(x,w*.83,.55) : x-w*.24,farSize*1.14);
-  const u=entering ? clamp((t-hop)/(plunge-hop)) : clamp((t-breach)/(breakerTime-breach));
+  const u=entering ? clamp((t-diveHop)/(plunge-diveHop)) : clamp((t-breach)/(breakerTime-breach));
   const distant=entering ? u : 1-u;
   const size=mix(unit,farSize,distant);
   const px=mix(x,target,distant);

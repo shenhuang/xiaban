@@ -1,4 +1,4 @@
-import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night52';
+import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night53';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
@@ -109,7 +109,8 @@ export function advanceTide(s,dt,release,splash,say) {
     a.clock+=dt;
     if (!a.wet && a.breakMeters==null) a.shoreTime+=dt;
     if (!a.canSwim) return false;
-    if (a.breakMeters!=null ? s.meters<a.breakMeters : a.clock+1e-7<a.duration) return false;
+    if (s.seal && s.leap>=0) return false;
+    if (a.breakMeters!=null ? s.meters+1e-7<a.breakMeters : a.clock+1e-7<a.duration) return false;
     if (!a.wet && a.breakMeters!=null) a.shoreTime+=a.duration;
     a.entering=!a.wet;
     a.transition=dt;
@@ -138,6 +139,7 @@ export function advanceTide(s,dt,release,splash,say) {
       a.breakMeters=a.wet ? undefined : s.meters+500;
       s.seal.land=a.wet ? 0 : .65;
       s.seal.fish=0;
+      s.seal.bite=null;
       s.seal.camera=s.distance-(a.wet ? 0 : landingLead);
     } else if (a.breakMeters!=null) a.breakMeters=nextBreak(s,a.duration);
     a.swimSpeed=0;

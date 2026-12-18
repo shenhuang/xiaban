@@ -1,8 +1,8 @@
 import {validChase,validEncounter} from './chase.js?v=night52';
-import {foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night52';
-import {fruits,seafoodMenu} from './surf.js?v=night52';
-import {validTrace} from './ghost.js?v=night52';
-import {validRoute} from './challenge.js?v=night52';
+import {metersPerUnit,foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night53';
+import {fruits,seafoodMenu} from './surf.js?v=night53';
+import {validTrace} from './ghost.js?v=night53';
+import {validRoute} from './challenge.js?v=night53';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -99,11 +99,13 @@ function validState(s,runner,course,day,runners) {
   if (s.sealVisit && (!runner.surf || !s.sea?.wet || !nonnegative(s.sealVisit.at) ||
       (s.sealVisit.joinedAt!=null && !nonnegative(s.sealVisit.joinedAt)))) return false;
   const coast=s.scene==='beach' && !runner.chase;
+  // A saved seal may have passed the threshold in midair or just landed.
+  const overshoot=runner.seal ? s.seal.range*metersPerUnit+1e-7 : 0;
   if (Boolean(s.sea)!==coast || (coast && (s.sea.canSwim!==Boolean(runner.surf || runner.seal) ||
       ![s.sea.clock,s.sea.transition,s.sea.shoreTime].every(nonnegative) ||
       (!s.sea.canSwim && (s.sea.wet || s.sea.entering || s.sea.transition || s.sea.stage)) ||
       (course.duel && (!nonnegative(s.sea.nextFruit) || (s.sea.slotTime!=null && !nonnegative(s.sea.slotTime)))) ||
-      ((runner.seal ? !s.sea.wet : course.duel && s.sea.canSwim) ? !finite(s.sea.breakMeters) || s.sea.breakMeters<s.meters : s.sea.breakMeters!=null) ||
+      ((runner.seal ? !s.sea.wet : course.duel && s.sea.canSwim) ? !nonnegative(s.sea.breakMeters) || s.sea.breakMeters+overshoot<s.meters : s.sea.breakMeters!=null) ||
       s.sea.duration!==(s.sea.canSwim ? (s.sea.wet?12:15) : Infinity)))) return false;
   if (drinksOnly!==isDrinkTrack(course) || (sprint && s.speedFactor!==1) ||
       Boolean(s.crush)!==Boolean(runner.daydream && !sprint) ||

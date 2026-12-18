@@ -1,6 +1,6 @@
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night52';
+import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night53';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;
@@ -207,7 +207,7 @@ function runQuip(r,km) {
   if (r.course.timeLimit) return '时间到！'+who+'在 '+durationLabel(r.course.timeLimit)+'里跑了 '+km+' 公里。';
   if (runner.daydream && thoughtHeals) return '想了前男友 '+thoughtHeals+' 次，回了 '+thoughtHeals+' 颗心。值了。';
   if (runner.steadyPace && falls) return '掉井 '+falls+' 次，配速照旧。井盖先服了。';
-  if (runner.seal) return lifts ? '弹了 '+r.jumps+' 次，追上了 '+lifts+' 只企鹅！' : '努力成为小海豹的第 '+r.jumps+' 跳！';
+  if (runner.seal) return lifts ? '弹了 '+r.jumps+' 次，吞下了 '+lifts+' 只企鹅！' : '努力成为小海豹的第 '+r.jumps+' 跳！';
   if (runner.fortune && score) return 'CY 这一趟赚了 ¥'+score+'，夜宵我请！';
   if (runner.power && r.punches) return '打完 '+r.punches+' 拳，差点忘了今天报的是跑步。';
   if (sea?.fish) return '游了一圈，海里少了 '+sea.fish+' 条鱼。';

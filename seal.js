@@ -1,5 +1,5 @@
-import {advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night52';
-import {drawSeal,drawPenguin,swimPenguin,sealCarry} from './seal-art.js?v=night51';
+import {advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night53';
+import {drawSeal,drawPenguin,swimPenguin,sealCarry} from './seal-art.js?v=night53';
 
 const chickHeight=.21, chickGap=1.38;
 
@@ -22,12 +22,8 @@ export function spendEnergy(s,cost,damage) {
 
 // The preview and the leap use the same world coordinates. A drink picked
 // up in midair changes the following leap, never the chosen landing point.
-function arc(s,charge) {
-  const shore=s.sea?.breakMeters ?? Infinity;
-  const remaining=Math.max(0,shore-s.meters)/metersPerUnit;
-  const span=.38+3.77*charge;
-  const range=remaining-span<.20 ? remaining : span;
-  return {range,peak:.22+1.34*charge};
+function arc(charge) {
+  return {range:.38+3.77*charge,peak:.22+1.34*charge};
 }
 // A fixed camera for the entire arc. Only pan after contact, with the sand,
 // pickups and CY's shadow all measured from the same origin. Old checkpoints
@@ -44,7 +40,7 @@ export function sealLead(s) {
 export function launchSeal(s,damage,bounce) {
   const a=s.seal;
   const charge=a.pending ?? Math.max(.10,a.charge);
-  const shot=arc(s,charge), lead=sealLead(s);
+  const shot=arc(charge), lead=sealLead(s);
   s.input=null;
   // A very early tap is retained until its landing fits inside the frame.
   if (lead+shot.range>frameSpan) {
@@ -145,12 +141,13 @@ export function penguinIcon() {
 }
 
 export function aimSeal(ctx,s,x,y,unit,stepX) {
-  const {range,peak}=arc(s,Math.max(.1,s.seal.charge));
+  const {range,peak}=arc(Math.max(.1,s.seal.charge));
   const span=range*stepX;
   const dot=Math.max(3,Math.round(unit*.041));
   const n=Math.max(6,Math.round((span+peak*unit*1.5)/(dot*3.5)));
   const tip=Math.round(x+span);
-  const dive=s.sea && Math.abs(s.sea.breakMeters-s.meters-range*metersPerUnit)<1e-5;
+  const landing=s.meters+range*metersPerUnit;
+  const dive=s.sea && landing+1e-7>=s.sea.breakMeters && landing<(s.course.target ?? Infinity)-1e-7;
   ctx.save();
   // Outline both the points and the landing mark against bright sand.
   for (let pass=0;pass<2;pass++) {
@@ -176,7 +173,7 @@ export function aimSeal(ctx,s,x,y,unit,stepX) {
   ctx.restore();
 }
 
-export function drawChick(ctx,w,x,y,unit,t,wet) {
+export function drawChick(ctx,w,x,y,unit,t,wet,lift=0) {
   const age=w.flee;
   const scared=age!=null && age<1.22;
   if (wet) {
@@ -185,15 +182,40 @@ export function drawChick(ctx,w,x,y,unit,t,wet) {
     ctx.fillStyle='#2e163c74';
     ctx.fillRect(x-unit*.14,y+unit*.014,unit*.28,unit*.048);
     ctx.fillRect(x-unit*.19,y+unit*.024,unit*.38,unit*.028);
-    y-=unit*chickHeight;
+    y-=unit*(chickHeight+lift);
     drawPenguin(ctx,x,y,unit*.46,t,scared,!(age>.14));
   }
-  if (scared && age<.75) {
+  if (!w.eaten && scared && age<.75) {
     const p=Math.max(2,Math.round(unit*.026));
     const top=Math.round(y-unit*((wet ? .42 : .48)+Math.min(.045,age*.5)));
     ctx.fillStyle='#211531';ctx.fillRect(x-2*p,top-p,4*p,9*p);
     ctx.fillStyle='#ffe559';ctx.fillRect(x-p,top,2*p,4*p);ctx.fillRect(x-p,top+5*p,2*p,2*p);
   }
+}
+
+// A title-screen pantomime. Neither the course clock nor the real pickup
+// moves, and the small sidestep stays inside the difficulty button.
+export function drawSealTease(ctx,faces,x,chickX,floor,unit,t,age,shadow) {
+  const ramp=(from,to)=>{
+    const u=cap((age-from)/(to-from));
+    return u*u*(3-2*u);
+  };
+  const wind=ramp(.08,.50)*(1-ramp(.50,.66));
+  const peek=ramp(.47,.68)*(1-ramp(1.32,1.72));
+  const cx=x+unit*(.14*peek-.042*wind);
+  const grimace=ramp(.55,.69)*(1-ramp(1.28,1.48));
+  const land=age>1.48 ? Math.max(0,2.13-age) : 0;
+  shadow(cx,unit*.35);
+  drawSeal(ctx,faces,cx,floor,unit,t,{charge:.68*wind,land,grimace});
+  // The chick sees the face, springs backwards and glances back before
+  // waddling to its mark. Its shadow stays on the ground during the hop.
+  const startle=age-.72;
+  const flee=startle>=0 && startle<.81 ? startle : undefined;
+  const step=ramp(2.05,2.96);
+  const hop=cap(startle/.36);
+  const lift=.20*4*hop*(1-hop)+.031*Math.abs(Math.sin(step*4*Math.PI));
+  const px=chickX+unit*.235*(.56*ramp(.74,1.08)+.44*ramp(1.08,1.5)-step);
+  drawChick(ctx,{flee},px,floor,unit,t,false,lift);
 }
 
 export const sealReply='难道这就是无法上吊之人？';

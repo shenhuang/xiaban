@@ -1,33 +1,33 @@
 import {chaseCourse,chaseTip,newChase,medkitSprite,chaseScale,pursue,dashOffset,drawHound,drawBarrier,drawEncounter,encounterLead,scheduleHound,advanceHound,wakeHound} from './chase.js?v=night52';
 import {createChasePicker} from './chase-picker.js?v=night52';
 import {playDog,prepareDog} from './dog-sound.js?v=night52';
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night52';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night53';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
-import {recordGhost} from './ghost.js?v=night52';
+import {recordGhost} from './ghost.js?v=night53';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
-import {createPersistence} from './persistence.js?v=night52';
+import {createPersistence} from './persistence.js?v=night53';
 import {createWaves} from './waves.js?v=night51';
-import {drawSeal,drawSealCard,gulpTime} from './seal-art.js?v=night51';
-import {initSeal,launchSeal,advanceSeal,aimSeal,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,sealLead,frameSpan} from './seal.js?v=night52';
-import {drawCrossing,crossingSound,waterCover} from './seal-shore.js?v=night52';
+import {drawSeal,drawSealCard,gulpTime} from './seal-art.js?v=night53';
+import {initSeal,launchSeal,advanceSeal,aimSeal,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan} from './seal.js?v=night53';
+import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night53';
 import {createMusic,playSealJump} from './music.js?v=night50';
 import {drawCoast,drawBreaker} from './coast.js?v=night51';
-import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night52';
+import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night53';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
-import {presets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night52';
-import {createModePicker} from './modes.js?v=night52';
-import {sceneForToday,untilMidnight} from './calendar.js?v=night52';
-import {renderRun} from './summary.js?v=night52';
-import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night52';
+import {presets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night53';
+import {createModePicker} from './modes.js?v=night53';
+import {sceneForToday,untilMidnight} from './calendar.js?v=night53';
+import {renderRun} from './summary.js?v=night53';
+import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night53';
 import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night52';
 import {createRoster} from './secrets.js?v=night52';
-import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night52';
+import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night53';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
 import {openStudio} from './self-page.js?v=night45';
@@ -349,7 +349,7 @@ function play(kind) {
 
 let width, height, unit, stepX, homeX, heroX, floorY, pixel, hudSize;
 let mode = 'loading';
-let state, stadiumSeed, lastTime = 0, idle = 0;
+let state, stadiumSeed, lastTime = 0, idle = 0, scareAt=Infinity;
 const runners = [
   {id:'lufei', name:'璐飞', prefix:'', maxLives:3,
     trait:'不吃羊肉', description:'路过羊肉串不掉心，也不吃香菜、芹菜和胡萝卜。',
@@ -882,10 +882,11 @@ function modeTo(value) {
   $('homeLevel').hidden = value !== 'ready';
   syncMusic();
   if (value === 'ready') {
+    scareAt=state.seal && !isDrinkTrack(state.course) && !motionPreference.matches ? idle+8+Math.random()*4 : Infinity;
     choose.setAttribute('aria-label','选择角色，当前角色'+state.runner.name);
     $('homeLevel').querySelector('span').textContent = rival ? '退出挑战' : sprint && selectedMode.hurdles ? '跨栏' : state.course.name;
     $('launch').classList.toggle('duel',!!rival);
-    start.querySelector('span').textContent=rival?'开始挑战':state.chase?'快跑！':'开始夜跑';
+    start.querySelector('span').textContent=rival?'开始挑战':state.chase?'快跑！':'现在出发';
     difficulty.querySelector('span').textContent=rival?'挑战详情':state.chase?'自定义':'选择难度';
     const target=state.course.timeLimit ? durationLabel(state.course.timeLimit) : state.course.target===null ? '无限' : state.course.target/1000+' 公里';
     const label=(rival?'挑战详情，':state.chase?'自定义，当前为':'选择难度，当前为')+state.course.name+(state.course.hurdles?'跨栏':'')+'，'+target;
@@ -1014,7 +1015,9 @@ function updateProgress() {
       clock.classList.toggle('long',remaining.length>5);
     }
   }
-  const current = km(meters());
+  // Don't display 0.50 km before a 499 m landing has reached the water.
+  const current=s.seal && s.sea && s.meters>0 && !s.finished
+    ? (Math.floor(s.meters+1e-7)/1000).toFixed(3) : km(meters());
   if ($('distance').textContent!==current) $('distance').textContent=current;
   if (s.runner.power) {
     const meter=$('punchMeter');
@@ -1399,8 +1402,16 @@ function reward(weight) {
   }
   addLift(state);
   if (state.seal) {
+    // Retain the caught chick (including its position and panic pose)
+    // after removing it from the pickup list. Scoring still happens once.
+    if (weight.penguin) {
+      state.seal.fish=gulpTime;
+      state.seal.bite={chick:weight,at:weight.x,x:(weight.x-state.distance)*stepX/unit,
+        y:state.air-chickY(state,weight,state.time)};
+      tone(380,105,.12,.15,'sine',.13);
+    }
     state.queuedLine=null;
-    say(['抓到啦！','别跑呀！','嘿嘿，又一只！'][(state.lifts-1)%3],1.05);
+    say(['一口吞！','别跑呀！','嘿嘿，又一只！'][(state.lifts-1)%3],1.05);
     particles(.3,state.air+.63,10,'prism');
     tone(580,880,.11,0,'triangle',.13);
     tone(950,1280,.14,.075,'sine',.13);
@@ -1456,7 +1467,10 @@ function eatFood(foe) {
   if (state.justAte) state.hungerRemaining=state.mealCapacity=refill;
   if (state.seal) {
     if (wine) drinkWine(state);
-    if (foe.kind==='fish') state.seal.fish=gulpTime;
+    if (foe.kind==='fish') {
+      state.seal.bite=null;
+      state.seal.fish=gulpTime;
+    }
     say(wine?'头好晕！':'体力全满！',.95);
   } else if (pose!==undefined) {
     state.snack=foe.kind;
@@ -1767,7 +1781,10 @@ function stepRun(dt) {
     }
     if (s.sealVisit && !s.sealVisit.joinedAt && s.time-s.sealVisit.at>=7) s.sealVisit=null;
   }
-  if (s.seal) s.seal.fish=Math.max(0,s.seal.fish-dt);
+  if (s.seal) {
+    s.seal.fish=Math.max(0,s.seal.fish-dt);
+    if (!s.seal.fish) s.seal.bite=null;
+  }
   for (const key of ['hurt','smile','reaction','messageTime','invulnerable','shake','queued','stomp','buddyBite','burstTime']) {
     s[key] = Math.max(0,s[key]-dt);
   }
@@ -1860,7 +1877,7 @@ function stepRun(dt) {
   const wasAirborne=s.leap>=0;
   if (s.sea?.wet) {
     swim(s,dt);
-    if (s.seal?.bite && s.seal.fish>gulpTime-.105) {
+    if (s.seal?.bite && !s.seal.bite.chick && s.seal.fish>gulpTime-.105) {
       const b=s.seal.bite, size=Math.round(unit*villains['reef-fish'].size);
       b.y=s.air+(foodTop({x:b.at,air:b.air},size,s.time)+size/2-floorY)/unit;
     }
@@ -1894,6 +1911,8 @@ function stepRun(dt) {
   if (s.sea) fillSea(s,metersPerUnit);
   else fillCourse(s);
   if (s.seal) penguins(s,dt);
+  if (s.seal?.bite?.chick && s.seal.fish>gulpTime-.18)
+    s.seal.bite.y=s.air-chickY(s,s.seal.bite.chick,s.time);
   if (s.runner.duo) intercept(s);
   // At double speed on a very wide screen a single tick can cross the
   // whole contact zone. Catch these skips without widening normal hitboxes.
@@ -2085,11 +2104,25 @@ function foodTop(foe,size,t) {
   const altitude=Math.round(unit*((foe.air ? 1.31+.055*Math.sin(t*5) : 0)+drift));
   return floorY-size+pixel*2+(Math.floor(t*9)%2 ? pixel : 0)-altitude;
 }
-// Use the actual swimming fish, in its own lane and on its original course.
+function chickY(s,w,t) {
+  return w.y-(s.sea?.wet ? Math.sin(4*t+w.phase)*.028 : 0);
+}
+// Use the original target, in its own lane and on its original course.
 // The jaw overtakes it. Only the portion still outside the mouth is visible.
 function nextBite(s) {
-  if (!s.seal || !s.sea?.wet || s.sea.transition || !s.lives) return;
+  if (!s.seal || !s.lives) return;
   const a=s.seal;
+  // A chick caught on the last landing is still visible until CY springs off.
+  if (s.sea?.transition && !(s.sea.entering && s.sea.transition<diveHop && a.bite?.chick)) return;
+  if (a.fish>0 && a.bite?.chick) {
+    const {chick,x,y}=a.bite;
+    const elapsed=gulpTime-a.fish;
+    // Allow the whole chick to cross the lip line before the quick gulp.
+    const age=elapsed<.18 ? (elapsed-.025)*.09/.155 : .09+(elapsed-.18)*.31/.22;
+    return {foe:chick,x:Math.abs(x),back:x<0,y,wet:!!s.sea?.wet,
+      open:s.sea?.wet?1:Math.min(1,.3+elapsed/.05),age};
+  }
+  if (!s.sea?.wet) return;
   if (a.fish>0 && a.bite) {
     const {x,y,at,air}=a.bite;
     const foe={x:at,air,kind:a.blue?'blue-fish':'reef-fish'};
@@ -2097,6 +2130,12 @@ function nextBite(s) {
   }
   const reach=.06+.34+villains['reef-fish'].size*.34;
   const ahead=Math.max(.32,s.velocity*stepX/unit*.13);
+  for (const w of s.weights) {
+    if (!w.penguin || w.eaten || Math.abs(w.y-s.air-.49)>.56) continue;
+    const x=(w.x-s.distance)*stepX/unit;
+    if (x>=.59 && x<.59+ahead)
+      return {foe:w,x,y:s.air-chickY(s,w,s.time),open:1-(x-.59)/ahead,preview:true};
+  }
   for (const foe of s.foes) {
     if (foe.kind!=='reef-fish' && foe.kind!=='blue-fish') continue;
     const x=(foe.x-s.distance)*stepX/unit;
@@ -2106,26 +2145,33 @@ function nextBite(s) {
     return {foe,x,y,open:1-(x-reach)/ahead};
   }
 }
-function drawBite(s,foe,mouth) {
-  const age=s.seal.fish>0 ? gulpTime-s.seal.fish : 0;
+function drawBite(s,bite,mouth) {
+  if (bite.preview) return;
+  const foe=bite.foe;
+  const age=bite.age ?? (s.seal.fish>0 ? gulpTime-s.seal.fish : 0);
   if (age>=.105) return;
-  const size=Math.round(unit*villains[foe.kind].size);
+  const chick=foe.penguin;
+  const size=Math.round(unit*(chick ? .92 : villains[foe.kind].size));
   const x=Math.round(heroX+(foe.x-s.distance)*stepX);
-  const left=Math.round(x-size/2), top=foodTop(foe,size,s.time);
+  const y=chick && Math.round(floorY-unit*chickY(s,foe,s.time));
+  const left=Math.round(x-size/2), top=chick ? y-size/2 : foodTop(foe,size,s.time);
   ctx.save();
-  if (mouth) {
+  if (mouth && age>=0) {
     // The center of the bite cuts deeper than the corners of the lips.
-    const right=left+size, edge=mouth.x+unit*.04;
+    const dir=bite.back?-1:1;
+    const edge=mouth.x+dir*unit*.04;
+    const outer=bite.back?Math.min(left,edge):Math.max(left+size,edge);
     ctx.beginPath();
     ctx.moveTo(edge,top);
     ctx.lineTo(edge,mouth.y-unit*.11);
-    ctx.quadraticCurveTo(edge-unit*.15,mouth.y,edge,mouth.y+unit*.11);
+    ctx.quadraticCurveTo(edge-dir*unit*.15,mouth.y,edge,mouth.y+unit*.11);
     ctx.lineTo(edge,top+size);
-    ctx.lineTo(Math.max(right,edge),top+size);
-    ctx.lineTo(Math.max(right,edge),top);
+    ctx.lineTo(outer,top+size);
+    ctx.lineTo(outer,top);
     ctx.clip();
   }
-  ctx.drawImage(art[foe.kind],Math.floor(s.time*9)%4*64,0,64,64,left,top,size,size);
+  if (chick) drawChick(ctx,foe,x,s.sea?.wet?y:floorY,unit,s.time,!!s.sea?.wet);
+  else ctx.drawImage(art[foe.kind],Math.floor(s.time*9)%4*64,0,64,64,left,top,size,size);
   ctx.restore();
 }
 function drawFoes(t, foreground, bite) {
@@ -2182,9 +2228,10 @@ function drawFoes(t, foreground, bite) {
     }
   }
 }
-function drawWeights(t) {
+function drawWeights(t,chicks=false) {
   const still=state.seal && !state.sea?.wet;
   for (const weight of state.weights) {
+    if (!!weight.penguin!==chicks) continue;
     const coin = state.coins && !weight.heal && !weight.drink;
     const size = Math.round(unit*(weight.drink ? .65 : weight.heal ? .58 : .385));
     const x = Math.round(heroX + (weight.x-state.distance)*stepX);
@@ -2518,7 +2565,7 @@ function drawPose(image,sx,sy,sw,sh,x,y,w,h) {
 }
 function drawHero(t,bite) {
   const s = state;
-  if (s.seal && s.sea?.transition)
+  if (s.seal && s.sea?.transition && !bite)
     return drawCrossing(ctx,art['seal-faces'],s,width,floorY,unit,heroX,shadow,reduceMotion);
   if (s.runner.surf && s.sea && mode==='ready') {
     drawRider(ctx,art['surf-avatar'],heroX,floorY,unit,t);
@@ -2543,7 +2590,7 @@ function drawHero(t,bite) {
     y = floorY-air*(1-phase)-Math.sin(phase*Math.PI)*unit*.32;
     x -= unit*.085*phase;
   }
-  if (!s.sea?.wet) shadow(x,body*(dying ? .48 : .35-.08*s.air));
+  if (!s.sea?.wet && !bite) shadow(x,body*(dying ? .48 : .35-.08*s.air));
   const h = Math.round(body*176/160);
   const w = Math.round(h*192/176);
   if (s.boost && !dying && s.crush?.phase!=='thinking') {
@@ -2569,9 +2616,9 @@ function drawHero(t,bite) {
     if (s.input!=null && !s.sea?.wet && !dying) aimSeal(ctx,s,x,y,unit,stepX);
     const mouth=drawSeal(ctx,art['seal-faces'],x,y,body,t+s.ko,{
       wet:!!s.sea?.wet,charge:a.charge,jump:s.leap<0?-1:s.leap/a.duration,
-      land:a.land,hurt:dying || s.hurt>0,fish:a.fish,bite
+      land:a.land,hurt:dying || s.hurt>0,fish:a.fish,bite,width,shadow
     });
-    if (bite) drawBite(s,bite.foe,mouth);
+    if (bite) drawBite(s,bite,mouth);
   } else if (dog?.cry && !dying) {
     if (lastDash) col=Math.floor(s.ko*19)%8;
     drawPose(art['chase-hurt'],col*192,0,192,176,Math.round(x-w/2),Math.round(y-h*168/176+pixel*2),w,h);
@@ -2693,7 +2740,9 @@ function paint() {
   if (s.ziwei?.joinedAt) drawCompanion(s);
   sealHit=s.sealVisit && !s.sea.transition && mode!=='dying' &&
     drawSealVisit(ctx,art['seal-faces'],s,width,floorY,unit,heroX,speech);
-  drawWeights(t);
+  // Only the title scene has a stationary chick beside the difficulty button.
+  const tease=mode==='ready' && t>=scareAt && !motionPreference.matches;
+  if (!tease) drawWeights(t);
   greetingHit=s.ziwei && !s.ziwei.joinedAt && mode!=='dying' &&
     drawGreeting(ctx,art.ziwei,s,width,floorY,unit,shadow,speech);
   const bite=nextBite(s);
@@ -2701,7 +2750,10 @@ function paint() {
   if (!s.seal || !s.sea?.transition) drawComboAura(t);
   dogHit=drawEncounter(ctx,art,s,heroX,floorY,unit,width,shadow,speech);
   if (s.chase) drawHound(ctx,art.hound,s,heroX,floorY,unit,t,shadow,mode==='ready');
-  drawHero(t,bite);
+  if (tease) drawSealTease(ctx,art['seal-faces'],heroX,heroX+s.weights[0].x*stepX,floorY,unit,t,t-scareAt,shadow);
+  else drawHero(t,bite);
+  // A chick stays in front of CY from its approach through the bite.
+  if (s.seal) drawWeights(t,true);
   drawFoes(t, true);
   if (s.flying.length) drawFlyingFood(s);
 
@@ -2772,7 +2824,10 @@ function frame(now) {
   const frameLimit=mode==='running' && state.course.timeLimit ? .5 : .075;
   const dt = clamp((now-lastTime)/1000,0,frameLimit);
   lastTime = now;
-  if (mode==='ready') idle += dt;
+  if (mode==='ready') {
+    idle+=dt;
+    if (idle>=scareAt+3.2) scareAt+=25+20*Math.random();
+  }
   if (mode==='choosing' && !studioOpen()) {
     if (surfUnlocked) paintSurfCard(now);
     if (art['seal-faces'] && now-sealCardAt>=1000/24-1) {
@@ -2924,8 +2979,10 @@ game.addEventListener('pointerdown',event => {
   tap();
 });
 function canHold() {
-  return !state.pit && !state.sea?.transition &&
-    (state.runner.flight || state.sea?.wet || (state.seal && !state.seal.pending && state.leap<0 && state.input==null));
+  if (state.pit || state.sea?.transition) return false;
+  if (state.runner.flight || state.sea?.wet) return true;
+  return state.seal && !state.seal.pending && state.leap<0 && state.input==null &&
+    state.meters+1e-7<(state.sea?.breakMeters ?? Infinity);
 }
 function releaseInput(source,launch=false) {
   if (state && (source===undefined || state.input===source)) {

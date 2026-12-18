@@ -47,35 +47,79 @@ function ease(u) {
   return u*u*(3-2*u);
 }
 
-// Follow the fish with the jaw, then let the rest of the body catch up.
-// The caller keeps the fish on its course and clips it at the lips.
-function bitePose(ctx,frame,bite,age) {
+// Follow the target with the jaw, then let the rest of the body catch up.
+// The caller keeps the prey on its course and clips it at the lips.
+function bitePose(frame,bite,age,front,behind,nod) {
   const [mx,my]=mouth(frame);
-  const ready=ease(bite.open), reach=ease(age/.09), relax=1-ease((age-.11)/.29);
-  const target=Math.max(mx+6,80*(bite.x+.21));
-  const dx=((6*ready-4*Math.sin(Math.PI*ready))*(1-reach)+(target-mx)*reach)*relax;
+  const chick=bite.foe?.penguin;
+  const ready=ease(bite.open), relax=1-ease((age-.11)/.29);
+  const reach=ease(chick ? Math.max(0,age/.09)**1.45 : age/.09);
+  // Lean back to open the jaw if a landing put a chick right under the chin.
+  const windup=chick ? Math.min(6,80*(bite.x-.19)-mx) : 6;
+  const target=chick ? 80*(bite.x+(bite.wet ? .22 : .30)) : Math.max(mx+6,80*(bite.x+.21));
+  const lean=((windup*ready-4*Math.sin(Math.PI*ready))*(1-reach)+(target-mx)*reach)*relax;
   const dy=(80*bite.y-my)*ready*relax;
   const stretch=1+.15*reach*(1-ease((age-.09)/.10))-.07*Math.sin(ready*Math.PI);
-  ctx.translate(mx+dx,my+dy);
-  ctx.rotate(.006*dy);
-  ctx.scale(stretch,1/Math.sqrt(stretch));
-  ctx.translate(-mx,-my);
-  return [mx+dx,my+dy];
+  // Keep the hood and trailing flippers inside the same fixed viewport
+  // even when turning back at the end of a full-length jump.
+  const extra=Math.max(0,stretch-1);
+  const dx=Math.max(62+extra*80-behind,Math.min(front-62-extra*36-6*nod,lean));
+  return {mx,my,dx,dy,stretch};
 }
 
+// Painted in the tilted face's own coordinates, so the eyes and tongue
+// follow the head as the hood settles. Used only by the title animation.
+function pullFace(ctx,u,t) {
+  ctx.save();
+  ctx.globalAlpha*=u;
+  for (const side of [-1,1]) {
+    ctx.save();
+    ctx.translate(2+side*9,2);
+    ctx.scale(side,1);
+    ctx.fillStyle='#2d1428';
+    for (let i=0;i<4;i++) {
+      ctx.fillRect(-4+2*i,-1-i,4,2);
+      ctx.fillRect(-4+2*i,i,4,2);
+    }
+    ctx.fillStyle='#ff8290';
+    ctx.fillRect(2,6,2,3);ctx.fillRect(6,5,2,3);
+    ctx.restore();
+  }
+  ctx.translate(3,19);
+  ctx.rotate(-.22+.13*Math.sin(t*17));
+  ctx.scale(1,u);
+  ctx.fillStyle='#491633';
+  ctx.fillRect(-6,-1,13,9);ctx.fillRect(-5,8,11,3);ctx.fillRect(-3,11,7,1);
+  ctx.fillStyle='#f54771';
+  ctx.fillRect(-5,0,11,7);ctx.fillRect(-4,7,9,3);ctx.fillRect(-2,10,5,1);
+  ctx.fillStyle='#a92b56';ctx.fillRect(0,0,1,5);
+  ctx.fillStyle='#ffacc0';ctx.fillRect(2,6,2,2);
+  ctx.restore();
+}
 export function drawSeal(ctx,avatar,x,y,unit,t,opts={}) {
   if (!avatar) return;
   const frame=pose(t,opts);
   const [index,hx,hy,tilt,scale]=frame;
   const bite=opts.bite;
-  const age=opts.fish>0 ? Math.max(0,gulpTime-opts.fish) : -1;
+  const age=bite?.age ?? (opts.fish>0 ? Math.max(0,gulpTime-opts.fish) : -1);
   let faceX=opts.hurt?256:opts.carry || opts.jump>=0?128:0;
   const k=unit/80;
+  const facing=opts.flip || bite?.back ? -k : k;
+  const left=x/k,right=((opts.width??Infinity)-x)/k;
+  const nod=age>.15 ? ease((age-.15)/.1)*(1-ease((age-.25)/.13)) : 0;
+  const lunge=bite && bitePose(frame,bite,age,facing<0?left:right,facing<0?right:left,nod);
+  if (lunge && !opts.wet) opts.shadow?.(x+facing*lunge.dx,unit*.35);
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   ctx.translate(Math.round(x),Math.round(y));
-  ctx.scale(opts.flip?-k:k,k);
-  const lip=bite && bitePose(ctx,frame,bite,age);
+  ctx.scale(facing,k);
+  if (lunge) {
+    const {mx,my,dx,dy,stretch}=lunge;
+    ctx.translate(mx+dx,my+dy);
+    ctx.rotate(.006*dy);
+    ctx.scale(stretch,1/Math.sqrt(stretch));
+    ctx.translate(-mx,-my);
+  }
   if (bite && age<.10) {
     if (bite.open>.24) faceX=bite.open<.64?752:880;
   } else if (age>=0) {
@@ -84,7 +128,6 @@ export function drawSeal(ctx,avatar,x,y,unit,t,opts={}) {
     if (age<.13 && bite) faceX=752;
     else if (age<.24) faceX=1008;
     else if (age<.34) faceX=1136;
-    const nod=ease((age-.15)/.1)*(1-ease((age-.25)/.13));
     ctx.rotate(.11*nod);
     ctx.scale(1+.045*nod,1-.09*nod);
   }
@@ -93,7 +136,12 @@ export function drawSeal(ctx,avatar,x,y,unit,t,opts={}) {
   ctx.translate(hx,hy);
   ctx.rotate(tilt);
   ctx.scale(1/Math.sqrt(scale),scale);
+  if (opts.grimace>0) {
+    faceX=opts.grimace<.45 ? 752 : 880;
+    ctx.rotate((-.14+.053*Math.sin(17*t))*opts.grimace);
+  }
   ctx.drawImage(avatar,faceX,868,128,128,-32,-32,64,64);
+  if (opts.grimace>0) pullFace(ctx,opts.grimace,t);
   ctx.restore();
   if (opts.carry) {
     const {x:px,y:py,size}=sealCarry(t,opts);
@@ -102,7 +150,7 @@ export function drawSeal(ctx,avatar,x,y,unit,t,opts={}) {
     drawPenguin(ctx,0,0,80*size,t,true);
   }
   ctx.restore();
-  if (lip) return {x:Math.round(x)+(opts.flip?-k:k)*lip[0],y:Math.round(y)+k*lip[1]};
+  if (lunge) return {x:Math.round(x)+facing*(lunge.mx+lunge.dx),y:Math.round(y)+k*(lunge.my+lunge.dy)};
 }
 
 // Side-on gentoo chick. Each sprite uses the same shoulder pivot so the
