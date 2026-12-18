@@ -1,8 +1,8 @@
-import {penguinIcon} from './seal.js?v=night50';
-import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night50';
+import {penguinIcon} from './seal.js?v=night51';
+import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night51';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
-import {spriteUrl} from './assets.js?v=night44';
-import {sceneForToday} from './calendar.js?v=night50';
+import {spriteUrl} from './assets.js?v=night51';
+import {sceneForToday} from './calendar.js?v=night51';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';
 const drinkAmounts={

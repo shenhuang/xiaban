@@ -1,4 +1,4 @@
-import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night50';
+import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night51';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
@@ -19,6 +19,12 @@ export function encounterRoll(course,minute=0,remainingChance=1) {
 }
 
 export const breakerTime=1.4;
+const landingLead=1.65;
+// Leave the camera on the beach through CY's second leap and the splash.
+// Keep the full transition at 168 game ticks, including in challenge replays.
+export function sceneCut(seal,entering) {
+  return seal && entering ? 1 : breakerTime/2;
+}
 function nextBreak(s,seconds) {
   // Follow the surfer's undisturbed 15 s shore / 12 s reef cycle.
   // Re-evaluate pace during endless mode's gradual acceleration.
@@ -39,7 +45,7 @@ export function newSea(canSwim=true,s) {
 export function fillSea(s,metersPerUnit) {
   const a=s.sea, course=s.course;
   const finish=course.target===null ? Infinity : course.target/metersPerUnit;
-  const lookAhead=course.energy && !course.legacyDrinks?9:6;
+  const lookAhead=course.energy && !course.legacyDrinks?9:s.seal && !a.wet?7.5:6;
   const end=a.breakMeters!=null
     ? Math.min(s.distance+lookAhead,a.breakMeters/metersPerUnit-.25*layoutSpeed(s,a.breakMeters))
     : s.distance+Math.min(lookAhead,(a.duration-a.clock-.25)*Math.max(2.475,s.velocity));
@@ -109,17 +115,31 @@ export function advanceTide(s,dt,release,splash,say) {
     a.transition=dt;
     release();
     s.queued=s.messageTime=0;
-    splash(a.entering?'in':'out');
+    if (!s.seal) splash(a.entering?'in':'out');
   } else a.transition+=dt;
   s.time+=dt;
-  if (a.transition>=breakerTime/2 && a.entering!==a.wet) {
+  if (s.seal) {
+    s.seal.fish=Math.max(0,s.seal.fish-dt);
+    s.shake=Math.max(0,s.shake-dt);
+    s.effects=s.effects.filter(p=>{
+      p.age+=dt;
+      p.x+=p.dx*dt;
+      p.y+=p.dy*dt;
+      return p.age<p.life;
+    });
+  }
+  if (a.transition+1e-7>=sceneCut(s.seal,a.entering) && a.entering!==a.wet) {
     a.wet=a.entering;
     a.clock=0;
     a.stage++;
     a.duration=a.wet ? 12 : 15;
     // CY dives after 500 m of jumps, but always gets twelve seconds underwater.
-    if (s.runner.seal) a.breakMeters=a.wet ? undefined : s.meters+500;
-    else if (a.breakMeters!=null) a.breakMeters=nextBreak(s,a.duration);
+    if (s.runner.seal) {
+      a.breakMeters=a.wet ? undefined : s.meters+500;
+      s.seal.land=a.wet ? 0 : .65;
+      s.seal.fish=0;
+      s.seal.camera=s.distance-(a.wet ? 0 : landingLead);
+    } else if (a.breakMeters!=null) a.breakMeters=nextBreak(s,a.duration);
     a.swimSpeed=0;
     s.air=0; s.leap=-1; s.hurt=s.reaction=s.smile=0;
     s.foes=[];s.weights=[];s.effects=[];s.group=0;

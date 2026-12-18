@@ -1,11 +1,13 @@
-import {advanceRun,courseRandom,metersPerUnit,refreshPace} from './race.js?v=night50';
-import {drawSeal,drawPenguin,sealCarry} from './seal-art.js?v=night50';
+import {advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night51';
+import {drawSeal,drawPenguin,swimPenguin,sealCarry} from './seal-art.js?v=night51';
+
+const chickHeight=.21, chickGap=1.38;
 
 export function initSeal(s) {
   s.hungerRemaining=s.mealCapacity=100;
   // Give the opening leap a visible target without spending the layout RNG.
   if (s.scene==='beach' && s.course.weights!=='none')
-    s.weights.push({x:3.74,y:.46,phase:0,penguin:true});
+    s.weights.push({x:3.74,y:chickHeight,phase:0,penguin:true});
   s.seal={charge:0,duration:1,range:0,peak:0,land:0,fish:0,blue:false,groups:0};
 }
 
@@ -27,16 +29,36 @@ function arc(s,charge) {
   const range=remaining-span<.20 ? remaining : span;
   return {range,peak:.22+1.34*charge};
 }
+// A fixed camera for the entire arc. Only pan after contact, with the sand,
+// pickups and CY's shadow all measured from the same origin. Old checkpoints
+// without a camera anchor can reconstruct the current jump from its phase.
+export const frameSpan=4.35;
+export function sealLead(s) {
+  if (!s.seal || s.sea?.wet) return 0;
+  const a=s.seal, x=s.fall ? s.fall.start : s.distance;
+  const delta=Number.isFinite(a.camera) ? x-a.camera : a.range*(s.leap<0 ? 1 : s.leap/a.duration);
+  const age=s.fall ? (s.lives ? stopTime-s.pit : s.ko) : s.leap>=0 ? 0 : .65-a.land;
+  const u=cap((age-.045)/.40);
+  return Math.min(frameSpan,Math.max(0,delta))*(1-u*u*(3-2*u));
+}
 export function launchSeal(s,damage,bounce) {
   const a=s.seal;
-  const charge=Math.max(.10,a.charge);
+  const charge=a.pending ?? Math.max(.10,a.charge);
+  const shot=arc(s,charge), lead=sealLead(s);
+  s.input=null;
+  // A very early tap is retained until its landing fits inside the frame.
+  if (lead+shot.range>frameSpan) {
+    a.pending=charge;
+    return;
+  }
+  a.pending=null;
+  a.camera=s.distance-lead;
   // A tap can begin and end between consecutive animation frames.
   if (charge>a.charge) spendEnergy(s,(charge-a.charge)*20,damage);
   a.charge=0;
-  s.input=null;
   if (!s.lives) return;
   refreshPace(s);
-  Object.assign(a,arc(s,charge));
+  Object.assign(a,shot);
   a.duration=(.32+.64*charge)*2.475/s.velocity;
   a.land=0;
   s.leap=0;
@@ -46,7 +68,9 @@ export function launchSeal(s,damage,bounce) {
 
 export function advanceSeal(s,dt,damage,bounce,land) {
   const a=s.seal;
-  if (s.input!=null && s.leap<0) {
+  a.land=Math.max(0,a.land-dt);
+  if (a.pending) launchSeal(s,damage,bounce);
+  else if (s.input!=null && s.leap<0) {
     const delta=Math.min(1-a.charge,dt);
     a.charge+=delta;
     spendEnergy(s,20*delta,damage);
@@ -74,7 +98,9 @@ export function advanceSeal(s,dt,damage,bounce,land) {
 // Replace whole reward trails, leaving the shared generator and all
 // bottles, fruit and hazards in exactly the same sequence for challengers.
 export function penguins(s,dt) {
-  const a=s.seal;
+  const a=s.seal, wet=s.sea?.wet;
+  const heal=!wet && s.weights.find(w=>w.heal && w.y<1);
+  const obstacles=heal ? [heal,...s.foes] : s.foes;
   for (const w of s.weights) {
     if (w.heal || w.drink || w.eaten) continue;
     if (!w.penguin) {
@@ -84,12 +110,25 @@ export function penguins(s,dt) {
       }
       w.penguin=true;
     }
+    // A high trail may sit directly above a well, an urchin or a meal.
+    // Move the chick into the clear as it spawns, then limit its sprint.
+    if (!wet && w.y!==chickHeight) {
+      w.y=chickHeight;
+      for (const o of obstacles) {
+        if (!o.air && Math.abs(w.x-o.x)<chickGap) w.x=o.x+(o.heal ? -chickGap : chickGap);
+      }
+    }
+    if (wet) w.x+=dt*.32;
     if (w.x-s.distance<2.24 && w.flee==null) w.flee=0;
     if (w.flee==null) continue;
     w.flee+=dt;
     if (w.flee>.14 && w.flee<1.22) {
       const sprint=Math.min(1,(w.flee-.14)*6,(1.22-w.flee)*4);
-      w.x+=dt*1.85*sprint;
+      let step=dt*(wet?1.53:1.85)*sprint;
+      if (!wet) for (const o of obstacles) {
+        if (!o.air && o.x>w.x) step=Math.min(step,Math.max(0,o.x-w.x-chickGap));
+      }
+      w.x+=step;
     }
   }
 }
@@ -137,26 +176,21 @@ export function aimSeal(ctx,s,x,y,unit,stepX) {
   ctx.restore();
 }
 
-export function drawChick(ctx,w,x,y,unit,t) {
+export function drawChick(ctx,w,x,y,unit,t,wet) {
   const age=w.flee;
   const scared=age!=null && age<1.22;
-  const swimming=scared && age>.14;
-  ctx.save();
-  ctx.translate(x,y);
-  if (swimming) {
-    for(let i=0;i<3;i++) {
-      const phase=(age*3+i/3)%1;
-      ctx.fillStyle='#d4fbff';
-      const side=Math.max(2,unit*.048*(1-phase));
-      ctx.fillRect(-unit*(.19+phase*.35),unit*(.04+.09*Math.sin(phase*6)),side,side);
-    }
-    ctx.rotate(.85+.13*Math.sin(t*17));
+  if (wet) {
+    swimPenguin(ctx,x,y,unit*.46,t,scared);
+  } else {
+    ctx.fillStyle='#2e163c74';
+    ctx.fillRect(x-unit*.14,y+unit*.014,unit*.28,unit*.048);
+    ctx.fillRect(x-unit*.19,y+unit*.024,unit*.38,unit*.028);
+    y-=unit*chickHeight;
+    drawPenguin(ctx,x,y,unit*.46,t,scared,!(age>.14));
   }
-  drawPenguin(ctx,0,0,unit*.46,t,scared,!(age>.14));
-  ctx.restore();
   if (scared && age<.75) {
     const p=Math.max(2,Math.round(unit*.026));
-    const top=Math.round(y-unit*(.42+Math.min(.07,age*.5)));
+    const top=Math.round(y-unit*((wet ? .42 : .48)+Math.min(.045,age*.5)));
     ctx.fillStyle='#211531';ctx.fillRect(x-2*p,top-p,4*p,9*p);
     ctx.fillStyle='#ffe559';ctx.fillRect(x-p,top,2*p,4*p);ctx.fillRect(x-p,top+5*p,2*p,2*p);
   }
@@ -178,7 +212,7 @@ export function drawSealVisit(ctx,faces,s,width,floor,unit,hero,speech) {
     const x=meetX(age,width,unit), y=floor-meetY(age)*unit;
     drawSeal(ctx,faces,x,y,unit,s.time,{wet:true,flip:true,carry:true});
     const center=s.reverse?width-x:x;
-    const bubble=age>.45 && age<5.9 && speech(age<3.8?'我正在努力成为一只小海豹':'点我打招呼！',x,y-unit*1.05,'greeting');
+    const bubble=age>.45 && age<5.9 && speech(age<3.8?'我正在努力成为一只小海豹':'点我打招呼！',x,y-unit*1.15,'greeting');
     return {body:{x:center-unit*.65,y:y-unit,w:unit*1.3,h:unit*1.12},bubble};
   }
   const elapsed=s.time-v.joinedAt, start=v.joinedAt-v.at;
@@ -190,6 +224,10 @@ export function drawSealVisit(ctx,faces,s,width,floor,unit,hero,speech) {
   if (elapsed<1.3) {
     const t=elapsed/1.3;
     const pos=sealCarry(v.joinedAt,{wet:true,flip:true,carry:true});
-    drawPenguin(ctx,sx+pos.x*unit-(sx+unit)*t*t,sy+unit*(pos.y+.45*Math.sin(t*5)),unit*pos.size,s.time,true,true);
+    const px=sx+pos.x*unit-(sx+unit)*t*(.38+.62*t);
+    // Slip through the gap between the swimmer's head and his reply.
+    const startY=sy+unit*pos.y;
+    const py=startY+(floor-unit*(1.01+s.air)-startY)*cap(t/.43);
+    swimPenguin(ctx,px,py,unit*pos.size,s.time,true,true);
   }
 }

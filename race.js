@@ -423,7 +423,7 @@ function placeGroup(s) {
 }
 export function fillCourse(s) {
   if (s.scene==='beach') return;
-  const ahead=s.distance+(s.course.energy && !s.course.legacyDrinks ? 9 : 5.5);
+  const ahead=s.distance+(s.course.energy && !s.course.legacyDrinks ? 9 : s.runner?.seal ? 7.5 : 5.5);
   if (isDrinkTrack(s.course)) {
     if (s.course.hurdles) {
       const end=((s.course.target ?? Infinity)-25)/metersPerUnit;

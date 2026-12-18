@@ -1,29 +1,30 @@
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night50';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night51';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
-import {recordGhost} from './ghost.js?v=night50';
+import {recordGhost} from './ghost.js?v=night51';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
-import {createPersistence} from './persistence.js?v=night50';
-import {createWaves} from './waves.js?v=night36';
-import {drawSeal,drawSealCard} from './seal-art.js?v=night50';
-import {initSeal,launchSeal,advanceSeal,aimSeal,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick} from './seal.js?v=night50';
+import {createPersistence} from './persistence.js?v=night51';
+import {createWaves} from './waves.js?v=night51';
+import {drawSeal,drawSealCard,gulpTime} from './seal-art.js?v=night51';
+import {initSeal,launchSeal,advanceSeal,aimSeal,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,sealLead,frameSpan} from './seal.js?v=night51';
+import {drawCrossing,crossingSound,waterCover} from './seal-shore.js?v=night51';
 import {createMusic,playSealJump} from './music.js?v=night50';
-import {drawCoast,drawBreaker} from './coast.js?v=night14';
-import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night50';
+import {drawCoast,drawBreaker} from './coast.js?v=night51';
+import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night51';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
-import {presets, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night50';
-import {createModePicker} from './modes.js?v=night50';
-import {sceneForToday,untilMidnight} from './calendar.js?v=night50';
-import {renderRun} from './summary.js?v=night50';
-import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night44';
+import {presets, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night51';
+import {createModePicker} from './modes.js?v=night51';
+import {sceneForToday,untilMidnight} from './calendar.js?v=night51';
+import {renderRun} from './summary.js?v=night51';
+import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night51';
 import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
-import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night44';
+import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night51';
 import {createRoster} from './secrets.js?v=night50';
-import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night50';
+import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night51';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
 import {openStudio} from './self-page.js?v=night45';
@@ -334,7 +335,7 @@ function play(kind) {
   }
 }
 
-let width, height, unit, stepX, heroX, floorY, pixel, hudSize;
+let width, height, unit, stepX, homeX, heroX, floorY, pixel, hudSize;
 let mode = 'loading';
 let state, stadiumSeed, lastTime = 0, idle = 0;
 const runners = [
@@ -616,7 +617,7 @@ function resize() {
   ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
   ctx.imageSmoothingEnabled = false;
   unit = Math.min(height * .218, width * .268, 245);
-  heroX = width < height * .82 ? width * .21 : width * .19;
+  homeX = width < height * .82 ? width * .21 : width * .19;
   setTrackScale();
   floorY = Math.round(height * (width < height * 1.05 ? .765 : .772));
   pixel = Math.max(1, Math.round(unit / 63));
@@ -627,8 +628,10 @@ function resize() {
 }
 
 function setTrackScale() {
-  // Keep the full aiming arc within the viewport, including its landing ring.
+  heroX=homeX;
   stepX=width*(state?.runner.seal ? .17 : width<height*.82 ? .289 : .27);
+  // Leave room for the whole hood and flippers at maximum extension.
+  if (state?.seal && !state.sea?.wet) stepX=Math.min(stepX,(width-homeX-.79*unit)/frameSpan);
 }
 function newRound(course) {
   state = {
@@ -697,7 +700,9 @@ function layoutChoices() {
   }
   const factor=state.runner.power ? 1.28 : state.sea?.canSwim ? 1.2 : 1;
   target(choose,heroX,floorY-unit*1.045*factor,floorY+6,unit*1.14*factor);
-  target(difficulty,mid,floorY-unit*(base+.40),floorY-unit*(base-.43),2*spacing+unit*.50);
+  if (state.seal && !isDrinkTrack(state.course)) {
+    target(difficulty,mid,floorY-unit*1.045*factor,floorY+6,unit*.88);
+  } else target(difficulty,mid,floorY-unit*(base+.40),floorY-unit*(base-.43),2*spacing+unit*.50);
 }
 let unlockTimer;
 let newDuo=false, newSeal=false;
@@ -1290,6 +1295,7 @@ function particles(x,y,count,kind) {
     const speed = Math.random();
     const life = kind === 'puff' ? .19+speed*.12 : .33+speed*.34;
     state.effects.push({
+      at:state.seal && !state.sea?.wet ? state.distance : undefined,
       x,y,kind, age:0, life,
       dx:kind === 'puff' ? -1.5-speed : -2.7 + 4.9*Math.random(),
       dy:.4 + Math.random()*(kind === 'puff' ? .65 : 3.1),
@@ -1400,7 +1406,7 @@ function eatFood(foe) {
   if (state.justAte) state.hungerRemaining=state.mealCapacity=refill;
   if (state.seal) {
     if (wine) drinkWine(state);
-    if (foe.kind==='fish') {state.seal.fish=.65;state.seal.blue=false;}
+    if (foe.kind==='fish') state.seal.fish=gulpTime;
     say(wine?'头好晕！':'体力全满！',.95);
   } else if (pose!==undefined) {
     state.snack=foe.kind;
@@ -1483,9 +1489,12 @@ function encounter(foe) {
       progress.meal(s); s.sweets+=calories;
       if (s.sea.wet) s.sea.fish++;
       if (s.seal && s.sea.wet) {
-        s.seal.fish=.65;
+        s.seal.fish=gulpTime;
         s.seal.blue=foe.kind==='blue-fish';
-        tone(350,115,.16,.28,'sine',.12);
+        const size=Math.round(unit*villains[foe.kind].size);
+        s.seal.bite={at:foe.x,air:!!foe.air,x:(foe.x-s.distance)*stepX/unit,
+          y:s.air+(foodTop(foe,size,s.time)+size/2-floorY)/unit};
+        tone(380,105,.12,.10,'sine',.13);
       }
       s.hungerRemaining=s.mealCapacity=s.seal?100:mealInterval;
       s.justAte=true;
@@ -1673,7 +1682,29 @@ function stepRun(dt) {
     }
   }
   if (mode==='running' && s.sea && !s.pit) {
+    const wet=s.sea.wet;
     if (advanceTide(s,dt,releaseInput,surfSound,say)) {
+      if (s.seal) {
+        if (wet!==s.sea.wet) {
+          setTrackScale();
+          // Uncover an already populated shore rather than spawning the
+          // first meal in plain sight on the frame after the landing.
+          fillSea(s,metersPerUnit);
+          penguins(s,0);
+        }
+        if (s.sea.transition) {
+          const cue=crossingSound(s.sea,dt);
+          if (cue && canPlayCue()) {
+            if (cue==='hop') playSealJump(tone,sweep,.68);
+            else {
+              surfSound(cue);
+              if (cue==='plunge') tone(235,53,.21,0,'sine',.15);
+              else tone(160,480,.13,0,'sine',.09);
+            }
+          }
+        }
+        else if (!s.sea.wet) sealLand();
+      }
       if (!s.sea.wet) s.sealVisit=null;
       if (!s.sea.transition && s.sea.wet && s.runner.surf && !s.sealMet &&
           progress.available('cy') && !available(variants.cy)) tryVisit(s);
@@ -1681,10 +1712,7 @@ function stepRun(dt) {
     }
     if (s.sealVisit && !s.sealVisit.joinedAt && s.time-s.sealVisit.at>=7) s.sealVisit=null;
   }
-  if (s.seal) {
-    s.seal.land=Math.max(0,s.seal.land-dt);
-    s.seal.fish=Math.max(0,s.seal.fish-dt);
-  }
+  if (s.seal) s.seal.fish=Math.max(0,s.seal.fish-dt);
   for (const key of ['hurt','smile','reaction','messageTime','invulnerable','shake','queued','stomp','buddyBite','burstTime']) {
     s[key] = Math.max(0,s[key]-dt);
   }
@@ -1744,6 +1772,7 @@ function stepRun(dt) {
         s.invulnerable=gracePeriod;
       }
       s.fall=null;
+      if (s.seal) s.seal.land=0;
       refreshPace(s);
       s.hurt=0;
       s.messageTime=0;
@@ -1774,8 +1803,13 @@ function stepRun(dt) {
   if (s.runner.power) heavyStride(s,dt);
   else if (!s.crush) s.stride+=dt*(12+s.velocity)*(s.dizzy && !s.runner.steadyPace ? .72 : 1);
   const wasAirborne=s.leap>=0;
-  if (s.sea?.wet) swim(s,dt);
-  else if (!onLand && s.leap >= 0) {
+  if (s.sea?.wet) {
+    swim(s,dt);
+    if (s.seal?.bite && s.seal.fish>gulpTime-.105) {
+      const b=s.seal.bite, size=Math.round(unit*villains['reef-fish'].size);
+      b.y=s.air+(foodTop({x:b.at,air:b.air},size,s.time)+size/2-floorY)/unit;
+    }
+  } else if (!onLand && s.leap >= 0) {
     s.leap += dt;
     // A held jump stops at the normal apex. Releasing resumes the same arc.
     s.hovering=Boolean(s.runner.flight && s.input && s.leap>=jumpTime/2 && s.leap<=jumpTime/2+dt+1e-7);
@@ -1855,8 +1889,9 @@ function stepRun(dt) {
     s.lineIndex++;
     s.nextLine=s.time+(s.lineIndex<lines.length ? 4.5 : 12);
   }
-  s.weights = s.weights.filter(t=>!t.eaten && t.x > s.distance-1.7);
-  s.foes = s.foes.filter(o=>!o.eaten && o.x > s.distance-1.7);
+  const behind=s.distance-(s.seal && !s.sea?.wet ? frameSpan+2.6 : 1.7);
+  s.weights = s.weights.filter(t=>!t.eaten && t.x>behind);
+  s.foes = s.foes.filter(o=>!o.eaten && o.x>behind);
 }
 
 function drawTile(img,y,h,shift) {
@@ -1879,10 +1914,11 @@ function landscape(t,scroll) {
   }
   if (state.sea) {
     if (state.reverse) {ctx.translate(width,0);ctx.scale(-1,1);}
-    drawCoast(ctx,width,height,floorY,unit,t,scroll,state.sea.wet);
+    drawCoast(ctx,width,height,floorY,unit,t,scroll,state.sea.wet,stepX);
     return;
   }
-  drawRiver(ctx,art.ferry,width,floorY+1,idle+state.time,meters(),unit,state.course.target===null,state.scene==='tokyo',state.course.target,state.scene==='festival',state.scene==='christmas');
+  const viewMeters=Math.max(0,meters()-(state.distance-scroll)*metersPerUnit);
+  drawRiver(ctx,art.ferry,width,floorY+1,idle+state.time,viewMeters,unit,state.course.target===null,state.scene==='tokyo',state.course.target,state.scene==='festival',state.scene==='christmas');
   for (let i=0; i<11; i++) {
     const phase = Math.sin(t*2.3+i*1.352);
     if (phase>.49) {
@@ -1969,8 +2005,58 @@ function drawFinish() {
   ctx.fillRect(post-pole,floorY,pole*2,Math.round(unit*.30));
   speech('终点',post+size*2,top-12);
 }
-function drawFoes(t, foreground) {
+function foodTop(foe,size,t) {
+  const drift=state.sea?.wet ? .14+.045*Math.sin(t*5+foe.x) : 0;
+  const altitude=Math.round(unit*((foe.air ? 1.31+.055*Math.sin(t*5) : 0)+drift));
+  return floorY-size+pixel*2+(Math.floor(t*9)%2 ? pixel : 0)-altitude;
+}
+// Use the actual swimming fish, in its own lane and on its original course.
+// The jaw overtakes it. Only the portion still outside the mouth is visible.
+function nextBite(s) {
+  if (!s.seal || !s.sea?.wet || s.sea.transition || !s.lives) return;
+  const a=s.seal;
+  if (a.fish>0 && a.bite) {
+    const {x,y,at,air}=a.bite;
+    const foe={x:at,air,kind:a.blue?'blue-fish':'reef-fish'};
+    return {x,y,foe,open:1};
+  }
+  const reach=.06+.34+villains['reef-fish'].size*.34;
+  const ahead=Math.max(.32,s.velocity*stepX/unit*.13);
+  for (const foe of s.foes) {
+    if (foe.kind!=='reef-fish' && foe.kind!=='blue-fish') continue;
+    const x=(foe.x-s.distance)*stepX/unit;
+    if (x<reach || x>reach+ahead || Math.abs((foe.air?1.35:0)-s.air)>=.59) continue;
+    const size=Math.round(unit*villains[foe.kind].size);
+    const y=s.air+(foodTop(foe,size,s.time)+size/2-floorY)/unit;
+    return {foe,x,y,open:1-(x-reach)/ahead};
+  }
+}
+function drawBite(s,foe,mouth) {
+  const age=s.seal.fish>0 ? gulpTime-s.seal.fish : 0;
+  if (age>=.105) return;
+  const size=Math.round(unit*villains[foe.kind].size);
+  const x=Math.round(heroX+(foe.x-s.distance)*stepX);
+  const left=Math.round(x-size/2), top=foodTop(foe,size,s.time);
+  ctx.save();
+  if (mouth) {
+    // The center of the bite cuts deeper than the corners of the lips.
+    const right=left+size, edge=mouth.x+unit*.04;
+    ctx.beginPath();
+    ctx.moveTo(edge,top);
+    ctx.lineTo(edge,mouth.y-unit*.11);
+    ctx.quadraticCurveTo(edge-unit*.15,mouth.y,edge,mouth.y+unit*.11);
+    ctx.lineTo(edge,top+size);
+    ctx.lineTo(Math.max(right,edge),top+size);
+    ctx.lineTo(Math.max(right,edge),top);
+    ctx.clip();
+  }
+  ctx.drawImage(art[foe.kind],Math.floor(s.time*9)%4*64,0,64,64,left,top,size,size);
+  ctx.restore();
+}
+function drawFoes(t, foreground, bite) {
+  if (state.seal && !state.sea?.wet) t=0;
   for (const foe of state.foes) {
+    if (foe===bite?.foe) continue;
     // New menu scenery can arrive after a change of mode or a midnight
     // rollover. A live course always waits for its own complete artwork.
     if (foe.preview && !art[foe.kind]) continue;
@@ -1993,9 +2079,7 @@ function drawFoes(t, foreground) {
       continue;
     }
     const index = Math.floor(t*9)%4;
-    const drift = state.sea?.wet ? .14+.045*Math.sin(t*5+foe.x) : 0;
-    const altitude = Math.round(unit*((foe.air ? 1.31+.055*Math.sin(t*5) : 0)+drift));
-    const y = floorY - size + pixel*2 + (index%2 ? pixel : 0)-altitude;
+    const y=foodTop(foe,size,t);
     if (!foe.air && !state.sea?.wet) shadow(x,size*.48);
     if (fruits.includes(foe.kind)) {
       ctx.save();
@@ -2016,23 +2100,24 @@ function drawFoes(t, foreground) {
   }
 }
 function drawWeights(t) {
+  const still=state.seal && !state.sea?.wet;
   for (const weight of state.weights) {
     const coin = state.coins && !weight.heal && !weight.drink;
     const size = Math.round(unit*(weight.drink ? .65 : weight.heal ? .58 : .385));
     const x = Math.round(heroX + (weight.x-state.distance)*stepX);
     if (x < -size || x > width+size) continue;
-    const wave = Math.sin(4*t + weight.phase);
+    const wave = still ? 0 : Math.sin(4*t + weight.phase);
     const y = Math.round(floorY-unit*weight.y+wave*unit*.028);
     if (weight.drink===null) {
       ctx.drawImage(art.trophy,x-size*.75,y-size*.75,size*1.5,size*1.5);
       continue;
     }
     if (weight.drink) {
-      drawDrink(ctx,weight.drink,x,y,size,reduceMotion ? 0 : t);
+      drawDrink(ctx,weight.drink,x,y,size,still || reduceMotion ? 0 : t);
       continue;
     }
     if (state.seal && !weight.heal) {
-      drawChick(ctx,weight,x,y,unit,t);
+      drawChick(ctx,weight,x,still?floorY:y,unit,t,!still);
       continue;
     }
     if (weight.heal==='coffee' && state.runner.noCoffee) {
@@ -2057,7 +2142,7 @@ function drawWeights(t) {
       const heartSize=Math.round(unit*(.22+wave*.015));
       ctx.drawImage(art.heart,x-heartSize/2,y-size*.82,heartSize,heartSize);
       for (let i=0;i<5;i++) {
-        const angle=t*3+i*Math.PI*.4;
+        const angle=(still?0:t*3)+i*Math.PI*.4;
         sparkle(x+Math.cos(angle)*size*.54,y+Math.sin(angle)*size*.54,size*.1,'#a5ffcc');
       }
     } else {
@@ -2348,8 +2433,10 @@ function drawPose(image,sx,sy,sw,sh,x,y,w,h) {
   }
   ctx.drawImage(image,sx,sy,sw,sh,x,y,w,h);
 }
-function drawHero(t) {
+function drawHero(t,bite) {
   const s = state;
+  if (s.seal && s.sea?.transition)
+    return drawCrossing(ctx,art['seal-faces'],s,width,floorY,unit,heroX,shadow,reduceMotion);
   if (s.runner.surf && s.sea && mode==='ready') {
     drawRider(ctx,art['surf-avatar'],heroX,floorY,unit,t);
     return;
@@ -2394,10 +2481,11 @@ function drawHero(t) {
   if (s.seal) {
     const a=s.seal;
     if (s.input!=null && !s.sea?.wet && !dying) aimSeal(ctx,s,x,y,unit,stepX);
-    drawSeal(ctx,art['seal-faces'],x,y,body,t+s.ko,{
+    const mouth=drawSeal(ctx,art['seal-faces'],x,y,body,t+s.ko,{
       wet:!!s.sea?.wet,charge:a.charge,jump:s.leap<0?-1:s.leap/a.duration,
-      land:a.land,hurt:dying || s.hurt>0,fish:a.fish,blue:a.blue
+      land:a.land,hurt:dying || s.hurt>0,fish:a.fish,bite
     });
+    if (bite) drawBite(s,bite.foe,mouth);
   } else if (s.sea?.wet && !dying) {
     const beat=Math.floor(t*(s.input?12:8))%8;
     drawPose(art['surf-swim'],beat*256,s.hurt>0?176:0,256,176,
@@ -2459,11 +2547,11 @@ function drawHero(t) {
   if (s.crush && s.crush.phase!=='waiting' && !dying) {
     drawCrush(ctx,s.crush,art.heart,x,y-(lifting ? body*.42 : 0),unit,width,height,s.reverse,reduceMotion);
   } else if (s.sealVisit?.joinedAt && t-s.sealVisit.joinedAt<2.7 && !dying) {
-    speech(sealReply,x,y-body*1.11);
+    speech(sealReply,x,y-body*1.2);
   } else if (s.seal && !s.jumps && !s.input && !dying && mode==='running') {
-    speech('按住蓄力，松手起跳！',x,y-body*1.08);
+    speech('按住蓄力，松手起跳！',x,y-body*1.17);
   } else if (s.messageTime>0 && !dying && !greetingHit?.bubble && !sealHit?.bubble && !(s.seal && s.input && !s.sea?.wet)) {
-    const bubbleY = y - body*((lifting || punching ? 1.51 : soaring ? .95 : 1.105)+(dizzy ? .21 : 0));
+    const bubbleY = y - body*((lifting || punching ? 1.51 : soaring ? .95 : s.seal ? 1.24 : 1.105)+(dizzy ? .21 : 0));
     if (bubbleY > hudSize*2.4 + unit*.56) {
       speech(s.message,x+unit*.07,bubbleY,s.hurt>0?'pain':'note');
     }
@@ -2499,8 +2587,10 @@ function paint() {
     const jolt=s.shake*unit*.18;
     ctx.translate(Math.cos(s.time*117)*jolt,Math.sin(s.time*161)*jolt);
   }
-  landscape(t, s.distance);
-  if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,s.distance,false,reduceMotion);
+  const lead=sealLead(s), scroll=s.distance-lead;
+  heroX=homeX+lead*stepX;
+  landscape(t,scroll);
+  if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,scroll,false,reduceMotion);
   drawFinish();
   if (rival && ['running','paused','countdown','dying'].includes(mode)) {
     drawGhost(ctx,art,rival,s,{unit,width,stepX,heroX,floorY,pixel,reduceMotion,powerScale,shoreRows,sinkTime,respawnAt,panStart,stopTime},ghostPace);
@@ -2512,14 +2602,15 @@ function paint() {
   drawWeights(t);
   greetingHit=s.ziwei && !s.ziwei.joinedAt && mode!=='dying' &&
     drawGreeting(ctx,art.ziwei,s,width,floorY,unit,shadow,speech);
-  drawFoes(t, false);
-  drawComboAura(t);
-  drawHero(t);
+  const bite=nextBite(s);
+  drawFoes(t, false,bite);
+  if (!s.seal || !s.sea?.transition) drawComboAura(t);
+  drawHero(t,bite);
   drawFoes(t, true);
   if (s.flying.length) drawFlyingFood(s);
 
   for (const p of s.effects) {
-    const x = heroX+p.x*unit;
+    const x = heroX+p.x*unit+((p.at??s.distance)-s.distance)*stepX;
     const y = floorY-p.y*unit;
     const remaining = 1-p.age/p.life;
     const size = Math.round(p.size*unit*remaining);
@@ -2536,12 +2627,13 @@ function paint() {
   }
   ctx.restore();
   if (s.sea?.transition) {
-    drawBreaker(ctx,width,height,floorY,unit,t,s.sea.transition/breakerTime,s.sea.entering);
+    const progress=s.seal ? waterCover(s.sea) : s.sea.transition/breakerTime;
+    drawBreaker(ctx,width,height,floorY,unit,t,progress,s.sea.entering);
   }
   if ((mode==='running' || mode==='paused' || mode==='countdown') && !s.pit && !s.sea && s.scene!=='stadium') {
     drawTraffic(ctx,art,width,floorY,unit,t);
   }
-  if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,s.distance,true,reduceMotion);
+  if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,scroll,true,reduceMotion);
 }
 
 // The roster keeps one surf card across visits. Observe it once, even if
@@ -2729,14 +2821,14 @@ game.addEventListener('pointerdown',event => {
 });
 function canHold() {
   return !state.pit && !state.sea?.transition &&
-    (state.runner.flight || state.sea?.wet || (state.seal && state.leap<0 && state.input==null));
+    (state.runner.flight || state.sea?.wet || (state.seal && !state.seal.pending && state.leap<0 && state.input==null));
 }
 function releaseInput(source,launch=false) {
   if (state && (source===undefined || state.input===source)) {
     if (state.seal && !state.sea?.wet) {
       if (launch && mode==='running' && state.input!=null && !state.pit && !state.sea?.transition && state.leap<0)
         launchSeal(state,loseHeart,sealBounce);
-      else state.seal.charge=0;
+      else if (!state.seal.pending) state.seal.charge=0;
     }
     state.input=null;
     state.hovering=false;

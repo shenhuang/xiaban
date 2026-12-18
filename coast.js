@@ -193,16 +193,35 @@ function beachLayers(w,h,f) {
   }
   // The sand, shells, shadows, grass and palm trunks all live in the
   // same repeating world coordinates. Only the high fronds move in wind.
-  const palms=surface(beachTile.canvas.width,f+6);
+  const palms=surface(beachTile.canvas.width,f+6), groves=[];
   const root=round(shore+(f-shore)*.54);
   for(const x of [128,646]) {
     const k=Math.min(122,h*(.205+.065*rng()));
+    groves.push({x,r:k*.57});
     oval(palms,'#d090533d',x+4,root+2,k*.52,3);
     palm(palms,x,root,k,rng);
     if(x===646) palm(palms,x+round(k*.28),root+2,k*.67,rng);
     for(let i=0;i<20;i++)rect(palms,i%2?'#c68d50':'#ffe8b1',x+(rng()-.5)*k*.86,root+1+rng()*3,1+3*rng());
   }
-  return {base,air,land,beachTile,palms,horizon,shore};
+  return {base,air,land,beachTile,palms,horizon,shore,groves};
+}
+// Project the splash into a gap between the palm groves on the current
+// sand tile. Prefer the nearest opening, even on a narrow phone screen.
+export function clearWater(width,desired,radius) {
+  if (!beach) return desired;
+  const {ground,groves,palms}=beach, period=palms.canvas.width;
+  const scale=view.w/width, margin=radius*scale;
+  let x=desired*scale;
+  for (const tree of groves) {
+    const trunk=tree.x-ground;
+    const center=trunk+period*round((x-trunk)/period);
+    const gap=tree.r+margin;
+    if (abs(x-center)>=gap) continue;
+    const left=center-gap,right=center+gap;
+    if (left<margin && right>view.w-margin) x=center>view.w/2 ? margin : view.w-margin;
+    else x=right>view.w-margin || left>=margin && x<center ? left : right;
+  }
+  return Math.max(margin,Math.min(view.w-margin,x))/scale;
 }
 function sailboat(c,x,y,s,t) {
   const a=x+s*.03*sin(t*1.7);
@@ -218,6 +237,7 @@ function sailboat(c,x,y,s,t) {
 }
 function drawBeach(c,w,h,f,t,d,ground) {
   const {base,air,land,beachTile,palms,horizon,shore}=beach ||= beachLayers(w,h,f);
+  beach.ground=ground;
   c.drawImage(base.canvas,0,0);
   tile(c,air,d*.44+t*1.05);
   tile(c,land,d*1.51);
@@ -464,13 +484,13 @@ function show(ctx,c,width,height) {
   ctx.drawImage(c.canvas,0,0,width,height);
   ctx.restore();
 }
-export function drawCoast(ctx,width,height,floorY,unit,time,distance,underwater) {
+export function drawCoast(ctx,width,height,floorY,unit,time,distance,underwater,stepX) {
   if(width<=0 || height<=0) return;
   const {w,h,f,canvas:c}=grid(width,height,floorY);
   const t=reduced?time*.3:time;
   // Quantize the camera once for every object attached to the playing field.
   // Match game.js stepX using the original CSS viewport, before grid rounding.
-  const ground=round(distance*w*(width<height*.82 ? .289 : .27));
+  const ground=round(distance*w*(stepX==null ? (width<height*.82 ? .289 : .27) : stepX/width));
   if(underwater) drawReef(c,w,h,f,t,distance,ground);
   else drawBeach(c,w,h,f,t,distance,ground+118);
   show(ctx,c,width,height);

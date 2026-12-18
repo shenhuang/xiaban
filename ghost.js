@@ -1,4 +1,5 @@
 import {drinks,legacyDrinks,boostExtra} from './drinks.js?v=night32';
+import {sceneCut} from './surf.js?v=night51';
 
 // Record only changes in pace, actual actions, and in-water height. Coordinates
 // use the 120 Hz game clock, never wall time or the report's scaled duration.
@@ -654,7 +655,7 @@ export function sampleGhost(trace,t) {
   const meters=t>=T?M:interpolate(path[k],path[k+1],clock);
   const seal=moves[0]?.length===3;
   const pit=stopped && kind===1,thinking=!seal && stopped && kind===0,transition=stopped && kind>=2;
-  const wet=kind>=2 && ((kind===2)===(t-stop[0]>=.7));
+  const wet=kind>=2 && ((kind===2)===(t-stop[0]>=sceneCut(seal,kind===2)));
   let air=0,punch=false,hovering=false,moveAge=-1,moveIndex=-1,pose;
   if (wet && !transition) {
     const j=prior(water,t),a=water[j],b=water[j+1];

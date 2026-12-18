@@ -6,68 +6,95 @@ function spring(u) {
 function pose(t,{wet,charge=0,jump=-1,land=0,hurt}) {
   if (wet) {
     const i=Math.floor(t*21)%20, a=i*Math.PI/10;
-    return [58+i,19,-41+3*Math.sin(a),.095*Math.cos(a),1+.03*Math.cos(a)];
+    return [58+i,19,-44+3*Math.sin(a),.095*Math.cos(a),1+.03*Math.cos(a)];
   }
-  if (hurt) return [78,17,-33,-.19,1];
+  if (hurt) return [78,17,-37,-.19,1];
   if (jump>=0) {
     const i=Math.round(15*jump), u=i/15;
     const v=Math.cos(u*Math.PI), launch=Math.max(0,1-9*u);
-    return [26+i,18+3*launch,-39-10*v+20*launch,-.33*v+.22*launch,1-.12*launch];
+    return [26+i,18+3*launch,-40-7.5*v+16*launch,-.33*v+.22*launch,1-.12*launch];
   }
   if (charge>0) {
     const i=Math.ceil(charge*10), q=i/10;
     const tremor=charge*charge*Math.sin(42*t);
-    return [15+i,20+2*q+tremor,-32+7*q,-.07*q,1-.19*q];
+    return [15+i,20+2*q+tremor,-36+8*q,-.07*q,1-.19*q];
   }
   if (land>0) {
     // One damped bounce flows from the chest to the belly and then the rump.
     const i=Math.round(15*Math.max(0,1-land/.65)), u=i/15;
     const squash=spring(u+.027);
-    return [42+i,20+3*squash,-32+10*squash,.12*Math.exp(-12*u),1-.27*squash];
+    return [42+i,20+3*squash,-36+11*squash,.12*Math.exp(-12*u),1-.27*squash];
   }
   const i=Math.floor(t*9)%16, a=i*Math.PI/8;
-  return [i,20+Math.sin(a-.6),-32+2*Math.sin(a),.045*Math.sin(a+.6),1+.038*Math.cos(a)];
+  return [i,20+Math.sin(a-.6),-36+2*Math.sin(a),.045*Math.sin(a+.6),1+.038*Math.cos(a)];
 }
 
-// CY's mouth is 17 art pixels below the hood pivot. Match the released
+// CY's mouth is 18 art pixels below the hood pivot. Match the released
 // penguin to its last carried position, including the mirrored encounter.
 function mouth([,x,y,tilt,scale]) {
-  return [x+3/Math.sqrt(scale)*Math.cos(tilt)-17*scale*Math.sin(tilt),
-          y+3/Math.sqrt(scale)*Math.sin(tilt)+17*scale*Math.cos(tilt)];
+  return [x+3/Math.sqrt(scale)*Math.cos(tilt)-18*scale*Math.sin(tilt),
+          y+3/Math.sqrt(scale)*Math.sin(tilt)+18*scale*Math.cos(tilt)];
 }
 export function sealCarry(t,opts={}) {
   const [x,y]=mouth(pose(t,opts));
   return {x:(opts.flip?-1:1)*(x+8)/80,y:(y+9)/80,size:.35};
 }
 
+export const gulpTime=.4;
+
+function ease(u) {
+  u=Math.max(0,Math.min(1,u));
+  return u*u*(3-2*u);
+}
+
+// Follow the fish with the jaw, then let the rest of the body catch up.
+// The caller keeps the fish on its course and clips it at the lips.
+function bitePose(ctx,frame,bite,age) {
+  const [mx,my]=mouth(frame);
+  const ready=ease(bite.open), reach=ease(age/.09), relax=1-ease((age-.11)/.29);
+  const target=Math.max(mx+6,80*(bite.x+.21));
+  const dx=((6*ready-4*Math.sin(Math.PI*ready))*(1-reach)+(target-mx)*reach)*relax;
+  const dy=(80*bite.y-my)*ready*relax;
+  const stretch=1+.15*reach*(1-ease((age-.09)/.10))-.07*Math.sin(ready*Math.PI);
+  ctx.translate(mx+dx,my+dy);
+  ctx.rotate(.006*dy);
+  ctx.scale(stretch,1/Math.sqrt(stretch));
+  ctx.translate(-mx,-my);
+  return [mx+dx,my+dy];
+}
+
 export function drawSeal(ctx,avatar,x,y,unit,t,opts={}) {
   if (!avatar) return;
   const frame=pose(t,opts);
   const [index,hx,hy,tilt,scale]=frame;
-  const smile=opts.fish>0 || opts.carry || opts.jump>=0;
-  const face=opts.hurt?2:smile?1:0;
+  const bite=opts.bite;
+  const age=opts.fish>0 ? Math.max(0,gulpTime-opts.fish) : -1;
+  let faceX=opts.hurt?256:opts.carry || opts.jump>=0?128:0;
   const k=unit/80;
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   ctx.translate(Math.round(x),Math.round(y));
   ctx.scale(opts.flip?-k:k,k);
+  const lip=bite && bitePose(ctx,frame,bite,age);
+  if (bite && age<.10) {
+    if (bite.open>.24) faceX=bite.open<.64?752:880;
+  } else if (age>=0) {
+    // Close, puff the cheeks and nod the chin once. Older saved runs
+    // can resume mid-swallow with only the countdown and no target.
+    if (age<.13 && bite) faceX=752;
+    else if (age<.24) faceX=1008;
+    else if (age<.34) faceX=1136;
+    const nod=ease((age-.15)/.1)*(1-ease((age-.25)/.13));
+    ctx.rotate(.11*nod);
+    ctx.scale(1+.045*nod,1-.09*nod);
+  }
   ctx.drawImage(avatar,index%10*128,Math.floor(index/10)*108,128,108,-64,-88,128,108);
   ctx.save();
   ctx.translate(hx,hy);
   ctx.rotate(tilt);
   ctx.scale(1/Math.sqrt(scale),scale);
-  ctx.drawImage(avatar,face*128,868,128,128,-32,-32,64,64);
+  ctx.drawImage(avatar,faceX,868,128,128,-32,-32,64,64);
   ctx.restore();
-  if (opts.fish>0) {
-    const [mx,my]=mouth(frame);
-    const r=Math.min(1,opts.fish/.65);
-    const side=31*Math.pow(r,.63);
-    ctx.save();
-    ctx.translate(mx+31*r*r,my+3*Math.sin(r*Math.PI));
-    ctx.rotate(.35*Math.sin(t*23));
-    ctx.drawImage(avatar,492+64*(Math.floor(t*11)%4),opts.blue?932:868,64,64,-side*.44,-side*.5,side,side);
-    ctx.restore();
-  }
   if (opts.carry) {
     const {x:px,y:py,size}=sealCarry(t,opts);
     ctx.translate((opts.flip?-80:80)*px,py*80);
@@ -75,6 +102,7 @@ export function drawSeal(ctx,avatar,x,y,unit,t,opts={}) {
     drawPenguin(ctx,0,0,80*size,t,true);
   }
   ctx.restore();
+  if (lip) return {x:Math.round(x)+(opts.flip?-k:k)*lip[0],y:Math.round(y)+k*lip[1]};
 }
 
 // Side-on gentoo chick. Each sprite uses the same shoulder pivot so the
@@ -149,25 +177,27 @@ const flipper=feather([
 ]);
 const beak=feather(['       ###','    ###yy#','  ##yyyo#','#oyyooo#','#oooo##',' ####']);
 const foot=feather(['#####','#oyo###','#oyyyyo#','##ooooo#','  #####']);
-export function drawPenguin(ctx,x,y,size,t,scared=false,flip=false) {
-  const k=size/35, beat=Math.sin(t*(scared?23:6)),lift=scared?Math.max(0,beat):0;
+// Streamlined belly and back, with a low shoulder for the return stroke.
+const glide=feather([
+  '          ###########',
+  '       ###ccccbbbbbaa###',
+  '     ##ccbbbaaaaaaaaaaaa##',
+  '   ##cbbbaaaaaaaaaaadddddd#',
+  '  #bbaaaaaaaaaadddddddddiw#',
+  ' #baaaaaaaaddddddddddggiww#',
+  '#aaddddddddddddggggiiwwwww#',
+  '##dddddddgggggiiwwwwwwwww#',
+  '  #daaggggiiiwwwwwwwwwwww#',
+  '   #aggiiiwwwwwwwwwwwwww#',
+  '    #agiiiwwwwwwwwwwwww#',
+  '     ##agiiwwwwwwwwwww#',
+  '       ##aggiiiiiiii##',
+  '         ###aggggg##',
+  '            ######'
+]);
+function penguinHead(ctx,scared,tilt) {
   ctx.save();
-  ctx.translate(x,y);
-  ctx.scale(flip?-k:k,k);
-  ctx.imageSmoothingEnabled=false;
-  ctx.translate(0,-lift*2);
-  ctx.rotate((scared ? .12 : .035)*beat);
-  ctx.drawImage(foot(),1,12+Math.round(beat*.65));
-  ctx.drawImage(foot(),-6,13-Math.round(beat*.65));
-  ctx.save();
-  ctx.translate(6,0);ctx.scale(-.83,.8);ctx.rotate(scared ? .84+.62*beat : .15);
-  ctx.drawImage(flipper(),-6,0);
-  ctx.restore();
-  ctx.drawImage(down(),-14,-9);
-  ctx.fillStyle=plumage['#'];ctx.fillRect(-1,-6,8,5);
-  ctx.fillStyle=plumage.w;ctx.fillRect(-1,-6,7,6);
-  ctx.save();
-  ctx.translate(2,-7);ctx.rotate(scared?-.23+.11*beat:.06*beat);
+  ctx.rotate(tilt);
   ctx.drawImage(head(),-9,-10);
   ctx.drawImage(beak(),7,-6);
   const dot=(c,x,y,w,h=1)=>{ctx.fillStyle=plumage[c];ctx.fillRect(x,y,w,h);};
@@ -181,8 +211,72 @@ export function drawPenguin(ctx,x,y,size,t,scared=false,flip=false) {
     dot('w',0,-6,1);
   }
   ctx.restore();
+}
+export function drawPenguin(ctx,x,y,size,t,scared=false,flip=false) {
+  const k=size/35, beat=Math.sin(t*(scared?23:6));
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(flip?-k:k,k);
+  ctx.imageSmoothingEnabled=false;
+  // The supporting foot stays on the ground while its partner swings forward.
+  const stride=scared ? Math.round(4*Math.cos(t*23)) : 0;
+  const lift=scared ? Math.round(3*beat) : 0;
+  ctx.fillStyle=plumage['#'];
+  ctx.fillRect(-1-Math.max(0,stride),10,5+Math.abs(stride),4);
+  ctx.fillRect(-5+Math.min(0,stride),10,5+Math.abs(stride),4);
+  ctx.drawImage(foot(),1-stride,13-Math.max(0,lift));
+  ctx.drawImage(foot(),-6+stride,13+Math.min(0,lift));
+  ctx.translate(0,-Math.abs(lift)*.45);
+  ctx.rotate(scared ? .08+.09*beat : .035*beat);
+  ctx.save();
+  ctx.translate(6,0);ctx.scale(-.83,.8);ctx.rotate(scared ? .84+.62*beat : .15);
+  ctx.drawImage(flipper(),-6,0);
+  ctx.restore();
+  ctx.drawImage(down(),-14,-9);
+  ctx.fillStyle=plumage['#'];ctx.fillRect(-1,-6,8,5);
+  ctx.fillStyle=plumage.w;ctx.fillRect(-1,-6,7,6);
+  ctx.save();
+  ctx.translate(2,-7);
+  penguinHead(ctx,scared,scared?-.23+.11*beat:.06*beat);
+  ctx.restore();
   ctx.translate(-3,-1);
   ctx.rotate(scared ? .45+.85*beat : .08+.15*beat);
+  ctx.drawImage(flipper(),-6,-1);
+  ctx.restore();
+}
+
+export function swimPenguin(ctx,x,y,size,t,scared=false,flip=false) {
+  const k=size/35, phase=t*(scared?17:5), beat=Math.sin(phase);
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(flip?-k:k,k);
+  ctx.imageSmoothingEnabled=false;
+  for(let i=0;i<3;i++) {
+    const u=(t*(scared?2.7:1.1)+i/3)%1;
+    ctx.fillStyle='#c3faff';
+    const side=3-2*u;
+    ctx.fillRect(-21-u*(scared?17:10),2-u*(5+i*2),side,side);
+  }
+  // The flippers sweep back as the feet kick in opposite phases.
+  ctx.rotate(.08*Math.cos(phase));
+  ctx.save();
+  ctx.translate(-11,0);ctx.scale(-1,.77);
+  ctx.fillStyle=plumage['#'];
+  ctx.fillRect(-2,-3,6,7);
+  ctx.drawImage(foot(),0,-4-2*beat);
+  ctx.drawImage(foot(),0,2*beat);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(3,-3);ctx.scale(.85,-.77);ctx.rotate(.95+.6*beat);
+  ctx.drawImage(flipper(),-6,0);
+  ctx.restore();
+  ctx.drawImage(glide(),-16,-7);
+  ctx.save();
+  ctx.translate(9,scared?-2:0);
+  penguinHead(ctx,scared,.08+.06*beat);
+  ctx.restore();
+  ctx.translate(2,-2);
+  ctx.rotate(.58+.68*beat);
   ctx.drawImage(flipper(),-6,-1);
   ctx.restore();
 }
@@ -214,11 +308,11 @@ export function drawSealCard(ctx,avatar,t) {
     ctx.drawImage(avatar,col,blue?932:868,64,64,-size/2,-size/2,size,size);
     ctx.restore();
   }
-  fish(25,.19,false,16,true);fish(42,.11,false,11,true);
+  fish(25,.19,false,16,true);fish(59,.11,false,11,true);
   fish(18,.48,true,18,false);fish(68,.39,true,14,true);
   const unit=Math.min(66,h*.72);
-  drawSeal(ctx,avatar,52,h*.40+unit*.51+2*Math.sin(t*2.8),unit,t,{wet:true});
+  drawSeal(ctx,avatar,50,h*.40+unit*.51+2*Math.sin(t*2.8),unit,t,{wet:true});
   fish(75,.73,false,19,false);fish(55,.8,false,13,false);
-  fish(98,.64,true,16,true);
+  fish(98,Math.max(.64,.40+unit*.51/h),true,16,true);
   ctx.restore();
 }

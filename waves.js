@@ -87,6 +87,18 @@ export function createWaves() {
       src.start(now+envelope[0][0],offset);
       src.stop(now+envelope.at(-1)[0]);
     }
+    // A seal hits the surface at the cue, without the breaker's long swell.
+    // The dive closes under water. The return opens into a brighter spray.
+    if (kind==='plunge' || kind==='breach') {
+      const dive=kind==='plunge';
+      layer(wash,dive?.65:.96,.23,60,[[0,1600],[.07,3200],[.25,dive?430:2400],[.7,360]],
+        [[0,0],[.016,.27],[.06,.54],[.16,.24],[.42,.1],[.72,0]]);
+      layer(wash,1.1,.91,800,[[0,3100],[.1,6700],[.41,dive?900:4400]],
+        [[0,0],[.045,.17],[.085,.09],[.14,.15],[.51,0]]);
+      layer(drops,dive?.72:1.17,0,0,null,
+        [[.018,0],[.07,.68],[.34,.43],[.84,0]]);
+      return;
+    }
     // The body of the wave rises first. Stagger the shorter impacts so the
     // crest breaks in several places while the surface passes the camera.
     layer(wash,.72,.04,65,[[0,270],[peak,550],[end,145]],

@@ -1,7 +1,7 @@
-import {foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night50';
-import {fruits,seafoodMenu} from './surf.js?v=night50';
-import {validTrace} from './ghost.js?v=night50';
-import {validRoute} from './challenge.js?v=night50';
+import {foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night51';
+import {fruits,seafoodMenu} from './surf.js?v=night51';
+import {validTrace} from './ghost.js?v=night51';
+import {validRoute} from './challenge.js?v=night51';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -87,6 +87,9 @@ function validState(s,runner,course,day,runners) {
       (course.target!==null && s.meters>=course.target) || (course.timeLimit && s.time>=course.timeLimit) ||
       !finite(Date.parse(s.startedAt))) return false;
   if (runner.seal && (!s.seal || ![s.seal.charge,s.seal.range,s.seal.peak,s.seal.land,s.seal.fish].every(nonnegative) ||
+      (s.seal.camera!=null && !finite(s.seal.camera)) ||
+      (s.seal.pending!=null && !(finite(s.seal.pending) && s.seal.pending>=.1 && s.seal.pending<=1)) ||
+      (s.seal.bite!=null && ![s.seal.bite.at,s.seal.bite.x,s.seal.bite.y].every(finite)) ||
       s.seal.charge>1 || !finite(s.seal.duration) || s.seal.duration<=0 || !nonnegative(s.hungerRemaining) ||
       s.hungerRemaining>100 || s.mealCapacity!==100)) return false;
   if (s.sealVisit && (!runner.surf || !s.sea?.wet || !nonnegative(s.sealVisit.at) ||
@@ -222,7 +225,7 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
           state.runId=id;
           state.startedAt=new Date(state.startedAt);
           state.input=null;
-          if (runner.seal) state.seal.charge=0;
+          if (runner.seal && !state.seal.pending) state.seal.charge=0;
           state.hovering=false;
           if (state.visitor) state.visitor.hit=null;
           latest={id,day,savedAt,course,state,runner,raw};
