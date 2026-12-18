@@ -168,12 +168,28 @@ function invitationCode(input){
 // Automatic recovery belongs to this history entry. A fresh visit in this
 // tab can explicitly resume, but opening an invitation never takes a seat.
 const seatKey='night-run-seat';
+// The server can reserve a seat even if its first welcome never arrives.
+// Keep this request on this history entry only. It is never an auto-resume
+// credential, and the invitation URL must not contain the private key.
+const joinLifetime=90000;
+let pendingJoin=null,joinTimer;
+function validJoin(j){
+  const remaining=j?.until-Date.now();
+  return remaining>0&&remaining<=joinLifetime&&valid(j.code)&&/^[a-f0-9]{32}$/.test(j.key)&&
+    typeof j.create==='boolean'&&typeof j.hurdles==='boolean'&&
+    Number.isInteger(j.timeLimit)&&j.timeLimit>=30&&j.timeLimit<=1800&&j.timeLimit%30===0&&
+    Number.isInteger(j.dinnerRounds)&&j.dinnerRounds>=0&&j.dinnerRounds<=20;
+}
 function lastSeat(){
   try{return JSON.parse(sessionStorage.getItem(seatKey))}catch{return null}
 }
-function remember(a){
+function remember(a,join=null){
+  clearTimeout(joinTimer);
+  pendingJoin=join;
+  if(join)joinTimer=setTimeout(()=>remember(null),join.until-Date.now());
   const seat=a?{v:3,code:a.code,key:a.key,role:a.role,round:a.state.round}:null;
-  try{history.replaceState(seat?{nightRoom:seat}:null,'',shareUrl(a?.code))}catch{}
+  const entry=seat?{nightRoom:seat}:join?{nightJoin:join}:null;
+  try{history.replaceState(entry,'',shareUrl(seat?.code||(!join?.create&&join?.code)))}catch{}
   if(seat)try{sessionStorage.setItem(seatKey,JSON.stringify(seat))}catch{}
 }
 function saveLog(a,log){
@@ -197,7 +213,7 @@ function stopTrack(a){
   a.tracks=new Map();a.peers=[];
   $('connected').textContent='';
 }
-function home(msg='',invite=''){
+function home(msg='',invite='',retryJoin=null){
   const a=current;
   current=null;
   stopFeast();
@@ -206,7 +222,7 @@ function home(msg='',invite=''){
     if(a.connected)send(a,{t:'leave'});
     a.ws?.close();stopTrack(a);saveLog(a,null);
     if(lastSeat()?.key===a.key)try{sessionStorage.removeItem(seatKey)}catch{}
-    remember(null);
+    remember(null,retryJoin);
   }
   $('players').replaceChildren();$('ranking').replaceChildren();
   $('roles').replaceChildren();$('dinnerRanking').replaceChildren();
@@ -235,17 +251,22 @@ function connect(a){
   clearTimeout(a.retry);
   hide('retryConnection',true);
   const ws=a.ws=new WebSocket(urls[a.route]+a.code);
-  let welcomed=false;
+  let welcomed=false,joining=false;
   const active=()=>a===current&&ws===a.ws;
   a.timeout=setTimeout(()=>{if(!welcomed)disconnect()},a.route?3200:5200);
   ws.onopen=()=>{
-    if(active())send(a,{t:'join',v:3,resume:true,coverAck:true,rejoin:!!(a.id||a.savedRound),dinnerRounds:a.dinnerRounds,role:a.role,nickname:a.nickname,key:a.key,create:a.create,scene:'stadium',timeLimit:a.timeLimit,hurdles:a.hurdles});
+    if(!active())return;
+    const {code,key,create,dinnerRounds,timeLimit,hurdles}=a;
+    joining=!a.id&&!a.savedRound;
+    if(joining)remember(null,{code,key,create,dinnerRounds,timeLimit,hurdles,until:Date.now()+joinLifetime});
+    send(a,{t:'join',v:3,resume:true,coverAck:true,rejoin:!joining,dinnerRounds,role:a.role,nickname:a.nickname,key,create,scene:'stadium',timeLimit,hurdles});
   };
   ws.onmessage=e=>{
     if(!active())return;
     const m=JSON.parse(e.data);
     if(m.t==='error'){
       if(m.code==='exists'&&a.create&&a.tries++<2){
+        remember(null);
         a.ws=null;a.code=newCode();ws.close();clearTimeout(a.timeout);connect(a);return;
       }
       if(welcomed&&['host','ready','players','started','role'].includes(m.code)){
@@ -293,8 +314,11 @@ function connect(a){
     offlineFeast();
     if(ws.readyState<2)ws.close();
     if(!welcomed){
+      // Match the protection period from disconnect. A socket which never
+      // opened cannot have reserved a seat and must not extend this period.
+      if(joining&&pendingJoin)remember(null,{...pendingJoin,until:Date.now()+joinLifetime});
       a.route=(a.route+1)%urls.length;
-      if(++a.fails>=3&&!a.id&&!a.savedRound){home('连不上房间服务，请检查网络后重试。',a.create?'':a.code);return}
+      if(++a.fails>=3&&!a.id&&!a.savedRound){home('连不上房间服务，请检查网络后重试。',a.create?'':a.code,pendingJoin);return}
     }
     $('force').close();
     if(a.state)controls(a);
@@ -382,8 +406,13 @@ document.addEventListener('visibilitychange',()=>{
 });
 async function enter(code,create=false,restore=null){
   if(current)return;
-  const a=current={code,create,role:restore?.role||lastRole,key:restore?.key||newKey(),savedRound:restore?.round,
-    nickname:restore?undefined:readName(),dinnerRounds:mealEnabled?turns:0,timeLimit,hurdles,tries:0,fails:0,route:0,rtt:Infinity,offset:0};
+  const dinnerRounds=mealEnabled?turns:0, prior=pendingJoin;
+  const retry=!restore&&validJoin(prior)&&prior.create===create&&
+    (create?prior.timeLimit===timeLimit&&prior.hurdles===hurdles&&prior.dinnerRounds===dinnerRounds:prior.code===code);
+  if(retry)code=prior.code;
+  else if(prior)remember(null);
+  const a=current={code,create,role:restore?.role||lastRole,key:restore?.key||(retry?prior.key:newKey()),savedRound:restore?.round,
+    nickname:restore?undefined:readName(),dinnerRounds,timeLimit,hurdles,tries:0,fails:0,route:0,rtt:Infinity,offset:0};
   composing=false;
   $('nameHint').textContent=nameHint;
   phase('loading');text('正在连接好友房…');
@@ -795,7 +824,11 @@ $('joinForm').onsubmit=e=>{
   $('roomInput').blur();enter(code);
 };
 $('instead').onclick=()=>{remember(null);home()};
-$('exitRoom').onclick=()=>home();
+$('exitRoom').onclick=()=>{
+  // Cancel after join was sent but before welcome. WebSocket preserves order.
+  if(current&&!current.connected&&pendingJoin?.key===current.key)send(current,{t:'leave'});
+  home();
+};
 $('quit').onclick=()=>$('confirm').showModal();
 $('stay').onclick=()=>$('confirm').close();
 $('leave').onclick=()=>home();
@@ -886,9 +919,19 @@ window.addEventListener('pageshow',e=>{
 function canRestore(seat){
   return seat?.v===3&&valid(seat.code)&&Object.hasOwn(roles,seat.role)&&/^[a-f0-9]{32}$/.test(seat.key);
 }
-const restore=history.state?.nightRoom;
+const restore=history.state?.nightRoom, pending=history.state?.nightJoin;
 const rawCode=new URL(location.href).searchParams.get('room');
 const code=invitationCode(rawCode||'');
 if(canRestore(restore)&&restore.code===code)enter(code,false,restore);
-else home(rawCode!==null&&!code?'邀请链接无效，请向房主索取新邀请。':'',code);
+else{
+  if(validJoin(pending)&&(pending.create?rawCode===null:pending.code===code)){
+    remember(null,pending);
+    if(pending.create){
+      selectEvent(pending.hurdles);
+      adjust(pending.timeLimit-timeLimit);
+      setMeal(!!pending.dinnerRounds,pending.dinnerRounds?pending.dinnerRounds-turns:0);
+    }
+  }else if(pending)remember(null);
+  home(rawCode!==null&&!code?'邀请链接无效，请向房主索取新邀请。':'',code);
+}
 window.entryReady?.();

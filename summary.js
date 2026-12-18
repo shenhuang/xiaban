@@ -171,7 +171,9 @@ function pad(value) { return String(value).padStart(2,'0'); }
 let exportAttempt=0;
 function loadRecap() {
   const suffix='?v=night32'+(exportAttempt ? '&retry='+exportAttempt : '');
-  return Promise.all([import('./recap.js'+suffix),import('./vendor/qrcode-generator.js'+suffix)]).catch(error=>{
+  // Keep the export tools lazy. A concatenation inside import() creates a bundle glob.
+  const recap='./recap.js'+suffix, qr='./vendor/qrcode-generator.js'+suffix;
+  return Promise.all([import(recap),import(qr)]).catch(error=>{
     exportAttempt++;
     throw error;
   });

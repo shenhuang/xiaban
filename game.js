@@ -7,14 +7,14 @@ import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
 import {createPersistence} from './persistence.js?v=night40';
 import {createWaves} from './waves.js?v=night36';
-import {createMusic} from './music.js?v=night44';
+import {createMusic} from './music.js?v=night45';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
 import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night32';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {presets, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night32';
 import {createModePicker} from './modes.js?v=night44';
 import {sceneForToday,untilMidnight} from './calendar.js?v=night35';
-import {renderRun} from './summary.js?v=night39';
+import {renderRun} from './summary.js?v=night45';
 import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night44';
 import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
@@ -23,7 +23,7 @@ import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night44';
 import {createRoster} from './secrets.js?v=night44';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
-import {openStudio} from './self-page.js?v=night44';
+import {openStudio} from './self-page.js?v=night45';
 
 if (window.nightStyles) await window.nightStyles;
 
@@ -61,7 +61,8 @@ for (const {count,multiplier} of comboSteps) {
   step.append(count+' 连击', rate);
   $('comboSteps').append(step);
 }
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const reduceMotion = motionPreference.matches;
 // A QA session may switch every form but never writes a normal save.
 const debugMode=new URLSearchParams(location.search).get('debug')==='on';
 const testSave=debugMode ? new Map([
@@ -2391,6 +2392,35 @@ function paint() {
   if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,s.distance,true,reduceMotion);
 }
 
+// The roster keeps one surf card across visits. Observe it once, even if
+// another tab unlocks it while this picker is already open.
+let surfCard, surfVisible, staticSurfPortrait;
+function surfInRoster() {
+  const card=surfCard.getBoundingClientRect(), bounds=roster.getBoundingClientRect();
+  return card.top<bounds.bottom && card.bottom>bounds.top;
+}
+function paintSurfCard(now) {
+  if (!surfCard) {
+    surfCard=roster.querySelector('[data-runner="surf"]');
+    if (!surfCard) return;
+    if (typeof IntersectionObserver==='function') {
+      surfVisible=surfInRoster();
+      new IntersectionObserver(entries=>{
+        surfVisible=entries[entries.length-1].isIntersecting;
+      },{root:roster}).observe(surfCard);
+    }
+  }
+  if (!(surfVisible ?? surfInRoster())) return;
+  const reduced=motionPreference.matches;
+  if (reduced) {
+    // A late portrait replaces the placeholder canvas. Wait for real pixels.
+    const portrait=surfCard.querySelector('.portrait');
+    if (!portrait?.naturalWidth || portrait===staticSurfPortrait) return;
+    staticSurfPortrait=portrait;
+  } else staticSurfPortrait=null;
+  drawSurfCard(surfCard,reduced?1.8:now/1000);
+}
+
 let homePaintAt=-Infinity;
 function frame(now) {
   if (mode==='countdown') {
@@ -2403,10 +2433,7 @@ function frame(now) {
   const dt = clamp((now-lastTime)/1000,0,frameLimit);
   lastTime = now;
   if (mode==='ready') idle += dt;
-  if (mode==='choosing' && surfUnlocked && !studioOpen()) {
-    const card=roster.querySelector('[data-runner="surf"]');
-    if (card) drawSurfCard(card,reduceMotion?1.8:now/1000);
-  }
+  if (mode==='choosing' && surfUnlocked && !studioOpen()) paintSurfCard(now);
   if (mode==='running' || mode==='dying') {
     accumulated += dt;
     while (accumulated >= fixedStep && mode !== 'over') {

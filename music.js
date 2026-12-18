@@ -126,7 +126,7 @@ export function createMusic(player,read,store,getContext) {
   let clip, decoding, source, started=0, offset=0, decodeAfter=0;
   let generation=0, retryTimer, loopTimer, decodeTimer, watchdog, attempts=0;
   let watched, resuming, stale, clock=0, clockAt=0, mediaTime=0, movedAt=0;
-  let wantSeek=false, reloadOnReturn=false, resumeOnTap=false;
+  let wantSeek=false, reloadOnReturn=false, resumeOnTap=false, blocked=false;
   const audible=()=>active && volume>0 && !document.hidden;
   const vocal=()=>player.src===chorusUrl;
   const streamUrl=()=>remote() ? (current===3?chorusUrl:preview(current)) : localUrl(current);
@@ -199,6 +199,7 @@ export function createMusic(player,read,store,getContext) {
   }
   function stop() {
     generation++;
+    blocked=false;
     clearTimeout(retryTimer);retryTimer=null;clearTimeout(loopTimer);clearTimeout(decodeTimer);
     clearInterval(watchdog);watchdog=null;
     remember();
@@ -217,6 +218,7 @@ export function createMusic(player,read,store,getContext) {
   }
   function load(url) {
     generation++;
+    blocked=false;
     clearTimeout(retryTimer);retryTimer=null;clearTimeout(loopTimer);
     player.pause();
     player.loop=!playlist() && url!==chorusUrl && !interruptedSong;
@@ -296,13 +298,18 @@ export function createMusic(player,read,store,getContext) {
     if (current===3 && (reload || player.paused) && runLoop(ctx)) return;
     if(reload || player.error || player.src!==streamUrl()) load(streamUrl());
     seek();
-    const token=generation;
     if (player.paused) {
+      const token=++generation;
       const promise=player.play();
       promise?.catch(error=>{
         if(token!==generation || !audible() || source) return;
         if(current===3) decode(getContext?.());
-        if(error.name!=='NotAllowedError') retry(Boolean(player.error));
+        if(error.name==='NotAllowedError' && !player.error) {
+          // The browser needs a gesture. Reloading the same song cannot
+          // grant permission and can download the entire track again.
+          blocked=player.paused;
+          if(blocked) {clearTimeout(retryTimer);retryTimer=null;}
+        } else retry(Boolean(player.error));
       });
     }
     if (current===3 && !decoding && !clip) {
@@ -373,7 +380,7 @@ export function createMusic(player,read,store,getContext) {
   // context and element separately: a frozen stream must not restart a
   // healthy decoded chorus, and a phone call must not draw a new song.
   function monitor() {
-    if (!audible()) return;
+    if (!audible() || (blocked && player.paused && !player.error && !source)) return;
     const t=now(), ctx=getContext?.();
     if(ctx && ctx!==watched) renewContext();
     if(ctx && ctx.currentTime!==clock) {
@@ -398,6 +405,10 @@ export function createMusic(player,read,store,getContext) {
   }
   function resume(gesture=false) {
     if(!audible()) return;
+    if(gesture && blocked) {
+      blocked=false;
+      clockAt=movedAt=now();
+    }
     session('playback');
     renewContext(gesture);
     const reload=reloadOnReturn || (resumeOnTap && gesture);reloadOnReturn=false;if(gesture) resumeOnTap=false;
@@ -435,13 +446,14 @@ export function createMusic(player,read,store,getContext) {
     on('loadedmetadata',seek);
     on('timeupdate',checkLoop);
     on('pause',()=>{
-      if(!audible() || source || player.ended || !player.paused || !selected()) return;
+      if(!audible() || source || blocked || player.ended || !player.paused || !selected()) return;
       remember();
       if(onApple) resumeOnTap=true;
       retry(onApple);
     });
     on('playing',()=>{
       if(!audible() || source || !selected() || player.src!==streamUrl()) {player.pause();return;}
+      blocked=false;
       clearTimeout(retryTimer);retryTimer=null;movedAt=now();resumeOnTap=false;
       if (current===3) {
         if(player.currentTime<chorusStart-.035 || player.currentTime>=chorusEnd) {wantSeek=true;seek();}

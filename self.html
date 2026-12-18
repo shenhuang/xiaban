@@ -68,11 +68,11 @@
     })();
   </script>
   <main id="studioHome">
-    <a href="./?v=night44" class="action">返回夜跑</a>
+    <a href="./?v=night45" class="action">返回夜跑</a>
     <button type="button" onclick="location.reload()">重新加载</button>
   </main>
   <script type="module" onerror="window.entryFailed()">
-    import {openStudio} from './self-page.js?v=night44';
+    import {openStudio} from './self-page.js?v=night45';
     import {readSelf,saveSelf,deleteSelf} from './self-runner.js?v=night44';
     await window.nightStyles;
     const temporary=new URLSearchParams(location.search).get('debug')==='on';
@@ -87,7 +87,7 @@
       onDelete:()=>deleteSelf(temporary),
       onClose() {
         if (history.state?.fromRoster && history.length>1) return history.back();
-        const home=new URL('./?v=night44',location.href);
+        const home=new URL('./?v=night45',location.href);
         if (temporary) home.searchParams.set('debug','on');
         home.searchParams.set('roster',saved?'self':'open');
         location.replace(home);
