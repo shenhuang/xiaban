@@ -2508,6 +2508,18 @@ again.addEventListener('click',tap);
 difficulty.addEventListener('click',showModePicker);
 $('homeLevel').addEventListener('click',()=>rival?leaveDuel():showModePicker());
 start.addEventListener('click',tap);
+// Gameplay uses pointerdown. Cancel Safari's separate native gestures only
+// on the play surface, keeping normal clicks and scrollable menus intact.
+for (const type of ['touchstart','gesturestart']) {
+  game.addEventListener(type,event=>{
+    if ((mode!=='running' && mode!=='countdown') || !event.cancelable ||
+        event.target.closest('button,a,input')) return;
+    // Keep Space on the track after a tap on a HUD button.
+    if (type==='touchstart' && game.contains(document.activeElement) &&
+        document.activeElement.matches('button')) game.focus({preventScroll:true});
+    event.preventDefault();
+  },{passive:false});
+}
 game.addEventListener('pointerdown',event => {
   if (mode!=='running' || event.button !== 0 || !event.isPrimary || event.target.closest('button') || !dialog.hidden || !report.hidden) return;
   event.preventDefault();

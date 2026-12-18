@@ -7,6 +7,22 @@ import {normalizeNickname} from './nickname.js?v=names1';
 if(window.nightStyles)await window.nightStyles;
 
 const $=id=>document.getElementById(id);
+// Racing and grabbing use pointerdown. Safari can also start a native
+// gesture here. The sound button lives inside the race's shadow root.
+for(const surface of [$('raceRoot'),$('dinnerScreen')]){
+  for(const type of ['touchstart','gesturestart']){
+    surface.addEventListener(type,event=>{
+      if(!event.cancelable)return;
+      if(surface.id==='raceRoot'&&event.composedPath().some(node=>node.tagName==='BUTTON'))return;
+      // A cancelled touch won't clear the previous control's keyboard focus.
+      if(type==='touchstart'){
+        if(document.activeElement===$('quit'))$('quit').blur();
+        surface.shadowRoot?.activeElement?.blur();
+      }
+      event.preventDefault();
+    },{passive:false});
+  }
+}
 const hide=(id,hidden)=>$(id).hidden=hidden;
 const text=value=>{$('status').textContent=value};
 const random=n=>crypto.getRandomValues(new Uint8Array(n));

@@ -22,9 +22,9 @@
     .entryLoad a {color:#e3fcff}
     .entryLoad [hidden] {display:none!important}
   </style>
-  <link id="pageStyle" rel="stylesheet" href="./rooms/lobby.css?v=resume2" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'">
+  <link id="pageStyle" rel="stylesheet" href="./rooms/lobby.css?v=resume5" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'">
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="./rooms/lobby.css?v=resume2"></noscript>
+  <noscript><link rel="stylesheet" href="./rooms/lobby.css?v=resume5"></noscript>
 </head>
 <body data-phase="home">
   <dialog id="entryPage" class="entryLoad" aria-label="准备多人竞速">
@@ -71,8 +71,8 @@
   <div id="raceRoot" hidden></div>
   <main id="front">
     <div class="wrap">
-      <header><a href="./" id="single">‹ 单人夜跑</a><span>实时联机</span></header>
-      <img class="logo" src="./assets/night-title.webp" alt="漫游家夜跑">
+      <header><a href="./" id="single" draggable="false">‹ 单人夜跑</a><span>实时联机</span></header>
+      <img class="logo" src="./assets/night-title.webp" alt="漫游家夜跑" draggable="false">
       <div class="panel">
         <section id="entry">
           <h1>好友竞速</h1>
@@ -204,6 +204,6 @@
       <a id="inviteSave" class="primary" hidden>保存图片</a>
     </div>
   </dialog>
-  <script type="module" src="./rooms/lobby.js?v=resume4" onerror="window.entryFailed()"></script>
+  <script type="module" src="./rooms/lobby.js?v=resume5" onerror="window.entryFailed()"></script>
 </body>
 </html>
