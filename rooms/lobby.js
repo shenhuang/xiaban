@@ -158,9 +158,7 @@ function invitationCode(input){
     try{
       const link=new URL(value);
       const here=link.origin===location.origin && link.pathname===location.pathname;
-      const publicRoom=link.origin+link.pathname;
-      if(!here && publicRoom!=='https://shenhuang.github.io/xiaban/rooms.html' &&
-         publicRoom!=='https://wandering.rth1.xyz/rooms.html')return '';
+      if(!here && link.origin+link.pathname!=='https://shenhuang.github.io/xiaban/rooms.html')return '';
       value=link.searchParams.get('room')||'';
     }catch{return ''}
   }

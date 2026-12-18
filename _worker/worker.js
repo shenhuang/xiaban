@@ -41,7 +41,7 @@ export default {
     const reply=(body,status=200)=>Response.json(body,{status,headers});
     if (origin!==null) {
       const dev=env.LOCAL_DEV==='1' && local.test(url.origin) && local.test(origin);
-      if (origin!=='https://shenhuang.github.io' && origin!=='https://wandering.rth1.xyz' && !dev) return reply({error:'origin'},403);
+      if (origin!=='https://shenhuang.github.io' && !dev) return reply({error:'origin'},403);
       headers['Access-Control-Allow-Origin']=origin;
     }
     const id=url.pathname.match(idPath)?.[1].toUpperCase();

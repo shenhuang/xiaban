@@ -7,7 +7,6 @@ import { continueDinner, grab } from './dinner.js';
 
 const origins = new Set([
   'https://shenhuang.github.io','https://xiaban-rooms.pages.dev','https://xiaban-rooms.shenhuang-games.workers.dev',
-  'https://wandering.rth1.xyz',
   'http://127.0.0.1:8794','http://localhost:8794'
 ]);
 const roles = ['lufei','bao','shiwu','nezha','cy','sophia','surf','chen',...selfKinds.map(kind=>'self-'+kind)];
