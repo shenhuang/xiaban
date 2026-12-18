@@ -50,6 +50,6 @@ export function drawGreeting(ctx,head,s,width,floorY,unit,shadow,speech) {
   const center=s.reverse ? width-x : x;
   const half=Math.max(26,.53*unit);
   const body={x:center-half,y:floorY-unit*1.08,w:half*2,h:unit*1.14};
-  const bubble=age>.36 && age<4.5 && speech(age<2.2?'嗨，哪吒！':'点我打招呼！',x,floorY-unit*1.21,'greeting');
+  const bubble=age>.36 && age<4.5 && speech(age<2.8?'还以为你是什么大恶人呢':'点我打招呼！',x,floorY-unit*1.21,'greeting');
   return {body,bubble};
 }

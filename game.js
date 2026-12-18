@@ -21,7 +21,7 @@ import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night44';
 import {createRoster} from './secrets.js?v=night47';
-import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night47';
+import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night48';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
 import {openStudio} from './self-page.js?v=night45';
@@ -353,6 +353,7 @@ const runners = [
   {id:'sophia', name:'Sophia', prefix:'sophia-', maxLives:3, daydream:true,
     trait:'恋爱脑', description:'缺血跑 15～25 秒后冒心 3 秒，再停下想前男友 3 秒，补一心。'}
 ];
+const ziweiLine='I 人是 E 人的玩具';
 const variants = {
   lufei:{id:'power', base:'lufei', name:'璐姐', prefix:'power-', maxLives:5, power:true,
     trait:'交替出拳', description:'出拳代替跳跃，能打飞食物。每秒攒一拳，最多三拳，井盖已封好。',
@@ -361,8 +362,11 @@ const variants = {
     trait:'空中悬停',description:'长按悬停，松手落地。掉井、喝热红酒都不减速。'},
   nezha:{...runners.find(r=>r.id==='nezha'),id:'duo',base:'nezha',name:'哪吒 x 子葳',prefix:'duo-',duo:true,maxLives:3,noCoffee:false,
     trait:'同伴代吃',description:'子葳每 10 秒代吃一次，连海胆也吞。代吃只算他的。',
-    lines:['I人是E人的玩具','有时候小狗会故意犯错想要得到惩罚',...runners.find(r=>r.id==='nezha').lines]}
+    lines:[ziweiLine]}
 };
+function runningLines(s) {
+  return s.ziwei?.joinedAt ? variants.nezha.lines : s.runner.lines;
+}
 const surfer={id:'surf',hidden:true,name:'大聪明',prefix:'surf-',maxLives:4,surf:true,
   trait:'乘风破浪',description:'自带海滩，浪来就下海游泳。按住上浮，松开下潜。'};
 let surfUnlocked=readPreference('unlocked-surf','')==='yes';
@@ -1314,7 +1318,7 @@ function reward(weight) {
     say(bonus,1.2);
   }
   const replying = state.messageTime>0 && (state.message===wellBoast || state.message===state.runner.reply ||
-    state.runner.lines?.includes(state.message));
+    runningLines(state)?.includes(state.message));
   // A group of pickups extends the press instead of restarting it three times.
   if (state.reaction < .25) {
     state.liftStart = state.time;
@@ -1766,12 +1770,13 @@ function stepRun(dt) {
   }
   tickHunger(dt);
   if (s.crush && mode==='running' && !s.pit) afterRunning(s,dt,scale,tone);
-  if (mode==='running' && s.runner.lines && !isSprint(s.course) && s.time>=s.nextLine && !s.pit && !s.hurt &&
+  const lines=runningLines(s);
+  if (mode==='running' && lines && !isSprint(s.course) && s.time>=s.nextLine && !s.pit && !s.hurt &&
       (!s.messageTime || pickupLines.includes(s.message) || powerQuotes.includes(s.message))) {
-    const line=s.runner.lines[s.lineIndex % s.runner.lines.length];
+    const line=lines[s.lineIndex % lines.length];
     say(line,line.length>13 ? 2.65 : 1.8);
     s.lineIndex++;
-    s.nextLine=s.time+(s.lineIndex<s.runner.lines.length ? 4.5 : 12);
+    s.nextLine=s.time+(s.lineIndex<lines.length ? 4.5 : 12);
   }
   s.weights = s.weights.filter(t=>!t.eaten && t.x > s.distance-1.7);
   s.foes = s.foes.filter(o=>!o.eaten && o.x > s.distance-1.7);
@@ -2355,7 +2360,9 @@ function drawHero(t) {
   }
   if (s.crush && s.crush.phase!=='waiting' && !dying) {
     drawCrush(ctx,s.crush,art.heart,x,y-(lifting ? body*.42 : 0),unit,width,height,s.reverse,reduceMotion);
-  } else if (s.messageTime>0 && !dying) {
+  } else if (s.messageTime>0 && !dying && s.message===ziweiLine) {
+    speech(ziweiLine,x+unit*(buddyLead+.18),y-unit*1.11,'greeting');
+  } else if (s.messageTime>0 && !dying && !greetingHit?.bubble) {
     const bubbleY = y - body*((lifting || punching ? 1.51 : soaring ? .95 : 1.105)+(dizzy ? .21 : 0));
     if (bubbleY > hudSize*2.4 + unit*.56) {
       speech(s.message,x+unit*.07,bubbleY,s.hurt>0?'pain':'note');
@@ -2573,7 +2580,8 @@ game.addEventListener('pointerdown',event => {
       (inside(greetingHit.body) || inside(greetingHit.bubble))) {
     state.ziwei.joinedAt=state.time;
     greetingHit=null;
-    say('子葳，一起跑！',1.6);
+    say(ziweiLine,2.2);
+    state.nextLine=state.time+12;
     particles(buddyLead,.8,12,'star');
     play('coffee');
     checkpoint(true);
