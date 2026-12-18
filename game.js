@@ -353,7 +353,7 @@ const runners = [
   {id:'sophia', name:'Sophia', prefix:'sophia-', maxLives:3, daydream:true,
     trait:'恋爱脑', description:'缺血跑 15～25 秒后冒心 3 秒，再停下想前男友 3 秒，补一心。'}
 ];
-const ziweiLine='I 人是 E 人的玩具';
+const nezhaDuoLine='I 人是 E 人的玩具';
 const variants = {
   lufei:{id:'power', base:'lufei', name:'璐姐', prefix:'power-', maxLives:5, power:true,
     trait:'交替出拳', description:'出拳代替跳跃，能打飞食物。每秒攒一拳，最多三拳，井盖已封好。',
@@ -362,7 +362,7 @@ const variants = {
     trait:'空中悬停',description:'长按悬停，松手落地。掉井、喝热红酒都不减速。'},
   nezha:{...runners.find(r=>r.id==='nezha'),id:'duo',base:'nezha',name:'哪吒 x 子葳',prefix:'duo-',duo:true,maxLives:3,noCoffee:false,
     trait:'同伴代吃',description:'子葳每 10 秒代吃一次，连海胆也吞。代吃只算他的。',
-    lines:[ziweiLine]}
+    lines:[nezhaDuoLine]}
 };
 function runningLines(s) {
   return s.ziwei?.joinedAt ? variants.nezha.lines : s.runner.lines;
@@ -2360,8 +2360,6 @@ function drawHero(t) {
   }
   if (s.crush && s.crush.phase!=='waiting' && !dying) {
     drawCrush(ctx,s.crush,art.heart,x,y-(lifting ? body*.42 : 0),unit,width,height,s.reverse,reduceMotion);
-  } else if (s.messageTime>0 && !dying && s.message===ziweiLine) {
-    speech(ziweiLine,x+unit*(buddyLead+.18),y-unit*1.11,'greeting');
   } else if (s.messageTime>0 && !dying && !greetingHit?.bubble) {
     const bubbleY = y - body*((lifting || punching ? 1.51 : soaring ? .95 : 1.105)+(dizzy ? .21 : 0));
     if (bubbleY > hudSize*2.4 + unit*.56) {
@@ -2580,7 +2578,7 @@ game.addEventListener('pointerdown',event => {
       (inside(greetingHit.body) || inside(greetingHit.bubble))) {
     state.ziwei.joinedAt=state.time;
     greetingHit=null;
-    say(ziweiLine,2.2);
+    say(nezhaDuoLine,2.2);
     state.nextLine=state.time+12;
     particles(buddyLead,.8,12,'star');
     play('coffee');

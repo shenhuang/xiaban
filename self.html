@@ -68,7 +68,7 @@
     })();
   </script>
   <main id="studioHome">
-    <a href="./?v=night48" class="action">返回夜跑</a>
+    <a href="./?v=night49" class="action">返回夜跑</a>
     <button type="button" onclick="location.reload()">重新加载</button>
   </main>
   <script type="module" onerror="window.entryFailed()">
@@ -87,7 +87,7 @@
       onDelete:()=>deleteSelf(temporary),
       onClose() {
         if (history.state?.fromRoster && history.length>1) return history.back();
-        const home=new URL('./?v=night48',location.href);
+        const home=new URL('./?v=night49',location.href);
         if (temporary) home.searchParams.set('debug','on');
         home.searchParams.set('roster',saved?'self':'open');
         location.replace(home);
