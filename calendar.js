@@ -1,4 +1,4 @@
-import {sceneFor} from './race.js?v=night53';
+import {sceneFor} from './race.js?v=night55';
 
 // Mainland China uses UTC+8 all year. Work in Beijing calendar days even
 // when a player's device is set to another time zone.

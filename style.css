@@ -8,7 +8,7 @@
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2?v=night52") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night55") format("woff2");
   font-display: swap;
 }
 :root {
@@ -1009,6 +1009,19 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 [data-runner="cy"].awakened .runnerName {grid-row:2;color:#fff9c5;text-shadow:1px 2px #082044;}
 [data-runner="cy"].awakened .lifePreview {grid-row:3;}
 
+.roster [data-runner="bao"].awakened {container-type:inline-size;}
+.roster [data-runner="bao"].awakened .runnerFace {background:#30235b;}
+[data-runner="bao"].awakened .runnerFace::before,
+[data-runner="bao"].awakened .runnerFace::after {display:none;}
+[data-runner="bao"].awakened .portrait {
+  position:absolute;inset:0;object-fit:fill;z-index:-1;filter:none;
+}
+[data-runner="bao"].awakened .runnerName {
+  grid-row:2;color:#fff5be;background:#271643e6;padding:2px 1px;text-shadow:1px 2px #271643,-1px -1px #271643;
+  font-size:min(1em,15.5cqw);
+}
+[data-runner="bao"].awakened .lifePreview {grid-row:3;}
+
 /* The portrait animates only on the awakened Chen card. */
 .roster [data-runner="chen"].awakened > .runnerFace {
   background:#38132e;
@@ -1065,6 +1078,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #chasePicker .chase-row {display:flex;align-items:center;gap:5px;}
 #chasePicker .chase-row>:first-child {width:2.5em;text-align:left;color:#dae5ff;}
 #chasePicker .chase-scenes {display:grid;flex:1;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr));}
+#chasePicker .chase-scenes button:last-child {grid-column:1/-1;}
 #chasePicker .chase-scenes button {font-size:clamp(14px,4.1vmin,18px);line-height:1.1;text-wrap:balance;}
 #chasePicker button {touch-action:pan-y;}
 #chasePicker :is(button,input):focus-visible {outline:2px solid #fff0a1;outline-offset:-2px;}

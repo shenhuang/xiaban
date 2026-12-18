@@ -1,13 +1,13 @@
-import {advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night53';
-import {drawSeal,drawPenguin,swimPenguin,sealCarry} from './seal-art.js?v=night53';
+import {isWaterScene,advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night55';
+import {drawSeal,drawPenguin,drawToyPenguin,swimPenguin,sealCarry} from './seal-art.js?v=night55';
 
 const chickHeight=.21, chickGap=1.38;
 
 export function initSeal(s) {
   s.hungerRemaining=s.mealCapacity=100;
   // Give the opening leap a visible target without spending the layout RNG.
-  if (s.scene==='beach' && s.course.weights!=='none')
-    s.weights.push({x:3.74,y:chickHeight,phase:0,penguin:true});
+  if (isWaterScene(s.scene) && s.course.weights!=='none')
+    s.weights.push({x:3.74,y:chickHeight,phase:0,penguin:true,toy:s.scene==='playland'});
   s.seal={charge:0,duration:1,range:0,peak:0,land:0,fish:0,blue:false,groups:0};
 }
 
@@ -105,6 +105,7 @@ export function penguins(s,dt) {
         continue;
       }
       w.penguin=true;
+      if (s.scene==='playland') w.toy=true;
     }
     // A high trail may sit directly above a well, an urchin or a meal.
     // Move the chick into the clear as it spawns, then limit its sprint.
@@ -114,6 +115,8 @@ export function penguins(s,dt) {
         if (!o.air && Math.abs(w.x-o.x)<chickGap) w.x=o.x+(o.heal ? -chickGap : chickGap);
       }
     }
+    // A toy stays at its spawn point, even when CY is within reach.
+    if (w.toy) continue;
     if (wet) w.x+=dt*.32;
     if (w.x-s.distance<2.24 && w.flee==null) w.flee=0;
     if (w.flee==null) continue;
@@ -129,15 +132,16 @@ export function penguins(s,dt) {
   }
 }
 
-let icon;
-export function penguinIcon() {
-  if (!icon) {
+const icons=new Map();
+export function penguinIcon(toy=false) {
+  if (!icons.has(toy)) {
     const c=document.createElement('canvas');
     c.width=c.height=80;
-    drawPenguin(c.getContext('2d'),40,40,69,0,false,true);
-    icon=c.toDataURL();
+    if (toy) drawToyPenguin(c.getContext('2d'),40,40,69);
+    else drawPenguin(c.getContext('2d'),40,40,69,0,false,true);
+    icons.set(toy,c.toDataURL());
   }
-  return icon;
+  return icons.get(toy);
 }
 
 export function aimSeal(ctx,s,x,y,unit,stepX) {
@@ -176,15 +180,15 @@ export function aimSeal(ctx,s,x,y,unit,stepX) {
 export function drawChick(ctx,w,x,y,unit,t,wet,lift=0) {
   const age=w.flee;
   const scared=age!=null && age<1.22;
-  if (wet) {
-    swimPenguin(ctx,x,y,unit*.46,t,scared);
-  } else {
+  if (!wet) {
     ctx.fillStyle='#2e163c74';
     ctx.fillRect(x-unit*.14,y+unit*.014,unit*.28,unit*.048);
     ctx.fillRect(x-unit*.19,y+unit*.024,unit*.38,unit*.028);
     y-=unit*(chickHeight+lift);
-    drawPenguin(ctx,x,y,unit*.46,t,scared,!(age>.14));
   }
+  if (w.toy) return drawToyPenguin(ctx,x,y,unit*.46);
+  if (wet) swimPenguin(ctx,x,y,unit*.46,t,scared);
+  else drawPenguin(ctx,x,y,unit*.46,t,scared,!(age>.14));
   if (!w.eaten && scared && age<.75) {
     const p=Math.max(2,Math.round(unit*.026));
     const top=Math.round(y-unit*((wet ? .42 : .48)+Math.min(.045,age*.5)));
@@ -230,9 +234,10 @@ const meetY=age=>.72+.17*Math.sin(3.5*age);
 
 export function drawSealVisit(ctx,faces,s,width,floor,unit,hero,speech) {
   const v=s.sealVisit, age=s.time-v.at;
+  const toy=s.scene==='playland';
   if (!v.joinedAt) {
     const x=meetX(age,width,unit), y=floor-meetY(age)*unit;
-    drawSeal(ctx,faces,x,y,unit,s.time,{wet:true,flip:true,carry:true});
+    drawSeal(ctx,faces,x,y,unit,s.time,{wet:true,flip:true,carry:true,toy});
     const center=s.reverse?width-x:x;
     const bubble=age>.45 && age<5.9 && speech(age<3.8?'我正在努力成为一只小海豹':'点我打招呼！',x,y-unit*1.15,'greeting');
     return {body:{x:center-unit*.65,y:y-unit,w:unit*1.3,h:unit*1.12},bubble};
@@ -242,8 +247,8 @@ export function drawSealVisit(ctx,faces,s,width,floor,unit,hero,speech) {
   const f=1-(1-cap(elapsed/.74))**2;
   const x=sx+(hero+unit*1.38-sx)*f;
   const y=sy+(floor-(s.air+.10+.08*Math.sin(5*s.time))*unit-sy)*f;
-  drawSeal(ctx,faces,x,y,unit*.92,s.time,{wet:true,flip:elapsed<.18});
-  if (elapsed<1.3) {
+  drawSeal(ctx,faces,x,y,unit*.92,s.time,{wet:true,flip:elapsed<.18,carry:toy,toy});
+  if (!toy && elapsed<1.3) {
     const t=elapsed/1.3;
     const pos=sealCarry(v.joinedAt,{wet:true,flip:true,carry:true});
     const px=sx+pos.x*unit-(sx+unit)*t*(.38+.62*t);

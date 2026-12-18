@@ -62,13 +62,14 @@ const local = {
   stadium:  ['江湾起跑','jiangwan-sprint'],
   tokyo:    ['海风到站','tokyo-groove'],
   beach:    ['椰风假日','island-sway'],
+  playland: ['波波球进行曲','ball-pit-parade'],
   seal:     ['海豹弹跳曲','seal-hop']
 };
 function localUrl(id) {
   return new URL('./assets/'+local[id][1]+'.mp3',import.meta.url).href;
 }
 function themeFor(runner,scene) {
-  if (scene==='home') return scene;
+  if (scene==='home' || scene==='playland') return scene;
   if (runner?.seal) return 'seal';
   if (scene==='stadium') return scene;
   if (scene==='christmas') return 'christmas';

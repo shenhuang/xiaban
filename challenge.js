@@ -1,10 +1,11 @@
+import {drawDiver} from './diver-art.js?v=night55';
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night53';
-import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night53';
+import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night55';
+import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night55';
 import {drawBoost,drinks} from './drinks.js?v=night32';
 import {hurdlePose} from './hurdles.js?v=night31';
-import {drawSeal} from './seal-art.js?v=night53';
+import {drawSeal} from './seal-art.js?v=night55';
 
 const base='https://shenhuang.github.io/xiaban/?c=';
 // Stay below 500 ASCII characters, including the URL, header and checksum.
@@ -12,18 +13,22 @@ const header=40, maxTrace=293;
 const maxCodeLength=Math.ceil((header+maxTrace+4)*4/3);
 // Wire indices must stay stable even if the roster or menu is rearranged.
 const roles=['lufei','bao','shiwu','nezha','cy','sophia','surf','chen','power','flight','duo',
-  'self-male','self-female','self-heli','self-bag','seal'];
+  'self-male','self-female','self-heli','self-bag','seal','diver'];
 const maps=['shanghai','tokyo','festival','christmas','beach','stadium'];
 // The seventh v4 map slot is the same stadium with hurdles. Keep the
 // original stadium slot for running and all previously shared courses.
 const hurdleSlot=6;
+const poolSlot=7;
 const outcomes=[null,'well','spike','blast'];
 const modes=['beginner','easy','medium','hard','endless','custom','warmup','timed','sprint'];
 // v4 fits nine modes into the same six route bits (9 × 7 slots). Keep
 // v2/3's eight-slot stride and whole-kilometer goals for existing links.
 // v5 keeps the v4 layout but selects the faster drink rules. This marker
 // must travel with the course even when the host missed every pickup.
-const mapSlots=version=>version>=4 ? 7 : 8;
+// v6 adds one byte after the seed. Its low four bits extend the role,
+// owner, and route fields and preserve legacy drink rules on a relay.
+// Unextended runs still emit the original v2–v5 packets byte-for-byte.
+const mapSlots=version=>version===4 || version===5 ? 7 : 8;
 const needsV4=(scene,mode,{target,timeLimit})=>scene==='stadium' || mode==='sprint' ||
   (mode==='custom' && (timeLimit!==undefined ? timeLimit%60!==0 : target!==null && target%1000!==0));
 const paces=['slow','medium','fast'], amounts=['none','few','normal','many'];
@@ -64,23 +69,25 @@ export function makeChallengeUrl(s) {
   const c=s.course, d=c.duel;
   if (!d || s.traceUnavailable || !s.trace || !(s.time>0 && s.meters>0) || s.time>4294967) return null;
   try {
-    // All sixteen role slots now have owners. Never truncate -1 to 0xf.
-    if (!roles.includes(s.runner.id) || !roles.includes(d.ownerId)) return null;
+    const role=roles.indexOf(s.runner.id), owner=roles.indexOf(d.ownerId);
+    const map=d.scene==='playland'?poolSlot:c.hurdles?hurdleSlot:maps.indexOf(d.scene);
+    if (role<0 || owner<0 || map<0 || !modes.includes(c.id)) return null;
     const trace=encodeGhost(s,maxTrace);
     const data=new Uint8Array(header+trace.length+4), view=new DataView(data.buffer);
     const lastHit=s.finished || !s.fall || s.fall.hurdle ? null : s.fall.spike?'spike':s.fall.blast?'blast':'well';
     const finished=s.meters===c.target;
     const variableTime=isSprint(c) || (c.id==='custom' && !!c.timeLimit);
     const drinkFlags=(c.sport?64:0) | (c.energy?128:0);
-    const version=!c.legacyDrinks ? 5 : needsV4(d.scene,c.id,c) ? 4 : drinkFlags ? 3 : 2;
+    const version=role>=16 || owner>=16 || map===poolSlot ? 6 : !c.legacyDrinks ? 5 : needsV4(d.scene,c.id,c) ? 4 : drinkFlags ? 3 : 2;
     if (c.hurdles && d.scene!=='stadium') return null;
-    const route=modes.indexOf(c.id)*mapSlots(version)+(c.hurdles?hurdleSlot:maps.indexOf(d.scene));
-    data.set([version,roles.indexOf(s.runner.id) | roles.indexOf(d.ownerId)<<4,
-      route | Number(finished)<<6 | Number(variableTime)<<7,
+    const route=modes.indexOf(c.id)*mapSlots(version)+map;
+    data.set([version,(role&15) | (owner&15)<<4,
+      (route&63) | Number(finished)<<6 | Number(variableTime)<<7,
       paces.indexOf(c.pace) | amounts.indexOf(c.food)<<2 | amounts.indexOf(c.weights)<<4 | drinkFlags,
       Number(c.wells) | Number(c.coffee)<<1 | Number(c.fruit!==false)<<2 | outcomes.indexOf(lastHit)<<3 | d.day<<5]);
     view.setUint32(5,d.seed);
     let pos=9;
+    if (version===6) data[pos++]=(role>>4) | (owner>>4)<<1 | (route>>6)<<2 | (c.legacyDrinks?8:0);
     function write(n) {
       if (!Number.isSafeInteger(n) || n<0) throw Error('Invalid challenge number');
       while (n>=128) {data[pos++]=(n&127)|128;n=Math.floor(n/128);}
@@ -106,6 +113,7 @@ export function makeChallengeUrl(s) {
 
 function unpack(data,view) {
   if (data[0]===1 && data.length>header+4) {
+    if (data[1]>=16 || data[2]>=16) return null;
     const target=view.getFloat64(12);
     return {id:roles[data[1]],ownerId:roles[data[2]],scene:maps[data[3]],mode:modes[data[4]],
       day:data[5],settings:data[6],flags:data[7],seed:view.getUint32(8),
@@ -113,12 +121,14 @@ function unpack(data,view) {
       seconds:view.getUint32(20)/1000,meters:view.getFloat64(24),total:view.getUint32(32),
       score:view.getUint32(36),offset:header};
   }
-  if (data[0]<2 || data[0]>5) return null;
-  const route=data[2]&63, slots=mapSlots(data[0]);
+  if (data[0]<2 || data[0]>6) return null;
+  const extended=data[0]===6, high=extended?data[9]:0;
+  if (high>15) return null;
+  const route=(data[2]&63) | (high&4)<<4, slots=mapSlots(data[0]);
   const mode=modes[Math.floor(route/slots)], preset=presets.find(p=>p.id===mode);
   const variableTime=Boolean(data[2]&128);
   if (!preset || (mode!=='custom' && variableTime!==isSprint(preset))) return null;
-  let pos=9;
+  let pos=extended?10:9;
   function read(max=0xffffffff) {
     let n=0;
     for (let factor=1;factor<=max;factor*=128) {
@@ -143,7 +153,10 @@ function unpack(data,view) {
   let meters=goal.target;
   if (!(data[2]&64)) {meters=view.getFloat64(pos);pos+=8;}
   const hurdles=data[0]>=4 && route%slots===hurdleSlot;
-  return {id:roles[data[1]&15],ownerId:roles[data[1]>>4],scene:hurdles?'stadium':maps[route%slots],mode,hurdles,
+  const id=roles[(data[1]&15) | (high&1)<<4], ownerId=roles[(data[1]>>4) | (high&2)<<3];
+  const scene=extended && route%slots===poolSlot?'playland':hurdles?'stadium':maps[route%slots];
+  if (extended && scene!=='playland' && id!=='diver' && ownerId!=='diver') return null;
+  return {id,ownerId,scene,mode,hurdles,legacyDrinks:Boolean(high&8),
     day:data[4]>>5,settings:data[3],flags:data[4]&31,seed:view.getUint32(5),
     goal,seconds,meters,total,score,offset:pos};
 }
@@ -169,7 +182,7 @@ export function readChallenge(code) {
     if (data.length-offset-4>maxTrace) return null;
     // The fastest runner covers 1 km in 15 seconds before a boost.
     // A charged leap can briefly reach 98 m/s before a boost.
-    const legacyDrinks=data[0]<5;
+    const legacyDrinks=data[0]<5 || !!fields.legacyDrinks;
     const extra=energy?drinks.energy.extra:sport?drinks.sport.extra:0;
     const maxSpeed=id==='seal' ? 98*(1+extra) : legacyDrinks ? (energy?90:sport?80:70) : 1000/15*(1+extra);
     if (!seconds || !Number.isFinite(meters) || meters<=0 || meters>seconds*maxSpeed+1 ||
@@ -210,7 +223,7 @@ export function resultAgainst(s,rival) {
 export function showInvitation(rival,avatar,km) {
   const el=id=>document.getElementById(id);
   const c=rival.course;
-  const scene={shanghai:'上海',tokyo:'东京',festival:'新年上海',christmas:'圣诞上海',beach:'海滩',stadium:'江湾体育场'}[c.scene];
+  const scene={shanghai:'上海',tokyo:'东京',festival:'新年上海',christmas:'圣诞上海',beach:'海滩',playland:'淘气堡',stadium:'江湾体育场'}[c.scene];
   const pace=c.id==='endless'?'逐级提速':{slow:'慢速',medium:'中速',fast:'快速'}[c.pace];
   const target=c.timeLimit ? durationLabel(c.timeLimit) : c.target===null?'无限':Number((c.target/1000).toFixed(4))+' km';
   const duration=[Math.floor(rival.total/3600),Math.floor(rival.total/60)%60,rival.total%60]
@@ -230,7 +243,7 @@ export function showInvitation(rival,avatar,km) {
 
 // A surface view and an underwater view can show the same stroke with
 // different outlines. Keep just the current frame.
-function ghostFrame(rival,art,name,col,w,h,row=0,outline=3,sealPose) {
+function ghostFrame(rival,art,name,col,w,h,row=0,outline=3,pose) {
   const key=name+':'+col+':'+row+':'+outline;
   if (rival.frameKey!==key) {
     const frame=rival.frame??=document.createElement('canvas');
@@ -242,12 +255,14 @@ function ghostFrame(rival,art,name,col,w,h,row=0,outline=3,sealPose) {
     // Rasterize the articulated seal once, then stamp the same cyan outline
     // as the sprite sheets. Fall frames use the hurt face in every scene.
     let sheet=art[name], sx=col*w, sy=row*h;
-    if (rival.runner.seal) {
-      sheet=rival.sealFrame??=document.createElement('canvas');
+    if (rival.runner.seal || rival.runner.diver) {
+      sheet=rival.poseFrame??=document.createElement('canvas');
       if (sheet.width!==w || sheet.height!==h) {sheet.width=w;sheet.height=h;}
       const layer=sheet.getContext('2d');
       layer.clearRect(0,0,w,h);
-      drawSeal(layer,art['seal-faces'],w/2,h-8,w===192?130:160,col/30,sealPose??{hurt:true});
+      if (rival.runner.diver)
+        drawDiver(layer,w/2,h-8,154,col/30,{avatar:art['bao-avatar'],...(pose??{hurt:true,seated:!name.endsWith('jogger')})});
+      else drawSeal(layer,art['seal-faces'],w/2,h-8,w===192?130:160,col/30,pose??{hurt:true});
       sx=sy=0;
     }
     const stamp=(x,y)=>name==='sophia-think' ? c.drawImage(sheet,x,y,w,h) :
@@ -272,7 +287,7 @@ export function drawGhost(ctx,art,rival,s,view,status) {
   const g=sampleGhost(rival.trace,Math.min(s.time,rival.seconds));
   // A submerged player can only see another swimmer, never a runner on land.
   const underwater=Boolean(s.sea?.wet);
-  const swimmer=rival.runner.surf || rival.runner.seal;
+  const swimmer=rival.runner.surf || rival.runner.seal || rival.runner.diver;
   const hidden=underwater && !(swimmer && g.wet);
   if (status.hidden!==hidden) status.hidden=hidden;
   if (hidden) return;
@@ -302,13 +317,19 @@ export function drawGhost(ctx,art,rival,s,view,status) {
     const hold=rival.trace.moves[g.moveIndex][1];
     col=g.moveAge<.32?8:g.moveAge<.55+hold?9:10;
   }
-  let row=0,sealPose;
-  if (rival.runner.seal) {
+  let row=0,animatedPose;
+  if (rival.runner.diver) {
+    name='diver';
+    w=256;
+    col=Math.floor(t*30);
+    row=Number(g.wet)+2*Number(end);
+    animatedPose={wet:g.wet,jump:!end && g.air>0,dying:end && !completed(rival)};
+  } else if (rival.runner.seal) {
     name='seal-faces';
     w=256;
     col=Math.floor(t*30);
     row=Number(end);
-    sealPose=end ? {wet:g.wet,hurt:!completed(rival)} : g;
+    animatedPose=end ? {wet:g.wet,hurt:!completed(rival)} : g;
   } else if (end && !completed(rival)) {
     row=3;
     col=Math.min(5,Math.floor((s.time-rival.seconds)*8.5));
@@ -325,10 +346,10 @@ export function drawGhost(ctx,art,rival,s,view,status) {
   }
   // Only a submerged rival is in the back lane. Scale around the same
   // stroke center so the placement and the replayed depth stay unchanged.
-  const pose=name==='surf-swim' || (rival.runner.seal && g.wet) ? swimPose(x,y,unit,heroX,pixel,.90) : null;
+  const pose=name==='surf-swim' || (swimmer && g.wet) ? swimPose(x,y,unit,heroX,pixel,.90) : null;
   const center=pose ? pose[0]+pose[2]/2 : x;
   if (offTrack(ctx,art,rival,view,center,pose ? pose[2]/2 : w*z/2,gap,s)) return;
-  const frame=ghostFrame(rival,art,name,col,w,h,row,pose?2:3,sealPose);
+  const frame=ghostFrame(rival,art,name,col,w,h,row,pose?2:3,animatedPose);
   ctx.save();
   if (!g.wet && !g.pit) {
     const half=body*(.35-.08*g.air);
@@ -448,7 +469,9 @@ function drawSurfaceGhost(ctx,art,rival,view,s,g,roadX,gap,end) {
   const leap=4*p*(1-p)*unit*(reduceMotion ? .24 : .73);
   const y=mix(floorY-unit*.5+pixel*2,surfaceY-size*.094,depth)-leap;
   const col=stroke ? Math.floor(t*9)%8 : p<.28?8:p<.63?9:10;
-  const frame=rival.runner.seal ?
+  const frame=rival.runner.diver ?
+    ghostFrame(rival,art,'diver-surface',Math.floor(t*30),256,176,Number(stroke),3,{wet:stroke,jump:true}) :
+    rival.runner.seal ?
     ghostFrame(rival,art,'seal-surface',Math.floor(t*30),256,176,Number(stroke),3,{wet:stroke,jump:p}) :
     ghostFrame(rival,art,stroke?'surf-swim':'surf-jogger',col,stroke?256:192,176);
   const z=size/160, w=Math.round(frame.width*z), h=Math.round(176*z);

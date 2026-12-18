@@ -7,7 +7,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
   const baseId=r=>r.self ? 'self' : r.base || r.id;
   const active=r=>faces.get(baseId(r));
   // unlocked-cy already belongs to the ordinary three-meal unlock.
-  const unlockKey=id=>'unlocked-'+(variants[id]?.chase?'chase':id==='cy'?'seal':id);
+  const unlockKey=id=>'unlocked-'+(['chen','cy','bao'].includes(id)?variants[id].id:id);
   function sort() {
     // Stable ties keep the original roster order for legacy saves. Sort the
     // base cards, leaving the displayed forms and their event handlers intact.
@@ -135,7 +135,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
       lastTime=now;
       if (secret && read(unlockKey(base.id),'')==='yes') unlocked.add(base.id);
       if (secret && !unlocked.has(base.id)) {
-        if (secret.duo || secret.seal || secret.chase) return select(base);
+        if (secret.diver || secret.duo || secret.seal || secret.chase) return select(base);
         if (count<10) {
           card.dataset.rumble=count>=3 ? 'heavy' : 'light';
           const intensity=count>=3 ? 5 : 1.6;

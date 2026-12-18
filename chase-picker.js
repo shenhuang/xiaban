@@ -3,7 +3,7 @@ import {medkitIcon,chaseCourse} from './chase.js?v=night52';
 
 const maps={
   shanghai:'上海',tokyo:'东京',beach:'海滩',
-  festival:'新年上海',christmas:'圣诞上海',stadium:'江湾体育场'
+  festival:'新年上海',christmas:'圣诞上海',stadium:'江湾体育场',playland:'淘气堡'
 };
 
 export function createChasePicker(onConfirm,onCancel) {

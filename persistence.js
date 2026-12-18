@@ -1,8 +1,8 @@
 import {validChase,validEncounter} from './chase.js?v=night52';
-import {metersPerUnit,foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night53';
-import {fruits,seafoodMenu} from './surf.js?v=night53';
-import {validTrace} from './ghost.js?v=night53';
-import {validRoute} from './challenge.js?v=night53';
+import {canSwim,isWaterScene,metersPerUnit,foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night55';
+import {supplies} from './surf.js?v=night55';
+import {validTrace} from './ghost.js?v=night55';
+import {validRoute} from './challenge.js?v=night55';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -96,12 +96,12 @@ function validState(s,runner,course,day,runners) {
       (s.seal.bite!=null && ![s.seal.bite.at,s.seal.bite.x,s.seal.bite.y].every(finite)) ||
       s.seal.charge>1 || !finite(s.seal.duration) || s.seal.duration<=0 || !nonnegative(s.hungerRemaining) ||
       s.hungerRemaining>100 || s.mealCapacity!==100)) return false;
-  if (s.sealVisit && (!runner.surf || !s.sea?.wet || !nonnegative(s.sealVisit.at) ||
+  if (s.sealVisit && (!(runner.surf || runner.diver) || !s.sea?.wet || !nonnegative(s.sealVisit.at) ||
       (s.sealVisit.joinedAt!=null && !nonnegative(s.sealVisit.joinedAt)))) return false;
-  const coast=s.scene==='beach' && !runner.chase;
+  const coast=isWaterScene(s.scene) && !runner.chase;
   // A saved seal may have passed the threshold in midair or just landed.
   const overshoot=runner.seal ? s.seal.range*metersPerUnit+1e-7 : 0;
-  if (Boolean(s.sea)!==coast || (coast && (s.sea.canSwim!==Boolean(runner.surf || runner.seal) ||
+  if (Boolean(s.sea)!==coast || (coast && (s.sea.canSwim!==canSwim(s.scene,runner) ||
       ![s.sea.clock,s.sea.transition,s.sea.shoreTime].every(nonnegative) ||
       (!s.sea.canSwim && (s.sea.wet || s.sea.entering || s.sea.transition || s.sea.stage)) ||
       (course.duel && (!nonnegative(s.sea.nextFruit) || (s.sea.slotTime!=null && !nonnegative(s.sea.slotTime)))) ||
@@ -113,7 +113,9 @@ function validState(s,runner,course,day,runners) {
       Boolean(s.fall)!==(s.pit>0) || (s.fall && ![s.fall.start,s.fall.hole,s.fall.air].every(finite))) return false;
   if (s.holiday!==isHoliday(s.scene) || s.coins!==Boolean(!sprint && !runner.seal && !runner.chase && (runner.fortune || s.holiday)) ||
       s.hungry!==Boolean(s.course.food!=='none' && (s.coins || runner.seal || coast)) || s.bucketDay!==(s.scene==='shanghai' && day===4 && s.course.food!=='none')) return false;
-  const kinds=new Set(coast ? [...fruits,...Object.keys(seafoodMenu),'urchin','jellyfish'] : foodFor(runner,s.course,day));
+  const {heals,menu,water}=supplies(s.scene);
+  if (s.seal?.bite?.kind!=null && !water.includes(s.seal.bite.kind)) return false;
+  const kinds=new Set(coast ? [...heals,...Object.keys(menu),'urchin','jellyfish'] : foodFor(runner,s.course,day));
   if (!coast && (s.course.wells || s.course.id==='endless')) kinds.add('well');
   if (!runner.chase && s.scene==='festival') kinds.add('firecracker');
   if (course.hurdles) {

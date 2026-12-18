@@ -147,7 +147,8 @@ export function drawSeal(ctx,avatar,x,y,unit,t,opts={}) {
     const {x:px,y:py,size}=sealCarry(t,opts);
     ctx.translate((opts.flip?-80:80)*px,py*80);
     ctx.rotate(-.48+.1*Math.cos(12*t));
-    drawPenguin(ctx,0,0,80*size,t,true);
+    if (opts.toy) drawToyPenguin(ctx,0,0,80*size);
+    else drawPenguin(ctx,0,0,80*size,t,true);
   }
   ctx.restore();
   if (lunge) return {x:Math.round(x)+facing*(lunge.mx+lunge.dx),y:Math.round(y)+k*(lunge.my+lunge.dy)};
@@ -159,7 +160,7 @@ const plumage={
   '#':'#10132a',d:'#1e2335',a:'#323848',b:'#4c5465',c:'#717e8c',
   g:'#94a9b8',i:'#c4d9e1',w:'#fffdf2',o:'#ef6728',y:'#ffb643',p:'#ff9291'
 };
-function feather(rows) {
+function feather(rows,palette=plumage) {
   let image;
   return ()=>{
     if (image) return image;
@@ -170,12 +171,57 @@ function feather(rows) {
     rows.forEach((row,y)=>{
       for(let x=0;x<row.length;x++) {
         if (row[x]===' ') continue;
-        c.fillStyle=plumage[row[x]];
+        c.fillStyle=palette[row[x]];
         c.fillRect(x,y,1,1);
       }
     });
     return image;
   };
+}
+// A front-facing plush with a sewn smile, round feet and a red bow.
+// The same rigid sprite is used on the track, in CY's mouth and in the HUD.
+const plush=feather([
+  '            ##########',
+  '         ###bbbbbbbbbb###',
+  '        #bbccccccbbbbbbba#',
+  '       #bccwwwccbbbbbaaaaa#',
+  '      #bcwwccbbbbbaaaaaaaad#',
+  '     #bcwcbbbbbaaaaaaaaaaddd#',
+  '     #bcbaawwwwwaawwwwwaaddd#',
+  '    #bccawwwwwwwwwwwwwwwwaddd#',
+  '    #bbawwwwwwwwwwwwwwwwwwadd#',
+  '    #bawwww##wwwwwwww##wwwwdd#',
+  '    #bawww#ww#wwwwww#ww#wwwdd#',
+  '    #aawww####wwwwww####wwwdd#',
+  '    #aawww####wwyyww####wwwdd#',
+  '    #aawppw##w#yyyy#w##wppwdd#',
+  '    #adppppwww#oooo#wwwppppdd#',
+  '     #diwwwwwww####wwwwwwwid#',
+  '      #diwww#wwwwwwww#wwwid#',
+  '     ##adgi#rr#######r##ida##',
+  '    #bbaad#rppprrrrpppr#daabb#',
+  '   #bbaadg#rrr#rppp#rrr#gdaabb#',
+  '  #cbaadgi#rpr#rrrr#rpr#igdaabc#',
+  ' #cbaadgiww###w####w###wwigdaabc#',
+  ' #bbadgiwwwwwwwwwwwwwwwwwwigdaab#',
+  '#baaddgiwwwwwwwwwwwwwwwwwwigddaaa#',
+  '#aadd#giwwwwwwwwwwwwwwwwwwig#ddaa#',
+  '#add##dgiwwwwwwwwwwwwwwwwigd##dda#',
+  ' ### #adgiwwwwwwwwwwwwwwigda# ###',
+  '     #adggiiwwwwwwwwwwiiggda#',
+  '      #a######iiiiii######a#',
+  '      ##yyyyyy#gggg#yyyyyy##',
+  '     #ywwyyyyyo####oyyyyywwy#',
+  '     #yyyyyyyyo####oyyyyyyyy#',
+  '     #oyyyyyyoo#  #ooyyyyyyo#',
+  '      #ooooooo#    #ooooooo#',
+  '       #######      #######'
+],{...plumage,d:'#1e234d',a:'#24407b',b:'#3065af',c:'#68cdff',r:'#de1745'});
+export function drawToyPenguin(ctx,x,y,size) {
+  ctx.save();
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(plush(),x-size*.5,y-size*.5,size,size);
+  ctx.restore();
 }
 const down=feather([
   '           #######',

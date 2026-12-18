@@ -10,7 +10,7 @@
   <meta name="description" content="选璐飞、堡主、十五、哪吒、财神 CY 或 Sophia，夜跑上海和东京，举哑铃、吃小吃、捡金币。">
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
-  <link rel="preload" href="./assets/game-ui.woff2?v=night52" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/game-ui.woff2?v=night55" as="font" type="font/woff2" crossorigin>
   <style>
     html,body {margin:0; background:#08104e}
     #game:not([data-booted]) {width:100vw; height:100vh; overflow:hidden}
@@ -32,13 +32,13 @@
     }
     .entryLoad img {max-width:86vw}
   </style>
-  <link rel="stylesheet" href="./style.css?v=night54" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
-  <link rel="stylesheet" href="./modes.css?v=night34" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./style.css?v=night55" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./modes.css?v=night55" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
 </head>
 <body>
   <main id="game" data-mode="loading">
-    <canvas id="track" aria-label="漫游家夜跑。点击屏幕或按空格跳跃，收集哑铃，避开奶茶、蛋糕、糖葫芦和烤鱿鱼。堡主夜跑东京。璐飞有三颗心，碰到烤串不扣血。十五有四颗心，配速不降。哪吒有八颗心，不能喝冰美式。财神 CY 吃小吃、捡金币，普通年货补到 10 秒，大餐补到 15 秒。Sophia 有三颗心，想起前男友可以回血。"></canvas>
+    <canvas id="track" aria-label="漫游家夜跑。点击屏幕或按空格跳跃，收集哑铃，避开奶茶、蛋糕、糖葫芦和烤鱿鱼。堡主夜跑东京，在淘气堡可捡潜水面镜解锁淘气堡堡主。璐飞有三颗心，碰到烤串不扣血。十五有四颗心，配速不降。哪吒有八颗心，不能喝冰美式。财神 CY 吃小吃、捡金币，普通年货补到 10 秒，大餐补到 15 秒。Sophia 有三颗心，想起前男友可以回血。"></canvas>
     <audio id="tokyoMusic" hidden preload="none"></audio>
     <section id="loadingScreen" role="status" aria-live="polite">
       <div class="loadPanel">
@@ -95,7 +95,7 @@
         <span>选择角色</span>
       </button>
       <button id="difficulty" class="sceneChoice" type="button" aria-haspopup="dialog" disabled>
-        <span>选择难度</span>
+        <span>关卡选择</span>
       </button>
       <div id="unlockNotice" role="status" hidden></div>
       <time id="publishedAt" aria-label="上次发布时间（北京时间）"></time>
@@ -336,6 +336,6 @@
       }));
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.min.js?v=night54"></script>
+  <script id="gameModule" type="module" src="./game.min.js?v=night55"></script>
 </body>
 </html>

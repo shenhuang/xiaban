@@ -1,5 +1,6 @@
-import {drawSeal} from './seal-art.js?v=night53';
-import {breakerTime,sceneCut} from './surf.js?v=night53';
+import {drawBallSplash} from './playland.js?v=night55';
+import {drawSeal} from './seal-art.js?v=night55';
+import {breakerTime,sceneCut} from './surf.js?v=night55';
 import {clearWater} from './coast.js?v=night51';
 
 // Times are relative to the game's saved tide clock. Neither the second
@@ -129,6 +130,7 @@ export function drawCrossing(ctx,avatar,s,w,f,unit,x,shadow,reduced) {
     drawSeal(ctx,avatar,0,size*.41,size,s.time,{jump:u,flip:turn && distant>.25});
     ctx.restore();
   }
+  if (s.scene==='playland') return drawBallSplash(ctx,target,surface,farSize,age,reduced);
   splash(ctx,target,surface,farSize,age,reduced);
   if (!entering && !reduced && u>0 && u<.92) {
     // Beads fall behind the wet coat on the way back to the sand.

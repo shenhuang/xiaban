@@ -1,16 +1,20 @@
-import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night53';
+import {candies,toyFish,jelly,balloon,toyMenu} from './toys.js?v=night55';
+import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night55';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
 export const reefMeals=['reef-fish','blue-fish'];
 export const fruitNames={banana:'香蕉',pineapple:'菠萝','dragon-fruit':'火龙果'};
 export const fruits=Object.keys(fruitNames);
-export const marineArt=[...beachMeals,...reefMeals,...fruits,'jellyfish','urchin','surf-cry','surf-swim'];
 export const seafoodMenu={
   'grilled-fish':[14,'烤鱼多放孜然！'],'shrimp-skewer':[11,'烤虾串，再来三串！'],
   'tom-yum':[10,'冬阴功，酸到开胃！'],lobster:[14,'龙虾，一口一个！'],'fried-rice':[16,'炒饭要加双份蛋！'],
   'reef-fish':[9,'生鱼片自己游来了！'],'blue-fish':[8,'比我游得慢吧！']
 };
+// The two maps share timing and collision rules, but use separate menus.
+const beach={land:beachMeals,water:reefMeals,heals:fruits,names:fruitNames,menu:seafoodMenu};
+const playland={land:candies,water:toyFish,heals:[balloon,jelly],names:{[balloon]:'爱心气球',[jelly]:'红心果冻'},menu:toyMenu};
+export const supplies=scene=>scene==='playland' ? playland : beach;
 export function encounterRoll(course,minute=0,remainingChance=1) {
   const roll=course.duel ? {layoutRng:(course.duel.seed^Math.imul(minute+1,0x9e3779b1))>>>0} : null;
   const chance=Math.min(25,10+minute*5)/100;
@@ -32,18 +36,17 @@ function nextBreak(s,seconds) {
   for (let i=0;i<seconds;i++) meters+=layoutSpeed(s,meters)*metersPerUnit;
   return meters;
 }
-export function newSea(canSwim=true,s) {
-  // Sharing the beach does not confer the surfer's swimming ability.
-  if (s?.runner) canSwim=s.scene==='beach' && Boolean(s.runner.surf || s.runner.seal);
-  const breakMeters=s?.runner?.seal ? 500 : s?.course?.duel && canSwim ? nextBreak(s,15) : undefined;
-  return {canSwim,wet:false, clock:0, duration:canSwim?15:Infinity, transition:0, entering:false, swimSpeed:0,
-    stage:0, breakMeters, shoreTime:0, nextFruit:20+courseRandom(s)*26, fish:0, fruit:0, stings:0, spikes:0};
+export function newSea(enabled=true,s) {
+  if (s?.runner) enabled=canSwim(s.scene,s.runner);
+  const breakMeters=s?.runner?.seal ? 500 : s?.course?.duel && enabled ? nextBreak(s,15) : undefined;
+  return {canSwim:enabled,wet:false, clock:0, duration:enabled?15:Infinity, transition:0, entering:false, swimSpeed:0,
+    stage:0, breakMeters, shoreTime:0, nextFruit:s?.scene==='playland'?6+courseRandom(s)*3:20+courseRandom(s)*26, fish:0, fruit:0, stings:0, spikes:0};
 }
 
 // Food and hazards use separate slots. On either side of a hazard there is
 // room to change lanes. No food or bonus is spawned in the path of a breaker.
 export function fillSea(s,metersPerUnit) {
-  const a=s.sea, course=s.course;
+  const a=s.sea, course=s.course, food=supplies(s.scene);
   const finish=course.target===null ? Infinity : course.target/metersPerUnit;
   const lookAhead=course.energy && !course.legacyDrinks?9:s.seal && !a.wet?7.5:6;
   const end=a.breakMeters!=null
@@ -67,7 +70,7 @@ export function fillSea(s,metersPerUnit) {
     const extra=course.weights==='many' || course.weights==='normal' || course.id==='endless' && tier>.5;
     if (n%2===0) {
       if (course.food==='none') continue;
-      const choices=a.wet?reefMeals:beachMeals;
+      const choices=a.wet?food.water:food.land;
       const kind=choices[s.nextFood++%choices.length];
       // Alternate accessible low meals and higher ones. Full stops and missed
       // jumps never leave the following meal hidden inside a hazard.
@@ -75,10 +78,17 @@ export function fillSea(s,metersPerUnit) {
       s.foes.push({x,kind,air});
       continue;
     }
-    const fruit=!nearDrink && !a.wet && arrival>=a.nextFruit && course.fruit!==false;
+    // Each pool visit has its own clock. Reserve a clear bonus slot on
+    // the first dive and every other dive after that, independent of pace.
+    const poolTime=a.clock+(x-s.distance)/speed;
+    const due=a.wet ? s.scene==='playland' && a.stage%4===1 && a.jellyStage!==a.stage && poolTime>=4
+                    : arrival>=a.nextFruit;
+    const fruit=!nearDrink && due && course.fruit!==false;
     if (fruit) {
-      s.foes.push({x,kind:fruits[Math.floor(courseRandom(s)*fruits.length)],air:courseRandom(s)<.5});
-      a.nextFruit=arrival+31+courseRandom(s)*24;
+      const kind=s.scene==='playland' ? (a.wet?jelly:balloon) : fruits[Math.floor(courseRandom(s)*fruits.length)];
+      s.foes.push({x,kind,air:courseRandom(s)<.5});
+      if (a.wet) a.jellyStage=a.stage;
+      else a.nextFruit=arrival+31+courseRandom(s)*24;
     }
     const hazard=!safe && !fruit && (n===3 || (n>3 && n%4===3 && courseRandom(s)<.58+density*.18));
     // A custom run can explicitly turn off sea hazards.
@@ -153,7 +163,7 @@ export function advanceTide(s,dt,release,splash,say) {
   }
   if (a.transition>=breakerTime-1e-7) {
     a.transition=0;
-    say(a.wet?'按住上浮，松开下潜！':s.runner.seal?'上岸啦，按住蓄力！':s.course.food==='none'?'上岸啦！':s.course.id==='beginner'||s.course.id==='warmup'||(s.course.id==='custom'&&!s.course.wells)?'上岸开饭！':'上岸！当心海胆！',1.65);
+    say(a.wet?'按住上浮，松开下潜！':s.runner.seal?'上岸啦，按住蓄力！':s.scene==='playland'?'回到淘气堡啦！':s.course.food==='none'?'上岸啦！':s.course.id==='beginner'||s.course.id==='warmup'||(s.course.id==='custom'&&!s.course.wells)?'上岸开饭！':'上岸！当心海胆！',1.65);
   }
   return true;
 }

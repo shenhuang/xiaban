@@ -1,0 +1,88 @@
+import {drawDiver} from './diver-art.js?v=night55';
+import {drawBallSplash} from './playland.js?v=night55';
+import {breakerTime} from './surf.js?v=night55';
+
+const cap=n=>Math.min(1,Math.max(0,n));
+
+// A mask surfaces behind the track. The prompt and the lens are both
+// tappable, and a missed mask comes back without moving the regular pickups.
+export function drawMask(ctx,s,w,floor,unit,reduced,speech) {
+  const age=(s.time-3)%24;
+  if (age<=0 || age>=8) return;
+  const amount=cap(Math.min(age,8-age)*2);
+  const x=Math.round(w*.66), y=Math.round(floor*.7-unit*(.15*amount+(reduced?0:.045*Math.sin(age*3))));
+  const scale=Math.max(1.6,Math.round(unit/43));
+  const block=(color,x,y,w,h)=>{
+    ctx.fillStyle=color;
+    ctx.fillRect(x,y,w,h);
+  };
+  ctx.save();
+  ctx.globalAlpha=amount;
+  ctx.translate(x,y);
+  ctx.scale(scale,scale);
+  const ink='#231841',white='#fffbe0';
+  // A striped snorkel, two turquoise lenses and the nose pocket.
+  block(ink,14,-14,6,21);
+  block('#ff782c',16,-13,2,19);
+  block(ink,13,-16,8,6);
+  block('#ffe85e',14,-15,6,3);
+  block(ink,-18,-6,36,12);
+  block(ink,-15,-9,30,18);
+  block('#f89917',-16,-5,32,10);
+  block('#ffe44a',-14,-7,28,14);
+  for (const d of [-1,1]) {
+    ctx.save();
+    ctx.scale(d,1);
+    block(ink,1,-6,12,11);
+    block(ink,0,-5,14,7);
+    block('#0975ba',2,-4,10,8);
+    block('#3ef0f0',2,-4,10,5);
+    block(white,4,-4,5,2);
+    block(white,3,-2,2,2);
+    block(ink,1,5,5,3);
+    ctx.restore();
+  }
+  block(ink,-3,2,6,8);
+  block('#9cf1ff',-1,3,2,4);
+  for(let i=0;i<3;i++) {
+    const a=reduced?2:1+Math.round(1+Math.sin(age*5+i*2));
+    const dx=i===1?24:-21+i*3,dy=i===0?-10:10-i*2;
+    block(white,dx-a,dy,a*2+1,1);
+    block(white,dx,dy-a,1,a*2+1);
+  }
+  ctx.restore();
+  if (amount<.55) return;
+  const bubble=speech('点我捡面镜！',x,y-18*scale,'greeting');
+  return {body:{x:(s.reverse?w-x:x)-23*scale,y:y-18*scale,w:46*scale,h:32*scale},bubble};
+}
+
+// The shared course clock cuts at 0.7 s. Fit the leap and the splash on
+// either side of it without charging extra distance or a player jump.
+export function drawPoolJump(ctx,art,s,w,floor,unit,x,reduced) {
+  const {wet,entering,transition:t}=s.sea;
+  const elapsed=entering?t:breakerTime-t;
+  const u=cap(elapsed/.48), px=x+(w*.64-x)*u;
+  const time=s.time;
+  ctx.save();
+  if (wet) {
+    const depth=cap((elapsed-.7)/.7);
+    const y=-unit*.4+(floor-unit*(entering?0:s.air)+unit*.4)*(1-(1-depth)**2);
+    ctx.translate(x,y-unit*.46);
+    if (!reduced) ctx.rotate((entering?1:-1)*(1-depth)**2);
+    if (s.runner.diver) drawDiver(ctx,0,unit*.46,unit,time,{avatar:art['bao-avatar'],wet:true});
+    else ctx.drawImage(art['surf-swim'],Math.floor(time*9)%8*256,0,256,176,-unit*.8,-unit*.55,unit*1.6,unit*1.1);
+  } else {
+    const surface=floor*.71, size=unit*(1-.54*u);
+    const py=floor+(surface-floor)*u-unit*((reduced ? .33 : .84)*4*u*(1-u)+s.air*(1-u));
+    const sink=cap((elapsed-.48)/.12);
+    ctx.beginPath();
+    ctx.rect(0,0,w,floor+(surface-floor)*u+2);
+    ctx.clip();
+    ctx.translate(px,py+size*(sink*1.25-.5));
+    if (!reduced) ctx.rotate(u*(entering ? .86 : -.57));
+    if (s.runner.diver) drawDiver(ctx,0,size*.5,size,time,{avatar:art['bao-avatar'],jump:true});
+    else ctx.drawImage(art['surf-jogger'],9*192,0,192,176,-size*.6,-size*.55,size*1.2,size*1.1);
+  }
+  ctx.restore();
+  if (!wet) drawBallSplash(ctx,w*.64,floor*.71,unit*.56,entering?t-.45:t-.81,reduced);
+}
