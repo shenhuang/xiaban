@@ -1,3 +1,4 @@
+import {fillChase} from './chase.js?v=night52';
 import {drinksFor,boostExtra} from './drinks.js?v=night32';
 
 // Distance targets use meters. The timed goal uses active seconds, stored
@@ -7,7 +8,7 @@ export function durationLabel(seconds) {
   const whole=Math.floor(seconds/60), rest=seconds%60;
   return !rest ? whole+' 分钟' : (whole?whole+' 分 ':'')+rest+' 秒';
 }
-export const sprintAllowed=id=>id!=='power' && id!=='duo' && id!=='flight' && id!=='seal';
+export const sprintAllowed=id=>id!=='chase' && id!=='power' && id!=='duo' && id!=='flight' && id!=='seal';
 // Keep a knockout just before the buzzer distinct from a full-length run.
 export function timedSeconds(elapsed,limit) {
   return elapsed>=limit ? limit : Math.min(limit-1,Math.round(elapsed));
@@ -37,13 +38,13 @@ export const scenes=['shanghai','tokyo','festival','christmas','beach','stadium'
 // character abilities or limits the roster like the competitive preset.
 export const isSprint=c=>c.id==='sprint';
 export function isDrinkTrack(c) {
-  return isSprint(c) || ((c.duel?.scene ?? c.scene)==='stadium' &&
+  return c.id==='chase' || isSprint(c) || ((c.duel?.scene ?? c.scene)==='stadium' &&
     c.food==='none' && c.weights==='none' && !c.wells && !c.coffee);
 }
 export function sceneFor(runner,course) {
   if (course.duel && scenes.includes(course.duel.scene)) return course.duel.scene;
   if (course.id==='sprint') return 'stadium';
-  if (course.id==='custom' && scenes.includes(course.scene)) return course.scene;
+  if ((course.id==='custom' || course.id==='chase') && scenes.includes(course.scene)) return course.scene;
   return runner?.surf || runner?.seal ? 'beach':runner?.fortune?'festival':runner?.tokyo?'tokyo':'shanghai';
 }
 // Only the layout generator advances this serializable Mulberry32 stream.
@@ -63,7 +64,7 @@ function layoutFactor(s) {
   if (isSprint(s.course)) return 1;
   // Use the nominal lane speed for swimmers even if Chen hosted the run.
   if (s.scene==='beach' && (s.runner.surf || s.runner.seal)) return 1;
-  return s.course.duel?.ownerId ? (s.course.duel.ownerId==='chen'?1.2:1) : s.speedFactor;
+  return s.course.duel?.ownerId ? (['chen','chase'].includes(s.course.duel.ownerId)?1.2:1) : s.speedFactor;
 }
 export function layoutSpeed(s,meters) {
   return speed(courseTier(s.course,meters))*layoutFactor(s);
@@ -71,7 +72,7 @@ export function layoutSpeed(s,meters) {
 export function foodFor(runner,course,day=new Date().getDay()) {
   day=course.duel?.day ?? day;
   const scene=sceneFor(runner,course);
-  if (course.id==='custom' && course.food==='none') return [];
+  if (course.id==='chase' || (course.id==='custom' && course.food==='none')) return [];
   if (scene==='christmas') return christmasFood;
   if (course.food==='none' && !fortuneRoute(runner,course) && !isHoliday(scene)) return [];
   if (scene==='festival') return festivalFood;
@@ -197,7 +198,7 @@ function nextHurdle(s) {
 }
 function nextDrink(s) {
   const c=s.course,i=s.drinkIndex;
-  if (!c.sport && !c.energy) return Infinity;
+  if (c.id==='chase' || (!c.sport && !c.energy)) return Infinity;
   if (isDrinkTrack(c)) {
     // Alternate long and short gaps to suit the 5 s bottle and 3 s can.
     // Only the seed and distance decide where a drink sits, even on a miss.
@@ -257,9 +258,9 @@ export function startCourse(s,course,day=new Date().getDay()) {
   s.layoutOffset=0;
   s.scene=sceneFor(s.runner,course);
   s.holiday=isHoliday(s.scene);
-  s.coins=!isSprint(course) && !s.runner?.seal && Boolean(s.runner?.fortune || s.holiday);
-  const noMeals=course.id==='custom' && course.food==='none';
-  if (s.scene==='beach') course={...course,coffee:false,food:!noMeals && course.food==='none'?'few':course.food};
+  s.coins=!isSprint(course) && !s.runner?.seal && !s.runner?.chase && Boolean(s.runner?.fortune || s.holiday);
+  const noMeals=course.id==='chase' || (course.id==='custom' && course.food==='none');
+  if (s.scene==='beach' && course.id!=='chase') course={...course,coffee:false,food:!noMeals && course.food==='none'?'few':course.food};
   // Festival meals apply to all runners. Never mutate the saved custom course.
   if (s.holiday || fortuneRoute(s.runner,course)) {
     course={...course};
@@ -286,6 +287,7 @@ export function startCourse(s,course,day=new Date().getDay()) {
   resetCombo(s);
   refreshPace(s);
   s.nextX = course.hurdles && isDrinkTrack(course) ? nextHurdle(s) : layoutSpeed(s,0)*3 + 3.9;
+  if (course.id==='chase') s.nextX=layoutSpeed(s,0)*2.7;
   if (s.scene==='beach' && course.duel?.ownerId==='seal') s.nextX=7.95;
   s.foes = [];
   s.weights = [];
@@ -422,6 +424,7 @@ function placeGroup(s) {
   }
 }
 export function fillCourse(s) {
+  if (s.course.id==='chase') return fillChase(s,s.distance+9,layoutSpeed(s,0),courseRandom,metersPerUnit);
   if (s.scene==='beach') return;
   const ahead=s.distance+(s.course.energy && !s.course.legacyDrinks ? 9 : s.runner?.seal ? 7.5 : 5.5);
   if (isDrinkTrack(s.course)) {

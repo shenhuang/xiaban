@@ -1,4 +1,4 @@
-import {sceneFor} from './race.js?v=night51';
+import {sceneFor} from './race.js?v=night52';
 
 // Mainland China uses UTC+8 all year. Work in Beijing calendar days even
 // when a player's device is set to another time zone.
@@ -39,6 +39,6 @@ export function shanghaiScene(now=Date.now()) {
 // also takes precedence over the seasonal default.
 export function sceneForToday(runner,course,now) {
   const scene=sceneFor(runner,course);
-  if (scene!=='shanghai' || course.duel || (course.id==='custom' && course.scene)) return scene;
+  if (course.id==='chase' || scene!=='shanghai' || course.duel || (course.id==='custom' && course.scene)) return scene;
   return shanghaiScene(now);
 }

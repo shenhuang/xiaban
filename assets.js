@@ -3,6 +3,7 @@
 const pending=new Map(), partial=new Map();
 const idleMs=8000;
 export function spriteUrl(name) {
+  if (name==='hound' || name==='hound-rest' || name==='chase-hurt') return './assets/'+name+'.webp?v=night52';
   if (name.startsWith('seal-')) return './assets/'+name+'.png?v=night51';
   if (name.startsWith('home-')) return './assets/'+name+'.webp?v=night42';
   // Lossless action sheets. Keep the individual PNGs for older clients.

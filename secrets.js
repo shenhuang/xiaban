@@ -1,5 +1,5 @@
 // One card per runner. Secret forms replace the artwork on that same card.
-export function createRoster({roster,runners,variants,art,warmPreview,preview,heartRow,read,store,sound,reduced,progress,slot,editSelf}) {
+export function createRoster({roster,runners,variants,art,warmPreview,preview,heartRow,read,store,sound,reduced,progress,slot,editSelf,lockedCourse}) {
   let standardOnly=false, preferred;
   let chosen, lastCard, count=0, lastTime=0;
   const cardFace='<div class="runnerFace"><canvas class="portrait" aria-hidden="true" style="image-rendering:pixelated"></canvas><span class="runnerName"></span><div class="lifePreview"></div><b aria-hidden="true">✓</b></div>';
@@ -7,7 +7,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
   const baseId=r=>r.self ? 'self' : r.base || r.id;
   const active=r=>faces.get(baseId(r));
   // unlocked-cy already belongs to the ordinary three-meal unlock.
-  const unlockKey=id=>'unlocked-'+(id==='cy'?'seal':id);
+  const unlockKey=id=>'unlocked-'+(variants[id]?.chase?'chase':id==='cy'?'seal':id);
   function sort() {
     // Stable ties keep the original roster order for legacy saves. Sort the
     // base cards, leaving the displayed forms and their event handlers intact.
@@ -66,7 +66,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
     canvas.dataset.runnerId=runner.id;
   }
   function display(card,runner) {
-    if (!runner.self && (!standardOnly || !faces.has(baseId(runner)))) faces.set(baseId(runner),runner);
+    if (!runner.self && !(runner.id==='chen' && lockedCourse() && faces.has('chen')) && (!standardOnly || !faces.has(baseId(runner)))) faces.set(baseId(runner),runner);
     card.classList.toggle('awakened',Boolean(runner.base));
     card.setAttribute('aria-label','选择'+runner.name+(standardOnly?'':'，'+runner.maxLives+'颗心，'+runner.trait));
     portrait(card,runner);
@@ -128,14 +128,14 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
         portrait(card,runner);
         return select(runner);
       }
-      if (standardOnly) return select(base);
+      if (standardOnly || (secret?.chase && lockedCourse())) return select(base);
       const now=performance.now();
       count=lastCard===base.id && now-lastTime<1400 ? count+1 : 1;
       lastCard=base.id;
       lastTime=now;
       if (secret && read(unlockKey(base.id),'')==='yes') unlocked.add(base.id);
       if (secret && !unlocked.has(base.id)) {
-        if (secret.duo || secret.seal) return select(base);
+        if (secret.duo || secret.seal || secret.chase) return select(base);
         if (count<10) {
           card.dataset.rumble=count>=3 ? 'heavy' : 'light';
           const intensity=count>=3 ? 5 : 1.6;
@@ -204,7 +204,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
         if (id==='self') continue;
         delete card.dataset.rumble;
         card.querySelector('.shards')?.remove();
-        const runner=standardOnly ? runners.find(r=>r.id===id) : id===baseId(current) ? current : faces.get(id);
+        const runner=standardOnly || (variants[id]?.chase && lockedCourse()) ? runners.find(r=>r.id===id) : id===baseId(current) ? current : faces.get(id);
         display(card,runner);
       }
       select(current);
