@@ -1,6 +1,6 @@
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night32';
+import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night50';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;
@@ -188,7 +188,7 @@ function runQuip(r,km) {
   if (!finished) {
     if (culprit==='kfc-bucket') return who+'跑了 '+km+' 公里，还是没跑过全家桶。';
     if (culprit==='hunger') return score && r.coins ? '揣着 ¥'+score+'，竟然饿倒在路边。' :
-      meals ? '吃了 '+meals+' 份，还是没撑到下一摊。' : '一路跑过了饭点，肚子先打卡下班了。';
+      meals ? '吃了 '+meals+' 份，还是没撑到下一摊。' : '体力耗尽，肚子先打卡下班了。';
     if (culprit==='well') return '第 '+falls+' 次掉井。'+who+'决定改练跳水。';
     if (culprit==='urchin') return '海胆扎了 '+sea.spikes+' 次，脚底按摩到此结束。';
     if (culprit==='jellyfish') return '水母给我充了 '+sea.stings+' 次电，怎么还关机了？';
@@ -207,6 +207,7 @@ function runQuip(r,km) {
   if (r.course.timeLimit) return '时间到！'+who+'在 '+durationLabel(r.course.timeLimit)+'里跑了 '+km+' 公里。';
   if (runner.daydream && thoughtHeals) return '想了前男友 '+thoughtHeals+' 次，回了 '+thoughtHeals+' 颗心。值了。';
   if (runner.steadyPace && falls) return '掉井 '+falls+' 次，配速照旧。井盖先服了。';
+  if (runner.seal) return lifts ? '弹了 '+r.jumps+' 次，追上了 '+lifts+' 只企鹅！' : '努力成为小海豹的第 '+r.jumps+' 跳！';
   if (runner.fortune && score) return 'CY 这一趟赚了 ¥'+score+'，夜宵我请！';
   if (runner.power && r.punches) return '打完 '+r.punches+' 拳，差点忘了今天报的是跑步。';
   if (sea?.fish) return '游了一圈，海里少了 '+sea.fish+' 条鱼。';
@@ -265,11 +266,11 @@ export function renderRun(run) {
   pitCount.textContent = setbacks;
   write('actionType',punches===null ? '跳跃次数' : '出拳次数');
   write('jumps',punches ?? jumps);
-  write('liftLabel',sprint?'加速饮料':coins ? '捡到金币' : '举起哑铃');
-  write('liftUnit',sprint?'份':coins ? '枚' : '次');
+  write('liftLabel',sprint?'加速饮料':run.runner.seal?'捉到企鹅':coins ? '捡到金币' : '举起哑铃');
+  write('liftUnit',sprint?'份':run.runner.seal?'只':coins ? '枚' : '次');
   write('finalLifts',sprint?run.drinks:lifts);
   write('personalBest',formatKm(best));
-  write('runTitle',run.scene==='stadium'?district:sea?(sea.canSwim?'海岛跑泳':'海滩跑步'):district+'夜跑');
+  write('runTitle',run.scene==='stadium'?district:sea?(run.runner.seal?'海豹跳水':sea.canSwim?'海岛跑泳':'海滩跑步'):district+(run.runner.seal?'弹跳':'夜跑'));
   if (run.scene==='stadium') stadiumMap(meters,partialLap);
   else drawCourse(distance,district,tokyo,sea);
   const button=document.getElementById('makeRecap');

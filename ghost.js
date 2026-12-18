@@ -18,7 +18,7 @@ const check=ok=>{if(!ok) throw new Error('Invalid ghost trace');};
 function corner(g,t,m,stop) {
   const path=g.path, a=path[path.length-1];
   const dt=t-a[0], slope=(m-a[1])/dt;
-  if (g.tick>a[0] && (stop!==g.still || slope<g.lo || slope>g.hi)) {
+  if (g.tick>a[0] && (stop!==g.still || g.boostEdge || slope<g.lo || slope>g.hi)) {
     path.push([g.tick,g.m]);
     g.lo=-1e9;g.hi=1e9;
     if (path.length>512) {
@@ -45,7 +45,9 @@ export function validTrace(s) {
        (!i || a[0]>list[i-1][0]) && check(a,i));
   return ordered(g.path,512,2,([t,m],i)=>valid(m) && m<=g.m &&
            (i?m>=g.path[i-1][1]:t===0 && m===0)) && g.path.length>0 &&
-    ordered(g.actions,1024,2,([t,hold])=>tick(hold) && hold+t<=g.tick) &&
+    (s.runner?.seal ? ordered(g.actions,1024,3,([,span,height])=>
+      [span,height].every(v=>Number.isInteger(v) && v>0 && v<=255)) :
+      ordered(g.actions,1024,2,([t,hold])=>tick(hold) && hold+t<=g.tick)) &&
     ordered(g.water,768,2,([,y])=>Number.isInteger(y) && y>=0 && y<=255) &&
     (g.boosts===undefined || ordered(g.boosts,maxBoosts,4,([start,end,kind,from],i)=>
       (kind==='sport' || kind==='energy') && s.course[kind]===true && valid(from) &&
@@ -72,6 +74,12 @@ export function recordGhost(s) {
   if (t<=g.tick || m<g.m) return;
   const still=m===g.m;
   corner(g,t,m,still);
+  // The replay clock speeds up with a drink, but a seal already in the
+  // air keeps the velocity chosen at takeoff. Anchor both drink edges.
+  if (s.runner?.seal) {
+    g.boostEdge=g.boostKind!==s.boost?.kind;
+    g.boostKind=s.boost?.kind;
+  }
   // A pickup occurs after movement. The next tick is the first accelerated
   // step. Record actual cutoffs, including an interrupted or replaced drink.
   if (s.boost) {
@@ -86,7 +94,10 @@ export function recordGhost(s) {
     // has already cleared pit/transition/thinking. 0 thought, 1 fall, 2/3 tide.
     const kind=s.sea?.transition ? (s.sea.entering?2:3) : s.pit>0?1:0;
     const last=g.stops[g.stops.length-1];
-    if (!g.still || kind && kind!==last[2]) {
+    // The seal may stay still after the recovery or exit wave has ended.
+    // Include the final cleared tick of the animation, then begin a new wait.
+    const waiting=s.runner?.seal && !kind && last?.[2] && g.tick-last[0]>=durations[last[2]];
+    if (!g.still || kind && kind!==last[2] || waiting) {
       if (g.stops.length===maxStops) g.capped=true;
       else {
         const stop=[g.tick,t,kind];
@@ -104,7 +115,10 @@ export function recordGhost(s) {
     const start=Math.max(0,t-Math.round(hz*(punching?s.punch.age:leap)));
     g.keep=g.seen++%g.stride===0;
     if (g.keep) {
-      g.actions.push([start,0]);
+      // A new pickup can change pace during flight. Keep the duration
+      // chosen at takeoff, even if a hazard or finish cuts the jump short.
+      g.actions.push(s.runner?.seal ?
+        [start,Math.round(hz*s.seal.duration),Math.round(100*s.seal.peak)] : [start,0]);
       if (g.actions.length>1024) {
         g.actions=g.actions.filter((_,i)=>!(i%2));
         g.stride*=2;
@@ -158,6 +172,7 @@ function put(out,n) {
 // shortest gap and bit-pack the remainders, escaping long gaps as needed.
 // If a very long run cannot fit, keep a subset of real actions, never a loop.
 function actions(out,list,power,capacity) {
+  const seal=list[0]?.length===3;
   for (let stride=1;list.length && stride<=list.length && capacity>=4;stride*=2) {
     const selected=stride===1?list:list.filter((_,i)=>i%stride===0);
     for (let rate=0;rate<rates.length;rate++) {
@@ -167,10 +182,21 @@ function actions(out,list,power,capacity) {
       if (gaps.length && min<=0) continue;
       const header=[(power?128:0)|(rate<<3)];
       put(header,ticks.length);put(header,ticks[0]);put(header,min);
-      const holds=selected.flatMap(([_,duration],i)=>duration?[[i,duration]]:[]);
-      if (holds.length) {
-        header[0]|=64;put(header,holds.length);
-        for (const [i,d] of holds) {put(header,i);put(header,d);}
+      // Punch and hover used to be mutually exclusive. Their combined
+      // flag stores the two measured arc parameters per seal takeoff.
+      if (seal) {
+        header[0]|=192;
+        // A series of full charges at the same pace needs just one arc.
+        const [,span,height]=selected[0];
+        if (selected.length>1 && selected.every(a=>a[1]===span && a[2]===height))
+          header.push(0,span,height);
+        else for (const [,d,h] of selected) header.push(d,h);
+      } else {
+        const holds=selected.flatMap(([_,duration],i)=>duration?[[i,duration]]:[]);
+        if (holds.length) {
+          header[0]|=64;put(header,holds.length);
+          for (const [i,d] of holds) {put(header,i);put(header,d);}
+        }
       }
       if (header.length>capacity) continue;
       let width=1, bits=Infinity;
@@ -366,11 +392,21 @@ export function encodeGhost(s,budget=260) {
   const g=s.trace,T=s.time,M=s.meters;
   let limit=Math.min(2048,Math.floor(budget));
   if (!g || !valid(T) || !valid(M) || T<=0 || !valid(limit) || limit<4) return new Uint8Array();
-  const patterns=g.stops.map(([start,end,kind,type],i)=>[
-    start-(i?g.stops[i-1][1]:0),end-start,type?falls.indexOf(type):kind
-  ]);
-  const extended=patterns.length>255 || patterns.some(p=>p[2]>3);
-  const usual=limit===4 ? [version,0,0,0] : stopBytes(patterns,limit,extended,g.capped);
+  // Many short charges could otherwise crowd every later dive out of a
+  // long invitation. Preserve waves and falls first. Omitted waits are
+  // still part of the measured distance curve.
+  function packStops(events) {
+    const patterns=events.map(([start,end,kind,type],i)=>[
+      start-(i?events[i-1][1]:0),end-start,type?falls.indexOf(type):kind
+    ]);
+    const extended=patterns.length>255 || patterns.some(p=>p[2]>3);
+    const usual=limit===4 ? [version,0,0,0] : stopBytes(patterns,limit,extended,g.capped);
+    return {events,patterns,usual};
+  }
+  let {events,patterns,usual}=packStops(g.stops);
+  if (s.runner?.seal && usual.length>limit*.42) {
+    ({events,patterns,usual}=packStops(g.stops.filter(e=>e[2])));
+  }
   let out=usual;
   if (g.boosts?.length && !g.capped) {
     const waves=waveBytes(patterns,limit);
@@ -382,7 +418,8 @@ export function encodeGhost(s,budget=260) {
   // when that lets the complete sequence fit, leaving room for jumps.
   const budgetLeft=limit-out.length;
   const reserve=Math.floor(limit*.17);
-  let {prefix,boosts}=packBoosts(g,budgetLeft-reserve,legacy);
+  const drinkBudget=s.runner?.seal ? Math.min(budgetLeft-reserve,Math.floor(budgetLeft*.18)) : budgetLeft-reserve;
+  let {prefix,boosts}=packBoosts(g,drinkBudget,legacy);
   if (!legacy && s.course?.id==='sprint' && boosts.length<g.boosts?.length && reserve>36) {
     const full=packBoosts(g,budgetLeft-36,false);
     if (full.boosts.length===g.boosts.length) ({prefix,boosts}=full);
@@ -391,7 +428,7 @@ export function encodeGhost(s,budget=260) {
   limit-=prefix.length;
   const u16=n=>out.push(n>>8,n&255);
   let idle=0;
-  const stops=g.stops.slice(0,out[1]+(out[0]===2?out[4]*256:0))
+  const stops=events.slice(0,out[1]+(out[0]===2?out[4]*256:0))
     .map(([a,b])=>[a/hz,b/hz,0,idle+=(b-a)/hz]);
   const active=T-idle+prepareBoosts(boosts,stops,legacy), points=[[0,0]];
   for (const [tick,m] of g.path) {
@@ -403,7 +440,8 @@ export function encodeGhost(s,budget=260) {
   points.push([65535,M]);
   const available=limit-out.length;
   // Preserve pace changes before spending the remaining bytes on pose detail.
-  const room=Math.max(0,Math.floor((available-(g.actions.length?12:0)-(g.water.length?12:0))/4));
+  const arcBytes=s.runner?.seal ? Math.min(available*.42,6+g.actions.length*3) : 12;
+  const room=Math.max(0,Math.floor((available-(g.actions.length?arcBytes:0)-(g.water.length?12:0))/4));
   const tolerance=Math.max(.055,active/65535*85);
   if (out[0]===2 && stops.length && s.course?.id==='sprint' && s.course.hurdles &&
       stops.length===patterns.length && patterns.every(p=>p[2]===6) &&
@@ -424,7 +462,8 @@ export function encodeGhost(s,budget=260) {
     if (at>water[water.length-1][0] && at<4095) water.push([at,y]);
   }
   water.push([4095,0]);
-  const depth=Math.min(255,Math.floor((limit-out.length)*(g.actions.length ? .52 : 1)/2));
+  const depth=s.runner?.seal ? Math.min(255,Math.floor((limit-out.length-arcBytes)/2)) :
+    Math.min(255,Math.floor((limit-out.length)*(g.actions.length ? .52 : 1)/2));
   const samples=simplify(water,depth,7);
   for (const [at,y] of samples) u16((at<<4)|Math.round(y/17));
   out[3]=samples.length;
@@ -432,7 +471,7 @@ export function encodeGhost(s,budget=260) {
   return Uint8Array.from([...prefix,...out]);
 }
 
-export function decodeGhost(bytes,totalSeconds,totalMeters,expectLegacy) {
+export function decodeGhost(bytes,totalSeconds,totalMeters,expectLegacy,expectSeal) {
   const T=totalSeconds,M=totalMeters;
   check(bytes instanceof Uint8Array && bytes.length>=4 && bytes.length<=2048 &&
     valid(T) && T>0 && T<=1e8 && valid(M) && M<=1e10);
@@ -544,11 +583,22 @@ export function decodeGhost(bytes,totalSeconds,totalMeters,expectLegacy) {
   let power=false;
   if(pos<bytes.length) {
     const flags=byte(),rate=rates[(flags>>3)&7],width=(flags&7)+1;
-    power=!!(flags&128);
+    const seal=(flags&192)===192;
+    check(expectSeal===undefined || seal===expectSeal);
+    power=!seal && !!(flags&128);
     const n=read(),first=read(),min=read();
     check(n>0 && n<=1024 && (n===1?min===0:min>0));
     const holds=new Map();
-    if (flags&64) {
+    if (seal) {
+      const repeated=bytes[pos]===0;
+      if (repeated) {check(n>1);pos++;}
+      for(let i=0;i<n;i++) {
+        if (repeated && i) {moves.push(moves[0].slice());continue;}
+        const span=byte(),height=byte();
+        check(span>0 && height>0);
+        moves.push([0,span/hz,height/100]);
+      }
+    } else if (flags&64) {
       const count=read();
       check(!power && count>0 && count<=n);
       let prev=-1;
@@ -571,7 +621,8 @@ export function decodeGhost(bytes,totalSeconds,totalMeters,expectLegacy) {
         } while(val===mask);
       }
       check(tick/rate<=T+.11);
-      moves.push([tick/rate,holds.get(i)||0]);
+      if (seal) moves[i][0]=tick/rate;
+      else moves.push([tick/rate,holds.get(i)||0]);
     }
     check(pos===bytes.length && word===0);
   }
@@ -601,14 +652,27 @@ export function sampleGhost(trace,t) {
   const clock=paceClock(effect,t,movingClock(stop,t));
   const k=clamp(prior(path,clock),0,path.length-2);
   const meters=t>=T?M:interpolate(path[k],path[k+1],clock);
-  const pit=stopped && kind===1,thinking=stopped && kind===0,transition=stopped && kind>=2;
+  const seal=moves[0]?.length===3;
+  const pit=stopped && kind===1,thinking=!seal && stopped && kind===0,transition=stopped && kind>=2;
   const wet=kind>=2 && ((kind===2)===(t-stop[0]>=.7));
-  let air=0,punch=false,hovering=false,moveAge=-1,moveIndex=-1;
+  let air=0,punch=false,hovering=false,moveAge=-1,moveIndex=-1,pose;
   if (wet && !transition) {
     const j=prior(water,t),a=water[j],b=water[j+1];
     const start=stop[1],end=stops[i+1]?.[0]??T;
     const left=a && a[0]>=start?a:[start,0],right=b && b[0]<=end?b:[end,left[1]];
     if (right[0]>left[0]) air=interpolate(left,right,t);
+  } else if (seal) {
+    const index=prior(moves,t),event=moves[index],next=moves[index+1];
+    const age=event?t-event[0]:Infinity;
+    const phase=event && !stopped && age<event[1] ? age/event[1] : -1;
+    if (phase>=0) {
+      moveIndex=index;
+      moveAge=age;
+      air=4*event[2]*phase*(1-phase);
+    }
+    const charge=next && phase<0 && !pit && !transition ? clamp((next[2]-.22)/1.34-(next[0]-t),0,1) : 0;
+    const land=event && age>=event[1] ? Math.max(0,.65+event[1]-age) : 0;
+    pose={charge,land,jump:phase};
   } else if (!stopped) {
     const index=prior(moves,t),event=moves[index];
     if (event && t-event[0]<(power?.34:jump+event[1])) {
@@ -625,5 +689,5 @@ export function sampleGhost(trace,t) {
     }
   }
   return {meters,air,wet,pit,punch,hovering,thinking,transition,boost,tide:kind>=2?stop:null,
-    fall:pit?stop:null,fallKind:pit?(stop[4]||'well'):null,moveAge,moveIndex};
+    fall:pit?stop:null,fallKind:pit?(stop[4]||'well'):null,moveAge,moveIndex,...pose};
 }

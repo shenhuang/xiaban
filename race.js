@@ -7,7 +7,7 @@ export function durationLabel(seconds) {
   const whole=Math.floor(seconds/60), rest=seconds%60;
   return !rest ? whole+' 分钟' : (whole?whole+' 分 ':'')+rest+' 秒';
 }
-export const sprintAllowed=id=>id!=='power' && id!=='duo' && id!=='flight';
+export const sprintAllowed=id=>id!=='power' && id!=='duo' && id!=='flight' && id!=='seal';
 // Keep a knockout just before the buzzer distinct from a full-length run.
 export function timedSeconds(elapsed,limit) {
   return elapsed>=limit ? limit : Math.min(limit-1,Math.round(elapsed));
@@ -44,7 +44,7 @@ export function sceneFor(runner,course) {
   if (course.duel && scenes.includes(course.duel.scene)) return course.duel.scene;
   if (course.id==='sprint') return 'stadium';
   if (course.id==='custom' && scenes.includes(course.scene)) return course.scene;
-  return runner?.surf?'beach':runner?.fortune?'festival':runner?.tokyo?'tokyo':'shanghai';
+  return runner?.surf || runner?.seal ? 'beach':runner?.fortune?'festival':runner?.tokyo?'tokyo':'shanghai';
 }
 // Only the layout generator advances this serializable Mulberry32 stream.
 // Effects, user input, speech, and visitor rolls never draw from it.
@@ -61,9 +61,8 @@ function fortuneRoute(runner,course) {
 }
 function layoutFactor(s) {
   if (isSprint(s.course)) return 1;
-  // All swimmers follow the same shore/reef cycle, including when the
-  // original beach runner was Chen. Shore-only runners share the host pace.
-  if (s.scene==='beach' && s.runner.surf) return 1;
+  // Use the nominal lane speed for swimmers even if Chen hosted the run.
+  if (s.scene==='beach' && (s.runner.surf || s.runner.seal)) return 1;
   return s.course.duel?.ownerId ? (s.course.duel.ownerId==='chen'?1.2:1) : s.speedFactor;
 }
 export function layoutSpeed(s,meters) {
@@ -72,6 +71,7 @@ export function layoutSpeed(s,meters) {
 export function foodFor(runner,course,day=new Date().getDay()) {
   day=course.duel?.day ?? day;
   const scene=sceneFor(runner,course);
+  if (course.id==='custom' && course.food==='none') return [];
   if (scene==='christmas') return christmasFood;
   if (course.food==='none' && !fortuneRoute(runner,course) && !isHoliday(scene)) return [];
   if (scene==='festival') return festivalFood;
@@ -137,6 +137,7 @@ export function drinkWine(s) {
 }
 
 export function comboLimit(s) {
+  if (s.runner?.seal) return 20;
   if (s.course.id==='endless') return s.meters < 10000 ? 10 : 5;
   return s.course.pace==='slow' ? 10 : 5;
 }
@@ -256,17 +257,18 @@ export function startCourse(s,course,day=new Date().getDay()) {
   s.layoutOffset=0;
   s.scene=sceneFor(s.runner,course);
   s.holiday=isHoliday(s.scene);
-  s.coins=!isSprint(course) && Boolean(s.runner?.fortune || s.holiday);
-  if (s.scene==='beach') course={...course,coffee:false,food:course.food==='none'?'few':course.food};
+  s.coins=!isSprint(course) && !s.runner?.seal && Boolean(s.runner?.fortune || s.holiday);
+  const noMeals=course.id==='custom' && course.food==='none';
+  if (s.scene==='beach') course={...course,coffee:false,food:!noMeals && course.food==='none'?'few':course.food};
   // Festival meals apply to all runners. Never mutate the saved custom course.
   if (s.holiday || fortuneRoute(s.runner,course)) {
     course={...course};
-    if (course.food==='none') course.food='few';
+    if (!noMeals && course.food==='none') course.food='few';
     if (course.id==='beginner' || course.id==='warmup') course.weights='none';
   }
   // CY can still collect coins when joining a no-food course; it would
   // be impossible to refill a hunger timer on that course.
-  s.hungry=(s.coins && course.food!=='none') || s.scene==='beach';
+  s.hungry=course.food!=='none' && Boolean(s.coins || s.runner?.seal || s.scene==='beach');
   s.course=course;
   Object.assign(s, {
     meals:0, hungerRemaining:mealInterval, mealCapacity:mealInterval,
@@ -284,6 +286,7 @@ export function startCourse(s,course,day=new Date().getDay()) {
   resetCombo(s);
   refreshPace(s);
   s.nextX = course.hurdles && isDrinkTrack(course) ? nextHurdle(s) : layoutSpeed(s,0)*3 + 3.9;
+  if (s.scene==='beach' && course.duel?.ownerId==='seal') s.nextX=7.95;
   s.foes = [];
   s.weights = [];
   fillCourse(s);
@@ -324,7 +327,7 @@ function placeGroup(s) {
   const hasWells = ramping ? tier>1 && courseRandom(s)<tier-1 : course.wells;
   const clearLane = !feast && first;
   const extraRoom=!shared || (s.nextFood>=2 && x-s.lastHazard>speed(tier)*6);
-  const room = !feast || (extraRoom && x-s.lastHazard>speed(tier)*3.8 && x-s.lastGround<speed(tier)*4.1);
+  const room = course.food==='none' || !feast || (extraRoom && x-s.lastHazard>speed(tier)*3.8 && x-s.lastGround<speed(tier)*4.1);
   const well = mayPlace && !clearLane && room && hasWells && at>=s.nextWell;
   // Keep hazards separate and always leave a chance to eat after a setback.
   const blast = s.scene==='festival' && !first && !well && mayPlace && room &&
@@ -340,7 +343,7 @@ function placeGroup(s) {
     s.lastHazard=x;
     if (well) s.nextWell = at + 450 + courseRandom(s)*340;
     else if (blast) s.lastBlast=x;
-  } else if (mayPlace && (wantFood || (feast && s.lastHazard>s.lastFood))) {
+  } else if (mayPlace && (wantFood || (course.food!=='none' && feast && s.lastHazard>s.lastFood))) {
     const variety = ramping ? Math.min(1,tier) : Number(course.food !== 'few');
     let kind = familiar[s.nextFood%familiar.length];
     if (!first && courseRandom(s)<.45*variety) kind = extra[s.nextFood%extra.length];
@@ -452,10 +455,10 @@ export function fillCourse(s) {
 }
 
 // Distance, reported time and calories all integrate the same running segments.
-export function advanceRun(s,dt,speedScale=1) {
+export function advanceRun(s,dt,speedScale=1,jumpVelocity) {
   refreshPace(s);
   if (speedScale<1) s.slowed=true;
-  s.velocity*=speedScale;
+  s.velocity=jumpVelocity ?? s.velocity*speedScale;
   // A seeded wave starts at the exact same meter for runners at any pace.
   const target=s.course.target ?? Infinity;
   const wave=s.sea?.breakMeters ?? Infinity;
@@ -465,7 +468,7 @@ export function advanceRun(s,dt,speedScale=1) {
   const traveled = remaining-stepMeters<1e-7 ? remaining : stepMeters;
   // A wave starts on the next fixed tick. Keep the full tick on the game
   // clock so every movement remains represented in the 120 Hz recording.
-  const seconds = end<target ? dt : traveled/(s.velocity*metersPerUnit);
+  const seconds = !s.velocity || end<target ? dt : traveled/(s.velocity*metersPerUnit);
   s.meters += traveled;
   s.distance = s.meters/metersPerUnit + s.skipped;
   s.time += seconds;

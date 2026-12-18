@@ -1,4 +1,4 @@
-import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night32';
+import {courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night50';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
@@ -28,8 +28,8 @@ function nextBreak(s,seconds) {
 }
 export function newSea(canSwim=true,s) {
   // Sharing the beach does not confer the surfer's swimming ability.
-  if (s?.runner) canSwim=s.scene==='beach' && Boolean(s.runner.surf);
-  const breakMeters=s?.course?.duel && canSwim ? nextBreak(s,15) : undefined;
+  if (s?.runner) canSwim=s.scene==='beach' && Boolean(s.runner.surf || s.runner.seal);
+  const breakMeters=s?.runner?.seal ? 500 : s?.course?.duel && canSwim ? nextBreak(s,15) : undefined;
   return {canSwim,wet:false, clock:0, duration:canSwim?15:Infinity, transition:0, entering:false, swimSpeed:0,
     stage:0, breakMeters, shoreTime:0, nextFruit:20+courseRandom(s)*26, fish:0, fruit:0, stings:0, spikes:0};
 }
@@ -60,6 +60,7 @@ export function fillSea(s,metersPerUnit) {
     s.nextX+=speed*interval;
     const extra=course.weights==='many' || course.weights==='normal' || course.id==='endless' && tier>.5;
     if (n%2===0) {
+      if (course.food==='none') continue;
       const choices=a.wet?reefMeals:beachMeals;
       const kind=choices[s.nextFood++%choices.length];
       // Alternate accessible low meals and higher ones. Full stops and missed
@@ -116,7 +117,9 @@ export function advanceTide(s,dt,release,splash,say) {
     a.clock=0;
     a.stage++;
     a.duration=a.wet ? 12 : 15;
-    if (a.breakMeters!=null) a.breakMeters=nextBreak(s,a.duration);
+    // CY dives after 500 m of jumps, but always gets twelve seconds underwater.
+    if (s.runner.seal) a.breakMeters=a.wet ? undefined : s.meters+500;
+    else if (a.breakMeters!=null) a.breakMeters=nextBreak(s,a.duration);
     a.swimSpeed=0;
     s.air=0; s.leap=-1; s.hurt=s.reaction=s.smile=0;
     s.foes=[];s.weights=[];s.effects=[];s.group=0;
@@ -128,7 +131,7 @@ export function advanceTide(s,dt,release,splash,say) {
   }
   if (a.transition>=breakerTime-1e-7) {
     a.transition=0;
-    say(a.wet?'按住上浮，松开下潜！':s.course.id==='beginner'||s.course.id==='warmup'||(s.course.id==='custom'&&!s.course.wells)?'上岸开饭！':'上岸！当心海胆！',1.65);
+    say(a.wet?'按住上浮，松开下潜！':s.runner.seal?'上岸啦，按住蓄力！':s.course.food==='none'?'上岸啦！':s.course.id==='beginner'||s.course.id==='warmup'||(s.course.id==='custom'&&!s.course.wells)?'上岸开饭！':'上岸！当心海胆！',1.65);
   }
   return true;
 }

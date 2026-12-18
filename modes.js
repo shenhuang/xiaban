@@ -1,7 +1,8 @@
-import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night32';
+import {penguinIcon} from './seal.js?v=night50';
+import {comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night50';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
 import {spriteUrl} from './assets.js?v=night44';
-import {sceneForToday} from './calendar.js?v=night35';
+import {sceneForToday} from './calendar.js?v=night50';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';
 const drinkAmounts={
@@ -34,9 +35,19 @@ const fortuneDetails = {
   beginner:['慢速 · 有小吃，无金币','年货补到 10 秒，大餐补到 15 秒。'],
   easy:['慢速 · 少量金币','吃年货，跳过鞭炮，偶尔有冰美式补一心。'],
   medium:['中速 · 适量金币','年货管饱，冰美式补一心，金币要捡齐！'],
-  hard:['快速 · 大量金币','掉井每 5 秒恢复一档，饭点照常倒计时。'],
+  hard:['快速 · 大量金币','掉井每 5 秒恢复一档，体力照常消耗。'],
   endless:['金币渐多','8–10、18–20 km 提速，每 50 km 折返。'],
-  custom:['金币数量可选','给财神留点吃的，至少要有少量食物。']
+  custom:['金币数量可选','食物选「无」时不消耗体力。']
+};
+const sealDetails = {
+  warmup:['慢速 · 企鹅','按住瞄准，松手起跳。跳满 500 米入海。'],
+  timed:['限时 · 企鹅','蓄满自动弹跳，落地后再按。金罐补满体力。'],
+  beginner:['慢速 · 企鹅','上岸蓄力跳，水下按住上浮，松开下潜。'],
+  easy:['慢速 · 企鹅','躲开海胆和水母。水果补心，吃鱼补体力。'],
+  medium:['中速 · 企鹅','蓄力消耗体力。追企鹅时，别忘了吃鱼！'],
+  hard:['快速 · 企鹅','小心落点！蓄满或松手起跳，吃海鲜补体力。'],
+  endless:['逐渐加速 · 企鹅','每跳 500 米下水游 12 秒。按住上浮，松开下潜。'],
+  custom:['自由设置','只有海滩能下水。关闭食物就不消耗体力。']
 };
 const coastDetails = {
   warmup:['慢速 · 少量哑铃','沙滩吃美食，入海吃鱼。热身没有海胆和水母。'],
@@ -207,7 +218,6 @@ export function createModePicker(onStart, onBack) {
   const settings = [...modal.querySelectorAll('[data-setting]')];
   const toggles = [...modal.querySelectorAll('[data-toggle]')];
   const beachButton=form.querySelector('[data-setting="scene"][data-value="beach"]');
-  const noFood=form.querySelector('[data-setting="food"][data-value="none"]');
   const rewardRow=form.querySelector('[data-setting="weights"]').parentElement;
   const [danger,heal]=toggles;
   let selected;
@@ -233,14 +243,14 @@ export function createModePicker(onStart, onBack) {
 
   function setDescription(heading, note) {
     const course = selected.id === 'custom' ? custom : selected;
-    const windowLabel = course.id === 'endless'
+    const windowLabel = runner.seal && course.id!=='sprint' ? '20 秒连击' : course.id === 'endless'
       ? '10 公里后连击 10→5 秒'
       : comboLimit({course}) + ' 秒连击';
     const seasonal=season && form.hidden && course.id!=='custom' && course.id!=='sprint';
     const noReward=course.weights==='none' || ((seasonal || runner?.fortune) && (course.id==='warmup' || course.id==='beginner'));
     get('modeSummary').textContent = start.disabled || noReward ? heading : heading + ' · ' + windowLabel;
     if (seasonal) {
-      note=season==='christmas' ? '圣诞上海 · 吃点心续饭点，小心热红酒。' : '新年上海 · 吃年货续饭点，跳过鞭炮。';
+      note=season==='christmas' ? '圣诞上海 · 吃点心补体力，小心热红酒。' : '新年上海 · 吃年货补体力，跳过鞭炮。';
       if (course.timeLimit) note+= '时间到或心用完就结束。';
     } else if (form.hidden && !course.timeLimit && runner?.power) {
       note=course.food==='none' ? '自动捡起高低两处的哑铃，井盖已封好。' :
@@ -281,7 +291,7 @@ export function createModePicker(onStart, onBack) {
       option.setAttribute('aria-pressed',String(option.dataset.modeId === selected.id));
     }
     start.disabled = false;
-    const copy=runner?.surf ? coastDetails : runner?.fortune || (season && selected.id!=='custom') ? fortuneDetails : details;
+    const copy=runner?.seal ? sealDetails : runner?.surf ? coastDetails : runner?.fortune || (season && selected.id!=='custom') ? fortuneDetails : details;
     setDescription(...(copy[selected.id] || details[selected.id]));
     start.querySelector('span').textContent = '确认难度';
   }
@@ -292,12 +302,11 @@ export function createModePicker(onStart, onBack) {
     eventRow.hidden=scene!=='stadium';
     if (!eventRow.hidden) showDiscipline('custom',custom.hurdles);
     const coins=runner.fortune || isHoliday(scene);
-    const reward=coins?'金币':'哑铃';
-    noFood.disabled=Boolean(beach || (coins && scene!=='stadium'));
+    const reward=runner.seal?'企鹅':coins?'金币':'哑铃';
     rewardRow.firstElementChild.textContent=reward;
     rewardRow.setAttribute('aria-label',reward);
     modal.classList.toggle('beachSettings',beach);
-    danger.lastChild.textContent=beach ? runner.surf?'海胆水母':'海胆' : '井盖';
+    danger.lastChild.textContent=beach ? runner.surf || runner.seal ?'海胆水母':'海胆' : '井盖';
     heal.lastChild.textContent=beach?'热带水果':scene==='christmas'?'平安果':'冰美式';
     heal.dataset.toggle=beach?'fruit':'coffee';
     const dangerIcon=beach?'urchin':runner.power?'lid':'well';
@@ -311,8 +320,11 @@ export function createModePicker(onStart, onBack) {
   }
 
   function customNote(scene) {
+    if (custom.food==='none' && (scene==='beach' || runner.fortune || runner.seal || isHoliday(scene)))
+      return '无食物，不消耗体力。'+(runner.seal?'按住蓄力，松手起跳。':'');
+    if (runner.seal) return scene==='beach'?'跳满 500 米入海，吃鱼补体力。':'只能蓄力跳跃，吃东西补体力。';
     if (scene==='stadium') {
-      if (runner.fortune && custom.food!=='none') return '吃小吃续饭点。食物选「无」可关闭饭点。';
+      if (runner.fortune && custom.food!=='none') return '吃小吃补体力。食物选「无」可关闭体力消耗。';
       if (custom.hurdles && runner.power) return '出拳打飞栏架，撞到栏架会坐倒减速。';
       if (custom.hurdles) return '跳起来跨栏，撞栏会坐倒减速，不扣血。';
       if (runner.power && (custom.sport || custom.energy)) return '在江湾体育场跑步，路过饮料就能自动拿到。';
@@ -333,8 +345,8 @@ export function createModePicker(onStart, onBack) {
         : '热红酒管饱 15 秒。眩晕减速 3 秒后，从慢速逐档恢复。';
     }
     if (scene==='festival') {
-      if (runner.duo) return '吃年货续饭点。同伴代吃不管饱，小心鞭炮！';
-      if (runner.noCoffee && custom.coffee) return '吃年货续饭点，躲鞭炮。哪吒不能喝冰美式。';
+      if (runner.duo) return '吃年货补体力。同伴代吃不管饱，小心鞭炮！';
+      if (runner.noCoffee && custom.coffee) return '吃年货补体力，躲鞭炮。哪吒不能喝冰美式。';
       return '躲开鞭炮。年货管饱 10 秒，大餐 15 秒。';
     }
     const meal=scene==='tokyo'?'寿司和团子':'夜市小吃';
@@ -391,7 +403,7 @@ export function createModePicker(onStart, onBack) {
     plus.disabled = unlimited || (timed && value>=maxMinutes);
     for (const button of settings) {
       const key=button.dataset.setting;
-      const value=key==='scene' ? scene : key==='food' && noFood.disabled && custom.food==='none' ? 'few' : custom[key];
+      const value=key==='scene' ? scene : custom[key];
       button.setAttribute('aria-pressed',String(value===button.dataset.value));
     }
     for (const button of toggles) {
@@ -481,13 +493,13 @@ export function createModePicker(onStart, onBack) {
     const scene=sceneForToday(runner,presets[0]);
     season=!runner.fortune && isHoliday(scene) ? scene : null;
     list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
-      'url(./assets/'+(runner.fortune || season ? 'coin' : 'dumbbell')+'.png)';
+      runner.seal ? 'url('+penguinIcon()+')' : 'url(./assets/'+(runner.fortune || season ? 'coin' : 'dumbbell')+'.png)';
     if (modal.open && form.hidden) showModes();
   }
 
   function open(initial,activeRunner,surfUnlocked=false,avatarUrl) {
     runner=activeRunner;
-    const surf=Boolean(runner.surf);
+    const surf=Boolean(runner.surf || runner.seal);
     modal.classList.toggle('surfModes',surf);
     beachButton.hidden=!surfUnlocked;
     list.querySelector('[data-mode-id="medium"] .mode-icon').style.backgroundImage=
@@ -573,7 +585,6 @@ export function createModePicker(onStart, onBack) {
     if (selected.id === 'custom') {
       selected={...custom};
       const scene=sceneFor(runner,custom);
-      if (noFood.disabled && selected.food==='none') selected.food='few';
       if (scene==='beach') selected.coffee=false;
       if (scene!=='stadium') delete selected.hurdles;
     }

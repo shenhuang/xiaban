@@ -4,6 +4,10 @@
 
 二维码直接指向游戏的 `?r=XXXXXXXX`。浏览器从 `GET /api/challenges/XXXXXXXX` 取回回放，并沿用游戏的校验、选角、存档和幽灵逻辑。Cloudflare Pages 通过服务绑定转给同一个 Worker。连接失败时客户端可以改用 Worker 的直接地址。两个地址共享数据和限流。老版 `?c=` 和 `#c=` 链接可在游戏里直接解析。
 
+## 海豹 CY 的回放
+
+night50 将角色编号 15 分配给海豹 CY。常规 CY 仍使用编号 4。当前的两个 4 位角色字段已用满，后续扩展需要另行设计编码。海豹用原先互斥的出拳和悬停标志组合表示蓄力跳，记录起跳时刻、时长和高度。旧角色的格式不变。长局在 293 字节的轨迹预算内优先保留水陆切换和摔倒，抽样保留跳跃与中途位置。结算成绩单独存储。
+
 ## 发布
 
 在本目录操作。首次配置时，复制 `wrangler.example.jsonc` 到 `wrangler.jsonc`，填入现有 D1 数据库 `xiaban-challenges` 的 ID。开发电脑已有本地配置。新建空库时才需要运行 `wrangler d1 execute DB --remote --file=schema.sql`。

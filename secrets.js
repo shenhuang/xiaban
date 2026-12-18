@@ -6,6 +6,8 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
   const options=new Map(), faces=new Map(), unlocked=new Set();
   const baseId=r=>r.self ? 'self' : r.base || r.id;
   const active=r=>faces.get(baseId(r));
+  // unlocked-cy already belongs to the ordinary three-meal unlock.
+  const unlockKey=id=>'unlocked-'+(id==='cy'?'seal':id);
   function sort() {
     // Stable ties keep the original roster order for legacy saves. Sort the
     // base cards, leaving the displayed forms and their event handlers intact.
@@ -60,6 +62,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
     canvas.width=image.naturalWidth || image.width;
     canvas.height=image.naturalHeight || image.height;
     canvas.getContext('2d').drawImage(image,0,0);
+    delete canvas.dataset.still;
     canvas.dataset.runnerId=runner.id;
   }
   function display(card,runner) {
@@ -113,7 +116,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
       }
     }
     const secret=variants[base.id];
-    if (secret && read('unlocked-'+base.id,'')==='yes') unlocked.add(base.id);
+    if (secret && read(unlockKey(base.id),'')==='yes') unlocked.add(base.id);
     const saved=unlocked.has(base.id) && read('form-'+base.id,'')===secret.id;
     display(card,saved ? secret : base);
     options.set(base.id,card);
@@ -130,9 +133,9 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
       count=lastCard===base.id && now-lastTime<1400 ? count+1 : 1;
       lastCard=base.id;
       lastTime=now;
-      if (secret && read('unlocked-'+base.id,'')==='yes') unlocked.add(base.id);
+      if (secret && read(unlockKey(base.id),'')==='yes') unlocked.add(base.id);
       if (secret && !unlocked.has(base.id)) {
-        if (secret.duo) return select(base);
+        if (secret.duo || secret.seal) return select(base);
         if (count<10) {
           card.dataset.rumble=count>=3 ? 'heavy' : 'light';
           const intensity=count>=3 ? 5 : 1.6;
@@ -144,7 +147,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
         } else {
           delete card.dataset.rumble;
           unlocked.add(base.id);
-          store('unlocked-'+base.id,'yes');
+          store(unlockKey(base.id),'yes');
           breakCard(card);
           display(card,secret);
           sound('finish');

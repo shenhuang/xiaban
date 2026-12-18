@@ -8,7 +8,7 @@
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2?v=night48") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night50") format("woff2");
   font-display: swap;
 }
 :root {
@@ -996,3 +996,15 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #selfWait::backdrop {background:#060c37bb;}
 #selfWait div {display:flex; gap:20px; justify-content:center; margin-top:12px;}
 #selfWait button {font-size:18px; min-height:44px;}
+
+.roster [data-runner="cy"].awakened .runnerFace {background:#095385;}
+[data-runner="cy"].awakened .runnerFace::before {display:none;}
+[data-runner="cy"].awakened .runnerFace::after {
+  background:linear-gradient(transparent 50%,#04214ca6 78%,#0c184294);
+}
+[data-runner="cy"].awakened .portrait {
+  position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);
+  z-index:-2;object-fit:fill;filter:none;
+}
+[data-runner="cy"].awakened .runnerName {grid-row:2;color:#fff9c5;text-shadow:1px 2px #082044;}
+[data-runner="cy"].awakened .lifePreview {grid-row:3;}

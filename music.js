@@ -61,17 +61,31 @@ const local = {
   home:     ['滨江晚风','night-lobby'],
   stadium:  ['江湾起跑','jiangwan-sprint'],
   tokyo:    ['海风到站','tokyo-groove'],
-  beach:    ['椰风假日','island-sway']
+  beach:    ['椰风假日','island-sway'],
+  seal:     ['海豹弹跳曲','seal-hop']
 };
 function localUrl(id) {
   return new URL('./assets/'+local[id][1]+'.mp3',import.meta.url).href;
 }
 function themeFor(runner,scene) {
-  if (scene==='home' || scene==='stadium') return scene;
+  if (scene==='home') return scene;
+  if (runner?.seal) return 'seal';
+  if (scene==='stadium') return scene;
   if (scene==='christmas') return 'christmas';
   if (scene==='festival' || runner?.fortune) return 'festival';
   if (runner?.tokyo) return 'vocal';
   return scene==='beach' || scene==='tokyo' ? scene : 'shanghai';
+}
+
+// A soft slap, a spring stretching up, then two diminishing oscillations.
+// Use the game's cue voices so muting or leaving the page cancels the tail.
+export function playSealJump(tone,sweep,charge=.5) {
+  const pitch=.83+.4*Math.max(0,Math.min(1,charge));
+  sweep(2600,520,.075,0,.002,.095);
+  tone(270,74,.1,0,'sine',.13);
+  tone(137*pitch,1040*pitch,.135,.012,'triangle',.13);
+  tone(560*pitch,226*pitch,.125,.069,'triangle',.089);
+  tone(325*pitch,528*pitch,.2,.127,'sine',.069);
 }
 function holidayOrder(previous) {
   const first=previous==='bells'?'merry':previous==='merry'?'bells':Math.random()<.5?'bells':'merry';
