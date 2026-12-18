@@ -1,3 +1,4 @@
+import {drawChaseCard} from './chase-card.js?v=night54';
 import {chaseCourse,chaseTip,newChase,medkitSprite,chaseScale,pursue,dashOffset,drawHound,drawBarrier,drawEncounter,encounterLead,scheduleHound,advanceHound,wakeHound} from './chase.js?v=night52';
 import {createChasePicker} from './chase-picker.js?v=night52';
 import {playDog,prepareDog} from './dog-sound.js?v=night52';
@@ -416,7 +417,12 @@ async function prefetchImage(name) {
     return art[name]??=image;
   } catch {return null;}
 }
-const warmPreview=runner=>prefetchImage(runner.prefix+'avatar');
+const chasePortraitImages=['home-chen','hound'];
+function warmPreview(runner) {
+  // An unlock in another tab can arrive while the roster is open.
+  if (runner.chase) chasePortraitImages.forEach(prefetchImage);
+  return prefetchImage(runner.prefix+'avatar');
+}
 function avatarUrl(runner) {
   return runner.self ? slot.avatar(runner) : spriteUrl(runner.prefix+'avatar');
 }
@@ -2813,7 +2819,25 @@ function paintSurfCard(now) {
   drawSurfCard(surfCard,reduced?1.8:now/1000);
 }
 
-let homePaintAt=-Infinity, sealCardAt=-Infinity;
+function paintPortrait(id,now,draw) {
+  const portrait=roster.querySelector('canvas[data-runner-id="'+id+'"]');
+  const card=portrait?.closest('button');
+  if (!card || card.offsetTop+card.offsetHeight<roster.scrollTop ||
+      card.offsetTop>=roster.scrollTop+roster.clientHeight) return;
+  const still=motionPreference.matches ? portrait.clientWidth+'x'+portrait.clientHeight : '';
+  if (still && portrait.dataset.still===still) return;
+  draw(portrait,still?1.8:now/1000);
+  if (portrait.dataset.still!==still) portrait.dataset.still=still;
+}
+function sealPortrait(portrait,t) {
+  if (portrait.height!==288) {portrait.width=192;portrait.height=288;}
+  drawSealCard(portrait.getContext('2d'),art['seal-faces'],t);
+}
+function chasePortrait(portrait,t) {
+  drawChaseCard(portrait,art,t);
+}
+
+let homePaintAt=-Infinity, portraitAt=-Infinity;
 function frame(now) {
   if (mode==='countdown') {
     countFrame(now);
@@ -2830,17 +2854,10 @@ function frame(now) {
   }
   if (mode==='choosing' && !studioOpen()) {
     if (surfUnlocked) paintSurfCard(now);
-    if (art['seal-faces'] && now-sealCardAt>=1000/24-1) {
-      sealCardAt=now;
-      const portrait=roster.querySelector('canvas[data-runner-id="seal"]');
-      const card=portrait?.closest('button');
-      if (card && card.offsetTop+card.offsetHeight>=roster.scrollTop && card.offsetTop<roster.scrollTop+roster.clientHeight) {
-        if (portrait.height!==288) {portrait.width=192;portrait.height=288;}
-        if (!motionPreference.matches || portrait.dataset.still!=='yes') {
-          drawSealCard(portrait.getContext('2d'),art['seal-faces'],motionPreference.matches?1.8:now/1000);
-          portrait.dataset.still=motionPreference.matches?'yes':'';
-        }
-      }
+    if (now-portraitAt>=1000/24-1) {
+      portraitAt=now;
+      if (art['seal-faces']) paintPortrait('seal',now,sealPortrait);
+      if (art.hound && art['home-chen']) paintPortrait('chase',now,chasePortrait);
     }
   }
   if (mode==='running' || mode==='dying') {
@@ -2894,11 +2911,10 @@ $('pauseHome').addEventListener('click',()=>{
 });
 function openRoster(preferSelf=false) {
   if(mode!=='ready')return;
-  // The picker shows portraits. Download a runner's animated sheet only
-  // when confirmed, before showing them on the home screen.
+  // Load only the portraits and the sheets used by unlocked animated cards.
   const images=runners.filter(available).map(r=>r.prefix+'avatar');
   if (available(variants.cy)) images.push('seal-faces','seal-avatar');
-  if (available(variants.chen)) images.push('chase-avatar');
+  if (available(variants.chen)) images.push('chase-avatar',...chasePortraitImages);
   prepare({label:'准备角色头像',images,begin:beginLoading,back:returnHome,complete:()=>{
     runners.filter(available).forEach(rosterControl.add);
     modeTo('choosing');

@@ -1009,6 +1009,24 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 [data-runner="cy"].awakened .runnerName {grid-row:2;color:#fff9c5;text-shadow:1px 2px #082044;}
 [data-runner="cy"].awakened .lifePreview {grid-row:3;}
 
+/* The portrait animates only on the awakened Chen card. */
+.roster [data-runner="chen"].awakened > .runnerFace {
+  background:#38132e;
+  padding:3px 3px 7px;
+  box-shadow:inset 0 0 0 3px #f57644,0 4px #852541;
+}
+.roster [data-runner="chen"].awakened[aria-pressed="true"] > .runnerFace {
+  box-shadow:inset 0 0 0 3px #fff277,0 4px #b73b20,0 0 10px #ff9135;
+}
+[data-runner="chen"].awakened > .runnerFace::before,
+[data-runner="chen"].awakened > .runnerFace::after {display:none;}
+[data-runner="chen"].awakened .portrait {
+  background:linear-gradient(#b80947,#ff5d22 32%,#ffce40 71%,#f7412b);
+  filter:none;object-fit:fill;
+}
+[data-runner="chen"].awakened .runnerName {color:#fff3ba;}
+[data-runner="chen"].awakened .runnerFace b {left:3px;right:auto;top:3px;z-index:1;}
+
 /* Hidden Chen's custom course. Only the settings scroll on short screens. */
 #chasePicker {
   --rim:#121339;--aqua:#76f6df;--gap:clamp(8px,2.6vmin,14px);
