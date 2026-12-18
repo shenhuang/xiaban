@@ -214,6 +214,8 @@ function runQuip(r,km) {
     if (culprit==='hunger') return score && r.coins ? '揣着 ¥'+score+'，竟然饿倒在路边。' :
       meals ? '吃了 '+meals+' 份，还是没撑到下一摊。' : '体力耗尽，肚子先打卡下班了。';
     if (culprit==='well') return '第 '+falls+' 次掉井。'+who+'决定改练跳水。';
+    if (scene==='playland' && culprit==='urchin') return '被小丑盒吓了 '+sea.spikes+' 次，下次我先跳！';
+    if (scene==='playland' && culprit==='jellyfish') return '撞了 '+sea.stings+' 次充气水母，弹得比球还高！';
     if (culprit==='urchin') return '海胆扎了 '+sea.spikes+' 次，脚底按摩到此结束。';
     if (culprit==='jellyfish') return '水母给我充了 '+sea.stings+' 次电，怎么还关机了？';
     if (culprit==='firecracker') return '鞭炮一响，'+who+'原地放假。';
@@ -257,6 +259,7 @@ function runQuip(r,km) {
 export function renderRun(run) {
   const {district,distance,best,lifts,jumps,duration,startedAt,course,finished,score,topCombo,calories,
     sweets,falls,speedFactor=1,fortune=false,coins=fortune,meals=0,punches=null,tokyo=false,sea=null}=run;
+  const park=run.scene==='playland';
   const timed=Boolean(course.timeLimit), sprint=isDrinkTrack(course);
   const total = timed ? timedSeconds(run.elapsed,course.timeLimit) : Math.round(duration);
   const spec=drinksFor(course);
@@ -276,7 +279,7 @@ export function renderRun(run) {
   const tenths=Math.round(distance*10), meters=tenths/10;
   const partialLap=(tenths%(stadiumLap*10))/10;
   write('resultScore',run.chase ? '被咬 '+run.chase.bites+' 次' : sprint ? meters+' 米' : coins ? '收入 ¥'+score : score+' 分');
-  write('comboBest',run.chase ? '医药包补心 '+run.chase.kits+' 次' : sprint ? Math.floor(meters/stadiumLap)+' 圈 + '+partialLap+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
+  write('comboBest',run.chase ? (park?'AD 钙奶':'医药包')+'补心 '+run.chase.kits+' 次' : sprint ? Math.floor(meters/stadiumLap)+' 圈 + '+partialLap+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
   const sprintLine=course.hurdles ? (run.hurdleHits?'跨过 '+run.hurdlesCleared+' 道栏，撞倒 '+run.hurdleHits+' 道。':'稳稳跨过 '+run.hurdlesCleared+' 道栏，一次都没碰！') : run.drinks?'风从耳边追上来，我又加了一档！':'这一圈没借风，全靠两条腿。';
   write('comment',run.chase ? (finished ? '冲过终点！终于听不见狗叫了。' : '下次换条路，这条路有狗！') : run.duelResult?.detail ?? (sprint?sprintLine:runQuip(run,formatKm(distance))));
   write('durationLabel',timed?'实跑时长':'运动时长');
@@ -285,21 +288,19 @@ export function renderRun(run) {
   write('pace',Math.floor(pace/60) + '′' + pad(pace%60) + '″');
   const burned = Math.round(calories);
   write('calories',fortune ? burned-sweets : Math.max(0,burned-sweets));
-  const park=run.scene==='playland';
-  const deduction=park && sea ? '糖果 '+(meals-sea.fish)+' · 气球 '+(sea.fruit-(sea.jellies||0))+
-      (sea.canSwim?' · 充气鱼 '+sea.fish+' · 果冻 '+(sea.jellies||0):'') :
+  const deduction=park && sea ? '糖果 '+(meals-sea.fish)+(sea.canSwim?' · 充气鱼 '+sea.fish:'')+' · AD 钙奶 '+sea.fruit :
     sea ? '美食 '+(meals-sea.fish)+' 份'+(sea.canSwim?' · 鱼 '+sea.fish+' 条':'')+' · 水果 '+sea.fruit+' 份' :
     fortune ? '吃了 '+meals+' 份，共 '+sweets+' 千卡' : '甜食抵扣 '+sweets+' 千卡';
   write('energyDetails','模拟消耗 '+burned+' 千卡'+(sprint?'':(sea?'\n':' · ')+deduction));
   const pitCount = document.getElementById('pitCount');
-  const setbacks=run.chase ? (run.chase.bumps?'撞路障 '+run.chase.bumps+' 次':'') : sea ? '踩刺 '+sea.spikes+(sea.canSwim?' · 被蜇 '+sea.stings:'') :
+  const setbacks=run.chase ? (run.chase.bumps?'撞路障 '+run.chase.bumps+' 次':'') : park && sea ? '小丑盒 '+sea.spikes+(sea.canSwim?' · 撞水母 '+sea.stings:'') : sea ? '踩刺 '+sea.spikes+(sea.canSwim?' · 被蜇 '+sea.stings:'') :
     [falls?'掉井 '+falls+' 次':'',run.hurdleHits?'撞栏 '+run.hurdleHits+' 次':''].filter(Boolean).join(' · ');
   pitCount.hidden = sea ? !(sea.spikes+sea.stings) : !setbacks;
   pitCount.textContent = setbacks;
   write('actionType',punches===null ? '跳跃次数' : '出拳次数');
   write('jumps',punches ?? jumps);
-  write('liftLabel',sprint?'加速饮料':run.runner.seal?(park?'玩具企鹅':'捉到企鹅'):coins ? '捡到金币' : '举起哑铃');
-  write('liftUnit',sprint?'份':run.runner.seal?'只':coins ? '枚' : '次');
+  write('liftLabel',sprint?(park?'加速风车':'加速饮料'):run.runner.seal?(park?'玩具企鹅':'捉到企鹅'):coins ? '捡到金币' : park?'收集奖券':'举起哑铃');
+  write('liftUnit',sprint?(park?'个':'份'):run.runner.seal?'只':coins ? '枚' : park?'张':'次');
   write('finalLifts',sprint?run.drinks:lifts);
   write('personalBest',formatKm(best));
   write('runTitle',park?'淘气堡'+(sea?.canSwim?'跑泳':'跑步'):run.scene==='stadium'?district:sea?(run.runner.seal?'海豹跳水':sea.canSwim?'海岛跑泳':'海滩跑步'):district+(run.runner.seal?'弹跳':'夜跑'));

@@ -180,7 +180,7 @@ function hose(c,points) {
   stroke(c,trim,2,...points);
 }
 
-function run(c,t,{jump,hurt,lift,seated,ready,dying}) {
+function run(c,t,{jump,hurt,lift,seated,ready,dying,ticket}) {
   const phase=t*10, stride=Math.sin(phase), swing=Math.cos(phase);
   const down=seated || dying;
   const hip=down?-6:jump?-24:ready?-19+Math.sin(t*3):-19-3*stride*stride;
@@ -206,7 +206,10 @@ function run(c,t,{jump,hurt,lift,seated,ready,dying}) {
     const s=far?1:-1;
     if (lift) {
       const press=3*Math.sin(phase);
-      arm(c,far,s*10,-17,s*34,-35,s*34,-74+press,true);
+      if (ticket) {
+        // Hold the two edges of one big prize, with the gloves in front.
+        arm(c,far,s*10,-17,s*28,-36,s*21,-72+press-s*6,false);
+      } else arm(c,far,s*10,-17,s*34,-35,s*34,-74+press,true);
     } else if (down) arm(c,far,s*10,-16,s*24,-7,s*34,-17,false);
     else if (ready) {
       const sway=Math.sin(3*t);
@@ -229,6 +232,12 @@ function run(c,t,{jump,hurt,lift,seated,ready,dying}) {
     }
   }
   foot(true);foot(false);
+  if (lift && ticket) {
+    c.save();
+    c.translate(0,-72+round(3*Math.sin(phase)));
+    c.drawImage(ticket,-26,-26,52,52);
+    c.restore();
+  }
   hand(true);
   pieces.tank(c);pieces.torso(c);
   if (lift) hand(false);
@@ -285,7 +294,7 @@ function swim(c,t,{swimSpeed,hurt}) {
 
 let surface;
 export function drawDiver(ctx,x,y,unit,t,{avatar,wet=false,jump=false,hurt=false,lift=false,
-    seated=false,ready=false,dying=false,swimSpeed=0}={}) {
+    seated=false,ready=false,dying=false,swimSpeed=0,ticket=null}={}) {
   if (!avatar) return;
   if (pieces?.avatar!==avatar) pieces=outfit(avatar);
   if (!surface) {
@@ -296,13 +305,15 @@ export function drawDiver(ctx,x,y,unit,t,{avatar,wet=false,jump=false,hurt=false
   c.clearRect(0,0,288,248);
   c.save();
   c.imageSmoothingEnabled=false;
-  c.translate(144,224);c.scale(2,2);
+  // The tilted ticket needs a few extra pixels above the hands mid-jump.
+  const anchor=ticket && lift ? 240 : 224;
+  c.translate(144,anchor);c.scale(2,2);
   if (wet && !dying && !seated) swim(c,t,{swimSpeed,hurt});
-  else run(c,t,{jump,hurt,lift,seated,ready,dying});
+  else run(c,t,{jump,hurt,lift,seated,ready,dying,ticket});
   c.restore();
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   const k=unit/160;
-  ctx.drawImage(surface,round(x-144*k),round(y-224*k),round(288*k),round(248*k));
+  ctx.drawImage(surface,round(x-144*k),round(y-anchor*k),round(288*k),round(248*k));
   ctx.restore();
 }

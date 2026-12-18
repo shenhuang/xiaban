@@ -1,5 +1,6 @@
 import {penguinIcon} from './seal.js?v=night55';
-import {balloon,candies} from './toys.js?v=night55';
+import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
+import {milk,candies} from './toys.js?v=night56';
 import {isWaterScene,canSwim,comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night55';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
 import {spriteUrl} from './assets.js?v=night52';
@@ -12,9 +13,11 @@ const drinkAmounts={
   medium:{sport:'常见',energy:'稀少'},
   endless:{energy:'10 km 后'}
 };
-function drinkLabel(kind,amount='') {
+function drinkLabel(kind,amount='',park=false) {
   const {name,seconds,extra}=drinks[kind];
-  return `<img src="${drinkIcon(kind)}" alt=""><span>${name}${amount?' <b>'+amount+'</b>':''}
+  const icon=park ? spriteUrl(pinwheelId(kind)) : drinkIcon(kind);
+  if (park) amount=amount.replace(/[瓶罐]/,'个');
+  return `<img src="${icon}" alt=""><span>${park?pinwheelName(kind):name}${amount?' <b>'+amount+'</b>':''}
     <small>+${Math.round(extra*100)}% · ${seconds} 秒</small></span>`;
 }
 
@@ -61,13 +64,13 @@ const coastDetails = {
   custom:['自由设置','海滩和淘气堡都能下水，选城市就专心跑步。']
 };
 const parkDetails = {
-  warmup:['慢速 · 少量哑铃','吃糖果，跳进波波球海抓充气鱼。没有海胆和水母。'],
-  timed:details.timed,
-  beginner:['慢速 · 少量哑铃','岸上吃糖果，球池里按住上浮，松开下潜。'],
-  easy:['慢速 · 少量哑铃','岸上的爱心气球和水下的红心果冻各补一心。'],
-  medium:['中速 · 适量哑铃','吃糖果和充气鱼补体力。按住上浮，松开下潜。'],
-  hard:['快速 · 大量哑铃','跳过海胆，潜进波波球海躲开水母。'],
-  endless:['哑铃渐多','淘气堡和波波球海交替，每 50 km 折返。'],
+  warmup:['慢速 · 少量奖券','吃糖果，跳进波波球海抓充气鱼。全程没有障碍。'],
+  timed:['中速 · 大量奖券',timedNote],
+  beginner:['慢速 · 少量奖券','岸上吃糖果，球池里按住上浮，松开下潜。'],
+  easy:['慢速 · 少量奖券','岸上和球池里的 AD 钙奶都能补一心。'],
+  medium:['中速 · 适量奖券','吃糖果和充气鱼补体力。按住上浮，松开下潜。'],
+  hard:['快速 · 大量奖券','跳过弹簧小丑盒，潜进波波球海躲开充气水母。'],
+  endless:['奖券渐多','淘气堡和波波球海交替，每 50 km 折返。'],
   custom:['自由设置','淘气堡和海滩都能下水。选城市就专心跑步。']
 };
 const icons = {beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
@@ -283,12 +286,13 @@ export function createModePicker(onStart, onBack) {
     get('modeNotes').textContent = note;
     get('modeNotes').scrollTop=0;
     if (form.hidden) {
+      const park=sceneFor(runner,course)==='playland';
       const supplies=['sport','energy'].filter(kind=>course[kind]).map(kind=>
-        `<span class="mode-${kind}">${drinkLabel(kind,drinkAmounts[course.id]?.[kind])}</span>`);
+        `<span class="mode-${kind}">${drinkLabel(kind,drinkAmounts[course.id]?.[kind],park)}</span>`);
       const rule=competitive?'全员同配速 · 金罐优先 · 同款刷新':drinkRule;
       get('modeSupply').innerHTML=supplies.length
         ? supplies.join('')+'<p class="mode-rule">'+rule+'</p>'
-        : '<p class="mode-rule">'+(course.id==='custom'?'加速饮料未开启':'本模式没有加速饮料')+'</p>';
+        : '<p class="mode-rule">'+(park?'本关没有加速风车':course.id==='custom'?'加速饮料未开启':'本模式没有加速饮料')+'</p>';
     }
   }
 
@@ -313,18 +317,28 @@ export function createModePicker(onStart, onBack) {
     eventRow.hidden=scene!=='stadium';
     if (!eventRow.hidden) showDiscipline('custom',custom.hurdles);
     const coins=runner.fortune || isHoliday(scene);
-    const reward=runner.seal?'企鹅':coins?'金币':'哑铃';
+    const reward=runner.seal?'企鹅':coins?'金币':park?'奖券':'哑铃';
     rewardRow.firstElementChild.textContent=reward;
     rewardRow.setAttribute('aria-label',reward);
     modal.classList.toggle('beachSettings',beach);
-    danger.lastChild.textContent=beach ? canSwim(scene,runner) ?'海胆水母':'海胆' : '井盖';
-    heal.lastChild.textContent=park?(canSwim(scene,runner)?'气球·果冻':'爱心气球'):beach?'热带水果':scene==='christmas'?'平安果':'冰美式';
+    const swimming=canSwim(scene,runner);
+    danger.lastChild.textContent=park ? (swimming?'小丑·水母':'小丑盒') : beach ? (swimming?'海胆水母':'海胆') : '井盖';
+    if (park) danger.setAttribute('aria-label',swimming?'弹簧小丑盒和充气水母':'弹簧小丑盒');
+    else danger.removeAttribute('aria-label');
+    heal.lastChild.textContent=park?'AD 钙奶':beach?'热带水果':scene==='christmas'?'平安果':'冰美式';
     heal.dataset.toggle=beach?'fruit':'coffee';
-    const dangerIcon=beach?'urchin':runner.power?'lid':'well';
-    const healIcon=park?balloon:beach?'pineapple':scene==='christmas'?'apple':'coffee';
+    const dangerIcon=park?'jack-box':beach?'urchin':runner.power?'lid':'well';
+    const healIcon=park?milk:beach?'pineapple':scene==='christmas'?'apple':'coffee';
     for (const [button,icon] of [[danger,dangerIcon],[heal,healIcon]]) {
       const image=button.querySelector('img'), src=spriteUrl(icon);
       if (image.getAttribute('src')!==src) image.src=src;
+    }
+    danger.querySelector('img').style.objectPosition=park?'66.6667% center':'';
+    const group=form.querySelector('.mode-drinks');
+    if (group.dataset.park!==String(park)) {
+      group.dataset.park=String(park);
+      group.setAttribute('aria-label',park?'加速风车':'加速饮料');
+      for (const button of group.querySelectorAll('[data-toggle]')) button.innerHTML=drinkLabel(button.dataset.toggle,'',park);
     }
     if (beach) custom.fruit??=true;
     return {scene,beach,reward};
@@ -510,7 +524,7 @@ export function createModePicker(onStart, onBack) {
     const scene=sceneForToday(runner,presets[0]);
     season=!runner.fortune && isHoliday(scene) ? scene : null;
     list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
-      runner.seal ? 'url('+penguinIcon()+')' : 'url(./assets/'+(runner.fortune || season ? 'coin' : 'dumbbell')+'.png)';
+      runner.seal ? 'url('+penguinIcon()+')' : 'url(./assets/'+(runner.fortune || season ? 'coin' : runner.diver ? 'ticket' : 'dumbbell')+'.png)';
     if (modal.open && form.hidden) showModes();
   }
 
@@ -523,8 +537,9 @@ export function createModePicker(onStart, onBack) {
       'url(./assets/'+(runner.diver?candies[0]:surf?'lobster':'burger')+'.png)';
     list.querySelector('[data-mode-id="beginner"] .mode-icon').style.backgroundImage=
       'url('+(avatarUrl || spriteUrl((runner?.prefix || '')+'avatar'))+')';
-    list.querySelector('[data-mode-id="hard"] .mode-icon').style.backgroundImage=
-      'url(./assets/'+(surf?'urchin':runner?.power?'lid':'well')+'.png)';
+    const hardIcon=list.querySelector('[data-mode-id="hard"] .mode-icon');
+    hardIcon.style.backgroundImage='url(./assets/'+(runner.diver?'jack-box':surf?'urchin':runner?.power?'lid':'well')+'.png)';
+    hardIcon.style.backgroundPosition=runner.diver?'66.6667% center':'';
     refreshCalendar();
     sprintDraft={...sprint,hurdles:initial?.id==='sprint' && Boolean(initial.hurdles)};
     if (initial?.id==='sprint') sprintDraft.timeLimit=initial.timeLimit;

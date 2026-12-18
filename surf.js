@@ -1,4 +1,4 @@
-import {candies,toyFish,jelly,balloon,toyMenu} from './toys.js?v=night55';
+import {candies,toyFish,milk,toyMenu} from './toys.js?v=night56';
 import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night55';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
@@ -13,7 +13,7 @@ export const seafoodMenu={
 };
 // The two maps share timing and collision rules, but use separate menus.
 const beach={land:beachMeals,water:reefMeals,heals:fruits,names:fruitNames,menu:seafoodMenu};
-const playland={land:candies,water:toyFish,heals:[balloon,jelly],names:{[balloon]:'爱心气球',[jelly]:'红心果冻'},menu:toyMenu};
+const playland={land:candies,water:toyFish,heals:[milk],names:{[milk]:'AD 钙奶'},menu:toyMenu};
 export const supplies=scene=>scene==='playland' ? playland : beach;
 export function encounterRoll(course,minute=0,remainingChance=1) {
   const roll=course.duel ? {layoutRng:(course.duel.seed^Math.imul(minute+1,0x9e3779b1))>>>0} : null;
@@ -81,13 +81,13 @@ export function fillSea(s,metersPerUnit) {
     // Each pool visit has its own clock. Reserve a clear bonus slot on
     // the first dive and every other dive after that, independent of pace.
     const poolTime=a.clock+(x-s.distance)/speed;
-    const due=a.wet ? s.scene==='playland' && a.stage%4===1 && a.jellyStage!==a.stage && poolTime>=4
+    const due=a.wet ? s.scene==='playland' && a.stage%4===1 && a.poolHealStage!==a.stage && poolTime>=4
                     : arrival>=a.nextFruit;
     const fruit=!nearDrink && due && course.fruit!==false;
     if (fruit) {
-      const kind=s.scene==='playland' ? (a.wet?jelly:balloon) : fruits[Math.floor(courseRandom(s)*fruits.length)];
+      const kind=s.scene==='playland' ? milk : fruits[Math.floor(courseRandom(s)*fruits.length)];
       s.foes.push({x,kind,air:courseRandom(s)<.5});
-      if (a.wet) a.jellyStage=a.stage;
+      if (a.wet) a.poolHealStage=a.stage;
       else a.nextFruit=arrival+31+courseRandom(s)*24;
     }
     const hazard=!safe && !fruit && (n===3 || (n>3 && n%4===3 && courseRandom(s)<.58+density*.18));

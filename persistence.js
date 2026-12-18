@@ -1,8 +1,9 @@
 import {validChase,validEncounter} from './chase.js?v=night52';
 import {canSwim,isWaterScene,metersPerUnit,foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night55';
-import {supplies} from './surf.js?v=night55';
-import {validTrace} from './ghost.js?v=night55';
-import {validRoute} from './challenge.js?v=night55';
+import {milk} from './toys.js?v=night56';
+import {supplies} from './surf.js?v=night56';
+import {validTrace} from './ghost.js?v=night56';
+import {validRoute} from './challenge.js?v=night56';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -72,6 +73,24 @@ function validLayout(s,course,day,runners) {
     ['scene','pace','food','weights','wells','coffee','fruit'].every(k=>course[k]===s.course[k]);
   return duel.locked===undefined && duel.code===undefined;
 }
+// Keep in-flight night55 saves playable, including pickups already on screen.
+const formerToys=new Map([
+  ['berry-drop','wrapped-drop'],['gummy-bear','kiss-chocolate'],['mallow-twist','cloud-mallow'],
+  ['star-pop','fruit-drop'],['heart-balloon',milk],['heart-jelly',milk]
+]);
+function updatePlaylandSave(s) {
+  if (s.runner==='diver' && s.lives===4) s.lives=3;
+  if (s.scene!=='playland' || !s.sea) return;
+  for (const list of [s.foes,s.flying]) {
+    for (const item of list) if (formerToys.has(item.kind)) item.kind=formerToys.get(item.kind);
+  }
+  if (formerToys.has(s.snack)) s.snack=formerToys.get(s.snack);
+  if (s.sea.jellyStage!=null) {
+    s.sea.poolHealStage=s.sea.jellyStage;
+    delete s.sea.jellyStage;
+  }
+}
+
 // A stale or damaged entry must not put the player into an unrenderable run.
 function validState(s,runner,course,day,runners) {
   if (!s || s.finished!==false || !validEncounter(s,runner)) return false;
@@ -222,6 +241,7 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
               !Number.isInteger(day) || day<0 || day>6 || !finite(savedAt) ||
               (latest && latest.savedAt>=savedAt)) continue;
           if (data.version===1) state.course.legacyDrinks=course.legacyDrinks=true;
+          updatePlaylandSave(state);
           const runner=runners.find(r=>r.id===state?.runner);
           if (!runner || !available(runner) || !restoreDrinks(state,course) ||
               !validState(state,runner,course,day,runners)) continue;

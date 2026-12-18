@@ -262,25 +262,30 @@ function pit() {
   }
   return c;
 }
+// Centre the foot/shadow baseline between the two padded rails. The running
+// surface extends equally far on either side without moving any hitboxes.
+const halfMat=22;
 function mat() {
   const c=surface(432,100);
-  stripe(c,0,100,['#f2a989','#ffedbc','#ff9e7a','#de678f','#67379a']);
+  const front=2*halfMat;
+  stripe(c,0,front+1,['#e6937d','#ffc996','#ffedbc','#ffde9c','#ffaf7c']);
+  stripe(c,front,100-front,['#de678f','#67379a','#302454']);
   for(let j=0;j<6;j++) {
     const x=j*72;
-    for(let y=0;y<33;y++) {
+    for(let y=0;y<front;y++) {
       box(c,'#ed9675',x+27-y*.6,y,2);
       box(c,'#fff2b1',x+30-y*.6,y,1);
     }
     const p=[pink,blue,violet,mint,pink,gold][j];
-    pad(c,p,x,33,72,45);
-    pad(c,gold,x,30,72,10);
-    star(c,x+36,54);
+    pad(c,p,x,front+3,72,41);
+    pad(c,gold,x,front,72,10);
+    star(c,x+36,front+22);
     for(let d=10;d<=60;d+=45) {
-      box(c,p[3],x+d,52,8,3);
-      box(c,p[3],x+d+2,56,4,1);
+      box(c,p[3],x+d,front+20,8,3);
+      box(c,p[3],x+d+2,front+24,4,1);
     }
   }
-  stripe(c,58,42,['#54288200','#352768b5','#302454']);
+  stripe(c,front+21,79-front,['#54288200','#352768b5','#302454']);
   return c;
 }
 
@@ -291,7 +296,7 @@ function onDeck(c,f,t,scroll,ground) {
   tile(c,a.castle,scroll*5.3,52);
   tile(c,a.pit,scroll*10.2,153);
   stripe(c,91,120,['#ffa5f300','#fad8fc1f','#fff1cf4a']);
-  const start=f-28;
+  const start=f-halfMat;
   box(c,'#cc6e9c',0,start-8,c.canvas.width,12);
   for(let x=-wrap(round(ground*.68),72);x<c.canvas.width;x+=72)
     pad(c,pink,x,start-11,72,14);

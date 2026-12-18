@@ -1,3 +1,5 @@
+import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
+import {milk} from './toys.js?v=night56';
 import {drinkIcon,drinks} from './drinks.js?v=night32';
 import {medkitIcon,chaseCourse} from './chase.js?v=night52';
 
@@ -41,7 +43,7 @@ export function createChasePicker(onConfirm,onCancel) {
         </div>
         <p id="chaseError" role="alert" hidden>至少 1 公里，可输入四位小数。</p>
         <button type="button" id="chaseMedkit" aria-label="医药包，补一颗心">
-          <img alt="">医药包 <small>补一颗心</small><span aria-hidden="true"></span>
+          <img alt=""><b>医药包</b><small>补一颗心</small><span aria-hidden="true"></span>
         </button>
         <div class="chase-supplies">
           ${Object.values(drinks).map(d=>`<div><img alt=""><span>${d.name}
@@ -61,6 +63,19 @@ export function createChasePicker(onConfirm,onCancel) {
 
   function chooseMap(id) {
     scene=id;
+    const park=scene==='playland', heal=park?'AD 钙奶':'医药包';
+    const icon=kit.querySelector('img');
+    icon.src=park?'./assets/'+milk+'.png':medkitIcon();
+    icon.style.objectFit=park?'cover':'contain';
+    icon.style.objectPosition='left';
+    kit.querySelector('b').textContent=heal;
+    kit.setAttribute('aria-label',heal+'，补一颗心');
+    modal.querySelectorAll('.chase-supplies img').forEach((image,i)=>{
+      const kind=Object.keys(drinks)[i];
+      image.src=park?'./assets/'+pinwheelId(kind)+'.png':drinkIcon(kind);
+      image.nextElementSibling.firstChild.textContent=park?pinwheelName(kind):drinks[kind].name;
+    });
+    modal.querySelector('.chase-supplies p').firstChild.textContent=park?'跳起拿风车，跳过路障。':'跳起拿饮料，跳过路障。';
     for (const button of scenes) button.setAttribute('aria-pressed',String(button.dataset.scene===scene));
   }
   function showKit(enabled) {
@@ -121,13 +136,6 @@ export function createChasePicker(onConfirm,onCancel) {
     onConfirm({scene,target,coffee});
   });
   function open(course=chaseCourse) {
-    // Only allocate these small sprites when the hidden mode is actually used.
-    if (!kit.querySelector('img').src) {
-      kit.querySelector('img').src=medkitIcon();
-      modal.querySelectorAll('.chase-supplies img').forEach((image,i)=>{
-        image.src=drinkIcon(Object.keys(drinks)[i]);
-      });
-    }
     chooseMap(maps[course.scene]?course.scene:chaseCourse.scene);
     showKit(course.coffee??chaseCourse.coffee);
     length.value=course.target==null?5:Number((course.target/1000).toFixed(4));

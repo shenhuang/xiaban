@@ -1,14 +1,22 @@
-import {drawDiver} from './diver-art.js?v=night55';
-import {drawBallSplash} from './playland.js?v=night55';
-import {breakerTime} from './surf.js?v=night55';
+import {drawDiver} from './diver-art.js?v=night56';
+import {drawBallSplash} from './playland.js?v=night56';
+import {courseRandom} from './race.js?v=night55';
+import {breakerTime} from './surf.js?v=night56';
 
 const cap=n=>Math.min(1,Math.max(0,n));
 
-// A mask surfaces behind the track. The prompt and the lens are both
-// tappable, and a missed mask comes back without moving the regular pickups.
+// One independent 50% draw per game minute. A private stream keeps the
+// outcome fixed across frames and resumes without consuming layout rolls.
+export function maskAge(seed,time) {
+  const minute=Math.floor(time/60);
+  const age=time-minute*60-3;
+  if (age<=0 || age>=8) return 0;
+  const roll={layoutRng:(seed^Math.imul(minute+1,0x85ebca6b))>>>0};
+  return courseRandom(roll)<.5 ? age : 0;
+}
 export function drawMask(ctx,s,w,floor,unit,reduced,speech) {
-  const age=(s.time-3)%24;
-  if (age<=0 || age>=8) return;
+  const age=maskAge(s.course.duel?.seed,s.time);
+  if (!age) return;
   const amount=cap(Math.min(age,8-age)*2);
   const x=Math.round(w*.66), y=Math.round(floor*.7-unit*(.15*amount+(reduced?0:.045*Math.sin(age*3))));
   const scale=Math.max(1.6,Math.round(unit/43));
