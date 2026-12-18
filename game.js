@@ -5,22 +5,23 @@ import {recordGhost} from './ghost.js?v=night32';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
-import {createPersistence} from './persistence.js?v=night40';
+import {createPersistence} from './persistence.js?v=night47';
 import {createWaves} from './waves.js?v=night36';
 import {createMusic} from './music.js?v=night45';
 import {drawCoast,drawBreaker} from './coast.js?v=night14';
-import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,encounterRoll,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night32';
+import {beachMeals,marineArt,fruitNames,fruits,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night47';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {presets, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night32';
-import {createModePicker} from './modes.js?v=night44';
+import {createModePicker} from './modes.js?v=night47';
 import {sceneForToday,untilMidnight} from './calendar.js?v=night35';
-import {renderRun} from './summary.js?v=night45';
+import {renderRun} from './summary.js?v=night47';
 import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night44';
 import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night44';
-import {createRoster} from './secrets.js?v=night44';
+import {createRoster} from './secrets.js?v=night47';
+import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night47';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
 import {openStudio} from './self-page.js?v=night45';
@@ -353,13 +354,13 @@ const runners = [
     trait:'恋爱脑', description:'缺血跑 15～25 秒后冒心 3 秒，再停下想前男友 3 秒，补一心。'}
 ];
 const variants = {
-  lufei:{id:'power', base:'lufei', name:'璐飞', prefix:'power-', maxLives:5, power:true,
+  lufei:{id:'power', base:'lufei', name:'璐姐', prefix:'power-', maxLives:5, power:true,
     trait:'交替出拳', description:'出拳代替跳跃，能打飞食物。每秒攒一拳，最多三拳，井盖已封好。',
     lines:['我只是热个身，地怎么裂了？','一拳下去，奶茶变奶盖！','哑铃？这不是耳环吗？']},
-  shiwu:{...runners.find(r=>r.id==='shiwu'),id:'flight',base:'shiwu',prefix:'flight-',flight:true,
+  shiwu:{...runners.find(r=>r.id==='shiwu'),id:'flight',base:'shiwu',name:'鱼总',prefix:'flight-',flight:true,
     trait:'空中悬停',description:'长按悬停，松手落地。掉井、喝热红酒都不减速。'},
-  nezha:{...runners.find(r=>r.id==='nezha'),id:'duo',base:'nezha',prefix:'duo-',duo:true,maxLives:3,noCoffee:false,
-    trait:'同伴代吃',description:'同伴每 10 秒代吃一次，连海胆也吞。代吃只算他的。',
+  nezha:{...runners.find(r=>r.id==='nezha'),id:'duo',base:'nezha',name:'哪吒 x 子葳',prefix:'duo-',duo:true,maxLives:3,noCoffee:false,
+    trait:'同伴代吃',description:'子葳每 10 秒代吃一次，连海胆也吞。代吃只算他的。',
     lines:['I人是E人的玩具','有时候小狗会故意犯错想要得到惩罚',...runners.find(r=>r.id==='nezha').lines]}
 };
 const surfer={id:'surf',hidden:true,name:'大聪明',prefix:'surf-',maxLives:4,surf:true,
@@ -684,6 +685,15 @@ function layoutChoices() {
   target(difficulty,mid,floorY-unit*(base+.40),floorY-unit*(base-.43),2*spacing+unit*.50);
 }
 let unlockTimer;
+let newDuo=false;
+function unlockDuo(s) {
+  if (s.runner.id!=='nezha' || !s.ziwei?.joinedAt || available(variants.nezha)) return;
+  storePreference('unlocked-nezha','yes');
+  newDuo=true;
+}
+function duoTip(course) {
+  return isSprint(course) ? '离开竞速模式后，再点哪吒切换形态。' : '在选角页再点哪吒切换形态。';
+}
 // Rotate only personal starts. A retry on a shared track must keep that
 // track's exact seed, and a preview or runner change never spends a turn.
 const stadiumNights=[3,1,2,0];
@@ -720,10 +730,12 @@ function homePreview() {
     storePreference('unlocked-surf','yes');
     newIds.push('surf');
   }
-  if (newIds.length) {
-    const arrivals=newIds.map(id=>runners.find(r=>r.id===id));
+  if (newIds.length || newDuo) {
+    const names=newIds.map(id=>runners.find(r=>r.id===id).name);
+    if (newDuo) names.push(variants.nezha.name);
     const banner=$('unlockNotice');
-    banner.textContent='新角色解锁！ '+arrivals.map(r=>r.name).join('、');
+    banner.textContent='新角色解锁！ '+names.join('、')+(newDuo?'\n'+duoTip(selectedMode):'');
+    newDuo=false;
     banner.hidden=false;
     clearTimeout(unlockTimer);
     unlockTimer=setTimeout(()=>{banner.hidden=true;},4200);
@@ -756,9 +768,7 @@ function startRun(course) {
   stadiumSeed=undefined;
   newRound(course);
   state.runId=saves.begin(course.duel.day);
-  if (canMeetSurfer(state)) {
-    scheduleVisit(state,0);
-  }
+  scheduleVisit(state,0,visitors(state));
   modeTo('running');
   if (document.hidden) suspend();
 }
@@ -784,7 +794,10 @@ function modeTo(value) {
     $('makeRecap').onclick=null;
     $('reportAvatar').removeAttribute('src');
   }
-  if (value==='dying' || value==='over') saves.clear();
+  if (value==='dying' || value==='over') {
+    unlockDuo(state);
+    saves.clear();
+  }
   if (value==='running') keepActionSheets(state.runner);
   if (value!=='countdown') countdown.hidden=true;
   mode = value;
@@ -858,6 +871,9 @@ function modeTo(value) {
     (choosing ? roster.querySelector('[aria-pressed=true]') : again).focus({preventScroll:true});
   } else if (value === 'over') {
     progress.end(state.finished,state.slowed);
+    $('duoNotice').hidden=!newDuo;
+    if (newDuo) $('duoNotice').textContent='已解锁「'+variants.nezha.name+'」！'+duoTip(state.course);
+    newDuo=false;
     $('reportAvatar').src=avatarUrl(state.runner);
     $('reportAvatar').alt=state.runner.name;
     renderRun({
@@ -1182,7 +1198,11 @@ function restoreReady(snapshot) {
     delete selectedMode.legacyDrinks;
   }
   state=snapshot.state;
+  if (state.visitor) state.guest='surf';
   if (surfUnlocked || pendingSurf) state.visitor=null;
+  // A pre-greeting checkpoint may have no visitor clock at all.
+  if (visitors(state).ziwei) state.nextVisitRoll??=(Math.floor(state.time/60)+1)*60;
+  else if (!state.ziwei?.joinedAt) state.ziwei=null;
   syncRoundHud();
   keepActionSheets(state.runner);
   offer=null;
@@ -1198,9 +1218,10 @@ $('continueRun').addEventListener('click',()=>{
 $('discardRun').addEventListener('click',()=>{
   if (!offer || !restoreDialog.open) return;
   const removed=saves.clear(offer);
+  if (removed) unlockDuo(offer.state);
   offer=null;
   restoreDialog.close();
-  if (rival) returnHome();
+  if (rival || newDuo) returnHome();
   if (!removed) saveNotice('上次进度已变更，本次未删除');
   start.focus({preventScroll:true});
 });
@@ -1213,6 +1234,7 @@ function syncProgress() {
     added.push('surf');
     if (state) state.visitor=null;
   }
+  if (state?.ziwei && !state.ziwei.joinedAt && available(variants.nezha)) state.ziwei=null;
   if (mode==='choosing') for (const id of added) rosterControl.add(runners.find(r=>r.id===id));
   rosterControl.sort();
   if (state) $('recordTotal').textContent=km(best)+' km';
@@ -1553,12 +1575,11 @@ function knockAway(s,foe,dx) {
   particles(.74,foe.air?1.42:.48,11,'star');
   tone(135,34,.15,0,'sawtooth',.058);
 }
-function canMeetSurfer(s) {
-  return !surfUnlocked && !pendingSurf && !s.sea && ['medium','hard','endless'].includes(s.course.id);
-}
-function scheduleVisit(s,minute) {
-  s.nextVisitRoll=(minute+1)*60;
-  s.visitor=encounterRoll(s.course,minute);
+function visitors(s) {
+  return {
+    surf:!surfUnlocked && !pendingSurf && !s.sea && ['medium','hard','endless'].includes(s.course.id),
+    ziwei:s.runner.id==='nezha' && !available(variants.nezha)
+  };
 }
 function update(dt) {
   const limit=mode==='running' && state.course.timeLimit;
@@ -1575,9 +1596,10 @@ function update(dt) {
 }
 function stepRun(dt) {
   const s = state;
-  if (mode==='running' && !pendingSurf && !surfUnlocked && s.time+1e-7>=s.nextVisitRoll) {
-    scheduleVisit(s,s.nextVisitRoll/60);
+  if (mode==='running' && s.time+1e-7>=s.nextVisitRoll) {
+    scheduleVisit(s,s.nextVisitRoll/60,visitors(s));
   }
+  if (s.ziwei && !s.ziwei.joinedAt && s.time>=s.ziwei.at+greetingDuration) s.ziwei=null;
   if (mode==='running' && s.visitor) {
     const v=s.visitor;
     if (s.time>=v.at && art['surf-avatar']) {
@@ -1823,7 +1845,7 @@ function speech(label,x,y,kind='note') {
   const p = Math.max(2, Math.round(font/7));
   const x0 = Math.round(clamp(x-w*.5, 8, width-w-8));
   const y0 = Math.round(y-h);
-  const fill = kind==='pain'?'#ff8b90':'#fff9e6';
+  const fill = kind==='pain'?'#ff8b90':kind==='greeting'?'#a8ffca':'#fff9e6';
   const tip = Math.round(clamp(x,x0+p*4,x0+w-5*p));
   function box(x,y,w,h,p,color) {
     ctx.fillStyle = color;
@@ -1841,6 +1863,7 @@ function speech(label,x,y,kind='note') {
   ctx.fillStyle=ink;
   ctx.fillText(label,x0+w/2,y0+h/2+.5);
   ctx.restore();
+  if (kind==='greeting') return {x:x0,y:y0,w,h:h+4*p};
 }
 function drawFinish() {
   if (state.course.target===null || mode==='ready') return;
@@ -1905,7 +1928,7 @@ function drawFoes(t, foreground) {
       ctx.drawImage(art[foe.kind],index*64,0,64,64,Math.round(x-size/2),y,size,size);
     }
     if (mode==='ready') speech(villains[foe.kind].line, x, y - Math.max(11, pixel*5));
-    if (villains[foe.kind].line && !foe.air && !state.sea && mode==='running' && x > width*.77 && x+size*.75<width && !state.messageTime && state.crush?.phase!=='thinking') {
+    if (!greetingHit && villains[foe.kind].line && !foe.air && !state.sea && mode==='running' && x > width*.77 && x+size*.75<width && !state.messageTime && state.crush?.phase!=='thinking') {
       speech(villains[foe.kind].line,x,y-Math.max(11,pixel*5));
     }
   }
@@ -2118,25 +2141,28 @@ function drawFall(elapsed) {
     Math.round(y-h*168/176+pixel*2),w,h);
   speech(s.message,x,y-unit*1.09,'pain');
 }
-function drawBuddy(s,x,y,col,liftStage) {
+function drawBuddy(s,x,y,col,liftStage,offset=0) {
   const jumping=s.leap>=0;
-  const frame=jumping ? col : Math.floor(s.time*12)%8;
-  const bx=x+buddyLead*unit;
+  const waiting=s.fall && !s.runner.duo;
+  const frame=waiting ? 11 : jumping ? col : Math.floor(s.time*12)%8;
+  const bx=x+buddyLead*unit+offset;
   const by=y+(s.buddyBite>0 ? -.08*unit*Math.sin(s.buddyBite/.52*Math.PI) : 0);
   const scale=unit/160;
-  const grip=liftStage<0 ? [55,-71+2*[0,2,0,-2,0,2,0,-2,-1,-1,0,0][col]] :
-    [[86,-90],[86,-130],[74,-169],[56,-196]][liftStage];
-  const tx=bx+(jumping?-24:3)*scale, ty=by-(jumping?77:79)*scale;
-  const ax=x+grip[0]*scale, ay=y+grip[1]*scale;
   shadow(bx,unit*(jumping?.23:.42));
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(ax,ay);
-  ctx.quadraticCurveTo((ax+tx)/2,(ay+ty)/2+unit*(.22+Math.sin(s.time*11)*.038),tx,ty);
-  ctx.lineWidth=Math.max(3,scale*7);ctx.strokeStyle='#271534';ctx.stroke();
-  ctx.lineWidth=Math.max(1.5,scale*4);ctx.strokeStyle='#e8aa54';ctx.stroke();
-  ctx.setLineDash([3*scale,5*scale]);ctx.strokeStyle='#fff1a9';ctx.stroke();
-  ctx.restore();
+  if (!waiting) {
+    const grip=liftStage<0 ? [55,-71+2*[0,2,0,-2,0,2,0,-2,-1,-1,0,0][col]] :
+      [[86,-90],[86,-130],[74,-169],[56,-196]][liftStage];
+    const tx=bx+(jumping?-24:3)*scale, ty=by-(jumping?77:79)*scale;
+    const ax=x+grip[0]*scale, ay=y+grip[1]*scale;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(ax,ay);
+    ctx.quadraticCurveTo((ax+tx)/2,(ay+ty)/2+unit*(.22+Math.sin(s.time*11)*.038),tx,ty);
+    ctx.lineWidth=Math.max(3,scale*7);ctx.strokeStyle='#271534';ctx.stroke();
+    ctx.lineWidth=Math.max(1.5,scale*4);ctx.strokeStyle='#e8aa54';ctx.stroke();
+    ctx.setLineDash([3*scale,5*scale]);ctx.strokeStyle='#fff1a9';ctx.stroke();
+    ctx.restore();
+  }
   ctx.drawImage(art[s.buddySpikes?'duo-urchin':'duo-buddy'],frame*192,!s.buddySpikes && s.buddyCooldown>0 ? 176:0,192,176,
     Math.round(bx-scale*96),Math.round(by-scale*168+pixel*2),Math.round(scale*192),Math.round(scale*176));
 }
@@ -2195,6 +2221,10 @@ function drawComboAura(t) {
 function runPhase(s) {
   return s.crush ? s.crush.stride : s.stride;
 }
+function runningFrame(s,t) {
+  if (s.leap>=0) return s.leap<.32?8:s.leap<.55?9:10;
+  return Math.floor(mode==='ready'?t*10:runPhase(s))%8;
+}
 function drawDizzy(x,y,body,remaining) {
   const phase=wineDuration-remaining;
   const spin=reduceMotion ? 0 : phase*5.8;
@@ -2232,12 +2262,11 @@ function drawHero(t) {
   const starEyes=s.runner.fortune && s.streak>=100;
   const dying = mode==='dying' || mode==='over';
   let row = s.hurt>0?2:(starEyes || s.reaction>0 || s.smile>0)?1:0;
-  let col = Math.floor(mode==='ready'?t*10:runPhase(s))%8;
+  let col = runningFrame(s,t);
   const body=s.runner.power ? unit*(mode==='ready'?1.28:powerScale) : unit;
   const air = s.air * unit;
   let x = heroX;
   let y = floorY - air;
-  if (s.leap>=0) col = s.leap<.32?8:s.leap<.55?9:10;
   if (dying) {
     row = 3;
     col = Math.min(5,Math.floor(s.ko*8.5));
@@ -2341,6 +2370,16 @@ function drawHero(t) {
     }
   }
 }
+let greetingHit;
+function drawCompanion(s) {
+  const age=s.time-s.ziwei.joinedAt;
+  let offset=0;
+  if (age<.4 && !reduceMotion) {
+    const start=visitorX(s.ziwei.joinedAt-s.ziwei.at,width,unit);
+    offset=(start-heroX-buddyLead*unit)*(1-age/.4)**2;
+  }
+  drawBuddy(s,heroX,floorY-s.air*unit,runningFrame(s,s.time),-1,offset);
+}
 function paint() {
   const s = state;
   const t = mode==='ready' ? idle : s.time;
@@ -2359,7 +2398,11 @@ function paint() {
   if (rival && ['running','paused','countdown','dying'].includes(mode)) {
     drawGhost(ctx,art,rival,s,{unit,width,stepX,heroX,floorY,pixel,reduceMotion,powerScale,shoreRows,sinkTime,respawnAt,panStart,stopTime},ghostPace);
   }
+  // The guest cannot intercept anything. Keep food and obstacles visible.
+  if (s.ziwei?.joinedAt) drawCompanion(s);
   drawWeights(t);
+  greetingHit=s.ziwei && !s.ziwei.joinedAt && mode!=='dying' &&
+    drawGreeting(ctx,art.ziwei,s,width,floorY,unit,shadow,speech);
   drawFoes(t, false);
   drawComboAura(t);
   drawHero(t);
@@ -2479,6 +2522,7 @@ function returnHome() {
 pause.addEventListener('click',suspend);
 $('pauseHome').addEventListener('click',()=>{
   if (mode!=='paused') return;
+  unlockDuo(state);
   saves.clear();
   returnHome();
 });
@@ -2523,9 +2567,20 @@ for (const type of ['touchstart','gesturestart']) {
 game.addEventListener('pointerdown',event => {
   if (mode!=='running' || event.button !== 0 || !event.isPrimary || event.target.closest('button') || !dialog.hidden || !report.hidden) return;
   event.preventDefault();
-  const v=state.visitor,hit=v?.hit;
-  if (hit && !v.claimed && event.clientX>=hit.x && event.clientX<=hit.x+hit.w &&
-      event.clientY>=hit.y && event.clientY<=hit.y+hit.h) {
+  const inside=hit=>hit && event.clientX>=hit.x && event.clientX<=hit.x+hit.w &&
+      event.clientY>=hit.y && event.clientY<=hit.y+hit.h;
+  if (greetingHit && state.ziwei && !state.ziwei.joinedAt &&
+      (inside(greetingHit.body) || inside(greetingHit.bubble))) {
+    state.ziwei.joinedAt=state.time;
+    greetingHit=null;
+    say('子葳，一起跑！',1.6);
+    particles(buddyLead,.8,12,'star');
+    play('coffee');
+    checkpoint(true);
+    return;
+  }
+  const v=state.visitor;
+  if (inside(v?.hit) && !v.claimed) {
     pendingSurf=v.claimed=true;
     storePreference('surf-found','yes');
     play('finish');
@@ -2615,7 +2670,10 @@ function prepareRun(snapshot=null) {
   const images=[runner.prefix+'jogger',...homeImages(runner),...snowTiles(source.scene)];
   if (!isSprint(course)) images.push('heart-empty');
   // A locked visitor needs a portrait in eligible runs, including resumes.
-  if (canMeetSurfer(source) || source.visitor) images.push('surf-avatar');
+  const guests=visitors(source);
+  if (guests.surf && snapshot?.state.guest!=='ziwei') images.push('surf-avatar');
+  if (snapshot?.state.ziwei?.joinedAt) images.push('duo-buddy');
+  else if (guests.ziwei && snapshot?.state.guest!=='surf') images.push('ziwei','duo-buddy');
   const recorded=snapshot?opponent(course.duel?.code):rival;
   const other=recorded?.runner;
   if (other) {

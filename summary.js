@@ -196,7 +196,7 @@ function runQuip(r,km) {
     if (runner.id==='nezha') return '出门八颗心，吃了 '+meals+' 份，空着血条回家。';
     if (runner.id==='chen') return '小陈跑了 '+km+' 公里。人快，夜宵扣心更快。';
     if (runner.daydream && thoughtHeals) return '想他 '+thoughtHeals+' 次都挺过来了，没挺过这一口。';
-    if (runner.steadyPace) return '配速没掉，心掉光了。十五申请加餐。';
+    if (runner.steadyPace) return '配速没掉，心掉光了。'+who+'申请加餐。';
     if (runner.power && r.punches) return '出了 '+r.punches+' 拳，最后一口还是自己吃了。';
     if (runner.duo) return '说好一起跑，怎么 '+meals+' 份都算我账上？';
     if (culprit==='boba') return '跑了 '+km+' 公里，奶茶追上来只用了三分糖。';

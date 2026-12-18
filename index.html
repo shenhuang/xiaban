@@ -10,7 +10,7 @@
   <meta name="description" content="选璐飞、堡主、十五、哪吒、财神 CY 或 Sophia，夜跑上海和东京，举哑铃、吃小吃、捡金币。">
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
-  <link rel="preload" href="./assets/game-ui.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/game-ui.woff2?v=night47" as="font" type="font/woff2" crossorigin>
   <style>
     html,body {margin:0; background:#08104e}
     #game:not([data-booted]) {width:100vw; height:100vh; overflow:hidden}
@@ -32,7 +32,7 @@
     }
     .entryLoad img {max-width:86vw}
   </style>
-  <link rel="stylesheet" href="./style.css?v=night46" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./style.css?v=night47" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./modes.css?v=night34" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
 </head>
@@ -149,6 +149,7 @@
           <div class="totalDistance"><strong id="finalKm"></strong><span>公里</span></div>
           <div class="pointsRow"><span id="resultScore"></span><span id="comboBest"></span><span id="pitCount" hidden></span></div>
           <p id="comment"></p>
+          <p id="duoNotice" role="status" hidden></p>
         </div>
         <dl class="metrics">
           <div><dt id="durationLabel">运动时长</dt><dd id="duration"></dd></div>
@@ -335,6 +336,6 @@
       }));
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.min.js?v=night46"></script>
+  <script id="gameModule" type="module" src="./game.min.js?v=night47"></script>
 </body>
 </html>

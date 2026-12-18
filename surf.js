@@ -11,10 +11,10 @@ export const seafoodMenu={
   'tom-yum':[10,'冬阴功，酸到开胃！'],lobster:[14,'龙虾，一口一个！'],'fried-rice':[16,'炒饭要加双份蛋！'],
   'reef-fish':[9,'生鱼片自己游来了！'],'blue-fish':[8,'比我游得慢吧！']
 };
-export function encounterRoll(course,minute=0) {
+export function encounterRoll(course,minute=0,remainingChance=1) {
   const roll=course.duel ? {layoutRng:(course.duel.seed^Math.imul(minute+1,0x9e3779b1))>>>0} : null;
   const chance=Math.min(25,10+minute*5)/100;
-  if (!['medium','hard','endless'].includes(course.id) || courseRandom(roll)>=chance) return null;
+  if (!['medium','hard','endless'].includes(course.id) || courseRandom(roll)*remainingChance>=chance) return null;
   return {at:minute*60+8+42*courseRandom(roll),age:0,claimed:false,hit:null};
 }
 

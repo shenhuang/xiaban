@@ -3,12 +3,12 @@
   src: url("./assets/pixel.woff2") format("woff2");
   /* Extra glyphs only. Exclude characters missing from the source font so
      falling back to the system font never fetches the entire file. */
-  unicode-range: U+100-1EFF,U+2010-2027,U+2030-2037,U+203B-209C,U+2103-21FF,U+230C-2709,U+2766-5372,U+5375-62D5,U+62D7-62F2,U+62F4-65C9,U+65CC-6867,U+6869-6ED9,U+6EDC-70EC,U+70EE-7135,U+7137-8069,U+806D-990F,U+9911-FAD9,U+FE10-30F91;
+  unicode-range: U+100-1EFF,U+2010-2027,U+2030-2037,U+203B-209C,U+2103-21FF,U+230C-2709,U+2766-5372,U+5375-62D5,U+62D7-62F2,U+62F4-65C9,U+65CC-6867,U+6869-6ED9,U+6EDC-70EC,U+70EE-7135,U+7137-8069,U+806D-8472,U+8474-990F,U+9911-FAD9,U+FE10-30F91;
   font-display: swap;
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night47") format("woff2");
   font-display: swap;
 }
 :root {
@@ -386,6 +386,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 .totalDistance strong {color:#ffdd64; font-size:clamp(57px,8vmin,73px); font-weight:400; text-shadow:0 4px #a84854,3px 6px #070e32; line-height:.95;}
 .totalDistance span {font-size:20px; color:#fff0b1;}
 #comment {text-wrap:pretty; font-size:clamp(15px,4vw,18px); color:#93f7de; margin-top:10px; line-height:1.45;}
+#duoNotice {color:#ffdf73;font-size:clamp(14px,3.8vw,18px);line-height:1.4;margin-top:6px;}
 .metrics {
   display:grid; grid-template-columns:repeat(3,1fr); gap:17px 5px;
   border-top:3px dashed #485589; margin:16px var(--gap) 22px; padding-top:15px;
@@ -623,6 +624,10 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   .shards {display:none;}
 }
 .runnerName {white-space:nowrap;line-height:1.1;}
+.roster [data-runner="nezha"].awakened {container-type:inline-size;}
+.roster [data-runner="nezha"].awakened .runnerName {
+  font-size:10px;font-size:min(1em,calc((100cqw - 10px) / 5.1));word-spacing:-.2em;
+}
 #buddyStatus {background:#281b51e6; color:#fff498; border:2px solid #867ac1; font-size:clamp(13px,2.4vmin,22px);padding:4px 6px;white-space:nowrap;}
 #loadingScreen {
   position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
@@ -725,6 +730,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 .withSurf [data-runner="surf"] b {z-index:2;color:#1b2851;background:#ffeb7d;}
 @media(prefers-reduced-motion:reduce){.withSurf [data-runner="surf"] .runnerFace::before {animation:none;}}
 #unlockNotice {
+  white-space:pre-line;
   position:absolute;top:max(calc(var(--safe-top) + 84px), 42%);left:50%;transform:translateX(-50%);
   z-index:4;max-width:94%;width:max-content;pointer-events:none;
   text-align:center;padding:7px 12px;background:#23154af2;color:#ffed81;
@@ -880,6 +886,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 }
 :is(#resumeAvatar,#rivalAvatar) {width:clamp(60px,17vmin,83px);aspect-ratio:1;object-fit:contain;}
 :is(#resumeDetails,#rivalDetails) {text-align:left; font-size:clamp(14px,3.8vmin,18px);line-height:1.4;}
+:is(#resumeWho,#rivalName) {word-break:keep-all;}
 :is(#resumeKm,#rivalKm) {font-weight:400;display:block; color:#ffd750;font-size:1.65em;}
 :is(#resumeMeta,#rivalStats) {font-size:.91em;color:#bcd8ff;}
 .resume-actions {display:flex;justify-content:space-evenly;align-items:center;gap:12px;}

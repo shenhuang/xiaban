@@ -132,6 +132,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
       lastTime=now;
       if (secret && read('unlocked-'+base.id,'')==='yes') unlocked.add(base.id);
       if (secret && !unlocked.has(base.id)) {
+        if (secret.duo) return select(base);
         if (count<10) {
           card.dataset.rumble=count>=3 ? 'heavy' : 'light';
           const intensity=count>=3 ? 5 : 1.6;

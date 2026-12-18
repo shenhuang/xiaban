@@ -329,7 +329,7 @@ export function createModePicker(onStart, onBack) {
     }
     if (scene==='christmas') {
       return runner.steadyPace
-        ? '热红酒管饱 15 秒。十五冒星 3 秒，配速不变。'
+        ? '热红酒管饱 15 秒。'+runner.name+'冒星 3 秒，配速不变。'
         : '热红酒管饱 15 秒。眩晕减速 3 秒后，从慢速逐档恢复。';
     }
     if (scene==='festival') {
@@ -346,7 +346,7 @@ export function createModePicker(onStart, onBack) {
       if (custom.food!=='none') return '出拳打飞'+meal+'，每秒补一拳。';
       return custom.weights==='none' ? '井盖已封好。' : '沿途自动捡哑铃，井盖已封好。';
     }
-    if (custom.wells && runner.steadyPace) return '十五掉井起身后，保持原来的配速。';
+    if (custom.wells && runner.steadyPace) return runner.name+'掉井起身后，保持原来的配速。';
     if (custom.wells) return custom.pace==='slow' ? '掉进井盖后停下哭一会儿，计时继续。' :
       '掉井后从慢速起步，每 '+recoveryStep(runner)+' 秒提一档。';
     return custom.food==='none' ? '没有食物挡路，跳起来捡哑铃。' : '跳过'+meal+'，沿途收集哑铃。';
