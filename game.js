@@ -1,6 +1,6 @@
 import {drawDiver} from './diver-art.js?v=night56';
 import {drawPlayland,drawPlayCard,drawBallWipe} from './playland.js?v=night56';
-import {drawMask,drawPoolJump} from './pool.js?v=night56';
+import {drawMask,drawPoolJump} from './pool.js?v=night57';
 import {drawPinwheel,pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {candies,milk,toyMenu} from './toys.js?v=night56';
 import {drawChaseCard} from './chase-card.js?v=night54';
@@ -380,7 +380,7 @@ const runners = [
     trait:'不吃羊肉', description:'路过羊肉串不掉心，也不吃香菜、芹菜和胡萝卜。',
     immuneTo:'skewers', reply:'我不吃羊肉'},
   {id:'bao',name:'堡主',prefix:'bao-',maxLives:3,tokyo:true,
-    trait:'东京夜跑',description:'默认跑东京。去「自定义」选淘气堡，找找球堆里的潜水面镜！'},
+    trait:'东京夜跑',description:'默认跑东京。除竞速外，每分钟有 50% 的机会看到面镜，点它解锁潜水装备！'},
   {id:'shiwu', name:'十五', prefix:'shiwu-', maxLives:4, steadyPace:true,
     trait:'配速不降', description:'掉井起身照原速跑，喝热红酒也不减速。',
     lines:['一路跑向缅甸'],
@@ -708,6 +708,9 @@ function setTrackScale() {
   // Leave room for the whole hood and flippers at maximum extension.
   if (state?.seal && !state.sea?.wet) stepX=Math.min(stepX,(width-homeX-.79*unit)/frameSpan);
 }
+function canFindMask(s) {
+  return s.runner.id==='bao' && !isSprint(s.course) && !available(variants.bao);
+}
 function newRound(course) {
   state = {
     runner:selectedRunner, lineIndex:0, nextLine:2, smile:0, queuedLine:null,
@@ -724,8 +727,7 @@ function newRound(course) {
   if (selectedRunner.seal) initSeal(state);
   if (selectedRunner.chase) state.chase=newChase();
   else if (isWaterScene(state.scene)) state.sea=newSea(true,state);
-  if (state.scene==='playland' && selectedRunner.id==='bao' && !available(variants.bao))
-    state.findMask=true;
+  state.findMask=canFindMask(state);
   syncRoundHud();
 }
 
@@ -1365,7 +1367,8 @@ function restoreReady(snapshot) {
   }
   state=snapshot.state;
   if (state.visitor) state.guest='surf';
-  if (available(variants.bao)) state.findMask=false;
+  // A run saved before night57 may have started outside the ball pit.
+  state.findMask=canFindMask(state);
   if (!state.dogMet && available(variants.chen)) state.dogVisit=null;
   if (!state.sealMet && available(variants.cy)) state.sealVisit=null;
   if (surfUnlocked || pendingSurf) state.visitor=null;
@@ -3088,7 +3091,7 @@ game.addEventListener('pointerdown',event => {
   event.preventDefault();
   const inside=hit=>hit && event.clientX>=hit.x && event.clientX<=hit.x+hit.w &&
       event.clientY>=hit.y && event.clientY<=hit.y+hit.h;
-  if (maskHit && state.findMask && state.runner.id==='bao' && state.scene==='playland' &&
+  if (maskHit && state.findMask && canFindMask(state) &&
       (inside(maskHit.body) || inside(maskHit.bubble))) {
     state.findMask=false;
     maskHit=null;

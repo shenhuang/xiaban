@@ -14,12 +14,48 @@ export function maskAge(seed,time) {
   const roll={layoutRng:(seed^Math.imul(minute+1,0x85ebca6b))>>>0};
   return courseRandom(roll)<.5 ? age : 0;
 }
+// Away from the ball pit, a bunch of balloons carries the same mask.
+function drawBalloons(ctx,block,age) {
+  const ink='#231841';
+  for (const [dx,dy,dark,light] of [
+    [-12,-31,'#cf2260','#ff5e84'],[12,-33,'#2774bd','#56f1df'],[0,-40,'#f5812e','#ffde4c']
+  ]) {
+    const x=dx+Math.round(2*Math.sin(age*2.2+dy)), y=dy+Math.round(Math.cos(age*2.8+dx));
+    ctx.beginPath();
+    ctx.moveTo(x,y+10);
+    ctx.quadraticCurveTo(x*.5+2,-18,dx*.45,-7);
+    ctx.lineWidth=1.8;
+    ctx.strokeStyle=ink;
+    ctx.stroke();
+    ctx.lineWidth=.8;
+    ctx.strokeStyle='#fffbe3';
+    ctx.stroke();
+    block(ink,x-3,y+8,6,4);
+    block(light,x-2,y+9,4,2);
+    for (const [row,r] of [[-10,4],[-9,6],[-7,8],[-4,9],[4,8],[6,6],[8,4]]) {
+      const h=row===-4?8:row===-7?3:2;
+      block(ink,x-r,y+row,2*r,h);
+      if (row>-10 && row<8) block(dark,x-r+2,y+row,2*r-4,h);
+    }
+    block(light,x-5,y-7,9,11);
+    block(light,x-7,y-4,12,6);
+    block(light,x-3,y-8,6,14);
+    block('#fffde6',x-5,y-5,3,5);
+    block('#fffde6',x-3,y-7,3,3);
+    block('#fff3d2',x+4,y+2,1,2);
+  }
+}
+
 export function drawMask(ctx,s,w,floor,unit,reduced,speech) {
   const age=maskAge(s.course.duel?.seed,s.time);
   if (!age) return;
   const amount=cap(Math.min(age,8-age)*2);
-  const x=Math.round(w*.66), y=Math.round(floor*.7-unit*(.15*amount+(reduced?0:.045*Math.sin(age*3))));
-  const scale=Math.max(1.6,Math.round(unit/43));
+  const park=s.scene==='playland', compact=!park && floor<4.5*unit;
+  const bob=reduced?0:unit*.045*Math.sin(age*3);
+  const x=Math.round(w*(park ? .66 : reduced ? .64 : .70-.015*age));
+  // Keep clear of both lanes. In short viewports the prompt sits beside the strings.
+  const y=Math.round((park ? floor*.70-unit*.15*amount : floor*(compact ? .37 : .59))-bob);
+  const scale=compact ? Math.max(1,Math.min(floor/230,unit/40)) : Math.max(1.6,Math.round(unit/43));
   const block=(color,x,y,w,h)=>{
     ctx.fillStyle=color;
     ctx.fillRect(x,y,w,h);
@@ -29,6 +65,7 @@ export function drawMask(ctx,s,w,floor,unit,reduced,speech) {
   ctx.translate(x,y);
   ctx.scale(scale,scale);
   const ink='#231841',white='#fffbe0';
+  if (!park) drawBalloons(ctx,block,reduced?0:age);
   // A striped snorkel, two turquoise lenses and the nose pocket.
   block(ink,14,-14,6,21);
   block('#ff782c',16,-13,2,19);
@@ -60,8 +97,10 @@ export function drawMask(ctx,s,w,floor,unit,reduced,speech) {
   }
   ctx.restore();
   if (amount<.55) return;
-  const bubble=speech('点我捡面镜！',x,y-18*scale,'greeting');
-  return {body:{x:(s.reverse?w-x:x)-23*scale,y:y-18*scale,w:46*scale,h:32*scale},bubble};
+  const top=y-(park?18:54)*scale;
+  const bubble=compact ? speech('点我捡面镜！',x-26*scale-4*unit/5,y,'greeting')
+                       : speech('点我捡面镜！',x,top,'greeting');
+  return {body:{x:(s.reverse?w-x:x)-23*scale,y:top,w:46*scale,h:y+14*scale-top},bubble};
 }
 
 // The shared course clock cuts at 0.7 s. Fit the leap and the splash on
