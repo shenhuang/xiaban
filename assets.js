@@ -2,7 +2,16 @@
 // A fresh 200 always replaces it, including after a deployment or a CDN miss.
 const pending=new Map(), partial=new Map();
 const idleMs=8000;
+// Costumes only change artwork. Save data, hit tests and replays keep the runner ID.
+export function spritePrefix(runner,scene) {
+  return runner.power && scene==='playland' ? 'teddy-' : runner.prefix;
+}
+export function shoreSheet(runner,scene) {
+  const prefix=spritePrefix(runner,scene);
+  return runner.self || runner.surf || prefix==='teddy-' ? prefix+'cry' : 'shore-hurt';
+}
 export function spriteUrl(name) {
+  if (name.startsWith('teddy-')) return './assets/'+name+(name==='teddy-avatar'?'.png':'.webp')+'?v=night62';
   if (name==='hound' || name==='hound-rest' || name==='chase-hurt') return './assets/'+name+'.webp?v=night52';
   if (['bao-avatar','bao-fall','cy-avatar','diver-avatar','seal-avatar','seal-faces'].includes(name)) {
     return './assets/'+name+'.png?v=night59';

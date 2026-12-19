@@ -1,3 +1,4 @@
+import {spritePrefix,shoreSheet} from './assets.js?v=night62';
 import {drawDiver} from './diver-art.js?v=night56';
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
@@ -310,7 +311,8 @@ export function drawGhost(ctx,art,rival,s,view,status) {
   }
   const z=body/160;
   const t=Math.min(s.time,rival.seconds);
-  let name=rival.runner.prefix+'jogger', w=192,h=176;
+  const prefix=spritePrefix(rival.runner,s.scene);
+  let name=prefix+'jogger', w=192,h=176;
   // Drive the stride from recorded travel, including the post-fall slowdown.
   let col=end || g.thinking ? 0 : Math.floor(g.meters/metersPerUnit*4.35)%8;
   if (!end && g.air>0 && g.moveIndex>=0) {
@@ -335,8 +337,8 @@ export function drawGhost(ctx,art,rival,s,view,status) {
     col=Math.min(5,Math.floor((s.time-rival.seconds)*8.5));
   } else if (g.wet && rival.runner.surf && art['surf-swim']) {
     name='surf-swim';w=256;col=Math.floor(t*8)%8;
-  } else if (g.punch && art['power-punch']) {
-    name='power-punch';w=256;h=240;
+  } else if (g.punch && art[prefix+'punch']) {
+    name=prefix+'punch';w=256;h=240;
     col=Math.min(5,Math.floor(g.moveAge/.046));
     row=g.moveIndex%2;
   } else if (g.hovering && art['flight-flight']) {
@@ -413,7 +415,7 @@ function offTrack(ctx,art,rival,view,x,half,gap,s) {
   ctx.fill();
   ctx.save();
   ctx.clip();
-  const face=art[rival.runner.prefix+'avatar'];
+  const face=art[spritePrefix(rival.runner,s.scene)+'avatar'];
   if (face) ctx.drawImage(face,rival.runner.seal?83:44,rival.runner.seal?19:0,104,104,-r,-r,2*r,2*r);
   ctx.restore();
   ctx.lineWidth=3*u;ctx.strokeStyle=ink;ctx.stroke();
@@ -579,14 +581,14 @@ function drawGhostFall(ctx,art,rival,view,rawX,body,hit,at,age,terminal,gap,s) {
     }
   } else if (!well && age<seatedAt) {
     const phase=age/seatedAt;
-    const frame=ghostFrame(rival,art,runner.prefix+'jogger',9,192,176,2);
+    const frame=ghostFrame(rival,art,spritePrefix(runner,s.scene)+'jogger',9,192,176,2);
     ctx.save();
     ctx.translate(0,-body*(.5+air*(1-phase)+3.6*phase*(1-phase)));
     if (!reduceMotion) ctx.rotate(-.54*Math.sin(phase*Math.PI));
     ctx.drawImage(frame,-w/2,-h/2,w,h);
     ctx.restore();
   } else if (!terminal || !well) {
-    const sheet=spike && !runner.self ? (runner.surf?'surf-cry':'shore-hurt') :
+    const sheet=spike ? shoreSheet(runner,s.scene) :
       runner.surf?'surf-sit':runner.power?'shore-hurt':runner.prefix+'cry';
     const row=sheet==='shore-hurt'?shoreRows.indexOf(runner.id):0;
     const seated=age-seatedAt;

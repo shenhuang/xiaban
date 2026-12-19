@@ -1,7 +1,7 @@
 import {roleCard,fillRoleCard,nameRoleCard} from './role-card.js?v=night59';
 
 // One card per runner. Secret forms replace the artwork on that same card.
-export function createRoster({roster,runners,variants,art,warmPreview,preview,heartRow,read,store,sound,reduced,progress,slot,editSelf,lockedCourse}) {
+export function createRoster({roster,runners,variants,art,warmPreview,portraitKey,preview,heartRow,read,store,sound,reduced,progress,slot,editSelf,lockedCourse}) {
   let standardOnly=false, preferred;
   let chosen, lastCard, count=0, lastTime=0;
   function portraitCanvas() {
@@ -45,7 +45,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
   const displayed=new WeakMap();
   function portrait(card,runner) {
     displayed.set(card,runner);
-    const image=art[runner.prefix+'avatar'], canvas=card.querySelector('.portrait');
+    const key=portraitKey(runner), image=art[key], canvas=card.querySelector('.portrait');
     if (!image) {
       card.dataset.loading='•••';
       warmPreview(runner).then(loaded=>{
@@ -56,12 +56,14 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
       return;
     }
     delete card.dataset.loading;
-    if (!runner.self && canvas.dataset.runnerId===runner.id) return;
+    if (!runner.self && canvas.dataset.runnerId===runner.id && canvas.dataset.portrait===key) return;
+    canvas.dataset.portrait=key;
     if (runner.surf) {
       // drawSurfCard uses the original portrait to animate a separate rider.
       image.className='portrait';
       image.alt='';
       image.dataset.runnerId=runner.id;
+      image.dataset.portrait=key;
       canvas.replaceWith(image);
       return;
     }

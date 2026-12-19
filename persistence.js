@@ -3,7 +3,7 @@ import {canSwim,isWaterScene,metersPerUnit,foodFor,isHoliday,isSprint,isDrinkTra
 import {gum,milk} from './toys.js?v=night58';
 import {supplies} from './surf.js?v=night58';
 import {validTrace} from './ghost.js?v=night58';
-import {validRoute} from './challenge.js?v=night58';
+import {validRoute} from './challenge.js?v=night62';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';

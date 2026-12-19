@@ -1,6 +1,7 @@
-import {decodeImage} from './assets.js?v=night59';
+import {decodeImage} from './assets.js?v=night62';
 // All distances in this module are simulated meters, including between restarts.
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
+import {sleighPass} from './sleigh.js?v=night62';
 const legLength = 10000;
 const route = [
   { name: '前滩滨江', image: 'qiantan-wide' },
@@ -11,6 +12,7 @@ const route = [
 ];
 const scenes = new Map();
 const lowMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const trafficPeriod = 9.5;
 const waterY = 492; // Each panorama is registered at the same waterline in its 720px image.
 
 function routePosition(meters, shuttle) {
@@ -211,7 +213,7 @@ function drawFerry(ctx, image, width, floor, time, unit) {
   ctx.restore();
 }
 
-export function drawRiver(ctx, ferry, width, floor, time, meters, unit, shuttle=false,tokyo=false,target=null,festival=false,christmas=false) {
+export function drawRiver(ctx, ferry, width, floor, time, meters, unit, shuttle=false,tokyo=false,target=null,festival=false,christmas=false,sceneTime=time) {
   const {leg,index,progress,local,reverse} = routePosition(meters,shuttle);
   ctx.save();
   ctx.imageSmoothingEnabled = true;
@@ -241,6 +243,8 @@ export function drawRiver(ctx, ferry, width, floor, time, meters, unit, shuttle=
     panorama(ctx,width,floor,imageName(index),progress,time);
   }
   ctx.restore();
+  // Use the run clock for both passes. The river clock includes time on the title screen.
+  if (christmas) sleighPass(ctx,width,floor,sceneTime%(trafficPeriod*2)-.25,true,lowMotion);
   drawFerry(ctx,ferry,width,floor,time,unit);
 }
 
@@ -250,12 +254,13 @@ const traffic = [
   {name:'bus', scale:1.80, duration:2.3},
   {name:'coupe', scale:1.32, duration:1.54}
 ];
-export function drawTraffic(ctx, art, width, floor, unit, time) {
+export function drawTraffic(ctx, art, width, floor, unit, time, christmas=false) {
   if (time < 4.1) return;
   const elapsed = time - 4.1;
-  const period = 9.5;
-  const pass = Math.floor(elapsed/period);
-  const age = elapsed % period;
+  const pass = Math.floor(elapsed/trafficPeriod);
+  const age = elapsed % trafficPeriod;
+  // Leave every other traffic slot free for Santa to land after the skyline pass.
+  if (christmas && pass%2===0) return sleighPass(ctx,width,floor,age-2.15,false,lowMotion);
   const {name, scale, duration} = traffic[pass%traffic.length];
   if (age >= duration) return;
   const vehicle = art[name];

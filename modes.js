@@ -3,7 +3,7 @@ import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {milk,candies} from './toys.js?v=night58';
 import {isWaterScene,canSwim,comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night55';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
-import {spriteUrl} from './assets.js?v=night59';
+import {spriteUrl} from './assets.js?v=night62';
 import {sceneForToday} from './calendar.js?v=night55';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';
