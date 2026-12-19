@@ -1,7 +1,8 @@
 // A shared sprite for both passes. Paint each phase only on first use, so even
 // a high-DPI screen needs at most twelve small canvases and no extra download.
 const frames=[];
-const w=190,h=62;
+// Keep the hooves, runners and snow trail on their original ground line.
+const w=190,headroom=32,h=62+headroom;
 const ink='#251634', gold='#ffbb30', light='#fff8ae', fur='#fffcf0', blue='#badaff';
 const red='#f22a42', dark='#ac1742', pine='#006166', mint='#15d5a1';
 
@@ -9,6 +10,7 @@ function frame(index) {
   const canvas=document.createElement('canvas');
   canvas.width=w;canvas.height=h;
   const c=canvas.getContext('2d');
+  c.translate(0,headroom);
   c.lineCap=c.lineJoin='round';
   const phase=index*Math.PI/6;
   function path(...p) {
@@ -29,9 +31,9 @@ function frame(index) {
   function oval(color,x,y,a,b=a,outline) {
     c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);fill(color,outline);
   }
-  function rein(x,y,end,depth) {
+  function rein(x,y,end,depth,endY) {
     c.beginPath();c.moveTo(x,y);
-    c.quadraticCurveTo((x+end)/2,depth,end,36);
+    c.quadraticCurveTo((x+end)/2,depth,end,endY);
     c.lineWidth=3;c.strokeStyle='#562839';c.stroke();
     c.lineWidth=1.4;c.strokeStyle=gold;c.stroke();
   }
@@ -103,32 +105,68 @@ function frame(index) {
     line(ribbon,2,0,0,-4,-4,-5,-1,0,0,3,-4,5,-2,0,0);
     c.restore();
   }
-  // Gilded runners with a curled front, toys and a waving passenger.
+  // Gilded runners, backrest and presents.
   line(ink,6,120,47,126,56,163,56,169,47);
   line(gold,3,120,47,126,56,163,56,169,47);
   line(ink,6,112,49,109,47,105,49,106,54,111,57,181,57);
   line(gold,3,112,49,109,47,105,49,106,54,111,57,181,57);
   line(light,1.4,111,56.5,173,56.5);
-  shape(dark,ink,114,39,176,29,183,40,171,48,122,47);
-  gift(162,19,mint,light);
+  shape(dark,ink,114,39,176,26,183,40,171,48,122,47);
+  gift(164,21,mint,light);
   gift(177,24,'#ac5bf2',gold);
-  gift(154,29,red,light);
-  c.save();c.translate(0,Math.sin(phase)*.9);
-  oval(red,138,37,16,14,ink);
-  // Mitten, cuff and sleeve.
-  const wave=Math.sin(phase)*3;
-  line(ink,12,130,34,119,32,114+wave,21);
-  line(red,9,130,34,119,32,114+wave,21);
-  oval(pine,112+wave,17,5.2,6.4,ink);
-  oval(mint,111+wave,15,2.7,3.6);
-  oval(pine,117+wave,17,2.3,3);
-  line(fur,5,110+wave,24,118+wave,21);
+  gift(158,29,red,light);
+
+  const bob=Math.sin(phase)*.9;
+  rein(70,33,112,54,22+bob);
+  c.save();c.translate(0,bob);
+  // The raised arm swings at the elbow, clear of the hat and the gifts.
+  line(ink,16,149,8,165,10);
+  line(dark,13,149,8,165,10);
+  c.save();c.translate(165,10);c.rotate(.42+.34*Math.sin(phase));
+  line(ink,15,0,0,0,-12);
+  line(red,12,0,0,0,-12);
+  oval(pine,0,-20,6.3,8,ink);
+  oval(mint,-1,-22,4.2,5);
+  oval(pine,-5,-19,3.8,3.2,ink);
+  line(mint,3,-5,-19,-7,-20);
+  line(ink,8,-5,-12,5,-12);
+  line(fur,5,-5,-12,5,-12);
+  c.restore();
+
+  // Broad red coat with a rounded belly and a low, curved belt.
+  oval(dark,138,21,24,25,ink);
+  oval(red,135,19,20,22);
+  line('#ff755e',2.5,147,7,151,11,153,16);
+  line(blue,6,131,8,127,17,126,29,128,39);
+  line(fur,4,130,8,126,17,125,29,127,39);
+  for (const y of [14,20]) {
+    oval(gold,134,y,2.3,2.3,ink);
+    oval(light,133.5,y-.6,1);
+  }
+  shape(ink,null,114,23,127,26,144,25,162,20,161,27,145,32,128,33,116,30);
+  shape(gold,ink,120,23,134,24,134,35,120,34);
+  shape(ink,null,123,26,131,27,131,32,123,31);
+  line(light,1.5,121.5,24,132,25);
+  line(gold,1.6,121,28.5,126,29);
+  line(ink,7,120,36,133,40,148,39,157,35);
+  line(fur,5,120,36,133,40,148,39,157,35);
+
+  // A bent sleeve and a mitten holding the reins.
+  line(ink,14,122,8,113,13,112,18);
+  line(red,11,122,8,113,13,112,18);
+  line(ink,7,107,14,117,17);
+  line(fur,5,107,14,117,17);
+  oval(pine,111,22,7,6,ink);
+  oval(mint,109,20,4,2.6);
+  line(mint,3,115,21,113,23);
+
+  c.translate(0,-29);
   // Face, hat and beard.
   oval(fur,136,23,15,14,ink);
   oval('#ffbf8b',133,20,11.5,8.5);
   shape(red,ink,122,14,126,8,133,4,142,3,150,5,156,13,146,10,146,17);
   line('#ff7860',2,126,11,133,6,140,5);
-  oval(fur,155,13,4.4,4.4,ink);
+  oval(fur,155,13+Math.cos(phase),4.5,4.5,ink);
   line(ink,7,123,14,135,13,146,15);
   line(fur,5,123,14,135,13,146,15);
   for (const eye of [127,138]) {
@@ -143,23 +181,20 @@ function frame(index) {
   oval('#fb705f',131,23,3.7,2.8);
   oval('#ffcd87',130,22,1.7,.8);
   c.restore();
-  // Curved red body with an enamel panel and star.
-  shape(red,ink,109,32,124,39,153,39,173,34,183,28,180,41,174,48,
-    166,51,124,51,116,47,113,38);
-  shape(dark,null,120,41,155,41,178,35,172,45,163,49,124,49);
-  line(gold,3.5,109,32,124,39,153,39,173,34,183,28);
-  line(light,1.4,109,31,124,38,153,38,173,33,183,27);
-  oval(gold,109,32,3.2);oval(gold,183,28,3.2);
+  // Low near rail leaves the whole buckle visible when Santa bobs.
+  shape(red,ink,109,34,124,43,150,43,173,36,183,28,180,41,174,48,
+    166,51,124,51,116,47,113,39);
+  shape(dark,null,120,44,152,44,178,36,172,45,163,49,124,49);
+  line(gold,3.5,109,34,124,43,150,43,173,36,183,28);
+  line(light,1.4,109,33,124,42,150,42,173,35,183,27);
+  oval(gold,109,34,3.2);oval(gold,183,28,3.2);
   line(gold,2,121,48,129,50,164,50,173,47);
-  shape(light,null,147,38,149,43,154,44,149,46,147,50,145,46,140,44,145,43);
-  for (const x of [133,161,170]) oval(gold,x,x===170?41:44,1.8);
+  shape(light,null,160,37,162,42,167,43,162,45,160,49,158,45,153,43,158,42);
+  for (const x of [132,143,171]) oval(gold,x,x===171?41:46,1.6);
 
-  rein(18,34,70,47);
+  rein(18,34,70,47,36);
   deer(0,phase,true);
-  rein(70,33,122,49);
   deer(52,phase+Math.PI*.8,false);
-  oval(pine,122,36,5,4,ink);
-  line(mint,2.3,119,35,123,34);
   return canvas;
 }
 
@@ -169,19 +204,19 @@ export function sleighPass(ctx,width,floor,age,sky,reduced) {
   const duration=sky?5.5:5;
   if (age<0 || age>=duration) return;
   const street=ctx.canvas.clientHeight-floor;
-  const scale=sky?Math.min(width*.32/w,floor*.076/h):Math.min(width*.81/w,street*.67/h);
+  const scale=sky?Math.min(width*.32/w,floor*.11/h):Math.min(width*.85/w,street*.84/h);
   const u=age/duration;
   const x=(sky?u:1-u)*(width+w*scale)-w*scale/2;
   // Leave a gap below the score even on a 320px-tall landscape phone.
   const rise=reduced?0:floor*.024;
   const skyLine=Math.max(floor*.27,Math.min(floor*.33,62+rise+h*scale/2));
-  const y=sky ? skyLine+rise*Math.cos(u*Math.PI*2) : floor+street*.86-57*scale;
+  const y=sky ? skyLine+rise*Math.cos(u*Math.PI*2) : floor+street*.89-(headroom+57)*scale;
   const index=Math.floor(age*(reduced?8:19))%12;
   const sprite=frames[index]??=frame(index);
   ctx.save();
   ctx.translate(Math.round(x),Math.round(y));
   ctx.scale(sky?-scale:scale,scale);
-  ctx.translate(-w/2,sky?-h/2:0);
+  ctx.translate(-w/2,headroom-(sky?h/2:0));
   if (!sky) {
     ctx.fillStyle='#100b28ad';
     ctx.fillRect(99,56,84,5);
@@ -201,6 +236,6 @@ export function sleighPass(ctx,width,floor,age,sky,reduced) {
     ctx.globalAlpha=1;
   }
   ctx.imageSmoothingEnabled=scale<1;
-  ctx.drawImage(sprite,0,0);
+  ctx.drawImage(sprite,0,-headroom);
   ctx.restore();
 }

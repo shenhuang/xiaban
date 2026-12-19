@@ -28,7 +28,7 @@ import {isWaterScene, scenes, presets, layoutSpeed, courseRandom, isSprint, isDr
 import {createModePicker} from './modes.js?v=night63';
 import {sceneForToday,untilMidnight} from './calendar.js?v=night55';
 import {renderRun} from './summary.js?v=night58';
-import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night63';
+import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night64';
 import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
