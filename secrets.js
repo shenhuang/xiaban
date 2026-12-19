@@ -20,9 +20,9 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
     const cards=runners.filter(r=>options.has(r.id)).map(r=>({
       card:options.get(r.id),hidden:Boolean(r.hidden),order:progress.order(r.id)
     }));
-    const custom=options.get('self');
-    if (custom) cards.push({card:custom,hidden:false,order:slot.runner?progress.order('self'):Infinity});
     cards.sort((a,b)=>a.hidden-b.hidden || a.order-b.order);
+    // Both the empty slot and a saved selfie follow all unlocked runners.
+    cards.push({card:custom});
     const focused=document.activeElement;
     let changed=false;
     cards.forEach(({card},i)=>{

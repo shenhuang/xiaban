@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const screen=$('dinnerScreen');
 const foodNames={
   chicken:'炸鸡腿',burger:'汉堡',cake:'奶油蛋糕',skewers:'烤肉串',sushi:'寿司',
-  'shrimp-skewer':'烤虾串',lamb:'羊排',firecracker:'大鞭炮',
+  'shrimp-skewer':'烤虾串',lamb:'羊排',firecracker:'辣椒',
   gingerbread:'姜饼人','xmas-cake':'圣诞蛋糕','roast-turkey':'烤火鸡',
   'xmas-pudding':'圣诞布丁','candy-cane':'拐杖糖',
   jiaozi:'饺子',tangyuan:'汤圆',niangao:'年糕',fish:'年年有鱼',orange:'大吉橘'
@@ -25,7 +25,7 @@ export function warmFeast(){
   if(loading||createArt||loadAttempts>=2)return;
   const retry=loadAttempts++>0;
   const version=revision;
-  loading=import('./feast-art.js?v=night59'+(retry?'&retry='+Date.now():''))
+  loading=import('./feast-art.js?v=night60'+(retry?'&retry='+Date.now():''))
     .then(m=>{
       if(version!==revision)return;
       createArt=m.createFeastArt;
@@ -81,17 +81,17 @@ function report(d,elapsed){
   if(d.phase==='outcome'){
     if(d.result==='miss')return announce('miss','没人抢，收盘！',after);
     if(elapsed<850)return announce('take',winner+' 抢到了'+dish,'叉子出手！');
-    if(d.result==='boom')return announce('boom',winner+'  −1 分',d.turn===count?'鞭炮炸了！本桌结束':'鞭炮炸了！下一轮休息');
-    if(d.result==='reject')return announce('reject',winner+'  不吃羊排','璐飞放下了叉子，本轮不加分');
+    if(d.result==='boom')return announce('boom',winner+'  −1 分',d.turn===count?'辣到冒火！本桌结束':'辣到冒火！下一轮休息');
+    if(d.result==='reject')return announce('reject',winner+'  不吃羊排','路飞放下了叉子，本轮不加分');
     return announce('eat',winner+'  +1 分',dish+'真好吃！');
   }
   if(penalty)return announce('skip','这一轮休息',d.phase==='open'?'桌上是'+dish:'让叉子冷静一下');
   if(d.phase==='covered'){
     const skip=players.find(p=>p.id===d.skip);
-    return announce('covered','等揭盖…',skip?skip.name+' 本轮休息':'看准美食再点，别抢鞭炮！');
+    return announce('covered','等揭盖…',skip?skip.name+' 本轮休息':'看准美食再点，别抢辣椒！');
   }
   if(attempt)return announce('pending','出叉！',dish);
-  if(d.food==='firecracker')return announce('danger','大鞭炮！','别伸叉，抢到扣 1 分');
+  if(d.food==='firecracker')return announce('danger','辣椒！','别伸叉，抢到扣 1 分');
   announce('open',dish,'点屏幕抢菜！');
 }
 function paint(time){

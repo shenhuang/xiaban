@@ -45,7 +45,8 @@ const engine=[
   segment('const effectsGain=','const levels='),
   segment('function setEffectsGain()', "document.addEventListener('visibilitychange'"),
   fn('sweep'), fn('play'),
-  segment('let width, height,','const variants ='),
+  // Update only the display name from the historical sprint roster.
+  segment('let width, height,','const variants =').replace(/(id:'lufei', name:')[^']+/, '$1路飞'),
   segment('const surfer=', 'let surfUnlocked='),
   segment('const chen=', 'const allRunners='),
   segment('const jumpTime =','const buddyLead='),

@@ -128,6 +128,47 @@ function makeLid(){
   glint(c,61,23,2);glint(c,19,37,1);glint(c,27,22,2);
   return canvas;
 }
+// The server's existing penalty token is shared by all three seasonal menus.
+// Keep the stem, highlights and curved tip readable even on the fork.
+function makePepper(){
+  const canvas=surface(36,36),c=canvas.getContext('2d');
+  const rows=[
+    '                            ##',
+    '                          ##gg#',
+    '                        ##gLLg#',
+    '                       #gLLgg#',
+    '                      #gLg###',
+    '                     #gLg#',
+    '                  ####gLg###',
+    '                ##hgggLLgggg#',
+    '               #hggLLLLLgggh##',
+    '              #hr#gggLggLghrrh#',
+    '             #hrro##gg#gg#orrh#',
+    '             #roooor##rr#rrrrbh#',
+    '            #rowworrrrrrrrrrbbh#',
+    '            #rowworrroorrrrbbbh#',
+    '            #roworrroorrrrrbbh#',
+    '           #rooorrrrrrrrrrbbbh#',
+    '           #roorrrrrrrrrrbbbh#',
+    '          #roorrrrrrrrrrbbbbh#',
+    '          #rorrrrrrrrrrbbbbh#',
+    '         #roorrrrrrrrrbbbbh#',
+    '        #roorrrrrrrrrbbbbh#',
+    '       #roorrrrrrrrbbbbbh#',
+    '      #roorrrrrrrrbbbbhh#',
+    '    ##rorrrrrrrrbbbbhh##',
+    '  ##rorrrrrrrrbbbbhh##',
+    ' #rorrrrrrrrbbbbhh##',
+    '#rrrrrrrrbbbbhh###',
+    '##bbbbbbbhhh###',
+    '  ##########'];
+  const colors={'#':ink,h:'#7a1234',b:'#bc1233',r:'#ff2930',o:'#ff7940',w:'#fff6b8',g:'#118943',L:'#9ff32a'};
+  rows.forEach((row,y)=>[...row].forEach((ch,x)=>{
+    if(ch!==' ')box(c,colors[ch],x+2,y+4,1,1);
+  }));
+  return canvas;
+}
+
 function makeLamb(){
   const canvas=surface(38,35),c=canvas.getContext('2d');
   const map=[
@@ -252,7 +293,7 @@ function fork(c,seat,target,time){
 
 function express(c,role,mood,t){
   const [mx,my,ex,ey]=faces[role];
-  if(mood==='soot'){
+  if(mood==='soot'||mood==='hot'){
     for(const x of [-1,1]){
       const dx=ex+14*x;
       line(c,ivory,4,dx-x*7,ey-5,dx+x*7,ey);
@@ -428,7 +469,7 @@ function character(c,seat,art,mood,time,bend){
     oval(c,ink,ax,ay-41,44,44);oval(c,'#ffbc8b',ax,ay-39,38,36);
     box(c,ink,ax-13,ay-46,7,10);box(c,ink,ax+15,ay-46,7,10);
   }
-  if(mood&&!selfKind(role))express(c,role,mood,time);
+  if(mood&&(!selfKind(role)||mood==='hot'||mood==='soot'))express(c,role,mood,time);
   c.restore();
 }
 
@@ -470,7 +511,8 @@ function tint(art,mood){
   const canvas=surface(192,176),c=canvas.getContext('2d');
   c.drawImage(art,0,0);
   c.globalCompositeOperation='source-atop';
-  if(mood==='soot')box(c,'rgba(23,17,33,.84)',0,0,192,176);
+  if(mood==='soot')box(c,'rgba(23,17,33,.88)',0,0,192,176);
+  else if(mood==='hot')box(c,'rgba(255,47,14,.48)',0,0,192,176);
   else {
     const g=c.createLinearGradient(0,12,0,100);
     g.addColorStop(0,'rgba(64,189,123,0)');
@@ -492,52 +534,60 @@ function morsel(c,food,sprite,x,y,size,t){
     c.fillStyle=food==='firecracker'?'#ff8571':ivory;
     c.font='bold '+round(size*.31)+'px '+font;
     c.textBaseline='middle';c.textAlign='center';
-    c.fillText(food==='firecracker'?'鞭炮':'美食',0,0);
+    c.fillText(food==='firecracker'?'辣椒':'美食',0,0);
   }
   c.restore();
 }
-function celebration(c,seat,result,t){
+// Timed from the bite, so a reconnect can draw any stage directly.
+const charAt=.55;
+function pepperHeat(c,age,reduce){
+  if(age>=charAt){
+    if(reduce)return;
+    for(let i=0;i<6;i++){
+      const p=((age-charAt)*1.4+i*.27)%1,k=6+9*(1-p);
+      c.globalAlpha=1-p;
+      panel(c,'#574d62',i*15-43+sin(p*7+i)*6,-38-p*59,k,k);
+      panel(c,'#aba0a1',i*15-40+sin(p*7+i)*6,-38-p*59,k*.55,k*.45);
+    }
+    c.globalAlpha=1;
+    return;
+  }
+  const phase=reduce?0:Math.floor(age*18);
+  const size=reduce?.75:ease(age/.10)*(1-ease((age-.43)/.12));
+  c.save();
+  c.translate(0,68);
+  c.scale(size,size);
+  // Stepped, alternating tongues wrap the shoulders and rise past the hat.
+  for(let i=-2;i<=2;i++){
+    const side=abs(i)===2;
+    const height=(side?132:i?79:56)+sin(phase*1.15+i*4)*17;
+    for(let j=0;j<4;j++){
+      const top=height*[1,.91,.7,.38][j];
+      const color=['#991438','#fa3820','#ff9516','#fff474'][j];
+      c.fillStyle=color;
+      for(let y=0;y<top;y+=5){
+        const u=y/top,half=round((side?22:20)*(1-u*u)*(1-j*.16))+1;
+        const x=22*i+u*(sin(phase*.77+i+y*.06)*9-i*3);
+        c.fillRect(round(x)-half,-y-5,half*2,5);
+      }
+    }
+    box(c,gold,i*26,-height-15,5,8);
+  }
+  c.restore();
+}
+function celebration(c,seat,result,t,reduce){
   const {s,x,y}=seat;
   const boom=result==='boom',a=t-.87;
   if(a<0)return;
   c.save();
   c.translate(x,y-85*s);c.scale(s,s);
-  for(let i=0;i<12;i++){
+  if(boom)pepperHeat(c,a,reduce);
+  else if(result==='eat')for(let i=0;i<12;i++){
     const r=(i+a)*PI*2/12,h=30+min(1,a*3)*55;
     const dx=cos(r)*h,dy=sin(r)*h-5;
-    if(boom&&a<.48){
-      const half=56*(1-a/.48);
-      panel(c,ink,dx-half/2,dy-half/2,half,half,half*.22);
-      panel(c,i%2?gold:'#ff682d',dx-half*.38,dy-half*.38,half*.76,half*.76,half*.2);
-    }else if(boom&&i<5){
-      const p=(a*1.4+i*.27)%1;
-      const k=6+9*(1-p);
-      c.globalAlpha=1-p;
-      panel(c,'#4b4458',i*19-40,-44-p*59,k,k);
-      c.globalAlpha=1;
-    }else if(!boom&&result==='eat'){
-      glint(c,dx,dy,2+sin(i+.7+a*7)*1.7,i%2?ivory:gold);
-    }
+    glint(c,dx,dy,2+sin(i+.7+a*7)*1.7,i%2?ivory:gold);
   }
-  if(boom&&a<.31){
-    const size=min(1,a*16)*(1-a/.41);
-    c.save();c.scale(size,size);
-    c.strokeStyle=ink;c.lineWidth=5;
-    for(const [color,rad] of [['#ff682d',124],['#ffd854',96],['#fffad2',72]]){
-      c.beginPath();
-      for(let i=0;i<22;i++){
-        const angle=i*PI/11+a*1.2,length=rad*(i%2?1:.57);
-        c.lineTo(cos(angle)*length,sin(angle)*length);
-      }
-      c.closePath();c.fillStyle=color;c.fill();
-      if(rad===124)c.stroke();
-    }
-    c.font='900 74px '+font;
-    c.textBaseline='middle';c.textAlign='center';c.lineWidth=9;
-    c.strokeText('砰',0,0);c.fillStyle='#ffce50';c.fillText('砰',0,0);
-    c.restore();
-  }
-  if(a>.17){
+  if(a>(boom?charAt:.17)){
     const score=boom?'−1':result==='reject'?'拒绝':'+1';
     c.font='900 '+(result==='reject'?26:36)+'px '+font;
     c.textBaseline='middle';c.textAlign='center';
@@ -573,7 +623,7 @@ export function createFeastArt(canvas,season='normal'){
     return img.complete===false||!img.width?null:img;
   }
   if(season==='normal')sheets.set('lamb',makeLamb());
-  load('firecracker');
+  sheets.set('firecracker',makePepper());
   for(const key of menus[season]??menus.normal)load(key);
   function draw({players,dinner,me,profile,now}){
     if(stopped||!players.length||!dinner)return;
@@ -603,9 +653,9 @@ export function createFeastArt(canvas,season='normal'){
       seat.name=p.name;seat.role=p.role;seat.id=p.id;seat.online=p.online;
       const got=hit&&p.id===dinner.winner;
       if(got)winner=seat;
-      const mood=reacted?(got?(result==='boom'?'soot':result):
+      const mood=reacted?(got?(result==='boom'?(t-.87<charAt?'hot':'soot'):result):
         result==='boom'?'laugh':result==='eat'?'envy':null):
-        got&&t>.68&&result==='eat'?'bite':null;
+        got&&t>.68&&result!=='reject'?'bite':null;
       const kind=selfKind(p.role),local=kind&&p.id===me&&kind===profile?.kind;
       const portraitKey=local?'mine-'+p.role:p.role;
       let art;
@@ -613,7 +663,7 @@ export function createFeastArt(canvas,season='normal'){
         if(!sheets.has(portraitKey))sheets.set(portraitKey,selfSheet(kind,local?profile.photo:null,'head'));
         art=sheets.get(portraitKey);
       }else art=load((p.role==='lufei'?'':p.role+'-')+'avatar');
-      if((mood==='soot'||mood==='reject')&&art){
+      if((mood==='hot'||mood==='soot'||mood==='reject')&&art){
         const expression=portraitKey+mood;
         if(!reactions.has(expression))reactions.set(expression,tint(art,mood));
         art=reactions.get(expression);
@@ -647,7 +697,7 @@ export function createFeastArt(canvas,season='normal'){
         y=mix(plateY,my,pull)-sin(PI*pull)*min(16*winner.s,dish*.13);
         size=mix(size,min(size*.48,43*winner.s),pull);
         if(result==='eat')size*=1-ease((t-.79)/.25);
-        if(result==='boom'&&reacted)size=0;
+        if(result==='boom')size*=1-ease((t-.76)/.11);
         const tipX=x,tipY=y;
         if(result==='reject'&&t>.88){
           const fall=ease((t-.88)/.52);
@@ -675,7 +725,7 @@ export function createFeastArt(canvas,season='normal'){
           for(let i=-2;i<=2;i++)box(c,i%2?ivory:gold,
             mouthX+i*r*(6+p*12),mouthY+r*p*(p*57-14-6*abs(i)),4*r,4*r);
         }
-        celebration(c,winner,result,t);
+        celebration(c,winner,result,t,reduce);
       }
       // Slide the cover clear fast enough to expose the food on the first open frame.
       if(!reduce&&phase==='open'&&t<.24){

@@ -74,6 +74,11 @@ const parkDetails = {
   custom:['自由设置','淘气堡和海滩都能下水。选城市就专心跑步。']
 };
 const icons = {beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
+// Show the sealed lid from above in both menus. Its track sprite is foreshortened.
+function hazardIcon(park,beach,runner) {
+  if (park || beach) return spriteUrl(park?'spring-box':'urchin');
+  return runner.power ? './assets/lid-icon.svg' : spriteUrl('well');
+}
 // Shoe, stopwatch and finish flag on the same 20px grid.
 const quickIcons = {
   sprint:`
@@ -327,10 +332,10 @@ export function createModePicker(onStart, onBack) {
     else danger.removeAttribute('aria-label');
     heal.lastChild.textContent=park?'AD 钙奶':beach?'热带水果':scene==='christmas'?'平安果':'冰美式';
     heal.dataset.toggle=beach?'fruit':'coffee';
-    const dangerIcon=park?'spring-box':beach?'urchin':runner.power?'lid':'well';
+    const dangerIcon=hazardIcon(park,beach,runner);
     const healIcon=park?milk:beach?'pineapple':scene==='christmas'?'apple':'coffee';
-    for (const [button,icon] of [[danger,dangerIcon],[heal,healIcon]]) {
-      const image=button.querySelector('img'), src=spriteUrl(icon);
+    for (const [button,src] of [[danger,dangerIcon],[heal,spriteUrl(healIcon)]]) {
+      const image=button.querySelector('img');
       if (image.getAttribute('src')!==src) image.src=src;
     }
     const group=form.querySelector('.mode-drinks');
@@ -537,7 +542,7 @@ export function createModePicker(onStart, onBack) {
     list.querySelector('[data-mode-id="beginner"] .mode-icon').style.backgroundImage=
       'url('+(avatarUrl || spriteUrl((runner?.prefix || '')+'avatar'))+')';
     const hardIcon=list.querySelector('[data-mode-id="hard"] .mode-icon');
-    hardIcon.style.backgroundImage='url(./assets/'+(runner.diver?'spring-box':surf?'urchin':runner?.power?'lid':'well')+'.png)';
+    hardIcon.style.backgroundImage='url('+hazardIcon(runner.diver,surf,runner)+')';
     refreshCalendar();
     sprintDraft={...sprint,hurdles:initial?.id==='sprint' && Boolean(initial.hurdles)};
     if (initial?.id==='sprint') sprintDraft.timeLimit=initial.timeLimit;

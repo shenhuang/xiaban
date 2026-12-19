@@ -3,7 +3,7 @@ import {spriteUrl} from '../assets.js?v=night59';
 import {createProgress} from '../progression.js?v=night23';
 import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';
-import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night59';
+import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night60';
 import {normalizeNickname} from './nickname.js?v=names1';
 
 if(window.nightStyles)await window.nightStyles;
@@ -35,7 +35,7 @@ const valid=s=>/^[A-Z0-9]{6}$/.test(s);
 const get=k=>{try{return localStorage.getItem('xiaban:'+k)}catch{return null}};
 const volume=k=>Math.max(0,Math.min(1,Number(get(k+'-volume')??.5)));
 const progress=createProgress(get,()=>{},Number(get('night-best'))||0);
-const roles={lufei:'璐飞',bao:'堡主',shiwu:'十五',nezha:'哪吒',cy:'CY',sophia:'Sophia',chen:'小陈',surf:'大聪明'};
+const roles={lufei:'路飞',bao:'堡主',shiwu:'十五',nezha:'哪吒',cy:'CY',sophia:'Sophia',chen:'小陈',surf:'大聪明'};
 const choices=Object.keys(roles).filter(id=>progress.available(id)).sort((a,b)=>progress.order(a)-progress.order(b));
 for(const kind of selfKinds)roles['self-'+kind]='自定义';
 const saved=get('runner');
@@ -52,12 +52,8 @@ function setProfile(a,profile){
   a.profile=profile;
   a.icons=new Map();
   a.choices=choices.slice();
-  if(profile){
-    const order=progress.order('self');
-    const next=choices.findIndex(id=>progress.order(id)>order);
-    a.choices.splice(next<0?choices.length:next,0,'self-'+profile.kind);
-  }
   if(get('unlocked-surf')==='yes')a.choices.push('surf');
+  if(profile)a.choices.push('self-'+profile.kind);
   $('roles').replaceChildren();
 }
 const urls=['127.0.0.1','localhost'].includes(location.hostname)?['ws://127.0.0.1:8793/room/']:
@@ -656,7 +652,7 @@ async function prepare(a){
   controls(a);
   let imported=false;
   try{
-    const {prepareRace}=await import('./engine.js?v=night59'+(a.reloadModule?'&retry='+Date.now():''));
+    const {prepareRace}=await import('./engine.js?v=night60'+(a.reloadModule?'&retry='+Date.now():''));
     if(!active())return;
     imported=true;a.reloadModule=false;
     const race=await prepareRace({

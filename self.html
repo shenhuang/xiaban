@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>自定义角色 · 漫游家夜跑</title>
   <link rel="icon" href="./assets/night-icon.png">
-  <link rel="preload" href="./assets/game-ui.woff2?v=night58" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/game-ui.woff2?v=night60" as="font" type="font/woff2" crossorigin>
   <style>
     html,body {margin:0; background:#08104e}
     .entryLoad[open] {
@@ -21,10 +21,10 @@
     .entryLoad a {color:#e3fcff}
     .entryLoad [hidden] {display:none!important}
   </style>
-  <link id="pageStyle" data-game-style rel="stylesheet" href="./style.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'">
+  <link id="pageStyle" data-game-style rel="stylesheet" href="./style.css?v=night60" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'">
   <link rel="stylesheet" href="./choices.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="./style.css?v=night59"></noscript>
+  <noscript><link rel="stylesheet" href="./style.css?v=night60"></noscript>
 </head>
 <body>
   <dialog id="entryPage" class="entryLoad" aria-label="准备自定义角色">
@@ -69,7 +69,7 @@
     })();
   </script>
   <main id="studioHome">
-    <a href="./?v=night59" class="action">返回夜跑</a>
+    <a href="./?v=night60" class="action">返回夜跑</a>
     <button type="button" onclick="location.reload()">重新加载</button>
   </main>
   <script type="module" onerror="window.entryFailed()">
@@ -88,7 +88,7 @@
       onDelete:()=>deleteSelf(temporary),
       onClose() {
         if (history.state?.fromRoster && history.length>1) return history.back();
-        const home=new URL('./?v=night59',location.href);
+        const home=new URL('./?v=night60',location.href);
         if (temporary) home.searchParams.set('debug','on');
         home.searchParams.set('roster',saved?'self':'open');
         location.replace(home);

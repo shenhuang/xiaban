@@ -25,7 +25,7 @@ import {drawCoast,drawBreaker} from './coast.js?v=night51';
 import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night58';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {isWaterScene, presets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night55';
-import {createModePicker} from './modes.js?v=night59';
+import {createModePicker} from './modes.js?v=night60';
 import {sceneForToday,untilMidnight} from './calendar.js?v=night55';
 import {renderRun} from './summary.js?v=night58';
 import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night59';
@@ -33,7 +33,7 @@ import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night59';
-import {createRoster} from './secrets.js?v=night59';
+import {createRoster} from './secrets.js?v=night60';
 import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night58';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
@@ -377,7 +377,7 @@ let width, height, unit, stepX, homeX, heroX, floorY, pixel, hudSize;
 let mode = 'loading';
 let state, stadiumSeed, lastTime = 0, idle = 0, scareAt=Infinity;
 const runners = [
-  {id:'lufei', name:'璐飞', prefix:'', maxLives:3,
+  {id:'lufei', name:'路飞', prefix:'', maxLives:3,
     trait:'不吃羊肉', description:'路过羊肉串不掉心，也不吃香菜、芹菜和胡萝卜。',
     immuneTo:'skewers', reply:'我不吃羊肉'},
   {id:'bao',name:'堡主',prefix:'bao-',maxLives:3,tokyo:true,
@@ -2075,15 +2075,25 @@ function stepRun(dt) {
       }
       continue;
     }
+    if (foe.kind==='well') {
+      // CY moves only by jumping. Test her landing marker against the
+      // visible opening, including both sides of the oval, never mid-arc.
+      // Runners keep their stride window. Only Power has a sealed lid.
+      const contact=s.seal ? s.leap<0 && Math.abs(dx)<.32 :
+        s.air<size*.80 && (Math.abs(dx-.06)<.18 || (dx<=-.12 && dx+travel>=.24));
+      if (!foe.passed && contact) encounter(foe);
+      if (mode!=='running' || s.pit) break;
+      continue;
+    }
     const collect=s.seal && !['firecracker','urchin','jellyfish'].includes(foe.kind);
-    const half=foe.kind==='well' ? .18 : (collect ? .34 : .17)+size*.34;
+    const half=(collect ? .34 : .17)+size*.34;
     const overlapX=Math.abs(dx-.06)<half || (dx<=.06-half && dx+travel>=.06+half);
-    if (s.runner.power && !foe.passed && foe.kind!=='well' && !coastHeals.includes(foe.kind) && s.punch && dx>=-.24 && dx<1.18) {
+    if (s.runner.power && !foe.passed && !coastHeals.includes(foe.kind) && s.punch && dx>=-.24 && dx<1.18) {
       // A short wind-up allows a late punch at the instant of contact.
       if (s.punch.age>=.09 || dx<.52) knockAway(s,foe,dx);
       continue;
     }
-    const overlapY = s.seal && !s.sea?.wet && foe.kind==='well' ? s.air<.09 : s.sea?.wet ? Math.abs((foe.air?1.35:0)-s.air)<.59 :
+    const overlapY = s.sea?.wet ? Math.abs((foe.air?1.35:0)-s.air)<.59 :
       s.runner.power || (foe.air ? s.air>.34 : s.air<size*.80);
     if (!foe.passed && overlapX && overlapY) encounter(foe);
     if (mode!=='running' || s.pit) break;
