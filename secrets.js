@@ -1,9 +1,9 @@
 import {roleCard,fillRoleCard,nameRoleCard} from './role-card.js?v=night59';
 
 // One card per runner. Secret forms replace the artwork on that same card.
-export function createRoster({roster,runners,variants,art,warmPreview,portraitKey,preview,heartRow,read,store,sound,reduced,progress,slot,editSelf,lockedCourse}) {
+export function createRoster({roster,runners,variants,art,warmPreview,portraitKey,preview,heartRow,read,store,sound,progress,slot,editSelf,lockedCourse}) {
   let standardOnly=false, preferred;
-  let chosen, lastCard, count=0, lastTime=0;
+  let chosen;
   function portraitCanvas() {
     const canvas=document.createElement('canvas');
     canvas.className='portrait';
@@ -87,26 +87,6 @@ export function createRoster({roster,runners,variants,art,warmPreview,portraitKe
     preview(runner);
     reveal();
   }
-  function breakCard(card) {
-    // Each triangle carries a clipped copy of the original portrait, name and hearts.
-    const shards=document.createElement('div');
-    shards.className='shards';
-    shards.setAttribute('aria-hidden','true');
-    const rim=[[0,0],[24,0],[67,0],[100,0],[100,22],[100,67],[100,100],[74,100],[32,100],[0,100],[0,74],[0,37]];
-    const source=card.firstElementChild;
-    for(let i=0;i<rim.length;i++) {
-      const [x,y]=rim[i], [u,v]=rim[(i+1)%rim.length];
-      const piece=source.cloneNode(true);
-      piece.querySelector('.portrait').getContext('2d').drawImage(source.querySelector('.portrait'),0,0);
-      piece.style.clipPath='polygon(47% 47%,'+x+'% '+y+'%,'+u+'% '+v+'%)';
-      piece.style.setProperty('--dx',((x+u)/2-47)*2.45+'%');
-      piece.style.setProperty('--dy',((y+v)/2-47)*1.75+'%');
-      piece.style.setProperty('--spin',((i%2?-1:1)*(38+i*9))+'deg');
-      shards.append(piece);
-    }
-    card.append(shards);
-    window.setTimeout(()=>shards.remove(),850);
-  }
   function add(base) {
     if (options.has(base.id)) return;
     const card=roleCard(portraitCanvas(),base.name,true);
@@ -134,31 +114,8 @@ export function createRoster({roster,runners,variants,art,warmPreview,portraitKe
         return select(runner);
       }
       if (standardOnly || (secret?.chase && lockedCourse())) return select(base);
-      const now=performance.now();
-      count=lastCard===base.id && now-lastTime<1400 ? count+1 : 1;
-      lastCard=base.id;
-      lastTime=now;
       if (secret && read(unlockKey(base.id),'')==='yes') unlocked.add(base.id);
-      if (secret && !unlocked.has(base.id)) {
-        if (secret.diver || secret.duo || secret.seal || secret.chase) return select(base);
-        if (count<10) {
-          card.dataset.rumble=count>=3 ? 'heavy' : 'light';
-          const intensity=count>=3 ? 5 : 1.6;
-          const motion=card.firstElementChild;
-          motion.getAnimations().forEach(anim=>anim.cancel());
-          if (!reduced) motion.animate([0,-1,1,-.7,.6,0].map(n=>({
-            transform:'translate('+n*intensity+'px,'+Math.abs(n)*-intensity*.48+'px) rotate('+n*intensity*.65+'deg)'
-          })),{duration:count>=3?280:160,easing:'steps(2,end)'});
-        } else {
-          delete card.dataset.rumble;
-          unlocked.add(base.id);
-          store(unlockKey(base.id),'yes');
-          breakCard(card);
-          display(card,secret);
-          sound('finish');
-        }
-      } else if (secret && baseId(chosen)===base.id) {
-        card.querySelector('.shards')?.remove();
+      if (secret && unlocked.has(base.id) && baseId(chosen)===base.id) {
         display(card,active(base)===secret ? base : secret);
       }
       select(active(base));
@@ -202,16 +159,22 @@ export function createRoster({roster,runners,variants,art,warmPreview,portraitKe
       preferred=preference;
       roster.classList.toggle('standard',standardOnly);
       sort();
-      count=0;
-      lastCard=null;
       for (const [id,card] of options) {
         if (id==='self') continue;
-        delete card.dataset.rumble;
-        card.querySelector('.shards')?.remove();
         const runner=standardOnly || (variants[id]?.chase && lockedCourse()) ? runners.find(r=>r.id===id) : id===baseId(current) ? current : faces.get(id);
         display(card,runner);
       }
       select(current);
+    },
+    unlockPower() {
+      const card=options.get('lufei'), power=variants.lufei;
+      unlocked.add('lufei');
+      store(unlockKey('lufei'),'yes');
+      if (!standardOnly) {
+        display(card,power);
+        if (chosen.id==='lufei') select(power);
+      }
+      return card;
     },
     confirm(next) {
       if (!standardOnly && !next.self) {

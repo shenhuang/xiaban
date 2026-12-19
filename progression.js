@@ -1,9 +1,11 @@
 // Only the first three real heals matter. Older saves may have larger totals.
 const threshold=3;
+export const powerGoal=10;
 const count=value=>Number.isFinite(+value) ? Math.max(0,Math.floor(+value)) : 0;
 
 export function createProgress(read,store,best) {
   const yes=key=>read(key,'')==='yes';
+  const powerLifts=()=>Math.min(powerGoal,count(read('power-lifts',0)));
   const unlocked=new Set(['lufei','bao']);
   const additions=[];
   let heals=0;
@@ -51,6 +53,19 @@ export function createProgress(read,store,best) {
     acquired,
     order,
     available(id){return unlocked.has(id);},
+    powerLifts,
+    powerReady(){return !yes('unlocked-lufei') && powerLifts()===powerGoal;},
+    dumbbell(s){
+      if (s.runner.id!=='lufei' || yes('unlocked-lufei')) return false;
+      const total=powerLifts();
+      if (total>=powerGoal) return false;
+      // A resumed checkpoint can still contain a weight already picked up.
+      const marker=s.runId && 'power-lifts-'+s.runId;
+      if (marker && count(read(marker,0))>=s.lifts) return false;
+      if (marker) store(marker,s.lifts);
+      store('power-lifts',total+1);
+      return total+1===powerGoal;
+    },
     meal(s){
       s.meals++;
       if (s.meals>=3) unlock('cy','unlocked-cy');

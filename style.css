@@ -8,7 +8,7 @@
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2?v=night60") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night66") format("woff2");
   font-display: swap;
 }
 :root {
@@ -593,7 +593,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   animation:rays 12s linear infinite;
 }
 .roster .awakened .portrait {filter:drop-shadow(0 0 3px #ffdb75);}
-.roster :is([data-runner-id="chase"],[data-runner-id="seal"],[data-runner-id="diver"]).portrait {
+.roster :is([data-runner-id="chase"],[data-runner-id="seal"],[data-runner-id="diver"],[data-runner-id="flight"],[data-runner-id="power"][data-portrait="power-avatar"]).portrait {
   filter:none;object-fit:fill;
 }
 .roster [data-runner-id="chase"] {
@@ -605,28 +605,9 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 .roster [data-runner="surf"] .portrait {display:none;}
 .roster .runnerArt .breakers {position:absolute;inset:0;object-fit:fill;}
 .roster .rider {position:relative;filter:drop-shadow(0 1px 1px #153779);}
-.roster button:has(.shards) {z-index:4;}
-.shards {position:absolute;inset:0;pointer-events:none;z-index:4;}
-.shards .runnerFace {
-  position:absolute;inset:0; animation:shatter .81s ease-out forwards;
-  filter:brightness(1.15); background:#c8f9f4;
-}
-.shards::after {
-  content:""; position:absolute;inset:-12%;
-  background:radial-gradient(ellipse,#fff9bd 4%,#fff075aa 30%,transparent 65%);
-  animation:reveal .42s ease-out both;
-}
 @keyframes rays {to {transform:rotate(1turn)}}
-@keyframes shatter {
-  0% {transform:translate(0,0);opacity:1;}
-  12% {transform:translate(calc(var(--dx)*.04),calc(var(--dy)*.04));opacity:1;}
-  65% {opacity:.8;}
-  100% {transform:translate(var(--dx),var(--dy)) rotate(var(--spin)) scale(.36);opacity:0;}
-}
-@keyframes reveal {from {opacity:1;transform:scale(.2)} to {opacity:0;transform:scale(1.55)}}
 @media (prefers-reduced-motion:reduce) {
   .roster .roleCard .runnerArt::before {animation:none;}
-  .shards {display:none;}
 }
 #buddyStatus {background:#281b51e6; color:#fff498; border:2px solid #867ac1; font-size:clamp(13px,2.4vmin,22px);padding:4px 6px;white-space:nowrap;}
 #loadingScreen {
@@ -1028,3 +1009,95 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   #chasePicker #chaseMedkit {grid-column:2;grid-row:1;align-self:center;}
   #chasePicker #chaseSave {min-width:40%;}
 }
+
+/* A short scene over the finished run. Leave the report and its focus intact. */
+#fishStory {
+  position:fixed;inset:0;margin:auto;padding:0;
+  width:min(93vw,435px,calc((100vh - 198px)*1.1));
+  width:min(93vw,435px,calc((100dvh - 198px)*1.1));max-width:96vw;max-height:96%;
+  color:var(--paper);background:#111947;overflow:auto;text-align:center;
+  border:4px solid #82dfff;box-shadow:0 0 0 4px #161438,0 9px 0 4px #090f31,0 16px 50px #070720ab;
+  font-family:inherit;
+}
+#fishStory::backdrop {background:#02072cda;}
+.fishScene {position:relative;align-self:center;line-height:0;container-type:inline-size;}
+.fishScene canvas {width:100%;height:auto;image-rendering:pixelated;}
+#fishLine {
+  position:absolute;top:4%;right:5%;width:42%;margin:0;
+  font-size:clamp(14px,4.6vmin,22px);font-size:5.7cqw;line-height:1.12;
+  color:#15143c;background:#fff8db;filter:drop-shadow(0 4px #15143c);
+  padding:2% 0;border:3px solid #15143c;visibility:hidden;
+}
+#fishStory.speaking #fishLine {visibility:visible;}
+#fishLine span {display:block;}
+#fishLine::before,#fishLine::after {
+  content:"";position:absolute;top:100%;left:20%;width:12%;aspect-ratio:1;
+  background:#15143c;clip-path:polygon(0 0,100% 0,0 100%);
+}
+#fishLine::after {background:#fff8db;transform:translate(3px,-2px) scale(.79);transform-origin:top left;}
+.fishReward {
+  display:grid;grid-template-columns:1fr auto;align-items:center;
+  gap:11px 18px;padding:14px 6% 16px;background:linear-gradient(#243574,#121740);
+  border-top:3px solid #5587db;
+}
+#fishTitle {
+  grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:.5em;
+  font-size:clamp(25px,7.5vmin,32px);font-weight:400;color:#ffdc58;line-height:1.15;
+  text-shadow:0 3px #702f40;
+}
+#fishTitle span {color:var(--choice-mint);font-size:.65em;text-shadow:0 2px #131342;}
+#fishTip {grid-column:1/-1;font-size:clamp(14px,4.25vmin,18px);line-height:1.35;text-wrap:balance;}
+#fishContinue {padding-inline:.5em;font-size:clamp(17px,5.2vmin,22px);}
+#fishReplay {min-height:44px;font-size:clamp(15px,4.4vmin,19px);color:#93eafa;}
+#fishStory button:focus-visible {outline:2px solid #a2efff;outline-offset:1px;}
+#fishContinue:has(+ [hidden]) {grid-column:1/-1;}
+@media (min-aspect-ratio:6/5) and (max-height:650px), (max-height:395px) {
+  #fishStory[open] {display:grid;grid-template-columns:54fr 46fr;width:min(91vw,800px,181vh);width:min(91vw,800px,181dvh);}
+  .fishReward {grid-template-columns:1fr;gap:5px;padding:10px 8%;align-content:center;border:0;}
+  #fishTitle {display:grid;gap:3px;}
+  #fishTip {margin:.45em auto;}
+}
+
+/* Lift the old card out of the grid for the reveal. The actual grid,
+   its focus target and hit areas keep their original dimensions. */
+#powerReveal {
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  margin:0;padding:0;border:0;background:transparent;overflow:hidden;
+  font:inherit;color:var(--paper);text-align:center;
+}
+#powerReveal::backdrop {background:transparent;}
+#powerReveal::before {
+  content:"";position:absolute;inset:0;opacity:var(--scrim);
+  background:radial-gradient(ellipse at 50% 45%,#433082dc,#060b32ef 70%);
+}
+#powerReveal[open] {display:grid;grid-template-rows:1fr auto auto 1fr;justify-items:center;}
+.powerStage {
+  position:relative;grid-row:2;width:min(63vw,44vh,254px);aspect-ratio:.96;
+  --art-scale:min(6vw,5vh,26px);
+}
+.powerStage .roleCard {
+  --frame:4px;--name-size:var(--art-scale);
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+  --trim:#82ffed;--caption:var(--choice-mint);--face:#175062;--shade:#128d91;
+}
+.powerStage .afterPunch {--trim:#ffdc74;--face:#522759;--caption:#fff5a9;--shade:#ad5e41;}
+.powerStage .afterPunch canvas {object-fit:fill;}
+.powerStage .lifePreview {height:var(--art-scale);padding-bottom:5px;}
+.powerStage .lifePreview img {width:calc(.76 * var(--art-scale));}
+.powerStage .lifePreview span {font-size:calc(.82 * var(--art-scale));}
+.powerStage :is(.beforePunch,.shards) .runnerArt {
+  background:linear-gradient(#69d9df,#d0fff5 76%,#94e9e3 76%,#67cbcc);
+}
+#powerReveal[data-phase=exit] .beforePunch :is(.runnerFace,.runnerArt) {overflow:visible;}
+.powerStage .shards .runnerFace {position:absolute;inset:0;}
+#powerTip {
+  grid-row:3;position:relative;line-height:1.6;height:1.6em;margin-top:2vh;
+  font-size:clamp(20px,6vmin,32px);color:#ffec89;text-shadow:0 3px #381957;
+  opacity:var(--scrim);
+}
+#powerReveal>button {
+  grid-row:4;align-self:start;position:relative;min-height:44px;padding:0 20px;
+  font-size:clamp(15px,4vmin,18px);color:#cceaff;opacity:var(--scrim);
+  margin-top:5px;background:#152153cc;box-shadow:inset 0 0 0 2px #6378b9;
+}
+#powerReveal>button:focus-visible {outline:2px solid #82ffed;outline-offset:-2px;}

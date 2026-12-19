@@ -10,7 +10,7 @@
   <meta name="description" content="选路飞、堡主、十五、哪吒、财神 CY 或 Sophia，夜跑上海和东京，举哑铃、吃小吃、捡金币。">
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
-  <link rel="preload" href="./assets/game-ui.woff2?v=night60" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/game-ui.woff2?v=night66" as="font" type="font/woff2" crossorigin>
   <style>
     html,body {margin:0; background:#08104e}
     #game:not([data-booted]) {width:100vw; height:100vh; overflow:hidden}
@@ -32,7 +32,7 @@
     }
     .entryLoad img {max-width:86vw}
   </style>
-  <link rel="stylesheet" href="./style.css?v=night60" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./style.css?v=night66" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./modes.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./choices.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
@@ -169,6 +169,23 @@
       </article>
     </section>
   </main>
+  <dialog id="powerReveal" aria-label="已解锁璐姐" aria-describedby="powerTip">
+    <div class="powerStage" aria-hidden="true"></div>
+    <p id="powerTip"></p>
+    <button type="button" autofocus>跳过</button>
+  </dialog>
+  <dialog id="fishStory" aria-labelledby="fishTitle" aria-describedby="fishLine fishTip">
+    <div class="fishScene">
+      <canvas width="360" height="326" aria-label="城市上空亮起鱼形投影，十五拉开外套，露出和灯光一样的金色小鱼。"></canvas>
+      <p id="fishLine"><span>你们把我</span>当超人吗？</p>
+    </div>
+    <div class="fishReward">
+      <h2 id="fishTitle"><span>新形态解锁</span>鱼总</h2>
+      <p id="fishTip"></p>
+      <button type="button" id="fishContinue" class="action" autofocus>查看成绩</button>
+      <button type="button" id="fishReplay">再看一次</button>
+    </div>
+  </dialog>
   <dialog id="joinDialog" aria-labelledby="joinTitle" aria-describedby="joinInfo">
     <form class="resume-panel" id="joinForm">
       <h2 id="joinTitle">加入夜跑挑战</h2>
@@ -337,6 +354,6 @@
       }));
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.min.js?v=night65"></script>
+  <script id="gameModule" type="module" src="./game.min.js?v=night66"></script>
 </body>
 </html>

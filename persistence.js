@@ -3,7 +3,7 @@ import {canSwim,isWaterScene,metersPerUnit,foodFor,isHoliday,isSprint,isDrinkTra
 import {gum,milk} from './toys.js?v=night58';
 import {supplies} from './surf.js?v=night58';
 import {validTrace} from './ghost.js?v=night58';
-import {validRoute} from './challenge.js?v=night62';
+import {validRoute} from './challenge.js?v=night66';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -174,7 +174,7 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
   function store(key,value) {
     if (testSave) {testSave.set(key,String(value));return;}
     try {
-      if (key==='night-best' || key==='heals' || key.startsWith('healed-')) {
+      if (key==='night-best' || key==='heals' || key.startsWith('healed-') || key.startsWith('power-lifts')) {
         value=Math.max(numeric(value),numeric(localStorage.getItem(namespace+key)));
       }
       localStorage.setItem(namespace+key,String(value));
@@ -197,7 +197,7 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
       if (!key.startsWith(namespace) || key.startsWith(runs)) return;
       const name=key.slice(namespace.length);
       // An older game tab may still write a smaller value even after rollout.
-      if ((name==='night-best' || name==='heals') && event.newValue!==null &&
+      if ((name==='night-best' || name==='heals' || name==='power-lifts') && event.newValue!==null &&
           numeric(event.oldValue)>numeric(event.newValue)) store(name,event.oldValue);
       fn(name);
     };

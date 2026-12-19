@@ -11,12 +11,14 @@ export function shoreSheet(runner,scene) {
   return runner.self || runner.surf || prefix==='teddy-' ? prefix+'cry' : 'shore-hurt';
 }
 export function spriteUrl(name) {
+  if (name.startsWith('flight-') || name==='home-flight' || name==='shore-hurt' || name==='gym-power')
+    return './assets/'+name+(name==='flight-avatar'?'.png':'.webp')+'?v=night66';
   if (name.startsWith('teddy-')) return './assets/'+name+(name==='teddy-avatar'?'.png':'.webp')+'?v=night62';
   if (name==='hound' || name==='hound-rest' || name==='chase-hurt') return './assets/'+name+'.webp?v=night52';
   if (['bao-avatar','bao-fall','cy-avatar','diver-avatar','seal-avatar','seal-faces'].includes(name)) {
     return './assets/'+name+'.png?v=night59';
   }
-  if (name==='home-bao' || name==='home-cy' || name==='shore-hurt' || name==='cy-snacks' ||
+  if (name==='home-bao' || name==='home-cy' || name==='cy-snacks' ||
       /^(bao|cy)-(jogger|dumbbell-lift|cry)$/.test(name)) return './assets/'+name+'.webp?v=night59';
   if (name.startsWith('home-')) return './assets/'+name+'.webp?v=night42';
   // Lossless action sheets. Keep the individual PNGs for older clients.

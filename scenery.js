@@ -1,4 +1,4 @@
-import {decodeImage} from './assets.js?v=night62';
+import {decodeImage} from './assets.js?v=night66';
 // All distances in this module are simulated meters, including between restarts.
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
 import {christmasFerry} from './ferry-trim.js?v=night63';
@@ -91,6 +91,11 @@ export function openingScene(scene,meters=0,shuttle=false) {
   const name=special[scene] || imageName(routePosition(meters,shuttle).index);
   return {ready:()=>scenes.has(name)||scenes.has(alternate[name]),load:(notify,reload)=>loadPanorama(name,notify,reload),
     prefetch:()=>prefetch(name)};
+}
+// Reuse the race panorama for the unlock scene and the flight portrait.
+export function flightSkyline() {
+  prefetch('lujiazui');
+  return scenes.get('lujiazui')?.image;
 }
 function prefetch(name,priority='auto') {
   if (!navigator.onLine || inFlight.has(name) || scenes.has(name) || performance.now()<(retryAfter.get(name)||0)) return;

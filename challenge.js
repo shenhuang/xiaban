@@ -1,4 +1,4 @@
-import {spritePrefix,shoreSheet} from './assets.js?v=night62';
+import {spritePrefix,shoreSheet} from './assets.js?v=night66';
 import {drawDiver} from './diver-art.js?v=night56';
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.

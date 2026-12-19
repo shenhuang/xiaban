@@ -242,6 +242,7 @@ function runQuip(r,km) {
     if (runner.id==='nezha') return '出门八颗心，吃了 '+meals+' 份，空着血条回家。';
     if (runner.id==='chen') return '小陈跑了 '+km+' 公里。人快，夜宵扣心更快。';
     if (runner.daydream && thoughtHeals) return '想他 '+thoughtHeals+' 次都挺过来了，没挺过这一口。';
+    if (runner.flight) return r.comment;
     if (runner.steadyPace) return '配速没掉，心掉光了。'+who+'申请加餐。';
     if (runner.power && r.punches) return '出了 '+r.punches+' 拳，最后一口还是自己吃了。';
     if (runner.duo) return '说好一起跑，怎么 '+meals+' 份都算我账上？';
@@ -252,6 +253,7 @@ function runQuip(r,km) {
   }
   if (r.course.timeLimit) return '时间到！'+who+'在 '+durationLabel(r.course.timeLimit)+'里跑了 '+km+' 公里。';
   if (runner.daydream && thoughtHeals) return '想了前男友 '+thoughtHeals+' 次，回了 '+thoughtHeals+' 颗心。值了。';
+  if (runner.flight) return '人到终点了，披风还在后面。';
   if (runner.steadyPace && falls) return '掉井 '+falls+' 次，配速照旧。井盖先服了。';
   if (scene==='playland') {
     if (runner.seal && lifts) return '弹了 '+r.jumps+' 次，收集到 '+lifts+' 只玩具企鹅！';

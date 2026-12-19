@@ -8,14 +8,16 @@ import {drawChaseCard} from './chase-card.js?v=night54';
 import {chaseCourse,chaseTip,newChase,medkitSprite,chaseScale,pursue,dashOffset,drawHound,drawBarrier,drawEncounter,encounterLead,scheduleHound,advanceHound,wakeHound} from './chase.js?v=night52';
 import {createChasePicker} from './chase-picker.js?v=night59';
 import {playDog,prepareDog} from './dog-sound.js?v=night52';
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night62';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night66';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
 import {recordGhost} from './ghost.js?v=night58';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
-import {createProgress} from './progression.js?v=night23';
-import {createPersistence} from './persistence.js?v=night62';
+import {createProgress,powerGoal} from './progression.js?v=night66';
+import {drawGymCard} from './gym.js?v=night66';
+import {showPowerReveal} from './power-card.js?v=night66';
+import {createPersistence} from './persistence.js?v=night66';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan} from './seal.js?v=night63';
@@ -25,15 +27,16 @@ import {drawCoast,drawBreaker} from './coast.js?v=night51';
 import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night58';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {isWaterScene, scenes, presets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night55';
-import {createModePicker} from './modes.js?v=night63';
+import {createModePicker} from './modes.js?v=night66';
 import {sceneForToday,untilMidnight} from './calendar.js?v=night55';
-import {renderRun} from './summary.js?v=night58';
-import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night65';
+import {renderRun} from './summary.js?v=night66';
+import {showFishStory,drawFlightCard} from './fish.js?v=night66';
+import {drawRiver,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night66';
 import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
-import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night62';
-import {createRoster} from './secrets.js?v=night62';
+import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night66';
+import {createRoster} from './secrets.js?v=night66';
 import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night58';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
@@ -80,10 +83,17 @@ const reduceMotion = motionPreference.matches;
 // A QA session may switch every form but never writes a normal save.
 const debugParams=new URLSearchParams(location.search);
 const debugMode=debugParams.get('debug')==='on';
+const fishPreview=debugMode && debugParams.get('story')==='fish';
 const testSave=debugMode ? new Map([
-  ['runner',['diver','chase','seal','chen','power','lufei'].includes(debugParams.get('runner'))?debugParams.get('runner'):'surf'],['completed-run','yes'],['finished-run','yes'],['heals','3'],['unlocked-chen','yes'],
+  ['runner',fishPreview?'flight':['diver','chase','seal','chen','power','lufei','shiwu','flight'].includes(debugParams.get('runner'))?debugParams.get('runner'):'surf'],['completed-run','yes'],['finished-run','yes'],['heals','3'],['unlocked-chen','yes'],
   ...['diver','surf','cy','chase','seal','lufei','shiwu','nezha'].map(id=>['unlocked-'+id,'yes'])
 ]) : null;
+const powerPreview=debugMode && debugParams.get('story')==='power';
+if (powerPreview) {
+  testSave.set('runner','lufei');
+  testSave.set('power-lifts',String(powerGoal));
+  testSave.delete('unlocked-lufei');
+}
 let noticeTimer;
 function saveNotice(text) {
   const notice=$('saveNotice');
@@ -387,7 +397,7 @@ const runners = [
     trait:'东京夜跑',description:'默认跑东京。除竞速外，每分钟有 50% 的机会看到面镜，点它解锁潜水装备！'},
   {id:'shiwu', name:'十五', prefix:'shiwu-', maxLives:4, steadyPace:true,
     trait:'配速不降', description:'掉井起身照原速跑，喝热红酒也不减速。',
-    lines:['一路跑向缅甸'],
+    lines:['一路跑向缅甸','谁又在天上打灯？'],
     defeat:'昨天刚跑了100km越野跑，今天状态不太好。'},
   {id:'nezha', name:'哪吒', prefix:'nezha-', maxLives:8, noCoffee:true,
     trait:'八颗心', description:'全队血量最高，喝不了冰美式。',
@@ -408,7 +418,9 @@ const variants = {
     trait:'交替出拳', description:'出拳代替跳跃，能打飞食物。每秒攒一拳，最多三拳，井盖已封好。',
     lines:['我只是热个身，地怎么裂了？','一拳下去，奶茶变奶盖！','哑铃？这不是耳环吗？']},
   shiwu:{...runners.find(r=>r.id==='shiwu'),id:'flight',base:'shiwu',name:'鱼总',prefix:'flight-',flight:true,
-    trait:'空中悬停',description:'长按悬停，松手落地。掉井、喝热红酒都不减速。'},
+    trait:'空中悬停',description:'长按悬停，松手落地。掉井、喝热红酒都不减速。',
+    lines:['灯一亮，我就得上班？','这段路，我飞过去。','鱼也有下班的时候！'],
+    defeat:'灯先关了吧，鱼总要下班了。'},
   nezha:{...runners.find(r=>r.id==='nezha'),id:'duo',base:'nezha',name:'哪吒 x 子葳',prefix:'duo-',duo:true,maxLives:3,noCoffee:false,
     trait:'同伴代吃',description:'子葳每 10 秒代吃一次，连海胆也吞。代吃只算他的。',
     lines:[nezhaDuoLine]}
@@ -457,7 +469,12 @@ function portraitKey(runner) {
 }
 function warmPreview(runner) {
   // An unlock in another tab can arrive while the roster is open.
+  if (runner.power && portraitKey(runner)==='power-avatar') prefetchImage('gym-power');
   if (runner.chase) chasePortraitImages.forEach(prefetchImage);
+  if (runner.flight) {
+    flightSkyline();
+    prefetchImage('flight-flight');
+  }
   return prefetchImage(portraitKey(runner));
 }
 function avatarUrl(runner,scene) {
@@ -539,11 +556,19 @@ function previewRunner(runner) {
   }
   $('trait').textContent=runner.trait;
   $('trait').dataset.icon=runner.fortune ? 'coin' : (runner.steadyPace || runner.speedFactor) ? 'speed' : runner.immuneTo || 'heart';
+  if (runner.id==='lufei') {
+    $('quip').textContent=runner.description+(available(variants.lufei)?'再点路飞，切换璐姐！':'累计哑铃 '+progress.powerLifts()+' / '+powerGoal);
+    return;
+  }
+  if (runner.id==='shiwu') {
+    $('quip').textContent=runner.description+(available(variants.shiwu)?'再点十五，切换鱼总！':'跑完这一局，记得抬头看！');
+    return;
+  }
   $('quip').textContent=runner.id==='bao' && available(variants.bao)
     ? '自带东京夜景、日式小吃和专属配乐。再点一次堡主，换上潜水装备！' : runner.description;
 }
 const rosterControl=createRoster({roster,runners,variants,art,progress,slot,editSelf,lockedCourse:()=>!!rival,warmPreview,portraitKey,preview:previewRunner,
-  heartRow,read:readPreference,store:storePreference,sound:play,reduced:reduceMotion});
+  heartRow,read:readPreference,store:storePreference,sound:play});
 // Refresh every UI copy together. A different template has a different
 // replay ID, while changing the photo alone must replace the same atlas.
 function updateSelf(select=false) {
@@ -826,6 +851,12 @@ function unlockGuest(s) {
   storePreference('unlocked-nezha','yes');
   newDuo=true;
 }
+function flightTip(sprint) {
+  return sprint ? '离开竞速后，再点十五变身鱼总！' : '再点一次选中的十五，变身鱼总！';
+}
+function revealFlight(sprint) {
+  showFishStory(art,flightSkyline,flightTip(sprint),tone,motionPreference,fishPreview);
+}
 function duoTip(course) {
   return isSprint(course) ? '离开竞速模式后，再点哪吒切换形态。' : '在选角页再点哪吒切换形态。';
 }
@@ -1046,7 +1077,14 @@ function modeTo(value,initialRunner=selectedRunner) {
     (choosing ? roster.querySelector('[aria-pressed=true]') : again).focus({preventScroll:true});
   } else if (value === 'over') {
     progress.end(state.finished,state.slowed);
-    $('duoNotice').hidden=!newDiver && !newDuo && !newSeal && !newChaseForm;
+    // Only an actual result counts. Pausing, abandoning and discarding a save
+    // also call unlockGuest, so keep this separate from encounter rewards.
+    const newFlight=state.runner.id==='shiwu' && !available(variants.shiwu);
+    if (newFlight) storePreference('unlocked-shiwu','yes');
+    const powerReady=state.runner.id==='lufei' && progress.powerReady();
+    $('duoNotice').hidden=!powerReady && !newFlight && !newDiver && !newDuo && !newSeal && !newChaseForm;
+    if (powerReady) $('duoNotice').textContent='哑铃集齐啦！打开选角页看看。';
+    if (newFlight) $('duoNotice').textContent='已解锁鱼总！'+flightTip(sprint);
     if (newDiver) $('duoNotice').textContent='已解锁淘气堡堡主！'+diverTip;
     if (newChaseForm) $('duoNotice').textContent='已解锁恶犬追逐！'+chaseUnlock;
     if (newSeal) $('duoNotice').textContent='已解锁 CY 的小海豹形态！'+sealTip;
@@ -1077,6 +1115,7 @@ function modeTo(value,initialRunner=selectedRunner) {
         : state.runner.defeat || (state.culprit==='hunger' ? (state.sea?(state.scene==='playland'?'糖都去哪儿啦？':state.runner.surf?'腹肌还在，肚子先投降了！':'海风喝饱了，肚子还是空的。'):state.runner.fortune?'有钱没饭吃，财神也扛不住！':'金币攒够了，肚子却空了！') : (villains[state.culprit].over || '年货太好吃，跑不动了。'))
     });
     $('retry').focus({preventScroll:true});
+    if (newFlight) revealFlight(sprint);
   } else {
     game.focus({preventScroll:true});
   }
@@ -1551,6 +1590,10 @@ function reward(weight) {
     else if (!replying) say(phrase, liftDuration);
   } else if (!replying && !state.runner.fortune) {
     state.messageTime = liftDuration;
+  }
+  if (!state.coins && state.scene!=='playland' && !isDrinkTrack(state.course) && progress.dumbbell(state)) {
+    state.queuedLine=null;
+    say('哑铃集齐啦！去选角页看看！',2);
   }
   state.reaction = liftDuration;
   state.hurt = 0;
@@ -3061,6 +3104,13 @@ function diverPortrait(portrait,t) {
   c.restore();
   drawDiver(c,w/2,h-6,Math.min(w*.84,h*.81),t,{avatar:art['bao-avatar']});
 }
+function powerPortrait(portrait,t) {
+  if (portrait.dataset.portrait==='power-avatar' && sizePortrait(portrait)) drawGymCard(portrait,art,t);
+}
+function flightPortrait(portrait,t) {
+  if (!sizePortrait(portrait)) return;
+  drawFlightCard(portrait,art['flight-flight'],flightSkyline(),t);
+}
 function sealPortrait(portrait,t) {
   if (!sizePortrait(portrait)) return;
   drawSealCard(portrait.getContext('2d'),art['seal-faces'],t);
@@ -3088,6 +3138,8 @@ function frame(now) {
     if (surfUnlocked) paintSurfCard(now);
     if (now-portraitAt>=1000/24-1) {
       portraitAt=now;
+      if (art['gym-power']) paintPortrait('power',now,powerPortrait);
+      if (art['flight-flight']) paintPortrait('flight',now,flightPortrait);
       if (art['bao-avatar']) paintPortrait('diver',now,diverPortrait);
       if (art['seal-faces']) paintPortrait('seal',now,sealPortrait);
       if (art.hound && art['home-chen']) paintPortrait('chase',now,chasePortrait);
@@ -3153,6 +3205,17 @@ function openRoster(preferSelf=false) {
   if(mode!=='ready')return;
   // Load only the portraits and the sheets used by unlocked animated cards.
   const images=runners.filter(available).map(r=>r.prefix+'avatar');
+  const pendingPower=progress.powerReady();
+  if (pendingPower) images.push('dumbbell-lift','home-lufei','gym-power');
+  if (pendingPower || (available(variants.lufei) && !isSprint(selectedMode))) {
+    const key=portraitKey(variants.lufei);
+    images.push(key);
+    if (!pendingPower && key==='power-avatar') images.push('gym-power');
+  }
+  if (available(variants.shiwu) && !isSprint(selectedMode)) {
+    images.push('flight-avatar','flight-flight');
+    flightSkyline();
+  }
   if (available(variants.bao)) images.push('diver-avatar');
   if (available(variants.cy)) images.push('seal-faces','seal-avatar');
   if (available(variants.chen)) images.push('chase-avatar',...chasePortraitImages);
@@ -3160,6 +3223,9 @@ function openRoster(preferSelf=false) {
     runners.filter(available).forEach(rosterControl.add);
     modeTo('choosing',preferSelf && slot.runner ? slot.runner : selectedRunner);
     syncSelf();
+    if (pendingPower && progress.powerReady()) {
+      showPowerReveal(rosterControl.unlockPower(),art,heartRow,tone,motionPreference,isSprint(selectedMode));
+    }
   }});
 }
 choose.addEventListener('click',() => {
@@ -3269,7 +3335,7 @@ for (const event of ['pointerup','pointercancel','lostpointercapture']) {
 window.addEventListener('keyup',e=>releaseInput(e.code,true));
 window.addEventListener('blur',()=>releaseInput());
 window.addEventListener('keydown',event => {
-  if (studioOpen() || join.dialog.open || invite.open || restoreDialog.open || event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
+  if ($('powerReveal').open || $('fishStory').open || studioOpen() || join.dialog.open || invite.open || restoreDialog.open || event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
   if (['Escape','KeyP'].includes(event.code)) {
     if (mode==='running' || mode==='countdown') suspend();
     else if (mode==='paused') resume();
@@ -3340,6 +3406,10 @@ function prepareRun(snapshot=null) {
   else if (!runner.seal && !runner.diver) images.push(prefix+'jogger');
   if ((runner.surf || runner.diver) && source.sea && (!available(variants.cy) || source.sealVisit)) images.push('seal-faces');
   if (!isSprint(course)) images.push('heart-empty');
+  if (runner.id==='shiwu' && !available(variants.shiwu)) {
+    images.push('flight-avatar');
+    flightSkyline();
+  }
   // A locked visitor needs a portrait in eligible runs, including resumes.
   const guests=visitors(source);
   if (guests.surf && snapshot?.state.guest!=='ziwei') images.push('surf-avatar');
@@ -3418,6 +3488,7 @@ async function boot() {
   const course=menuCourse(selectedRunner);
   const props=previewProps(sceneForToday(selectedRunner,course),course,selectedRunner);
   const images=[...homeImages(selectedRunner),'track','embankment','ferry','coin','dumbbell','heart','trophy',...props.images];
+  if (fishPreview) flightSkyline();
   prepare({label:'准备夜跑',images,begin:beginLoading,complete:()=>{
     updateSoundButton();
     homePreview(props);
@@ -3436,7 +3507,8 @@ async function boot() {
       try {history.replaceState(history.state,'',url);} catch {}
     }
     offerRun(true);
-    if (rosterTarget && !document.querySelector('dialog[open]')) {
+    if (fishPreview && !document.querySelector('dialog[open]')) revealFlight(false);
+    else if ((rosterTarget || powerPreview) && !document.querySelector('dialog[open]')) {
       openRoster(rosterTarget==='self');
     }
   }});
