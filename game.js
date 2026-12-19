@@ -15,6 +15,7 @@ import {recordGhost} from './ghost.js?v=night58';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress,powerGoal} from './progression.js?v=night66';
+import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
 import {createPersistence} from './persistence.js?v=night66';
@@ -85,7 +86,7 @@ const debugParams=new URLSearchParams(location.search);
 const debugMode=debugParams.get('debug')==='on';
 const fishPreview=debugMode && debugParams.get('story')==='fish';
 const testSave=debugMode ? new Map([
-  ['runner',fishPreview?'flight':['diver','chase','seal','chen','power','lufei','shiwu','flight'].includes(debugParams.get('runner'))?debugParams.get('runner'):'surf'],['completed-run','yes'],['finished-run','yes'],['heals','3'],['unlocked-chen','yes'],
+  ['runner',fishPreview?'flight':['diver','chase','seal','chen','power','lufei','shiwu','flight','duo'].includes(debugParams.get('runner'))?debugParams.get('runner'):'surf'],['completed-run','yes'],['finished-run','yes'],['heals','3'],['unlocked-chen','yes'],
   ...['diver','surf','cy','chase','seal','lufei','shiwu','nezha'].map(id=>['unlocked-'+id,'yes'])
 ]) : null;
 const powerPreview=debugMode && debugParams.get('story')==='power';
@@ -462,6 +463,7 @@ async function prefetchImage(name) {
     return art[name]??=image;
   } catch {return null;}
 }
+const duoPortraitImages=['home-duo','duo-buddy'];
 const chasePortraitImages=['home-chen','hound'];
 function portraitKey(runner) {
   const scene=runner.power ? sceneForToday(runner,menuCourse(runner)) : null;
@@ -471,6 +473,7 @@ function warmPreview(runner) {
   // An unlock in another tab can arrive while the roster is open.
   if (runner.power && portraitKey(runner)==='power-avatar') prefetchImage('gym-power');
   if (runner.chase) chasePortraitImages.forEach(prefetchImage);
+  if (runner.duo) duoPortraitImages.forEach(prefetchImage);
   if (runner.flight) {
     flightSkyline();
     prefetchImage('flight-flight');
@@ -3074,14 +3077,16 @@ function paintSurfCard(now) {
   drawSurfCard(surfCard,reduced?1.8:now/1000);
 }
 
-function paintPortrait(id,now,draw) {
+function paintPortrait(id,now,draw,backdrop) {
   const portrait=roster.querySelector('canvas[data-runner-id="'+id+'"]');
   const card=portrait?.closest('button');
   if (!card || card.offsetTop+card.offsetHeight<roster.scrollTop ||
       card.offsetTop>=roster.scrollTop+roster.clientHeight) return;
-  const still=motionPreference.matches ? portrait.clientWidth+'x'+portrait.clientHeight : '';
+  // A late panorama should replace the placeholder once, even in still mode.
+  const city=backdrop?.();
+  const still=motionPreference.matches ? portrait.clientWidth+'x'+portrait.clientHeight+(city?'-city':'') : '';
   if (still && portrait.dataset.still===still) return;
-  draw(portrait,still?1.8:now/1000);
+  draw(portrait,still?1.8:now/1000,city);
   if (portrait.dataset.still!==still) portrait.dataset.still=still;
 }
 // The art window can be wide or tall. Draw actors with uniform scaling
@@ -3104,12 +3109,15 @@ function diverPortrait(portrait,t) {
   c.restore();
   drawDiver(c,w/2,h-6,Math.min(w*.84,h*.81),t,{avatar:art['bao-avatar']});
 }
+function duoPortrait(portrait,t,city) {
+  if (sizePortrait(portrait)) drawDuoCard(portrait,art,city,t);
+}
 function powerPortrait(portrait,t) {
   if (portrait.dataset.portrait==='power-avatar' && sizePortrait(portrait)) drawGymCard(portrait,art,t);
 }
-function flightPortrait(portrait,t) {
+function flightPortrait(portrait,t,city) {
   if (!sizePortrait(portrait)) return;
-  drawFlightCard(portrait,art['flight-flight'],flightSkyline(),t);
+  drawFlightCard(portrait,art['flight-flight'],city,t);
 }
 function sealPortrait(portrait,t) {
   if (!sizePortrait(portrait)) return;
@@ -3138,8 +3146,9 @@ function frame(now) {
     if (surfUnlocked) paintSurfCard(now);
     if (now-portraitAt>=1000/24-1) {
       portraitAt=now;
+      if (art['home-duo'] && art['duo-buddy']) paintPortrait('duo',now,duoPortrait,flightSkyline);
       if (art['gym-power']) paintPortrait('power',now,powerPortrait);
-      if (art['flight-flight']) paintPortrait('flight',now,flightPortrait);
+      if (art['flight-flight']) paintPortrait('flight',now,flightPortrait,flightSkyline);
       if (art['bao-avatar']) paintPortrait('diver',now,diverPortrait);
       if (art['seal-faces']) paintPortrait('seal',now,sealPortrait);
       if (art.hound && art['home-chen']) paintPortrait('chase',now,chasePortrait);
@@ -3212,6 +3221,7 @@ function openRoster(preferSelf=false) {
     images.push(key);
     if (!pendingPower && key==='power-avatar') images.push('gym-power');
   }
+  if (available(variants.nezha) && !isSprint(selectedMode)) images.push('duo-avatar',...duoPortraitImages);
   if (available(variants.shiwu) && !isSprint(selectedMode)) {
     images.push('flight-avatar','flight-flight');
     flightSkyline();

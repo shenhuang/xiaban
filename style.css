@@ -593,7 +593,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   animation:rays 12s linear infinite;
 }
 .roster .awakened .portrait {filter:drop-shadow(0 0 3px #ffdb75);}
-.roster :is([data-runner-id="chase"],[data-runner-id="seal"],[data-runner-id="diver"],[data-runner-id="flight"],[data-runner-id="power"][data-portrait="power-avatar"]).portrait {
+.roster :is([data-runner-id="chase"],[data-runner-id="seal"],[data-runner-id="diver"],[data-runner-id="flight"],[data-runner-id="duo"],[data-runner-id="power"][data-portrait="power-avatar"]).portrait {
   filter:none;object-fit:fill;
 }
 .roster [data-runner-id="chase"] {
