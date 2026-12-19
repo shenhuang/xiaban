@@ -2,7 +2,7 @@ import {decodeImage} from './assets.js?v=night62';
 // All distances in this module are simulated meters, including between restarts.
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
 import {christmasFerry} from './ferry-trim.js?v=night63';
-import {sleighPass} from './sleigh.js?v=night64';
+import {sleighPass,sleighPeriod} from './sleigh.js?v=night65';
 const legLength = 10000;
 const route = [
   { name: '前滩滨江', image: 'qiantan-wide' },
@@ -252,7 +252,7 @@ export function drawRiver(ctx, ferry, width, floor, time, meters, unit, shuttle=
   }
   ctx.restore();
   // Use the run clock for both passes. The river clock includes time on the title screen.
-  if (christmas) sleighPass(ctx,width,floor,sceneTime%(trafficPeriod*2)-.25,true,lowMotion);
+  if (christmas) sleighPass(ctx,width,floor,sceneTime,true,lowMotion);
   drawFerry(ctx,ferry,width,floor,time,unit,christmas);
 }
 
@@ -263,12 +263,15 @@ const traffic = [
   {name:'coupe', scale:1.32, duration:1.54}
 ];
 export function drawTraffic(ctx, art, width, floor, unit, time, christmas=false) {
-  if (time < 4.1) return;
-  const elapsed = time - 4.1;
-  const pass = Math.floor(elapsed/trafficPeriod);
-  const age = elapsed % trafficPeriod;
-  // Leave every other traffic slot free for Santa to land after the skyline pass.
-  if (christmas && pass%2===0) return sleighPass(ctx,width,floor,age-2.15,false,lowMotion);
+  if (christmas) sleighPass(ctx,width,floor,time,false,lowMotion);
+  // Fit one vehicle between the street pass and the next flight. Keep the
+  // previous Christmas rotation (bus, taxi, coupe) and other maps' timing.
+  const period = christmas ? sleighPeriod : trafficPeriod;
+  const elapsed = time - (christmas ? period-4 : 4.1);
+  if (elapsed < 0) return;
+  const cycle = Math.floor(elapsed/period);
+  const pass = christmas ? cycle*2+1 : cycle;
+  const age = elapsed % period;
   const {name, scale, duration} = traffic[pass%traffic.length];
   if (age >= duration) return;
   const vehicle = art[name];

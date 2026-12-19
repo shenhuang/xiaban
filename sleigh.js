@@ -198,10 +198,16 @@ function frame(index) {
   return canvas;
 }
 
-// The distant team flies left to right. The close pass goes back along the
-// asphalt below the playing surface, in the direction of the normal traffic.
-export function sleighPass(ctx,width,floor,age,sky,reduced) {
-  const duration=sky?5.5:5;
+// Both layers use one run clock. Leave a full gap after each exit, including
+// the gap from the end of the street pass to the next flight.
+const skyDuration=5.5, streetDuration=5, gap=6;
+const streetOffset=skyDuration+gap;
+export const sleighPeriod=streetOffset+streetDuration+gap;
+
+export function sleighPass(ctx,width,floor,time,sky,reduced) {
+  const phase=(time-.25)%sleighPeriod;
+  const age=sky ? phase : phase-streetOffset;
+  const duration=sky ? skyDuration : streetDuration;
   if (age<0 || age>=duration) return;
   const street=ctx.canvas.clientHeight-floor;
   const scale=sky?Math.min(width*.32/w,floor*.11/h):Math.min(width*.85/w,street*.84/h);
