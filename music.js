@@ -64,6 +64,7 @@ const local = {
   beach:    ['椰风假日','island-sway'],
   playland: ['波波球进行曲','ball-pit-parade'],
   romance:  ['江风里的情书','love-letter'],
+  mermaid:  ['椰风假日 · 人鱼变奏','mermaid-tide'],
   seal:     ['椰风假日 · 海豹变奏','seal-hop']
 };
 function localUrl(id) {
@@ -72,7 +73,9 @@ function localUrl(id) {
   return url.href;
 }
 function themeFor(runner,scene) {
-  if (scene==='home' || scene==='playland' || scene==='romance') return scene;
+  if (scene==='home' || scene==='playland') return scene;
+  if (runner?.mermaid) return 'mermaid';
+  if (scene==='romance') return scene;
   if (runner?.seal) return 'seal';
   if (scene==='stadium') return scene;
   if (scene==='christmas') return 'christmas';

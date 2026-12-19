@@ -1,4 +1,4 @@
-import {durationLabel} from './race.js?v=night68';
+import {durationLabel} from './race.js?v=night69';
 
 // Loaded on the first tap of 晒战报. Draw from the same scene, portrait and
 // formatted results as the game. Only the replay is shared, never the PNG.
@@ -87,6 +87,7 @@ function poster(run,qrcode,link,code) {
   const split=[...line].findIndex((ch,i)=>i>=4 && i<line.length-3 && marks.includes(ch))+1;
   const cut=split || Math.ceil(line.length/2);
   text(run.runner.name,130,146,13,'#a02c53',192);
+  if (run.potionCount!=null) text('药水 '+run.potionCount+' 瓶',328,146,12,'#185765',109,'right');
   text(line.slice(0,cut),130,166,16,navy,198);
   text(line.slice(cut),130,186,16,navy,198);
 

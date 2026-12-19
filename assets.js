@@ -8,9 +8,11 @@ export function spritePrefix(runner,scene) {
 }
 export function shoreSheet(runner,scene) {
   const prefix=spritePrefix(runner,scene);
-  return runner.self || runner.surf || prefix==='teddy-' ? prefix+'cry' : 'shore-hurt';
+  return runner.self || runner.surf || runner.mermaid || prefix==='teddy-' ? prefix+'cry' : 'shore-hurt';
 }
 export function spriteUrl(name) {
+  if (name.startsWith('mermaid-') || name==='home-mermaid')
+    return './assets/'+name+(name==='mermaid-avatar'?'.png':'.webp')+'?v=night69';
   if (name.startsWith('flight-') || name==='home-flight' || name==='shore-hurt' || name==='gym-power')
     return './assets/'+name+(name==='flight-avatar'?'.png':'.webp')+'?v=night66';
   if (name.startsWith('teddy-')) return './assets/'+name+(name==='teddy-avatar'?'.png':'.webp')+'?v=night62';

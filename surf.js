@@ -1,5 +1,5 @@
 import {candies,toyFish,milk,toyMenu} from './toys.js?v=night58';
-import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night68';
+import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night69';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
@@ -38,8 +38,9 @@ function nextBreak(s,seconds) {
 }
 export function newSea(enabled=true,s) {
   if (s?.runner) enabled=canSwim(s.scene,s.runner);
-  const breakMeters=s?.runner?.seal ? 500 : s?.course?.duel && enabled ? nextBreak(s,15) : undefined;
-  return {canSwim:enabled,wet:false, clock:0, duration:enabled?15:Infinity, transition:0, entering:false, swimSpeed:0,
+  const magic=s?.runner?.mermaid && s.scene==='beach';
+  const breakMeters=magic ? undefined : s?.runner?.seal ? 500 : s?.course?.duel && enabled ? nextBreak(s,15) : undefined;
+  return {canSwim:enabled,wet:!!magic, clock:0, duration:magic?Infinity:enabled?15:Infinity, transition:0, entering:!!magic, swimSpeed:0,
     stage:0, breakMeters, shoreTime:0, nextFruit:s?.scene==='playland'?6+courseRandom(s)*3:20+courseRandom(s)*26, fish:0, fruit:0, stings:0, spikes:0};
 }
 
@@ -120,7 +121,7 @@ export function advanceTide(s,dt,release,splash,say) {
     if (!a.wet && a.breakMeters==null) a.shoreTime+=dt;
     if (!a.canSwim) return false;
     if (s.seal && s.leap>=0) return false;
-    if (a.breakMeters!=null ? s.meters+1e-7<a.breakMeters : a.clock+1e-7<a.duration) return false;
+    if (s.magic ? !s.magic.crossing : a.breakMeters!=null ? s.meters+1e-7<a.breakMeters : a.clock+1e-7<a.duration) return false;
     if (!a.wet && a.breakMeters!=null) a.shoreTime+=a.duration;
     a.entering=!a.wet;
     a.transition=dt;
@@ -143,7 +144,8 @@ export function advanceTide(s,dt,release,splash,say) {
     a.wet=a.entering;
     a.clock=0;
     a.stage++;
-    a.duration=a.wet ? 12 : 15;
+    a.duration=s.magic ? Infinity : a.wet ? 12 : 15;
+    if (s.magic) s.magic.bottle=null;
     // CY dives after 500 m of jumps, but always gets twelve seconds underwater.
     if (s.runner.seal) {
       a.breakMeters=a.wet ? undefined : s.meters+500;
@@ -163,13 +165,14 @@ export function advanceTide(s,dt,release,splash,say) {
   }
   if (a.transition>=breakerTime-1e-7) {
     a.transition=0;
-    say(a.wet?'按住上浮，松开下潜！':s.runner.seal?'上岸啦，按住蓄力！':s.scene==='playland'?'回到淘气堡啦！':s.course.food==='none'?'上岸啦！':s.course.id==='beginner'||s.course.id==='warmup'||(s.course.id==='custom'&&!s.course.wells)?'上岸开饭！':'上岸！当心海胆！',1.65);
+    if (s.magic) s.magic.crossing=false;
+    say(a.wet?'按住上浮，松开下潜！':s.magic?'变出双腿啦！接住魔法药水。':s.runner.seal?'上岸啦，按住蓄力！':s.scene==='playland'?'回到淘气堡啦！':s.course.food==='none'?'上岸啦！':s.course.id==='beginner'||s.course.id==='warmup'||(s.course.id==='custom'&&!s.course.wells)?'上岸开饭！':'上岸！当心海胆！',1.65);
   }
   return true;
 }
 export function swim(s,dt) {
   const a=s.sea;
-  const direction=s.input ? 1 : -1;
+  const direction=s.input || s.crush?.phase==='hearts' ? 1 : -1;
   a.swimSpeed+=(direction*3.95-a.swimSpeed)*Math.min(1,dt*15);
   s.air=Math.max(0,Math.min(1.42,s.air+dt*a.swimSpeed));
   if (s.air===0 || s.air===1.42) a.swimSpeed=0;

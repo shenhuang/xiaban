@@ -1,9 +1,10 @@
+import {magicTip} from './mermaid.js?v=night69';
 import {penguinIcon,sealCost} from './seal.js?v=night68';
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {milk,candies} from './toys.js?v=night58';
-import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night68';
+import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night69';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
-import {spriteUrl} from './assets.js?v=night66';
+import {spriteUrl} from './assets.js?v=night69';
 import {mapNames,loveRun} from './selections.js?v=night68';
 import {romanceDay} from './calendar.js?v=night68';
 
@@ -296,6 +297,7 @@ export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
       tip.textContent=note;
       get('modeSummary').append(tip);
     }
+    if (runner.mermaid && !competitive && !start.disabled) note=magicTip(venue);
     get('modeNotes').textContent = note;
     get('modeNotes').scrollTop=0;
     if (form.hidden) {

@@ -1,9 +1,9 @@
 import {validChase,validEncounter} from './chase.js?v=night52';
-import {canSwim,isWaterScene,metersPerUnit,foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night68';
+import {canSwim,isWaterScene,metersPerUnit,foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night69';
 import {gum,milk} from './toys.js?v=night58';
-import {supplies} from './surf.js?v=night68';
-import {validTrace} from './ghost.js?v=night68';
-import {validRoute} from './challenge.js?v=night68';
+import {supplies} from './surf.js?v=night69';
+import {validTrace} from './ghost.js?v=night69';
+import {validRoute} from './challenge.js?v=night69';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -92,6 +92,14 @@ function updatePlaylandSave(s) {
   }
 }
 
+// The secret unlock and magic pickups have their own cursor. Neither is
+// part of the shared course's food or drink sequence.
+function validBottle(track) {
+  const {bottle,index}=track;
+  return Number.isSafeInteger(index) && index>=0 &&
+    (bottle===null || (nonnegative(bottle?.x) && nonnegative(bottle.y)));
+}
+
 // A stale or damaged entry must not put the player into an unrenderable run.
 function validState(s,runner,course,day,runners) {
   if (!s || s.finished!==false || !validEncounter(s,runner)) return false;
@@ -119,16 +127,22 @@ function validState(s,runner,course,day,runners) {
   if (s.sealVisit && (!(runner.surf || runner.diver) || !s.sea?.wet || !nonnegative(s.sealVisit.at) ||
       (s.sealVisit.joinedAt!=null && !nonnegative(s.sealVisit.joinedAt)))) return false;
   const coast=isWaterScene(s.scene) && !runner.chase;
+  const usesMagic=runner.mermaid && s.scene!=='playland';
+  const island=usesMagic && s.scene==='beach';
+  if (s.secretBottle && (runner.id!=='sophia' || s.scene!=='beach' || !validBottle(s.secretBottle))) return false;
+  if (usesMagic ? !s.magic || !validBottle(s.magic) || !nonnegative(s.magic.value) || s.magic.value>100 ||
+      !Number.isSafeInteger(s.magic.count) || s.magic.count<0 || typeof s.magic.crossing!=='boolean' :
+      s.magic!=null) return false;
   // A saved seal may have passed the threshold in midair or just landed.
   const overshoot=runner.seal ? s.seal.range*metersPerUnit+1e-7 : 0;
   if (Boolean(s.sea)!==coast || (coast && (s.sea.canSwim!==canSwim(s.scene,runner) ||
       ![s.sea.clock,s.sea.transition,s.sea.shoreTime].every(nonnegative) ||
       (!s.sea.canSwim && (s.sea.wet || s.sea.entering || s.sea.transition || s.sea.stage)) ||
       (course.duel && (!nonnegative(s.sea.nextFruit) || (s.sea.slotTime!=null && !nonnegative(s.sea.slotTime)))) ||
-      ((runner.seal ? !s.sea.wet : course.duel && s.sea.canSwim) ? !nonnegative(s.sea.breakMeters) || s.sea.breakMeters+overshoot<s.meters : s.sea.breakMeters!=null) ||
-      s.sea.duration!==(s.sea.canSwim ? (s.sea.wet?12:15) : Infinity)))) return false;
+      ((runner.seal ? !s.sea.wet : course.duel && s.sea.canSwim && !island) ? !nonnegative(s.sea.breakMeters) || s.sea.breakMeters+overshoot<s.meters : s.sea.breakMeters!=null) ||
+      s.sea.duration!==(s.sea.canSwim && !island ? (s.sea.wet?12:15) : Infinity)))) return false;
   if (drinksOnly!==isDrinkTrack(course) || (sprint && s.speedFactor!==1) ||
-      Boolean(s.crush)!==Boolean(runner.daydream && !sprint) ||
+      Boolean(s.crush)!==Boolean((runner.daydream && !sprint) || usesMagic) ||
       (s.crush && !['waiting','hearts','thinking'].includes(s.crush.phase)) ||
       Boolean(s.fall)!==(s.pit>0) || (s.fall && ![s.fall.start,s.fall.hole,s.fall.air].every(finite))) return false;
   if (s.holiday!==isHoliday(s.scene) || s.coins!==Boolean(!sprint && !runner.seal && !runner.chase && (runner.fortune || s.holiday)) ||

@@ -35,7 +35,7 @@ const valid=s=>/^[A-Z0-9]{6}$/.test(s);
 const get=k=>{try{return localStorage.getItem('xiaban:'+k)}catch{return null}};
 const volume=k=>Math.max(0,Math.min(1,Number(get(k+'-volume')??.5)));
 const progress=createProgress(get,()=>{},Number(get('night-best'))||0);
-const roles={lufei:'路飞',bao:'堡主',shiwu:'十五',nezha:'哪吒',cy:'CY',sophia:'Sophia',chen:'小陈',surf:'大聪明'};
+const roles={lufei:'路飞',bao:'堡主',shiwu:'十五',nezha:'哪吒',cy:'CY',sophia:'索菲亚',chen:'小陈',surf:'大聪明'};
 const choices=Object.keys(roles).filter(id=>progress.available(id)).sort((a,b)=>progress.order(a)-progress.order(b));
 for(const kind of selfKinds)roles['self-'+kind]='自定义';
 const saved=get('runner');

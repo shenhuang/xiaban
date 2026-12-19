@@ -1,9 +1,10 @@
-import {spritePrefix,shoreSheet} from './assets.js?v=night66';
+import {spritePrefix,shoreSheet} from './assets.js?v=night69';
 import {drawDiver} from './diver-art.js?v=night56';
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night68';
-import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night68';
+import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night69';
+import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night69';
+import {breakerTime} from './surf.js?v=night69';
 import {drawBoost,drinks} from './drinks.js?v=night32';
 import {hurdlePose} from './hurdles.js?v=night31';
 import {drawSeal} from './seal-art.js?v=night55';
@@ -14,7 +15,7 @@ const header=40, maxTrace=293;
 const maxCodeLength=Math.ceil((header+maxTrace+4)*4/3);
 // Wire indices must stay stable even if the roster or menu is rearranged.
 const roles=['lufei','bao','shiwu','nezha','cy','sophia','surf','chen','power','flight','duo',
-  'self-male','self-female','self-heli','self-bag','seal','diver'];
+  'self-male','self-female','self-heli','self-bag','seal','diver','mermaid'];
 const maps=['shanghai','tokyo','festival','christmas','beach','stadium'];
 // The seventh v4 map slot is the same stadium with hurdles. Keep the
 // original stadium slot for running and all previously shared courses.
@@ -163,7 +164,7 @@ function unpack(data,view) {
   const id=roles[(data[1]&15) | (high&1)<<4], ownerId=roles[(data[1]>>4) | (high&2)<<3];
   const scene=route%slots===romanceSlot?'romance':
     extended && route%slots===poolSlot?'playland':hurdles?'stadium':maps[route%slots];
-  if (data[0]===6 && scene!=='playland' && id!=='diver' && ownerId!=='diver') return null;
+  if (data[0]===6 && scene!=='playland' && !(high&3)) return null;
   return {id,ownerId,scene,mode,hurdles,legacyDrinks:Boolean(high&8),
     day:data[4]>>5,settings:data[3],flags:data[4]&31,seed:view.getUint32(5),
     goal,seconds,meters,total,score,offset:pos};
@@ -208,6 +209,9 @@ export function readChallenge(code) {
       wells:Boolean(flags&1),coffee:Boolean(flags&2),fruit:Boolean(flags&4)};
     if (!validRoute(course,preset,goal)) return null;
     const trace=decodeGhost(data.subarray(offset,data.length-4),seconds,meters,legacyDrinks,id==='seal');
+    // The opening swim is implied by the actual runner, not the course
+    // owner. A relay can switch sides without adding a synthetic dive.
+    if (id==='mermaid' && scene==='beach') trace.startsWet=true;
     if (trace.boosts.some(([,,kind])=>!course[kind]) ||
         (!course.hurdles && trace.stops.some(stop=>stop[4]==='hurdle'))) return null;
     return {id,course,trace,seconds,meters,total,score,lastHit:outcomes[flags>>3]};
@@ -275,7 +279,7 @@ function ghostFrame(rival,art,name,col,w,h,row=0,outline=3,pose) {
       else drawSeal(layer,art['seal-faces'],w/2,h-8,w===192?130:160,col/30,pose??{hurt:true});
       sx=sy=0;
     }
-    const stamp=(x,y)=>name==='sophia-think' ? c.drawImage(sheet,x,y,w,h) :
+    const stamp=(x,y)=>name.endsWith('-think') ? c.drawImage(sheet,x,y,w,h) :
       c.drawImage(sheet,sx,sy,w,h,x,y,w,h);
     stamp(-outline,0);stamp(outline,0);stamp(0,-outline);stamp(0,outline);
     c.globalCompositeOperation='source-in';
@@ -295,9 +299,12 @@ export function drawGhost(ctx,art,rival,s,view,status) {
   const {unit,stepX,heroX,floorY,pixel}=view;
   const end=s.time>=rival.seconds;
   const g=sampleGhost(rival.trace,Math.min(s.time,rival.seconds));
+  // A long recording may not fit every later wave. The final collision
+  // is recorded separately, and wells, spikes and blasts are all on land.
+  if (end && rival.lastHit && rival.runner.mermaid) g.wet=g.transition=false;
   // A submerged player can only see another swimmer, never a runner on land.
   const underwater=Boolean(s.sea?.wet);
-  const swimmer=rival.runner.surf || rival.runner.seal || rival.runner.diver;
+  const swimmer=rival.runner.surf || rival.runner.seal || rival.runner.diver || rival.runner.mermaid;
   const hidden=underwater && !(swimmer && g.wet);
   if (status.hidden!==hidden) status.hidden=hidden;
   if (hidden) return;
@@ -311,7 +318,13 @@ export function drawGhost(ctx,art,rival,s,view,status) {
   if (s.sea && !underwater && swimmer && (g.wet || g.transition)) {
     return drawSurfaceGhost(ctx,art,rival,view,s,g,x,gap,end);
   }
-  const y=floorY-unit*(end?0:g.air);
+  let lift=end && !(g.wet && rival.runner.mermaid) ? 0 : g.air;
+  if (g.wet && g.transition && rival.runner.mermaid && s.scene==='beach') {
+    // Match the live wave: leap out from the top lane, dive to the bottom.
+    const p=mermaidPhase(g,s.time);
+    lift=(g.tide[2]===3 ? 1.42*(1-p) : 0)+(view.reduceMotion ? 0 : 4*p*(1-p)*1.08);
+  }
+  const y=floorY-unit*lift;
   const body=(rival.runner.power?view.powerScale:1)*unit;
   const hit=end ? rival.lastHit : g.fallKind;
   if (hit && (end || g.fall)) {
@@ -341,6 +354,9 @@ export function drawGhost(ctx,art,rival,s,view,status) {
     col=Math.floor(t*30);
     row=Number(end);
     animatedPose=end ? {wet:g.wet,hurt:!completed(rival)} : g;
+  } else if (g.wet && rival.runner.mermaid) {
+    name='mermaid-swim';w=256;
+    [col,row]=mermaidStroke(g,t,end && !completed(rival),s.scene);
   } else if (end && !completed(rival)) {
     row=3;
     col=Math.min(5,Math.floor((s.time-rival.seconds)*8.5));
@@ -352,12 +368,12 @@ export function drawGhost(ctx,art,rival,s,view,status) {
     row=g.moveIndex%2;
   } else if (g.hovering && art['flight-flight']) {
     name='flight-flight';w=256;col=Math.floor(t*9)%4;
-  } else if (g.thinking && art['sophia-think']) {
-    name='sophia-think';col=0;
+  } else if (g.thinking && art[prefix+'think']) {
+    name=prefix+'think';col=0;
   }
   // Only a submerged rival is in the back lane. Scale around the same
   // stroke center so the placement and the replayed depth stay unchanged.
-  const pose=name==='surf-swim' || (swimmer && g.wet) ? swimPose(x,y,unit,heroX,pixel,.90) : null;
+  const pose=swimmer && g.wet ? swimPose(x,y,unit,heroX,pixel,.90) : null;
   const center=pose ? pose[0]+pose[2]/2 : x;
   if (offTrack(ctx,art,rival,view,center,pose ? pose[2]/2 : w*z/2,gap,s)) return;
   const frame=ghostFrame(rival,art,name,col,w,h,row,pose?2:3,animatedPose);
@@ -458,14 +474,30 @@ function offTrack(ctx,art,rival,view,x,half,gap,s) {
 // between the horizon (0.573 of floorY) and the moving surf (0.865).
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const mix=(a,b,p)=>a+(b-a)*p;
+function mermaidPhase(g,t) {
+  const phase=clamp((t-g.tide[0])/breakerTime);
+  return g.tide[2]===2 ? 1-phase : phase;
+}
+function mermaidStroke(g,t,hurt,scene) {
+  if (g.transition && scene==='beach') {
+    return [Math.min(7,Math.floor(mermaidPhase(g,t)*16)),3];
+  }
+  if (g.thinking && !hurt) {
+    const age=g.dreamAge;
+    return [age>=2.25 ? Math.min(7,5+Math.floor((age-2.25+1e-7)/.15)) : Math.floor(t*8)%5,2];
+  }
+  return [Math.floor(t*8)%8,hurt?1:0];
+}
 function drawSurfaceGhost(ctx,art,rival,view,s,g,roadX,gap,end) {
   const {unit,width,floorY,pixel,reduceMotion}=view;
   const t=Math.min(s.time,rival.seconds);
-  const [start,finish,kind]=g.tide;
-  const entering=kind===2, duration=finish-start, elapsed=t-start;
-  const phase=clamp(elapsed/duration);
-  const p=entering ? clamp(phase/.67) : clamp((phase-.16)/.79);
-  const depth=entering?p*(2-p):1-p*p;
+  // The mermaid starts offshore, and can pause there to dream of the
+  // prince. With no tide event she stays in the far lane, without a splash.
+  const [start,finish,kind]=g.tide ?? [0,0,2];
+  const entering=kind===2, duration=rival.runner.mermaid && g.tide ? breakerTime : finish-start, elapsed=t-start;
+  const phase=duration ? clamp(elapsed/duration) : 1;
+  const p=rival.runner.mermaid ? phase : entering ? clamp(phase/.67) : clamp((phase-.16)/.79);
+  const depth=rival.runner.mermaid ? (entering?p:1-p) : entering?p*(2-p):1-p*p;
   // Project the actual road coordinate towards the horizon. The far lane
   // still moves with the recorded gap and can leave either side of the view.
   const lane=.26, horizon=.573;
@@ -473,18 +505,22 @@ function drawSurfaceGhost(ctx,art,rival,view,s,g,roadX,gap,end) {
   const vanishingX=width*(width>floorY*1.36 ? .60 : .74);
   const x=mix(roadX,vanishingX,depth*(1-lane));
   const size=unit*mix(1,.64*swimScale,depth);
-  const stroke=depth>.71;
+  const stroke=rival.runner.mermaid ? g.wet : depth>.71;
   if (offTrack(ctx,art,rival,view,x,size*(stroke ? .8 : .6),gap,s)) return;
   const clock=reduceMotion?t*.35:t;
   const surfaceY=floorY*mix(horizon,1,lane)+size*.025*Math.sin(clock*4.3);
   const leap=4*p*(1-p)*unit*(reduceMotion ? .24 : .73);
   const y=mix(floorY-unit*.5+pixel*2,surfaceY-size*.094,depth)-leap;
   const col=stroke ? Math.floor(t*9)%8 : p<.28?8:p<.63?9:10;
-  const frame=rival.runner.diver ?
-    ghostFrame(rival,art,'diver-surface',Math.floor(t*30),256,176,Number(stroke),3,{wet:stroke,jump:true}) :
-    rival.runner.seal ?
-    ghostFrame(rival,art,'seal-surface',Math.floor(t*30),256,176,Number(stroke),3,{wet:stroke,jump:p}) :
-    ghostFrame(rival,art,stroke?'surf-swim':'surf-jogger',col,stroke?256:192,176);
+  let frame;
+  if (rival.runner.diver) {
+    frame=ghostFrame(rival,art,'diver-surface',Math.floor(t*30),256,176,Number(stroke),3,{wet:stroke,jump:true});
+  } else if (rival.runner.seal) {
+    frame=ghostFrame(rival,art,'seal-surface',Math.floor(t*30),256,176,Number(stroke),3,{wet:stroke,jump:p});
+  } else if (rival.runner.mermaid && stroke) {
+    const [index,row]=mermaidStroke(g,t,end && !completed(rival),s.scene);
+    frame=ghostFrame(rival,art,'mermaid-swim',index,256,176,row);
+  } else frame=ghostFrame(rival,art,stroke?'surf-swim':rival.runner.prefix+'jogger',col,stroke?256:192,176);
   const z=size/160, w=Math.round(frame.width*z), h=Math.round(176*z);
   const left=Math.round(x-w/2), top=Math.round(y-h/2);
   const impact=(phase-(entering ? .61 : .11))*duration;

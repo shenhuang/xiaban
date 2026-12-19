@@ -3,12 +3,12 @@
   src: url("./assets/pixel.woff2") format("woff2");
   /* Extra glyphs only. Exclude characters missing from the source font so
      falling back to the system font never fetches the entire file. */
-  unicode-range: U+100-1EFF,U+2010-2027,U+2030-2037,U+203B-209C,U+2103-21FF,U+230C-2709,U+2766-5235,U+523C-5372,U+5375-5955,U+5958-62D5,U+62D7-62F2,U+62F4-65C9,U+65CC-6867,U+6869-6A46,U+6A48-6ED9,U+6EDC-70EC,U+70EE-7135,U+7137-8069,U+806D-836E,U+8370-8472,U+8474-90CD,U+90CF-990F,U+9911-FAD9,U+FE10-30F91;
+  unicode-range: U+100-1EFF,U+2010-2027,U+2030-2037,U+203B-209C,U+2103-212E,U+2150-21FF,U+230C-2709,U+2766-5235,U+523C-5372,U+5375-5955,U+5958-62D5,U+62D7-62F2,U+62F4-65C9,U+65CC-6867,U+6869-6A46,U+6A48-6ED9,U+6EDC-70EC,U+70EE-7135,U+7137-8069,U+806D-836E,U+8370-8472,U+8474-90CD,U+90CF-990F,U+9911-FAD9,U+FE10-30F91;
   font-display: swap;
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2?v=night68") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night69") format("woff2");
   font-display: swap;
 }
 :root {
@@ -593,7 +593,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   animation:rays 12s linear infinite;
 }
 .roster .awakened .portrait {filter:drop-shadow(0 0 3px #ffdb75);}
-.roster :is([data-runner-id="chase"],[data-runner-id="seal"],[data-runner-id="diver"],[data-runner-id="flight"],[data-runner-id="duo"],[data-runner-id="power"][data-portrait="power-avatar"]).portrait {
+.roster :is([data-runner-id="mermaid"],[data-runner-id="chase"],[data-runner-id="seal"],[data-runner-id="diver"],[data-runner-id="flight"],[data-runner-id="duo"],[data-runner-id="power"][data-portrait="power-avatar"]).portrait {
   filter:none;object-fit:fill;
 }
 .roster [data-runner-id="chase"] {
@@ -1011,7 +1011,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 }
 
 /* A short scene over the finished run. Leave the report and its focus intact. */
-#fishStory {
+:is(#fishStory,#mermaidStory) {
   position:fixed;inset:0;margin:auto;padding:0;
   width:min(93vw,435px,calc((100vh - 198px)*1.1));
   width:min(93vw,435px,calc((100dvh - 198px)*1.1));max-width:96vw;max-height:96%;
@@ -1019,7 +1019,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   border:4px solid #82dfff;box-shadow:0 0 0 4px #161438,0 9px 0 4px #090f31,0 16px 50px #070720ab;
   font-family:inherit;
 }
-#fishStory::backdrop {background:#02072cda;}
+:is(#fishStory,#mermaidStory)::backdrop {background:#02072cda;}
 .fishScene {position:relative;align-self:center;line-height:0;container-type:inline-size;}
 .fishScene canvas {width:100%;height:auto;image-rendering:pixelated;}
 #fishLine {
@@ -1028,7 +1028,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   color:#15143c;background:#fff8db;filter:drop-shadow(0 4px #15143c);
   padding:2% 0;border:3px solid #15143c;visibility:hidden;
 }
-#fishStory.speaking #fishLine {visibility:visible;}
+:is(#fishStory,#mermaidStory).speaking #fishLine {visibility:visible;}
 #fishLine span {display:block;}
 #fishLine::before,#fishLine::after {
   content:"";position:absolute;top:100%;left:20%;width:12%;aspect-ratio:1;
@@ -1040,22 +1040,22 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   gap:11px 18px;padding:14px 6% 16px;background:linear-gradient(#243574,#121740);
   border-top:3px solid #5587db;
 }
-#fishTitle {
+:is(#fishTitle,#mermaidTitle) {
   grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:.5em;
   font-size:clamp(25px,7.5vmin,32px);font-weight:400;color:#ffdc58;line-height:1.15;
   text-shadow:0 3px #702f40;
 }
-#fishTitle span {color:var(--choice-mint);font-size:.65em;text-shadow:0 2px #131342;}
-#fishTip {grid-column:1/-1;font-size:clamp(14px,4.25vmin,18px);line-height:1.35;text-wrap:balance;}
-#fishContinue {padding-inline:.5em;font-size:clamp(17px,5.2vmin,22px);}
-#fishReplay {min-height:44px;font-size:clamp(15px,4.4vmin,19px);color:#93eafa;}
-#fishStory button:focus-visible {outline:2px solid #a2efff;outline-offset:1px;}
-#fishContinue:has(+ [hidden]) {grid-column:1/-1;}
+:is(#fishTitle,#mermaidTitle) span {color:var(--choice-mint);font-size:.65em;text-shadow:0 2px #131342;}
+:is(#fishTip,#mermaidTip) {grid-column:1/-1;font-size:clamp(14px,4.25vmin,18px);line-height:1.35;text-wrap:balance;}
+:is(#fishContinue,#mermaidContinue) {padding-inline:.5em;font-size:clamp(17px,5.2vmin,22px);}
+:is(#fishReplay,#mermaidReplay) {min-height:44px;font-size:clamp(15px,4.4vmin,19px);color:#93eafa;}
+:is(#fishStory,#mermaidStory) button:focus-visible {outline:2px solid #a2efff;outline-offset:1px;}
+:is(#fishContinue,#mermaidContinue):has(+ [hidden]) {grid-column:1/-1;}
 @media (min-aspect-ratio:6/5) and (max-height:650px), (max-height:395px) {
-  #fishStory[open] {display:grid;grid-template-columns:54fr 46fr;width:min(91vw,800px,181vh);width:min(91vw,800px,181dvh);}
+  :is(#fishStory,#mermaidStory)[open] {display:grid;grid-template-columns:54fr 46fr;width:min(91vw,800px,181vh);width:min(91vw,800px,181dvh);}
   .fishReward {grid-template-columns:1fr;gap:5px;padding:10px 8%;align-content:center;border:0;}
-  #fishTitle {display:grid;gap:3px;}
-  #fishTip {margin:.45em auto;}
+  :is(#fishTitle,#mermaidTitle) {display:grid;gap:3px;}
+  :is(#fishTip,#mermaidTip) {margin:.45em auto;}
 }
 
 /* Lift the old card out of the grid for the reveal. The actual grid,
@@ -1115,4 +1115,42 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 }
 @media (max-height:560px) and (orientation:landscape) {
   #chooseMap {top:33%;}
+}
+
+/* A horizontal glass vial, separate from the food timer. */
+#magic {
+  position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;
+  gap:.35em;margin:5px 0 1px 7px;padding:2px 6px;min-width:5em;line-height:1.2;
+  font-size:clamp(13px,2.8vmin,21px);color:#fff;background:#312055ea;
+  border:2px solid #c5fffa;border-radius:5px 11px 11px 5px;
+  box-shadow:0 0 0 2px #2d194c,0 3px #211637;
+  text-shadow:1px 1px #321445,-1px 1px #321445,1px -1px #321445,-1px -1px #321445;
+  font-variant-numeric:tabular-nums;
+}
+#magic::before {
+  content:"";position:absolute;right:100%;width:7px;height:63%;background:linear-gradient(#ffd47d 42%,#c5654b 42%);
+  border:2px solid #32183e;border-right:2px solid #e1fffa;
+}
+#magic strong {font-weight:400;}
+#magic i {
+  position:absolute;inset:0;border-radius:2px 8px 8px 2px;z-index:-1;transform-origin:left;
+  background:linear-gradient(#ffcffd 10%,#f559d2 14%,#ab44db 66%,#6728be 92%);
+}
+#magic.urgent {border-color:#ff9976;color:#ffe79f;}
+#magic.urgent i {background:#f24467;}
+@media (max-height:450px) {
+  #magic {margin-top:2px;padding:0 4px;font-size:12px;}
+}
+/* Leave the upper swimming lane clear on short screens. */
+@media (min-width:480px) and (max-height:550px) {
+  .coastal #stats:has(#magic:not([hidden])) {
+    display:grid;grid-template-columns:auto auto;gap:2px 9px;align-items:center;
+  }
+  .coastal #weights {grid-area:2/1;}
+  .coastal #magic {grid-area:1/2;margin-block:0;}
+  .coastal #hunger {grid-area:2/2;justify-self:end;margin-block:0;}
+}
+@media (min-width:480px) and (max-width:560px) and (max-height:550px) {
+  .coastal #stats:has(#magic:not([hidden])) {--heart:22px;}
+  .coastal #stats:has(#magic:not([hidden])) #weights {font-size:16px;}
 }

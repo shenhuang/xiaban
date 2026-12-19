@@ -8,7 +8,7 @@ export function durationLabel(seconds) {
   const whole=Math.floor(seconds/60), rest=seconds%60;
   return !rest ? whole+' 分钟' : (whole?whole+' 分 ':'')+rest+' 秒';
 }
-export const sprintAllowed=id=>id!=='chase' && id!=='power' && id!=='duo' && id!=='flight' && id!=='seal' && id!=='diver';
+export const sprintAllowed=id=>id!=='chase' && id!=='power' && id!=='duo' && id!=='flight' && id!=='seal' && id!=='diver' && id!=='mermaid';
 // Keep a knockout just before the buzzer distinct from a full-length run.
 export function timedSeconds(elapsed,limit) {
   return elapsed>=limit ? limit : Math.min(limit-1,Math.round(elapsed));
@@ -46,7 +46,7 @@ export const wineDuration=3;
 export const isHoliday=scene=>scene==='festival'||scene==='christmas';
 export const scenes=['shanghai','tokyo','festival','christmas','beach','stadium','playland','romance'];
 export const isWaterScene=scene=>scene==='beach' || scene==='playland';
-export const canSwim=(scene,runner)=>isWaterScene(scene) && Boolean(runner.surf || runner.seal || runner.diver);
+export const canSwim=(scene,runner)=>isWaterScene(scene) && Boolean(runner.surf || runner.seal || runner.diver || runner.mermaid);
 // A custom stadium run may share the drink layout, but never removes
 // character abilities or limits the roster like the competitive preset.
 export const isSprint=c=>c.id==='sprint';
@@ -60,7 +60,7 @@ export function sceneFor(runner,course) {
   if (scenes.includes(course.scene)) return course.scene;
   if (runner?.daydream || runner?.id==='sophia') return 'romance';
   if (runner?.diver) return 'playland';
-  return runner?.surf || runner?.seal ? 'beach':runner?.fortune?'festival':runner?.tokyo?'tokyo':'shanghai';
+  return runner?.surf || runner?.seal || runner?.mermaid ? 'beach':runner?.fortune?'festival':runner?.tokyo?'tokyo':'shanghai';
 }
 // Only the layout generator advances this serializable Mulberry32 stream.
 // Effects, user input, speech, and visitor rolls never draw from it.

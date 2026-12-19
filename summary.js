@@ -1,6 +1,6 @@
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night68';
+import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night69';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;
@@ -227,7 +227,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const suffix='?v=night68'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night69'+(exportAttempt ? '&retry='+exportAttempt : '');
   // Keep the export tools lazy. A concatenation inside import() creates a bundle glob.
   const recap='./recap.js'+suffix, qr='./vendor/qrcode-generator.js'+suffix;
   return Promise.all([import(recap),import(qr)]).catch(error=>{
@@ -243,6 +243,7 @@ function runQuip(r,km) {
   if (!runner) return r.comment;
   const who=runner.name;
   if (!finished) {
+    if (culprit==='magic') return '魔法耗尽，没跑到下一瓶药水。';
     if (culprit==='kfc-bucket') return who+'跑了 '+km+' 公里，还是没跑过全家桶。';
     if (culprit==='hunger') return score && r.coins ? '揣着 ¥'+score+'，竟然饿倒在路边。' :
       meals ? '吃了 '+meals+' 份，还是没撑到下一摊。' : '体力耗尽，肚子先打卡下班了。';
@@ -269,6 +270,9 @@ function runQuip(r,km) {
     if (lines[r.distance]) return runner.daydream && r.distance===13140?'算了，还是跑步靠谱。':lines[r.distance];
   }
   if (r.course.timeLimit) return '时间到！'+who+'在 '+durationLabel(r.course.timeLimit)+'里跑了 '+km+' 公里。';
+  if (runner.mermaid && scene==='beach') return sea.stage ?
+    '为了前男友，上岸跑了 '+Math.ceil(sea.stage/2)+' 次。' : '鱼尾一摆，直接游到了终点！';
+  if (runner.mermaid && scene!=='playland' && r.potionCount) return '喝了 '+r.potionCount+' 瓶药水，保住了双腿！';
   if (runner.daydream && thoughtHeals) return '想了前男友 '+thoughtHeals+' 次，回了 '+thoughtHeals+' 颗心。值了。';
   if (runner.flight) return '人到终点了，披风还在后面。';
   if (runner.steadyPace && falls) return '掉井 '+falls+' 次，配速照旧。井盖先服了。';
@@ -320,7 +324,7 @@ export function renderRun(run) {
   write('resultScore',run.chase ? '被咬 '+run.chase.bites+' 次' : sprint ? meters+' 米' : coins ? '收入 ¥'+score : score+' 分');
   write('comboBest',run.chase ? (park?'AD 钙奶':'医药包')+'补心 '+run.chase.kits+' 次' : sprint ? laps+' 圈 + '+partialLap+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
   const sprintLine=course.hurdles ? (run.hurdleHits?'跨过 '+run.hurdlesCleared+' 道栏，撞倒 '+run.hurdleHits+' 道。':'稳稳跨过 '+run.hurdlesCleared+' 道栏，一次都没碰！') : run.drinks?'风从耳边追上来，我又加了一档！':'这一路没借风，全靠两条腿。';
-  write('comment',run.chase ? (finished ? '冲过终点！终于听不见狗叫了。' : '下次换条路，这条路有狗！') : run.duelResult?.detail ?? (sprint?sprintLine:runQuip(run,formatKm(distance))));
+  write('comment',run.chase ? (finished ? '冲过终点！终于听不见狗叫了。' : '下次换条路，这条路有狗！') : run.duelResult?.detail ?? (sprint && run.culprit!=='magic'?sprintLine:runQuip(run,formatKm(distance))));
   write('durationLabel',timed?'实跑时长':'运动时长');
   write('paceLabel',timed?'模拟配速':'平均配速');
   write('duration',[Math.floor(total/3600), Math.floor(total/60)%60, total%60].map(pad).join(':'));
@@ -330,7 +334,8 @@ export function renderRun(run) {
   const deduction=park && sea ? '糖果 '+(meals-sea.fish)+(sea.canSwim?' · 充气鱼 '+sea.fish:'')+' · AD 钙奶 '+sea.fruit :
     sea ? '美食 '+(meals-sea.fish)+' 份'+(sea.canSwim?' · 鱼 '+sea.fish+' 条':'')+' · 水果 '+sea.fruit+' 份' :
     fortune ? '吃了 '+meals+' 份，共 '+sweets+' 千卡' : '甜食抵扣 '+sweets+' 千卡';
-  write('energyDetails','模拟消耗 '+burned+' 千卡'+(sprint?'':(sea?'\n':' · ')+deduction));
+  const magic=run.potionCount==null ? '' : ' · 药水 '+run.potionCount+' 瓶';
+  write('energyDetails','模拟消耗 '+burned+' 千卡'+magic+(sprint?'':(sea?'\n':' · ')+deduction));
   const pitCount = document.getElementById('pitCount');
   const setbacks=run.chase ? (run.chase.bumps?'撞路障 '+run.chase.bumps+' 次':'') : park && sea ? '小丑盒 '+sea.spikes+(sea.canSwim?' · 撞水母 '+sea.stings:'') : sea ? '踩刺 '+sea.spikes+(sea.canSwim?' · 被蜇 '+sea.stings:'') :
     [falls?'掉井 '+falls+' 次':'',run.hurdleHits?'撞栏 '+run.hurdleHits+' 次':''].filter(Boolean).join(' · ');

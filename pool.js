@@ -1,7 +1,7 @@
 import {drawDiver} from './diver-art.js?v=night56';
 import {drawBallSplash} from './playland.js?v=night56';
-import {courseRandom} from './race.js?v=night68';
-import {breakerTime} from './surf.js?v=night68';
+import {courseRandom} from './race.js?v=night69';
+import {breakerTime} from './surf.js?v=night69';
 
 const cap=n=>Math.min(1,Math.max(0,n));
 
@@ -117,7 +117,7 @@ export function drawPoolJump(ctx,art,s,w,floor,unit,x,reduced) {
     ctx.translate(x,y-unit*.46);
     if (!reduced) ctx.rotate((entering?1:-1)*(1-depth)**2);
     if (s.runner.diver) drawDiver(ctx,0,unit*.46,unit,time,{avatar:art['bao-avatar'],wet:true});
-    else ctx.drawImage(art['surf-swim'],Math.floor(time*9)%8*256,0,256,176,-unit*.8,-unit*.55,unit*1.6,unit*1.1);
+    else ctx.drawImage(art[s.runner.prefix+'swim'],Math.floor(time*9)%8*256,0,256,176,-unit*.8,-unit*.55,unit*1.6,unit*1.1);
   } else {
     const surface=floor*.71, size=unit*(1-.54*u);
     const py=floor+(surface-floor)*u-unit*((reduced ? .33 : .84)*4*u*(1-u)+s.air*(1-u));
@@ -128,7 +128,7 @@ export function drawPoolJump(ctx,art,s,w,floor,unit,x,reduced) {
     ctx.translate(px,py+size*(sink*1.25-.5));
     if (!reduced) ctx.rotate(u*(entering ? .86 : -.57));
     if (s.runner.diver) drawDiver(ctx,0,size*.5,size,time,{avatar:art['bao-avatar'],jump:true});
-    else ctx.drawImage(art['surf-jogger'],9*192,0,192,176,-size*.6,-size*.55,size*1.2,size*1.1);
+    else ctx.drawImage(art[s.runner.prefix+'jogger'],9*192,0,192,176,-size*.6,-size*.55,size*1.2,size*1.1);
   }
   ctx.restore();
   if (!wet) drawBallSplash(ctx,w*.64,floor*.71,unit*.56,entering?t-.45:t-.81,reduced);

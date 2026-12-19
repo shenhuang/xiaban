@@ -13,7 +13,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,portraitKe
   const baseId=r=>r.self ? 'self' : r.base || r.id;
   const active=r=>faces.get(baseId(r));
   // unlocked-cy already belongs to the ordinary three-meal unlock.
-  const unlockKey=id=>'unlocked-'+(['chen','cy','bao'].includes(id)?variants[id].id:id);
+  const unlockKey=id=>'unlocked-'+(['chen','cy','bao','sophia'].includes(id)?variants[id].id:id);
   function sort() {
     // Stable ties keep the original roster order for legacy saves. Sort the
     // base cards, leaving the displayed forms and their event handlers intact.

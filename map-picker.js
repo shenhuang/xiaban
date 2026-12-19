@@ -28,12 +28,13 @@ const thumbTime=3;
 function picture(canvas,scene,art,t,runner,preview,seed,qixi) {
   const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
   const y=Math.round(h*.84),u=Math.min(w*.29,h*.265),x=w*.38;
+  const swimming=scene==='beach' && runner?.mermaid;
   const step=w*.27,scroll=t*1.3;
   c.save();
   c.imageSmoothingEnabled=false;
   if (scene==='stadium') drawStadium(c,w,h,y,scroll,step,t,seed);
   else if (scene==='playland') drawPlayland(c,w,h,y,u,t,scroll,false,step,x,0,low.matches);
-  else if (scene==='beach') drawCoast(c,w,h,y,u,t,scroll,false,step);
+  else if (scene==='beach') drawCoast(c,w,h,y,u,t,scroll,swimming,step);
   else {
     const love=scene==='romance',snow=scene==='christmas';
     drawRiver(c,art.ferry,w,y+1,t,scene==='tokyo'?6200:500,u,false,scene==='tokyo',
@@ -49,7 +50,9 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi) {
     if (snow) drawSnow(c,w,h,u,t,scroll,false,low.matches);
   }
   if (runner) {
-    if (runner.diver) drawDiver(c,x,y,u,t,{avatar:art['bao-avatar']});
+    if (swimming) c.drawImage(art['mermaid-swim'],Math.floor(t*8)%8*256,0,256,176,
+      x-.8*u,y-1.3*u,1.6*u,1.1*u);
+    else if (runner.diver) drawDiver(c,x,y,u,t,{avatar:art['bao-avatar']});
     else if (runner.seal) drawSeal(c,art['seal-faces'],x,y,u,t,{});
     else {
       const teddy=runner.power && scene==='playland' && art['teddy-jogger'];
@@ -134,7 +137,9 @@ export function createMapPicker(art,prefetchImage,preview) {
     get('mapName').textContent=mapNames[scene];
     get('mapCount').textContent=(current+1)+' / '+maps.length;
     get('mapDefault').hidden=scene!==home;
-    get('mapNote').textContent=scene==='romance' && qixi?'七夕夜，跑到 7.70 km 看鹊桥':descriptions[scene];
+    get('mapNote').textContent=runner?.mermaid ?
+      scene==='beach'?'从海里出发，想他就变出双腿':scene==='playland'?'自由进出球池，不耗魔法也不想他':'在陆地捡药水，魔法耗尽就结束' :
+      scene==='romance' && qixi?'七夕夜，跑到 7.70 km 看鹊桥':descriptions[scene];
     for (const dot of dots) dot.setAttribute('aria-pressed',String(dot.dataset.map===scene));
     cards.forEach((canvas,i)=>{
       const paint=()=>{if (token===generation && modal.open) draw(i,performance.now());};

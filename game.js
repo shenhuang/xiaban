@@ -1,6 +1,8 @@
+import {startMagic,collectMagic,advanceMagic,endDream,magicTip} from './mermaid.js?v=night69';
+import {drawMermaidCard,drawChange,drawBottle,drawScales,showMermaidStory} from './mermaid-art.js?v=night69';
 import {drawDiver} from './diver-art.js?v=night56';
 import {drawPlayland,drawPlayCard,drawBallWipe} from './playland.js?v=night56';
-import {drawMask,drawPoolJump} from './pool.js?v=night68';
+import {drawMask,drawPoolJump} from './pool.js?v=night69';
 import {drawPinwheel,pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {drawGum,gumPop,gumEnd} from './gum.js?v=night58';
 import {gum,milk,toyMenu} from './toys.js?v=night58';
@@ -8,38 +10,38 @@ import {drawChaseCard} from './chase-card.js?v=night54';
 import {chaseCourse,chaseTip,newChase,medkitSprite,chaseScale,pursue,dashOffset,drawHound,drawBarrier,drawEncounter,encounterLead,scheduleHound,advanceHound,wakeHound} from './chase.js?v=night52';
 import {createChasePicker} from './chase-picker.js?v=night59';
 import {playDog,prepareDog} from './dog-sound.js?v=night52';
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night68';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night69';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
-import {recordGhost} from './ghost.js?v=night68';
+import {recordGhost} from './ghost.js?v=night69';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress,powerGoal} from './progression.js?v=night66';
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night68';
+import {createPersistence} from './persistence.js?v=night69';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan} from './seal.js?v=night68';
 import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night68';
-import {createMusic,playSealJump} from './music.js?v=night68';
+import {createMusic,playSealJump} from './music.js?v=night69';
 import {drawCoast,drawBreaker} from './coast.js?v=night51';
-import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night68';
-import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
-import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night68';
+import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night69';
+import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night69';
+import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night69';
 import {createSelections,mapNames} from './selections.js?v=night68';
-import {createMapPicker} from './map-picker.js?v=night68';
-import {createModePicker} from './modes.js?v=night68';
+import {createMapPicker} from './map-picker.js?v=night69';
+import {createModePicker} from './modes.js?v=night69';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night68';
-import {renderRun} from './summary.js?v=night68';
+import {renderRun} from './summary.js?v=night69';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night68';
 import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
-import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night66';
-import {createRoster} from './secrets.js?v=night66';
+import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night69';
+import {createRoster} from './secrets.js?v=night69';
 import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night68';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
@@ -86,10 +88,11 @@ const reduceMotion = motionPreference.matches;
 // A QA session may switch every form but never writes a normal save.
 const debugParams=new URLSearchParams(location.search);
 const debugMode=debugParams.get('debug')==='on';
+const mermaidPreview=debugMode && debugParams.get('story')==='mermaid';
 const fishPreview=debugMode && debugParams.get('story')==='fish';
 const testSave=debugMode ? new Map([
-  ['runner',fishPreview?'flight':['diver','chase','seal','chen','power','lufei','shiwu','flight','duo','sophia','bao','cy','nezha'].includes(debugParams.get('runner'))?debugParams.get('runner'):'surf'],['completed-run','yes'],['finished-run','yes'],['heals','3'],['unlocked-chen','yes'],
-  ...['diver','surf','cy','chase','seal','lufei','shiwu','nezha'].map(id=>['unlocked-'+id,'yes'])
+  ['runner',mermaidPreview?'mermaid':fishPreview?'flight':['mermaid','diver','chase','seal','chen','power','lufei','shiwu','flight','duo','sophia','bao','cy','nezha'].includes(debugParams.get('runner'))?debugParams.get('runner'):'surf'],['completed-run','yes'],['finished-run','yes'],['heals','3'],['unlocked-chen','yes'],
+  ...['mermaid','diver','surf','cy','chase','seal','lufei','shiwu','nezha'].map(id=>['unlocked-'+id,'yes'])
 ]) : null;
 const powerPreview=debugMode && debugParams.get('story')==='power';
 if (powerPreview) {
@@ -422,11 +425,13 @@ const runners = [
     defeat:'当我意识到生命的缩写是SM，我的痛苦就全都说得通了'},
   {id:'cy', name:'CY', prefix:'cy-', maxLives:3, fortune:true, recoveryRate:2,
     trait:'财迷', description:'哑铃变金币，掉井后恢复配速快一倍。'},
-  {id:'sophia', name:'Sophia', prefix:'sophia-', maxLives:3, daydream:true,
+  {id:'sophia', name:'索菲亚', prefix:'sophia-', maxLives:3, daydream:true,
     trait:'恋爱脑', description:'默认跑浪漫上海。缺血跑 15～25 秒后冒心 3 秒，停下想前男友 3 秒，补一心。'}
 ];
 const nezhaDuoLine='I 人是 E 人的玩具';
 const variants = {
+  sophia:{id:'mermaid',base:'sophia',name:'Sophia',prefix:'mermaid-',maxLives:3,mermaid:true,
+    trait:'为了爱情',description:'海里攒满魔法，想他就能变出双腿。岸上捡药水，魔法耗尽就回海里。'},
   bao:{id:'diver',base:'bao',name:'淘气堡堡主',prefix:'diver-',maxLives:3,diver:true,
     trait:'波波球潜水',description:'穿着脚蹼跑进淘气堡，跳进波波球海。按住上浮，松开下潜。'},
   cy:{id:'seal',base:'cy',name:'CY',prefix:'seal-',maxLives:3,seal:true,
@@ -466,6 +471,7 @@ function homeImages(runner) {
   if (runner.diver) return ['diver-avatar',...homeImages(runners.find(r=>r.id==='bao'))];
   if (runner.chase) return ['chase-avatar','hound',...homeImages(chen)];
   const names=[runner.prefix+'avatar',runner.seal?'seal-faces':'home-'+runner.id];
+  if (runner.mermaid) names.push('mermaid-swim','mermaid-sit');
   if (runner.duo) names.push('duo-buddy');
   if (runner.base) names.push(...homeImages(runners.find(r=>r.id===runner.base)));
   return names;
@@ -490,6 +496,7 @@ function warmPreview(runner) {
   if (runner.power && portraitKey(runner)==='power-avatar') prefetchImage('gym-power');
   if (runner.chase) chasePortraitImages.forEach(prefetchImage);
   if (runner.duo) duoPortraitImages.forEach(prefetchImage);
+  if (runner.mermaid) prefetchImage('mermaid-sit');
   if (runner.flight) {
     flightSkyline();
     prefetchImage('flight-flight');
@@ -503,7 +510,7 @@ function available(runner) {
   if (runner.self) return runner===slot.runner;
   if (runner.surf) return surfUnlocked;
   if (!progress.available(runner.base || runner.id)) return false;
-  return !runner.base || readPreference('unlocked-'+(runner.seal || runner.chase || runner.diver ? runner.id : runner.base),'')==='yes';
+  return !runner.base || readPreference('unlocked-'+(runner.seal || runner.chase || runner.diver || runner.mermaid ? runner.id : runner.base),'')==='yes';
 }
 const savedRunner=readPreference('runner','lufei');
 let selectedRunner = allRunners.find(r=>r.id===savedRunner && available(r)) || runners[0];
@@ -556,7 +563,7 @@ function previewProps(scene,course,runner) {
   let food;
   if (!isDrinkTrack(course)) {
     // Use the whole local menu even when this course has few or no meals.
-    const pool=isWaterScene(scene) ? supplies(scene).land
+    const pool=runner.mermaid && scene==='beach' ? supplies(scene).water : isWaterScene(scene) ? supplies(scene).land
       : foodFor(null,{id:'custom',scene,food:'many'},course.duel?.day);
     const choices=pool.length>1 ? pool.filter(kind=>kind!==lastMenuFood.get(scene)) : pool;
     food=choices[Math.floor(Math.random()*choices.length)];
@@ -581,6 +588,15 @@ function previewRunner(runner) {
   }
   if (runner.id==='shiwu') {
     $('quip').textContent=runner.description+(available(variants.shiwu)?'再点十五，切换鱼总！':'跑完这一局，记得抬头看！');
+    return;
+  }
+  if (runner.id==='sophia') {
+    $('quip').textContent=available(variants.sophia) ? '想前男友能补一心。再点索菲亚，变成人鱼 Sophia！' :
+      '缺心跑 15～25 秒，想前男友补一心。去海滩找神秘药水！';
+    return;
+  }
+  if (runner.mermaid) {
+    $('quip').textContent=magicTip(sceneForToday(runner,menuCourse(runner)));
     return;
   }
   $('quip').textContent=runner.id==='bao' && available(variants.bao)
@@ -666,6 +682,7 @@ function foeArt(scene,kind) {
   return kind;
 }
 const villains = {
+  magic:{over:'魔法用完了，我的海呢？'},
   ...Object.fromEntries(Object.entries(coastMeals).map(([kind,[,line]])=>[kind,{size:.63,line}])),
   urchin:{size:.63,pain:'我的脚！',over:'海胆扎脚，海边单脚跳。'},
   jellyfish:{size:.70,pain:'谁给海里通电了！',over:'被水母电得透心凉。'},
@@ -801,6 +818,7 @@ function newRound(course) {
   if (selectedRunner.seal) initSeal(state);
   if (selectedRunner.chase) state.chase=newChase();
   else if (isWaterScene(state.scene)) state.sea=newSea(true,state);
+  startMagic(state,!available(variants.sophia));
   state.findMask=canFindMask(state);
   syncRoundHud();
 }
@@ -858,13 +876,15 @@ function layoutChoices() {
     el.style.width = Math.ceil(Math.max(span,label.offsetWidth+4))+'px';
     el.style.height = Math.ceil(bottom-y)+'px';
   }
-  const factor=state.runner.power ? 1.28 : state.sea?.canSwim ? 1.2 : 1;
-  target(choose,heroX,floorY-unit*1.045*factor,floorY+6,unit*1.14*factor);
+  const factor=state.runner.power ? 1.28 : state.runner.mermaid ? 1 : state.sea?.canSwim ? 1.2 : 1;
+  target(choose,heroX,floorY-unit*1.045*factor,floorY+6,state.sea?.wet?unit*1.48:unit*1.14*factor);
   if (state.seal && !isDrinkTrack(state.course)) {
     target(difficulty,mid,floorY-unit*1.045*factor,floorY+6,unit*.88);
   } else target(difficulty,mid,floorY-unit*(base+.40),floorY-unit*(base-.43),2*spacing+unit*.50);
 }
 let unlockTimer;
+let newMermaid=false;
+const mermaidTip='在选角页再点索菲亚，切换人鱼 Sophia！';
 let newDiver=false, newDuo=false, newSeal=false, newChaseForm=false;
 const diverTip='再点已选中的堡主，换上潜水装备！';
 const chaseUnlock='在选角页再点小陈，切换恶犬追逐。';
@@ -927,6 +947,10 @@ function homePreview(prepared) {
     progress.acquired('surf');
     storePreference('unlocked-surf','yes');
     newIds.push('surf');
+  }
+  if (newMermaid && art['mermaid-sit']) {
+    newMermaid=false;
+    showMermaidStory(art,tone,motionPreference,mermaidTip);
   }
   if (newIds.length || newDiver || newDuo || newSeal || newChaseForm) {
     const names=newIds.map(id=>runners.find(r=>r.id===id).name);
@@ -1032,6 +1056,7 @@ function modeTo(value,initialRunner=selectedRunner) {
   $('weights').hidden = value==='ready' || (isDrinkTrack(state.course) ? !state.course.sport && !state.course.energy : state.course.weights==='none');
   const onTrack=value==='running' || value==='countdown';
   $('hunger').hidden = !onTrack || !state.hungry;
+  $('magic').hidden=!onTrack || !state.magic;
   $('buddyStatus').hidden=!onTrack || sprint || !state.runner.duo;
   $('punchMeter').hidden=!onTrack || sprint || !state.runner.power;
   $('points').hidden = state.course.weights==='none';
@@ -1050,7 +1075,7 @@ function modeTo(value,initialRunner=selectedRunner) {
     difficulty.querySelector('span').textContent=rival?'挑战详情':state.chase?'自定义':'模式选择';
     const target=state.course.timeLimit ? durationLabel(state.course.timeLimit) : state.course.target===null ? '无限' : state.course.target/1000+' 公里';
     const label=(rival?'挑战详情，':state.chase?'自定义，当前为':'模式选择，当前为')+state.course.name+(state.course.hurdles?'跨栏':'')+'，'+target;
-    canvas.setAttribute('aria-label',sprint ? state.runner.name+'。江湾体育场，点击屏幕或按空格跳跃，'+(state.course.hurdles?'跳过栏架，':'')+'拾取饮料加速。' : state.runner.name+'。'+state.runner.description+
+    canvas.setAttribute('aria-label',state.runner.mermaid ? 'Sophia。'+magicTip(state.scene) : sprint ? state.runner.name+'。江湾体育场，点击屏幕或按空格跳跃，'+(state.course.hurdles?'跳过栏架，':'')+'拾取饮料加速。' : state.runner.name+'。'+state.runner.description+
       (state.runner.seal ? '长按屏幕或空格蓄力。' : state.runner.power ? (state.sea?state.scene==='playland'?'出拳打飞小丑盒，吃糖果补体力。':'出拳打飞海胆，直接吃美食能填饱肚子。':'井盖已封好，点击打飞地面和空中食物。') : '点击屏幕或按空格跳跃。'));
     difficulty.setAttribute('aria-label',label);
     $('homeLevel').setAttribute('aria-label',rival?'退出挑战':label);
@@ -1077,6 +1102,9 @@ function modeTo(value,initialRunner=selectedRunner) {
     }
     else if (sprint && state.course.hurdles) $('quip').textContent='竞速跨栏 · 跳过栏架，空中拿饮料。撞栏后坐倒，再从慢速起跑，计时继续。';
     else if (sprint) $('quip').textContent='江湾体育场 · 全员同配速。跳起拿饮料，金罐优先，同款刷新。';
+    else if (state.runner.mermaid) {
+      $('quip').textContent=magicTip(state.scene)+(state.hungry?'吃东西补体力。':'');
+    }
     else if (state.runner.seal) {
       const tip=state.scene==='playland'?'跳满 500 米入球池，按住上浮，松开下潜。':state.sea?'岸上跳满 500 米下水，按住上浮，松开下潜。':'按住蓄力，松开或蓄满起跳。';
       $('quip').textContent=tip+(state.hungry?(state.scene==='playland'?'食物和金色风车补满体力。':'食物和能量饮料补满体力。'):'无食物，不消耗体力。');
@@ -1123,7 +1151,8 @@ function modeTo(value,initialRunner=selectedRunner) {
     const newFlight=state.runner.id==='shiwu' && !available(variants.shiwu);
     if (newFlight) storePreference('unlocked-shiwu','yes');
     const powerReady=state.runner.id==='lufei' && progress.powerReady();
-    $('duoNotice').hidden=!powerReady && !newFlight && !newDiver && !newDuo && !newSeal && !newChaseForm;
+    $('duoNotice').hidden=!newMermaid && !powerReady && !newFlight && !newDiver && !newDuo && !newSeal && !newChaseForm;
+    if (newMermaid) $('duoNotice').textContent=mermaidTip;
     if (powerReady) $('duoNotice').textContent='哑铃集齐啦！打开选角页看看。';
     if (newFlight) $('duoNotice').textContent='已解锁鱼总！'+flightTip(sprint);
     if (newDiver) $('duoNotice').textContent='已解锁淘气堡堡主！'+diverTip;
@@ -1145,7 +1174,7 @@ function modeTo(value,initialRunner=selectedRunner) {
         else drawRiver(ctx,art.ferry,w,h,state.time,state.meters,80,state.course.target===null,
           state.scene==='tokyo',state.course.target,state.scene==='festival',state.scene==='christmas',state.time,romanceView(true));
       },
-      sea:state.sea,
+      sea:state.sea, potionCount:state.magic?.count,
       lifts:state.lifts, jumps:state.jumps, score:state.score, topCombo:state.topCombo,
       hurdleHits:state.hurdleHits,hurdlesCleared:state.hurdlesCleared,
       drinks:state.drinkCount ?? 0, punches:!sprint && state.runner.power ? state.punches : null, tokyo:state.scene==='tokyo',coins:state.coins,
@@ -1157,6 +1186,10 @@ function modeTo(value,initialRunner=selectedRunner) {
     });
     $('retry').focus({preventScroll:true});
     if (newFlight) revealFlight(sprint);
+    if (newMermaid) {
+      newMermaid=false;
+      showMermaidStory(art,tone,motionPreference,mermaidTip);
+    }
   } else {
     game.focus({preventScroll:true});
   }
@@ -1225,6 +1258,15 @@ function updateProgress() {
   if (s.runner.duo) {
     const status=s.buddyCooldown>0 ? '消化 '+Math.ceil(s.buddyCooldown)+'s' : '代吃就绪';
     if ($('buddyStatus').textContent!==status) $('buddyStatus').textContent=status;
+  }
+  if (s.magic) {
+    const meter=$('magic'), value=Math.ceil(s.magic.value-1e-7);
+    if (meter.getAttribute('aria-valuenow')!==String(value)) {
+      meter.setAttribute('aria-valuenow',value);
+      meter.lastElementChild.textContent=value+'%';
+      meter.firstElementChild.style.transform='scaleX('+(value/100)+')';
+    }
+    meter.classList.toggle('urgent',!s.sea?.wet && value<=20);
   }
   if (s.hungry) {
     const left=Math.max(0,Math.ceil(s.hungerRemaining-1e-7));
@@ -1479,6 +1521,8 @@ function restoreReady(snapshot) {
   if (state.visitor) state.guest='surf';
   // A run saved before night57 may have started outside the ball pit.
   state.findMask=canFindMask(state);
+  if (state.foundMermaid) newMermaid=true;
+  if (available(variants.sophia)) delete state.secretBottle;
   if (!state.dogMet && available(variants.chen)) state.dogVisit=null;
   if (!state.sealMet && available(variants.cy)) state.sealVisit=null;
   if (surfUnlocked || pendingSurf) state.visitor=null;
@@ -1518,6 +1562,7 @@ function syncProgress() {
   }
   if (state?.findMask && available(variants.bao)) state.findMask=false;
   if (state?.dogVisit && !state.dogMet && available(variants.chen)) state.dogVisit=null;
+  if (state?.secretBottle && available(variants.sophia)) delete state.secretBottle;
   if (state?.sealVisit && !state.sealMet && available(variants.cy)) state.sealVisit=null;
   if (state?.ziwei && !state.ziwei.joinedAt && available(variants.nezha)) state.ziwei=null;
   if (mode==='choosing') for (const id of added) rosterControl.add(runners.find(r=>r.id===id));
@@ -2010,6 +2055,7 @@ function stepRun(dt) {
   if (mode==='running' && s.sea && !s.pit) {
     const wet=s.sea.wet;
     if (advanceTide(s,dt,releaseInput,surfSound,say)) {
+      if (s.magic && wet!==s.sea.wet) fillSea(s,metersPerUnit);
       if (s.seal) {
         if (wet!==s.sea.wet) {
           setTrackScale();
@@ -2110,11 +2156,12 @@ function stepRun(dt) {
   }
   if (s.crush?.phase==='thinking') {
     if (think(s,dt)) {
+      endDream(s);
       const healed=progress.heal(s);
       if (healed) s.thoughtHeals=(s.thoughtHeals||0)+1;
       refreshPace(s);
       s.smile=1.2;
-      say(healed ? '想他一次，回一颗心！' : '已经满血啦',1.15);
+      say(s.magic && !s.sea ? (healed?'想他，补心又补魔法！':'想他，魔法 +25%！') : healed ? '想他一次，回一颗心！' : '已经满血啦',1.15);
       particles(.1,.95,14,'heart');
       play(healed?'coffee':'full');
       updateHud();
@@ -2241,7 +2288,24 @@ function stepRun(dt) {
     checkpoint(true);
   }
   tickHunger(dt);
-  if (s.crush && mode==='running' && !s.pit) afterRunning(s,dt,scale,tone);
+  if (mode==='running' && !s.pit) {
+    if (s.magic || s.secretBottle) {
+      const pickup=collectMagic(s,stepX/unit,travel);
+      if (pickup) {
+        if (pickup==='unlock') {
+          storePreference('unlocked-mermaid','yes');
+          s.foundMermaid=newMermaid=true;
+        }
+        say(pickup==='unlock'?'神秘药水！人鱼 Sophia 解锁啦！':'魔法 +25%！',pickup==='unlock'?2.4:1);
+        particles(.08,s.air+.58,12,'prism');
+        tone(784,1046,.16,0,'sine',.16);
+        tone(1175,1568,.19,.085,'triangle',.10);
+      }
+    }
+    if (s.magic) {
+      if (advanceMagic(s,dt,scale,tone)==='empty') return loseHeart('magic',null,s.lives);
+    } else if (s.crush) afterRunning(s,dt,scale,tone);
+  }
   const lines=runningLines(s);
   if (mode==='running' && lines && !isSprint(s.course) && s.time>=s.nextLine && !s.pit && !s.hurt &&
       (!s.messageTime || pickupLines.includes(s.message) || powerQuotes.includes(s.message))) {
@@ -2891,6 +2955,7 @@ function gumBubble(s,t) {
 }
 function drawHero(t,bite) {
   const s = state;
+  if (s.magic && s.sea?.transition) return; // Draw the leap above the wave.
   if (s.seal && s.sea?.transition && !bite)
     return drawCrossing(ctx,art['seal-faces'],s,width,floorY,unit,heroX,shadow,reduceMotion);
   if (s.scene==='playland' && s.sea?.transition && !s.seal)
@@ -2954,13 +3019,19 @@ function drawHero(t,bite) {
   } else if (dog?.cry && !dying) {
     if (lastDash) col=Math.floor(s.ko*19)%8;
     drawPose(art['chase-hurt'],col*192,0,192,176,Math.round(x-w/2),Math.round(y-h*168/176+pixel*2),w,h);
+  } else if (s.sea?.wet && s.runner.mermaid) {
+    const pose=s.crush?.phase==='thinking' ? 2 : s.hurt>0 || dying ? 1 : 0;
+    const age=s.crush?.elapsed;
+    const beat=pose===2 ? (age>=2.25 ? Math.min(7,5+Math.floor((age-2.25)/.15)) : Math.floor(t*8)%5)
+      : Math.floor((t+s.ko)*(s.input?12:8))%8;
+    drawPose(art['mermaid-swim'],beat*256,pose*176,256,176,...swimPose(x,y,unit,heroX,pixel));
   } else if (s.sea?.wet && !dying) {
     const beat=Math.floor(t*(s.input?12:8))%8;
     drawPose(art['surf-swim'],beat*256,s.hurt>0?176:0,256,176,
       ...swimPose(x,y,unit,heroX,pixel));
   } else if (s.crush?.phase==='thinking') {
     const bob=reduceMotion ? 0 : Math.round(Math.sin(s.crush.elapsed*4)*pixel);
-    ctx.drawImage(art['sophia-think'],Math.round(x-w/2),Math.round(y-h*168/176+pixel*2)+bob,w,h-bob);
+    ctx.drawImage(art[s.runner.prefix+'think'],Math.round(x-w/2),Math.round(y-h*168/176+pixel*2)+bob,w,h-bob);
   } else if (eating) {
     const snackRow=menu[s.snack][2];
     drawPose(art['cy-snacks'],col*192,snackRow*176,192,176,Math.round(x-w/2),
@@ -3019,8 +3090,10 @@ function drawHero(t,bite) {
     const size=unit*.28;
     ctx.drawImage(art.coin,x+body*.29,y-body*(.64+rise*.54),size,size);
   }
+  if (s.magic && !s.sea?.wet && s.magic.value<=20 && !dying)
+    drawScales(ctx,x,y,body,t,s.magic.value,reduceMotion);
   if (s.crush && s.crush.phase!=='waiting' && !dying) {
-    drawCrush(ctx,s.crush,art.heart,x,y-(lifting ? body*.42 : 0),unit,width,height,s.reverse,reduceMotion);
+    drawCrush(ctx,s.crush,art.heart,x,y-(lifting ? body*.42 : 0),unit,width,height,s.reverse,reduceMotion,s.runner.mermaid,s.sea?.wet);
   } else if (s.dogVisit?.dog && t-s.dogVisit.woke<2.45 && !dying) {
     speech('谁说它不咬人的！',x,y-body*(lifting?1.57:1.15),'pain');
   } else if (s.sealVisit?.joinedAt && t-s.sealVisit.joinedAt<2.7 && !dying) {
@@ -3033,7 +3106,7 @@ function drawHero(t,bite) {
       speech(s.message,x+unit*.07,bubbleY,s.hurt>0?'pain':'note');
     }
   }
-  if (mode==='ready' && !s.seal) {
+  if (mode==='ready' && !s.seal && !s.sea?.wet) {
     ctx.fillStyle='#fff5db';
     for (let i=0;i<5;i++) {
       const cycle=(i*.21+t*2)%1;
@@ -3086,6 +3159,12 @@ function paint() {
     drawGreeting(ctx,art.ziwei,s,width,floorY,unit,shadow,speech);
   const bite=nextBite(s);
   drawFoes(t, false,bite);
+  const bottle=(s.magic || s.secretBottle)?.bottle;
+  if (bottle && !s.sea?.transition && s.lives>0) {
+    const x=heroX+(bottle.x-s.distance)*stepX;
+    if (x<width+unit*.5 && x>-unit*.5)
+      drawBottle(ctx,x,floorY-bottle.y*unit,unit,t,!!s.secretBottle,reduceMotion);
+  }
   if (!s.seal || !s.sea?.transition) drawComboAura(t);
   dogHit=drawEncounter(ctx,art,s,heroX,floorY,unit,width,shadow,speech);
   if (s.chase) drawHound(ctx,art.hound,s,heroX,floorY,unit,t,shadow,mode==='ready');
@@ -3119,6 +3198,12 @@ function paint() {
       ? .5+(s.sea.transition-breakerTime/2)/.30 : s.sea.transition/breakerTime;
     const wipe=s.scene==='playland'?drawBallWipe:drawBreaker;
     wipe(ctx,width,height,floorY,unit,t,progress,s.sea.entering);
+    if (s.magic) {
+      ctx.save();
+      if (s.reverse) {ctx.translate(width,0);ctx.scale(-1,1);}
+      drawChange(ctx,art,heroX,floorY,unit,progress,s.sea.entering,reduceMotion,s.air);
+      ctx.restore();
+    }
   }
   if ((mode==='running' || mode==='paused' || mode==='countdown') && !s.finished && !s.pit && !s.dogVisit && !isWaterScene(s.scene) && s.scene!=='stadium') {
     drawTraffic(ctx,art,width,floorY,unit,t,s.scene==='christmas',s.scene==='romance');
@@ -3178,6 +3263,9 @@ function sizePortrait(canvas) {
   }
   return true;
 }
+function mermaidPortrait(portrait,t) {
+  if (sizePortrait(portrait)) drawMermaidCard(portrait,art,t);
+}
 function diverPortrait(portrait,t) {
   if (!sizePortrait(portrait)) return;
   const c=portrait.getContext('2d'), w=portrait.width, h=portrait.height;
@@ -3225,6 +3313,7 @@ function frame(now) {
     if (now-portraitAt>=1000/24-1) {
       portraitAt=now;
       if (art['home-duo'] && art['duo-buddy']) paintPortrait('duo',now,duoPortrait,flightSkyline);
+      if (art['mermaid-sit']) paintPortrait('mermaid',now,mermaidPortrait);
       if (art['gym-power']) paintPortrait('power',now,powerPortrait);
       if (art['flight-flight']) paintPortrait('flight',now,flightPortrait,flightSkyline);
       if (art['bao-avatar']) paintPortrait('diver',now,diverPortrait);
@@ -3304,6 +3393,7 @@ function openRoster(preferSelf=false) {
     images.push('flight-avatar','flight-flight');
     flightSkyline();
   }
+  if (available(variants.sophia) && !isSprint(selectedMode)) images.push('mermaid-avatar','mermaid-sit');
   if (available(variants.bao)) images.push('diver-avatar');
   if (available(variants.cy)) images.push('seal-faces','seal-avatar');
   if (available(variants.chen)) images.push('chase-avatar',...chasePortraitImages);
@@ -3424,7 +3514,7 @@ for (const event of ['pointerup','pointercancel','lostpointercapture']) {
 window.addEventListener('keyup',e=>releaseInput(e.code,true));
 window.addEventListener('blur',()=>releaseInput());
 window.addEventListener('keydown',event => {
-  if ($('powerReveal').open || $('fishStory').open || studioOpen() || join.dialog.open || invite.open || restoreDialog.open || event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
+  if ($('mermaidStory')?.open || $('powerReveal').open || $('fishStory').open || studioOpen() || join.dialog.open || invite.open || restoreDialog.open || event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
   if (['Escape','KeyP'].includes(event.code)) {
     if (mode==='running' || mode==='countdown') suspend();
     else if (mode==='paused') resume();
@@ -3519,7 +3609,8 @@ function prepareRun(snapshot=null) {
     if (other.surf && source.sea) images.push('surf-swim');
     if (other.power) images.push(opponentPrefix+'punch');
     if (other.flight) images.push('flight-flight');
-    if (other.daydream) images.push('sophia-think');
+    if (other.daydream || other.mermaid) images.push(other.prefix+'think');
+    if (other.mermaid && source.sea) images.push('mermaid-swim');
   }
   if (source.scene==='playland') {
     images.push(...parkArt(course));
@@ -3529,7 +3620,9 @@ function prepareRun(snapshot=null) {
   if (liftSheet && !runner.seal && !runner.diver && course.weights!=='none') images.push(runner.prefix+'dumbbell-lift');
   if (runner.power) images.push(prefix+'punch');
   if (runner.flight) images.push('flight-flight');
-  if (runner.daydream) images.push('sophia-think');
+  if (runner.daydream || runner.mermaid) images.push(runner.prefix+'think');
+  if (runner.id==='sophia' && source.scene==='beach' && (source.foundMermaid || !available(variants.sophia)))
+    images.push('mermaid-sit');
   if (runner.chase) {
     if (!isWaterScene(source.scene) && source.scene!=='stadium') images.push('taxi','coupe','bus');
   } else if (source.sea) {
@@ -3579,6 +3672,7 @@ async function boot() {
   const props=previewProps(sceneForToday(selectedRunner,course),course,selectedRunner);
   const images=[...homeImages(selectedRunner),'track','embankment','ferry','coin','dumbbell','heart','trophy',...props.images];
   if (fishPreview) flightSkyline();
+  if (mermaidPreview) images.push('home-sophia');
   prepare({label:'准备夜跑',images,begin:beginLoading,complete:()=>{
     updateSoundButton();
     homePreview(props);
@@ -3597,7 +3691,8 @@ async function boot() {
       try {history.replaceState(history.state,'',url);} catch {}
     }
     offerRun(true);
-    if (fishPreview && !document.querySelector('dialog[open]')) revealFlight(false);
+    if (mermaidPreview && !document.querySelector('dialog[open]')) showMermaidStory(art,tone,motionPreference,mermaidTip);
+    else if (fishPreview && !document.querySelector('dialog[open]')) revealFlight(false);
     else if ((rosterTarget || powerPreview) && !document.querySelector('dialog[open]')) {
       openRoster(rosterTarget==='self');
     }

@@ -1,5 +1,5 @@
 @font-face{font-family:Arcade;src:url(../assets/pixel.woff2) format('woff2');unicode-range:U+100-1EFF,U+2010-2027,U+2030-2037,U+203B-209C,U+2103-21FF,U+230C-2709,U+2766-5372,U+5375-62D5,U+62D7-62F2,U+62F4-65C9,U+65CC-6867,U+6869-6ED9,U+6EDC-70EC,U+70EE-7135,U+7137-8069,U+806D-990F,U+9911-FAD9,U+FE10-30F91;font-display:swap}
-@font-face{font-family:Arcade;src:url(../assets/game-ui.woff2?v=night60) format('woff2');font-display:swap}
+@font-face{font-family:Arcade;src:url(../assets/game-ui.woff2?v=night69) format('woff2');font-display:swap}
 :root{--ink:#202046;--gold:#ffd259;--mint:#76ecd9;--edge:polygon(0 7px,4px 7px,4px 3px,8px 3px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 3px,calc(100% - 4px) 3px,calc(100% - 4px) 7px,100% 7px,100% calc(100% - 7px),calc(100% - 4px) calc(100% - 7px),calc(100% - 4px) calc(100% - 3px),calc(100% - 8px) calc(100% - 3px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 3px),4px calc(100% - 3px),4px calc(100% - 7px),0 calc(100% - 7px))}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}

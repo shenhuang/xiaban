@@ -12,11 +12,11 @@ export function crushSpeed(crush) {
 
 // Update after regular collisions. An actual fall takes precedence even on the
 // last frame of the slowdown. A food hit alone doesn't interrupt the daydream.
-export function afterRunning(s,dt,scale,tone) {
+export function afterRunning(s,dt,scale,tone,wantsLove=s.lives!==s.runner.maxLives) {
   const c=s.crush;
   c.stride+=dt*(12+s.velocity/scale)*scale;
   if (c.phase==='waiting') {
-    if (s.lives===s.runner.maxLives) {
+    if (!wantsLove) {
       if (c.elapsed>0) Object.assign(c,newCrush(),{stride:c.stride});
       return;
     }
@@ -61,98 +61,175 @@ function box(ctx,x,y,w,h,c) {
 }
 function disc(ctx,x,y,r,c) {
   ctx.fillStyle=c;
+  ctx.beginPath();
   for (let i=-r;i<=r;i++) {
     const half=Math.round(Math.sqrt((r+.15)**2-i*i));
-    ctx.fillRect(x-half,y+i,half*2+1,1);
+    ctx.rect(x-half,y+i,half*2+1,1);
   }
+  ctx.fill();
 }
 
-const navy='#291937', white='#fff9eb';
-const cloud=[[17,34,16],[26,20,15],[41,16,15],[56,21,15],[65,36,15],
-  [59,47,15],[41,49,15],[25,47,15],[17,42,12]];
+const ink='#261c43', pearl='#fff9e9', gold='#ffbd35';
+const cloud=[[15,31,13],[19,18,12],[30,14,12],[42,19,12],[47,32,12],
+  [43,43,11],[30,47,11],[17,43,11]];
 function puff(ctx,grow,color) {
   for (const [x,y,r] of cloud) disc(ctx,x,y,r+grow,color);
-  box(ctx,18,18,46,30,color);
+  box(ctx,16,17,29,28,color);
+}
+function star(ctx,x,y,r,color) {
+  box(ctx,x,y-r,1,2*r+1,color);
+  box(ctx,x-r,y,2*r+1,1,color);
+  if (r>2) box(ctx,x-1,y-1,3,3,color);
 }
 
-// A white, anonymous face acts as the name plate. Keep its lettering upright
-// on both legs of the endless course.
-function portrait(ctx,scale,t,heart,still) {
-  const dark='#15142f', hair='#33284d', shine='#544167', jacket='#536bd0';
-  const rect=(...args)=>box(ctx,...args);
-  ctx.save();
-  ctx.scale(scale,scale);
-  puff(ctx,1,navy);
-  puff(ctx,0,'#ff99bd');
-  puff(ctx,-2,white);
-  for (const [x,y] of [[10,29],[63,21],[66,41]]) {
-    const n=still ? 8 : 7+Math.round(Math.sin(t*5+x));
-    ctx.drawImage(heart,x,y,n,n);
+// A translucent pearl for Sophia, the original pink cloud for 索菲亚.
+function bubble(ctx,heart,t,prince) {
+  if (prince) {
+    const rim=ctx.createLinearGradient(0,4,0,56);
+    for (const [stop,color] of [[0,'#fffff5'],[.26,'#94fff7'],[.69,'#bba9ff'],[1,'#ffa6d9']]) {
+      rim.addColorStop(stop,color);
+    }
+    disc(ctx,30,30,30,ink);
+    disc(ctx,30,30,29,rim);
+    disc(ctx,30,30,27,'#ffffffb8');
+    box(ctx,10,12,3,6,'#fff');box(ctx,12,10,3,5,'#fff');box(ctx,15,8,4,3,'#fff');
+    box(ctx,7,20,2,3,'#fff');box(ctx,49,45,3,2,pearl);
+    star(ctx,53,12,3,pearl);star(ctx,7,44,2,pearl);
+  } else {
+    puff(ctx,1,ink);puff(ctx,0,'#ff88b7');puff(ctx,-2,pearl);
   }
-  // Shoulders, shirt collar and neck.
-  rect(27,49,29,8,dark);rect(24,52,35,5,dark);rect(21,55,41,4,dark);
-  rect(28,51,27,5,jacket);rect(25,54,33,4,jacket);rect(23,56,37,2,jacket);
-  rect(33,49,16,5,dark);rect(36,50,10,3,'#ffdac9');rect(38,53,6,2,white);
-  rect(39,55,4,3,white);rect(29,53,3,2,'#a9dfff');rect(50,53,3,2,'#a9dfff');
-  // Short tousled hair and ears around a deliberately blank white face.
-  rect(18,20,46,23,dark);rect(23,14,36,34,dark);rect(29,10,25,41,dark);
-  rect(37,7,11,4,dark);rect(52,9,5,8,dark);rect(18,16,10,6,dark);
-  rect(17,32,49,9,dark);rect(18,34,47,5,'#ffd4c5');
-  rect(21,23,40,20,'#e5def8');rect(24,42,34,4,'#e5def8');rect(30,45,23,4,'#e5def8');
-  rect(22,23,38,18,'#fff');rect(25,39,32,5,'#fff');rect(32,43,19,4,'#fff');
-  rect(20,20,43,7,hair);rect(24,16,34,7,hair);rect(30,12,23,5,hair);
-  rect(39,10,7,4,hair);rect(53,12,2,6,hair);rect(20,18,8,4,hair);
-  rect(20,25,6,5,hair);rect(26,24,6,4,hair);rect(36,24,7,4,hair);
-  rect(43,23,5,3,'#fff');rect(46,24,4,3,'#fff');rect(57,23,5,6,hair);
-  rect(27,18,9,2,shine);rect(32,16,9,2,shine);rect(49,18,6,2,shine);
-  rect(42,11,3,2,shine);rect(23,22,3,2,shine);
-  ctx.restore();
-  ctx.fillStyle=navy;
-  ctx.font=Math.floor(11.8*scale)+'px Arcade, sans-serif';
-  ctx.textAlign='center';
-  ctx.textBaseline='middle';
-  ctx.fillText('前男友',41*scale,35.8*scale,37*scale);
+  for (const [x,y] of [[10,23],[49,19],[51,35]]) {
+    const size=7+Math.round(Math.sin(t*5+x));
+    ctx.drawImage(heart,x-size/2,y-size/2,size,size);
+  }
 }
 
-export function drawCrush(ctx,c,heart,x,y,unit,width,height,reverse,still) {
-  const t=c.elapsed;
+function portrait(ctx,t,prince) {
+  const rect=(...args)=>box(ctx,...args);
+  const hair='#3e2a4f', glint='#785479', ruby='#d32958', shade='#a5bde6';
+  // Jacket, lapels, and a hand extending from the royal cape.
+  if (prince) {
+    const reach=Math.round(4*Math.min(1,Math.max(0,(t-.58)*1.3)));
+    rect(19,42,25,9,ink);rect(38,45,11,8,ink);rect(39,51,6,3,ink);
+    rect(20,43,23,7,ruby);rect(39,46,9,6,ruby);rect(40,50,4,3,'#a91c52');
+    rect(44,47,2,3,'#ff5582');
+    rect(20,45,9,7,ink);rect(16-reach,47,10+reach,6,ink);
+    rect(17-reach,48,10+reach,4,pearl);rect(17-reach,51,7+reach,1,shade);
+    rect(16-reach,48,3,4,gold);
+    rect(11-reach,47,6,5,ink);rect(10-reach,46,3,4,ink);rect(14-reach,45,3,4,ink);
+    rect(12-reach,48,4,3,'#ffbf9b');rect(11-reach,47,2,2,pearl);rect(15-reach,46,1,3,pearl);
+  }
+  rect(24,40,13,15,ink);rect(20,43,21,10,ink);rect(18,45,25,6,ink);
+  rect(21,44,19,8,prince?shade:'#4353ae');rect(19,46,23,4,prince?pearl:'#6188ef');
+  rect(25,43,11,11,prince?pearl:'#7fb5ff');
+  rect(26,42,9,4,ink);rect(28,44,5,3,pearl);rect(29,46,3,2,pearl);
+  if (prince) {
+    for (const x of [19,36]) {
+      rect(x,44,6,4,ink);rect(x,44,6,2,gold);rect(x+1,44,4,1,pearl);
+      for (let i=0;i<3;i++) rect(x+i*2,46,1,3,gold);
+    }
+    for (let k=0;k<5;k++) rect(33-k*2,45+k*2,3,2,ruby);
+    rect(29,44,3,3,gold);rect(30,45,1,1,'#36d7da');
+    rect(33,51,2,2,gold);rect(28,48,2,2,gold);
+  } else {
+    rect(21,45,4,1,'#a3eaff');rect(36,45,4,1,'#a3eaff');
+    rect(29,48,3,6,'#5975cc');rect(30,49,1,1,pearl);rect(30,52,1,1,pearl);
+  }
+  // Narrow blank face with a side part. The three glyphs are drawn separately.
+  rect(18,16,25,18,ink);rect(21,12,19,26,ink);rect(25,10,11,34,ink);
+  rect(17,26,27,7,ink);rect(18,27,25,5,'#ffc0a3');
+  rect(21,20,19,20,ink);rect(23,39,15,3,ink);rect(24,41,13,2,ink);
+  rect(22,17,17,22,'#ece7ff');rect(24,38,13,3,'#ece7ff');rect(26,40,9,2,'#ece7ff');
+  rect(23,17,15,21,'#fff');rect(25,36,11,4,'#fff');
+  rect(19,17,5,8,hair);rect(37,16,5,10,hair);rect(22,13,17,4,hair);
+  rect(22,15,5,4,hair);rect(23,19,3,3,hair);rect(35,16,3,4,hair);
+  rect(26,11,9,3,hair);rect(19,12,4,4,ink);rect(37,11,4,3,ink);
+  rect(22,15,5,2,glint);rect(20,17,3,2,glint);rect(35,15,4,2,glint);
+  if (prince) {
+    rect(22,6,3,6,ink);rect(36,6,3,6,ink);rect(29,4,3,8,ink);
+    rect(24,8,13,6,ink);rect(27,7,7,4,ink);
+    rect(23,7,1,2,gold);rect(37,7,1,2,gold);rect(30,5,1,3,gold);
+    rect(25,9,11,4,gold);rect(28,8,5,3,gold);rect(25,12,11,1,'#fff688');
+    rect(29,9,3,2,ruby);rect(26,10,1,1,pearl);rect(34,10,1,1,pearl);
+  }
+}
+
+export function drawCrush(ctx,c,heart,x,y,unit,width,height,reverse,still,mermaid=false,wet=false) {
+  const t=still ? 1.5 : c.elapsed;
   ctx.save();
   if (reverse) {
     ctx.translate(width,0);
     ctx.scale(-1,1);
     x=width-x;
   }
+  const dir=reverse ? -1 : 1, room=reverse ? width-x : x;
   if (c.phase==='hearts') {
     const base=y-unit*1.07;
+    // Keep rising hearts clear of the life counter on small landscape screens.
+    const lead=wet ? dir*unit*(room<115 && base-unit*.77<152 ? .56 : .15) : 0;
     for (let i=0;i<6;i++) {
       const u=still ? (i+.5)/6 : (t*.88+i/6)%1;
       const ease=1-Math.pow(1-u,2);
       const size=Math.round(unit*(.11+.12*(1-u)));
       const dx=unit*((i%2?1:-1)*(.12+.22*ease)+Math.sin(t*4+i)*.06);
       ctx.globalAlpha=Math.min(1,(1-u)*4);
-      ctx.drawImage(heart,Math.round(x+dx-size/2),Math.round(base-unit*.62*u-size),size,size);
+      ctx.drawImage(heart,Math.round(x+lead+dx-size/2),Math.round(base-unit*.62*u-size),size,size);
     }
     ctx.restore();
     return;
   }
-  const scale=Math.min(Math.max(1.48,unit/53),height*.35/68);
-  const bob=still ? 0 : Math.round(2*scale*Math.sin(3.9*t));
-  const center=Math.round(Math.max(44*scale+4,Math.min(width-44*scale-4,x+(reverse?-1:1)*unit*.43)));
-  const bottom=Math.round(y-unit*1.22)+bob;
-  const grow=still ? 1 : Math.min(t/.19,1);
-  for (let i=0;i<2;i++) {
-    const r=Math.round(scale*(i+1.7));
-    const xx=Math.round(x+(center-x)*(i+1)*.26);
-    const yy=Math.round(y-unit*(1.055+i*.10));
-    disc(ctx,xx,yy,r+2,navy);
-    disc(ctx,xx,yy,r,white);
+  const scale=Math.min(Math.max(1.39,unit/64),height*.29/61);
+  const bob=still ? 0 : Math.round(1.4*scale*Math.sin(3.9*t));
+  // When the swimmer is high on a short screen, move the bubble beside her.
+  const top=Math.min(92,height*.26);
+  const upperEdge=y-1.18*unit-61*scale;
+  const side=upperEdge<top;
+  const offset=side ? .85*unit+32*scale : Math.max(.42*unit,upperEdge<158 ? 96+31*scale-room : 0);
+  let cx=Math.round(Math.max(32*scale+4,Math.min(width-32*scale-4,x+dir*offset)));
+  let cy=Math.round(side ? Math.max(top+31*scale,y-.86*unit) : y-1.18*unit-31*scale)+bob;
+  const ax=x+dir*unit*(wet ? .45 : side ? .3 : 0);
+  const ay=y-unit*(wet ? .94 : side ? .87 : 1.02);
+  // Meet her fingertip at 2.55 s. Approach along the heart trail even when
+  // the bubble had to move sideways to clear the HUD.
+  const reach=wet ? Math.min(1,Math.max(0,(t-2.25)/.30)) : 0;
+  const close=reach*reach*(3-2*reach);
+  const dist=Math.hypot(cx-ax,cy-ay);
+  const move=close*Math.max(0,1-31*scale/dist);
+  cx+=(ax-cx)*move;
+  cy+=(ay-cy)*move;
+  const pop=Math.max(0,Math.min(1,(t-thoughtTime+.46)/.46));
+  ctx.globalAlpha=(1-Math.min(1,pop*2))*(1-close);
+  for (let i=1;i<=3;i++) {
+    const u=(1-31*scale/dist)*i/4;
+    if (u<=0 || t<i*.05) continue;
+    const size=Math.round(scale*(3+i));
+    ctx.drawImage(heart,Math.round(ax+(cx-ax)*u-size/2),Math.round(ay+(cy-ay)*u-size/2),size,size);
   }
-  if (grow>0) {
-    ctx.translate(center,bottom);
-    const k=.62+.38*grow;
+  ctx.globalAlpha=1-Math.min(1,pop*2);
+  ctx.translate(cx,cy);
+  if (t>.13 && pop<.5) {
+    const k=scale*(.63+.37*Math.min(1,(t-.13)/.2)+pop*.21);
+    ctx.save();
     ctx.scale(k,k);
-    ctx.translate(-41*scale,-64*scale);
-    portrait(ctx,scale,t,heart,still);
+    ctx.translate(-30.5,-30.5);
+    bubble(ctx,heart,t,mermaid);
+    if (reverse) {ctx.translate(61,0);ctx.scale(-1,1);}
+    portrait(ctx,t,mermaid);
+    ctx.restore();
+    ctx.fillStyle=ink;
+    ctx.font=Math.round(6.8*k)+'px Arcade, sans-serif';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    for (let i=0;i<3;i++) ctx.fillText('前男友'[i],0,((i-1)*7.14-.96)*k,12*k);
+  }
+  if (pop>0) {
+    ctx.scale(scale,scale);
+    ctx.globalAlpha=Math.min(1,(1-pop)*2);
+    for(let i=0;i<12;i++) {
+      const a=i*Math.PI/6+.27, r=21+(i%3+3)*5*pop;
+      star(ctx,Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r),
+        Math.ceil((1-pop)*(3+i%2)),i%2?'#fff584':'#fff');
+    }
   }
   ctx.restore();
 }
