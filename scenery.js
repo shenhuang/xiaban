@@ -1,6 +1,7 @@
 import {decodeImage} from './assets.js?v=night62';
 // All distances in this module are simulated meters, including between restarts.
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
+import {christmasFerry} from './ferry-trim.js?v=night63';
 import {sleighPass} from './sleigh.js?v=night62';
 const legLength = 10000;
 const route = [
@@ -178,7 +179,13 @@ function panorama(ctx, screenWidth, screenHeight, name, progress, time) {
   ctx.globalAlpha=previousAlpha;
 }
 
-function drawFerry(ctx, image, width, floor, time, unit) {
+const deckReflections=['#72e6ff','#ffdf92','#ffdf92'];
+const festiveReflections=['#ff6574','#ffe389','#56ffcf'];
+function drawFerry(ctx, ferry, width, floor, time, unit, christmas) {
+  const colors=christmas ? festiveReflections : deckReflections;
+  const image=christmas ? christmasFerry(ferry,lowMotion) : ferry;
+  // Keep the waterline and the original 44px hull fixed below the treetop.
+  const top=image.height-44;
   const w = Math.round(Math.min(width*.245,Math.max(72,floor*.24)));
   const h = Math.round(w*44/128);
   const span = width + w*1.85;
@@ -190,18 +197,19 @@ function drawFerry(ctx, image, width, floor, time, unit) {
   const step = Math.max(1,Math.round(unit/90));
 
   ctx.save();
-  // Short, disjoint strokes catch the gold and turquoise deck lights.
+  // Short, disjoint strokes catch the deck lights.
   for (let n=0; n<16; n++) {
     const y = hull + step + n*step;
     const wave = Math.sin(time*3+n*1.35);
     const left = x + Math.round(w*(.03+wave*.035));
     ctx.globalAlpha = .44*(1-n/17);
-    ctx.drawImage(image,frame*128,39-n*2,128,2,left,y,w,step);
-    ctx.fillStyle = n%3===0 ? '#72e6ff' : '#ffdf92';
+    ctx.drawImage(image,frame*128,top+39-n*2,128,2,left,y,w,step);
+    ctx.fillStyle=colors[n%3];
     ctx.fillRect(left+w*(.4+.1*wave),y,w*(.39-.012*n),step);
   }
   ctx.globalAlpha = 1;
-  ctx.drawImage(image,frame*128,0,128,44,x,hull-h,w,h);
+  const height=h+Math.round(w*top/128);
+  ctx.drawImage(image,frame*128,0,128,image.height,x,hull-height,w,height);
   for (let n=0; n<18; n++) {
     const age = (time*.46+n*.23)%1;
     const y = hull + Math.round(age*h*(n%2===0 ? .25 : -.08));
@@ -245,7 +253,7 @@ export function drawRiver(ctx, ferry, width, floor, time, meters, unit, shuttle=
   ctx.restore();
   // Use the run clock for both passes. The river clock includes time on the title screen.
   if (christmas) sleighPass(ctx,width,floor,sceneTime%(trafficPeriod*2)-.25,true,lowMotion);
-  drawFerry(ctx,ferry,width,floor,time,unit);
+  drawFerry(ctx,ferry,width,floor,time,unit,christmas);
 }
 
 // Traffic stays in screen coordinates when the runner turns back.

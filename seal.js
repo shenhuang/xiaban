@@ -2,6 +2,8 @@ import {isWaterScene,advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime}
 import {drawSeal,drawPenguin,drawToyPenguin,swimPenguin,sealCarry} from './seal-art.js?v=night55';
 
 const chickHeight=.21, chickGap=1.38;
+// Percent of a full meter per full charge and per active second underwater.
+export const sealCost={charge:40,swim:7.5};
 
 export function initSeal(s) {
   s.hungerRemaining=s.mealCapacity=100;
@@ -50,7 +52,7 @@ export function launchSeal(s,damage,bounce) {
   a.pending=null;
   a.camera=s.distance-lead;
   // A tap can begin and end between consecutive animation frames.
-  if (charge>a.charge) spendEnergy(s,(charge-a.charge)*20,damage);
+  if (charge>a.charge) spendEnergy(s,(charge-a.charge)*sealCost.charge,damage);
   a.charge=0;
   if (!s.lives) return;
   refreshPace(s);
@@ -69,7 +71,7 @@ export function advanceSeal(s,dt,damage,bounce,land) {
   else if (s.input!=null && s.leap<0) {
     const delta=Math.min(1-a.charge,dt);
     a.charge+=delta;
-    spendEnergy(s,20*delta,damage);
+    spendEnergy(s,sealCost.charge*delta,damage);
     if (!s.lives) return;
     if (a.charge>=1-1e-7) launchSeal(s,damage,bounce);
   }

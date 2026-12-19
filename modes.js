@@ -1,4 +1,4 @@
-import {penguinIcon} from './seal.js?v=night55';
+import {penguinIcon,sealCost} from './seal.js?v=night63';
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {milk,candies} from './toys.js?v=night58';
 import {isWaterScene,canSwim,comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night55';
@@ -48,7 +48,7 @@ const sealDetails = {
   timed:['限时 · 企鹅','蓄满自动弹跳，落地后再按。金罐补满体力。'],
   beginner:['慢速 · 企鹅','上岸蓄力跳，水下按住上浮，松开下潜。'],
   easy:['慢速 · 企鹅','躲开海胆和水母。水果补心，吃鱼补体力。'],
-  medium:['中速 · 企鹅','蓄力消耗体力。追企鹅时，别忘了吃鱼！'],
+  medium:['中速 · 企鹅','蓄满消耗 '+sealCost.charge+'% 体力，吃鱼补满。'],
   hard:['快速 · 企鹅','小心落点！蓄满或松手起跳，吃海鲜补体力。'],
   endless:['逐渐加速 · 企鹅','每跳 500 米下水游 12 秒。按住上浮，松开下潜。'],
   custom:['自由设置','海滩和淘气堡能下水。关闭食物就不消耗体力。']

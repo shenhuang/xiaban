@@ -18,17 +18,17 @@ import {createProgress} from './progression.js?v=night23';
 import {createPersistence} from './persistence.js?v=night62';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
-import {initSeal,launchSeal,advanceSeal,aimSeal,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan} from './seal.js?v=night55';
+import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan} from './seal.js?v=night63';
 import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night58';
 import {createMusic,playSealJump} from './music.js?v=night61';
 import {drawCoast,drawBreaker} from './coast.js?v=night51';
 import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night58';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {isWaterScene, scenes, presets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night55';
-import {createModePicker} from './modes.js?v=night62';
+import {createModePicker} from './modes.js?v=night63';
 import {sceneForToday,untilMidnight} from './calendar.js?v=night55';
 import {renderRun} from './summary.js?v=night58';
-import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night62';
+import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night63';
 import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
@@ -1150,7 +1150,7 @@ function updateProgress() {
     const left=Math.max(0,Math.ceil(s.hungerRemaining-1e-7));
     const label=left+(s.seal?'%':'s');
     if ($('hungerTime').textContent!==label) $('hungerTime').textContent=label;
-    $('hunger').classList.toggle('urgent',left<=(s.seal?20:5));
+    $('hunger').classList.toggle('urgent',left<=(s.seal?sealCost.charge:5));
     $('hunger').lastElementChild.style.transform='scaleX('+s.hungerRemaining/s.mealCapacity+')';
   }
   if ($('scoreValue').textContent !== score) $('scoreValue').textContent=score;
@@ -1603,7 +1603,7 @@ function tickHunger(dt) {
   const s=state;
   if (!s.hungry || mode!=='running') return;
   if (s.seal) {
-    if (s.sea?.wet && !s.justAte) spendEnergy(s,dt*5,loseHeart);
+    if (s.sea?.wet && !s.justAte) spendEnergy(s,dt*sealCost.swim,loseHeart);
     s.justAte=false;
     return;
   }
