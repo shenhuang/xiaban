@@ -1,6 +1,6 @@
 import {penguinIcon} from './seal.js?v=night55';
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
-import {milk,candies} from './toys.js?v=night56';
+import {milk,candies} from './toys.js?v=night58';
 import {isWaterScene,canSwim,comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night55';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
 import {spriteUrl} from './assets.js?v=night52';
@@ -327,13 +327,12 @@ export function createModePicker(onStart, onBack) {
     else danger.removeAttribute('aria-label');
     heal.lastChild.textContent=park?'AD 钙奶':beach?'热带水果':scene==='christmas'?'平安果':'冰美式';
     heal.dataset.toggle=beach?'fruit':'coffee';
-    const dangerIcon=park?'jack-box':beach?'urchin':runner.power?'lid':'well';
+    const dangerIcon=park?'spring-box':beach?'urchin':runner.power?'lid':'well';
     const healIcon=park?milk:beach?'pineapple':scene==='christmas'?'apple':'coffee';
     for (const [button,icon] of [[danger,dangerIcon],[heal,healIcon]]) {
       const image=button.querySelector('img'), src=spriteUrl(icon);
       if (image.getAttribute('src')!==src) image.src=src;
     }
-    danger.querySelector('img').style.objectPosition=park?'66.6667% center':'';
     const group=form.querySelector('.mode-drinks');
     if (group.dataset.park!==String(park)) {
       group.dataset.park=String(park);
@@ -538,8 +537,7 @@ export function createModePicker(onStart, onBack) {
     list.querySelector('[data-mode-id="beginner"] .mode-icon').style.backgroundImage=
       'url('+(avatarUrl || spriteUrl((runner?.prefix || '')+'avatar'))+')';
     const hardIcon=list.querySelector('[data-mode-id="hard"] .mode-icon');
-    hardIcon.style.backgroundImage='url(./assets/'+(runner.diver?'jack-box':surf?'urchin':runner?.power?'lid':'well')+'.png)';
-    hardIcon.style.backgroundPosition=runner.diver?'66.6667% center':'';
+    hardIcon.style.backgroundImage='url(./assets/'+(runner.diver?'spring-box':surf?'urchin':runner?.power?'lid':'well')+'.png)';
     refreshCalendar();
     sprintDraft={...sprint,hurdles:initial?.id==='sprint' && Boolean(initial.hurdles)};
     if (initial?.id==='sprint') sprintDraft.timeLimit=initial.timeLimit;

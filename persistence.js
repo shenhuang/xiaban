@@ -1,9 +1,9 @@
 import {validChase,validEncounter} from './chase.js?v=night52';
 import {canSwim,isWaterScene,metersPerUnit,foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night55';
-import {milk} from './toys.js?v=night56';
-import {supplies} from './surf.js?v=night56';
-import {validTrace} from './ghost.js?v=night56';
-import {validRoute} from './challenge.js?v=night56';
+import {gum,milk} from './toys.js?v=night58';
+import {supplies} from './surf.js?v=night58';
+import {validTrace} from './ghost.js?v=night58';
+import {validRoute} from './challenge.js?v=night58';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -73,9 +73,10 @@ function validLayout(s,course,day,runners) {
     ['scene','pace','food','weights','wells','coffee','fruit'].every(k=>course[k]===s.course[k]);
   return duel.locked===undefined && duel.code===undefined;
 }
-// Keep in-flight night55 saves playable, including pickups already on screen.
+// Keep in-flight Playland saves playable, including pickups already on screen.
 const formerToys=new Map([
-  ['berry-drop','wrapped-drop'],['gummy-bear','kiss-chocolate'],['mallow-twist','cloud-mallow'],
+  ['wrapped-drop',gum],['berry-drop','fruit-drop'],['gummy-bear','red-gummy'],
+  ['mallow-twist','cotton-candy'],['cloud-mallow','cotton-candy'],
   ['star-pop','fruit-drop'],['heart-balloon',milk],['heart-jelly',milk]
 ]);
 function updatePlaylandSave(s) {
@@ -132,6 +133,7 @@ function validState(s,runner,course,day,runners) {
       Boolean(s.fall)!==(s.pit>0) || (s.fall && ![s.fall.start,s.fall.hole,s.fall.air].every(finite))) return false;
   if (s.holiday!==isHoliday(s.scene) || s.coins!==Boolean(!sprint && !runner.seal && !runner.chase && (runner.fortune || s.holiday)) ||
       s.hungry!==Boolean(s.course.food!=='none' && (s.coins || runner.seal || coast)) || s.bucketDay!==(s.scene==='shanghai' && day===4 && s.course.food!=='none')) return false;
+  if (s.gumAt!=null && (s.scene!=='playland' || !nonnegative(s.gumAt) || s.gumAt>s.time)) return false;
   const {heals,menu,water}=supplies(s.scene);
   if (s.seal?.bite?.kind!=null && !water.includes(s.seal.bite.kind)) return false;
   const kinds=new Set(coast ? [...heals,...Object.keys(menu),'urchin','jellyfish'] : foodFor(runner,s.course,day));

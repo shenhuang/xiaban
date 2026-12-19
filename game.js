@@ -1,39 +1,40 @@
 import {drawDiver} from './diver-art.js?v=night56';
 import {drawPlayland,drawPlayCard,drawBallWipe} from './playland.js?v=night56';
-import {drawMask,drawPoolJump} from './pool.js?v=night57';
+import {drawMask,drawPoolJump} from './pool.js?v=night58';
 import {drawPinwheel,pinwheelId,pinwheelName} from './prizes.js?v=night56';
-import {candies,milk,toyMenu} from './toys.js?v=night56';
+import {drawGum,gumPop,gumEnd} from './gum.js?v=night58';
+import {candies,gum,milk,toyMenu} from './toys.js?v=night58';
 import {drawChaseCard} from './chase-card.js?v=night54';
 import {chaseCourse,chaseTip,newChase,medkitSprite,chaseScale,pursue,dashOffset,drawHound,drawBarrier,drawEncounter,encounterLead,scheduleHound,advanceHound,wakeHound} from './chase.js?v=night52';
-import {createChasePicker} from './chase-picker.js?v=night56';
+import {createChasePicker} from './chase-picker.js?v=night58';
 import {playDog,prepareDog} from './dog-sound.js?v=night52';
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night56';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night58';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
-import {recordGhost} from './ghost.js?v=night56';
+import {recordGhost} from './ghost.js?v=night58';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {createProgress} from './progression.js?v=night23';
-import {createPersistence} from './persistence.js?v=night56';
+import {createPersistence} from './persistence.js?v=night58';
 import {createWaves} from './waves.js?v=night51';
-import {drawSeal,drawSealCard,gulpTime} from './seal-art.js?v=night55';
+import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan} from './seal.js?v=night55';
-import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night56';
+import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night58';
 import {createMusic,playSealJump} from './music.js?v=night55';
 import {drawCoast,drawBreaker} from './coast.js?v=night51';
-import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night56';
+import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night58';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {isWaterScene, presets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night55';
-import {createModePicker} from './modes.js?v=night56';
+import {createModePicker} from './modes.js?v=night58';
 import {sceneForToday,untilMidnight} from './calendar.js?v=night55';
-import {renderRun} from './summary.js?v=night56';
+import {renderRun} from './summary.js?v=night58';
 import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night55';
 import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night52';
 import {createRoster} from './secrets.js?v=night55';
-import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night56';
+import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night58';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
 import {openStudio} from './self-page.js?v=night45';
@@ -598,7 +599,7 @@ $('editSelf').addEventListener('click',editSelf);
 // Keep collision keys stable for saved runs and challenge traces.
 function foeArt(scene,kind) {
   if (scene==='playland') {
-    if (kind==='urchin') return 'jack-box';
+    if (kind==='urchin') return 'spring-box';
     if (kind==='jellyfish') return 'balloon-jellyfish';
   }
   return kind;
@@ -1643,6 +1644,7 @@ function encounter(foe) {
       s.hungerRemaining=s.mealCapacity=s.seal?100:mealInterval;
       s.justAte=true;
       s.smile=.82;
+      if (foe.kind===gum) s.gumAt=s.time;
       if (!s.messageTime) say(line,.96);
       particles(.12,s.air+.65,7,'star');
       tone(380,720,.11,0,'triangle',.13);
@@ -1813,7 +1815,20 @@ function update(dt) {
   const limit=mode==='running' && state.course.timeLimit;
   // Swimming transitions, falls and rests also spend race time. Freezes
   // for pause, loading and resume countdown never enter the simulation.
+  const before=state.time;
   stepRun(limit ? Math.min(dt,limit-state.time) : dt);
+  if (state.gumAt!=null) {
+    // A start time survives pause/resume. Fire the pop only on the tick
+    // crossing the burst, including when a fall or pool jump interrupts it.
+    if ((state.fall || state.sea?.transition) && state.time-state.gumAt<gumPop)
+      state.gumAt=Math.max(0,state.time-gumPop);
+    if (before-state.gumAt<gumPop && state.time-state.gumAt>=gumPop && canPlayCue()) {
+      tone(720,125,.085,0,'sine',.25);
+      sweep(3200,740,.085,0,.0015,.115);
+      tone(1060,1460,.08,.055,'triangle',.065);
+    }
+    if (state.time-state.gumAt>=gumEnd) delete state.gumAt;
+  }
   if (mode!=='running') return;
   if (limit && state.time+1e-7>=limit) {
     state.time=limit;
@@ -2265,6 +2280,18 @@ function drawBite(s,bite,mouth) {
   else ctx.drawImage(art[foe.kind],Math.floor(s.time*9)%4*64,0,64,64,left,top,size,size);
   ctx.restore();
 }
+// Only the box that actually caused this fall opens. The fall clock is
+// already saved on pause and also covers the final hit of a run.
+function springBoxFrame(s,foe) {
+  if (!s.fall?.spike || s.fall.hole!==foe.x) return 0;
+  const elapsed=s.pit ? stopTime-s.pit : s.ko;
+  if (elapsed>=1.64) return 0;
+  if (reduceMotion) return 2;
+  if (elapsed<.10 || elapsed>=1.53) return 1;
+  if (elapsed<.23) return 2;
+  if (elapsed<.38) return 3;
+  return 2+Math.floor((elapsed-.38)*6)%2;
+}
 function drawFoes(t, foreground, bite) {
   if (state.seal && !state.sea?.wet) t=0;
   for (const foe of state.foes) {
@@ -2300,13 +2327,7 @@ function drawFoes(t, foreground, bite) {
     }
     const sprite=art[foeArt(state.scene,foe.kind)];
     const jack=state.scene==='playland' && foe.kind==='urchin';
-    // Open on approach and keep the box planted while the spring bobs.
-    let index=Math.floor(t*9)%4;
-    if (jack) {
-      const gap=(x-heroX)/unit;
-      const bounce=gap<1.10 && !reduceMotion ? Math.floor(t*7)%2 : 0;
-      index=gap>1.78 ? 0 : gap>1.46 ? 1 : 2+bounce;
-    }
+    const index=jack ? springBoxFrame(state,foe) : Math.floor(t*9)%4;
     const y=jack ? floorY-size+pixel*2 : foodTop(foe,size,t);
     if (!foe.air && !state.sea?.wet) shadow(x,size*.48);
     if (coastHeals.includes(foe.kind)) {
@@ -2604,7 +2625,11 @@ function drawFlyingFood(s) {
     ctx.translate(heroX+f.x*unit,floorY-f.y*unit);
     ctx.rotate(f.spin*f.age*13);
     if (f.kind==='hurdle') drawHurdle(ctx,0,size*.5,unit);
-    else ctx.drawImage(art[foeArt(s.scene,f.kind)],Math.floor(f.age*12)%4*64,0,64,64,-size*.5,-size*.5,size,size);
+    else {
+      const sprite=foeArt(s.scene,f.kind);
+      const frame=sprite==='spring-box' ? 0 : Math.floor(f.age*12)%4;
+      ctx.drawImage(art[sprite],frame*64,0,64,64,-size*.5,-size*.5,size,size);
+    }
     ctx.restore();
   }
 }
@@ -2682,6 +2707,22 @@ function drawPose(image,sx,sy,sw,sh,x,y,w,h) {
     ctx.globalAlpha=opacity;
   }
   ctx.drawImage(image,sx,sy,sw,sh,x,y,w,h);
+}
+function gumBubble(s,t) {
+  // Local mouth offsets are expressed in the same units as the character art.
+  const body=s.runner.power ? unit*powerScale : unit;
+  let dx=.095, dy=-.56;
+  if (s.seal) {
+    const a=s.seal;
+    const point=sealCarry(t,{charge:a.charge,jump:s.leap<0?-1:s.leap/a.duration,land:a.land});
+    dx=point.x-.075;
+    dy=point.y-.1125;
+  } else if (s.runner.diver) {
+    // Follow the second stage on the diver's mask through each stride.
+    dx=(s.leap>=0 ? 12 : 11+Math.round(Math.cos(t*10)))/80;
+    dy=(s.leap>=0 ? -50 : -45-Math.round(3*Math.sin(t*10)**2))/80;
+  }
+  drawGum(ctx,heroX+body*dx,floorY-s.air*unit+body*dy,unit,s.time-s.gumAt,reduceMotion);
 }
 function drawHero(t,bite) {
   const s = state;
@@ -2883,6 +2924,7 @@ function paint() {
   if (s.chase) drawHound(ctx,art.hound,s,heroX,floorY,unit,t,shadow,mode==='ready');
   if (tease) drawSealTease(ctx,art['seal-faces'],heroX,heroX+s.weights[0].x*stepX,floorY,unit,t,t-scareAt,shadow);
   else drawHero(t,bite);
+  if (s.gumAt!=null && s.lives>0) gumBubble(s,t);
   // A chick stays in front of CY from its approach through the bite.
   if (s.seal) drawWeights(t,true);
   drawFoes(t, true);

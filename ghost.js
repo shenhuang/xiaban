@@ -1,5 +1,5 @@
 import {drinks,legacyDrinks,boostExtra} from './drinks.js?v=night32';
-import {sceneCut} from './surf.js?v=night56';
+import {sceneCut} from './surf.js?v=night58';
 
 // Record only changes in pace, actual actions, and in-water height. Coordinates
 // use the 120 Hz game clock, never wall time or the report's scaled duration.

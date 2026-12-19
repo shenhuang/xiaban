@@ -4,7 +4,7 @@ import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night55';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;
-function stadiumMap(meters,partialLap) {
+function stadiumMap(meters,laps,partialLap) {
   const canvas=document.getElementById('route'), c=canvas.getContext('2d');
   const block=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)};
   const field='#12816c',cream='#ffe3b8';
@@ -32,25 +32,45 @@ function stadiumMap(meters,partialLap) {
   }
   block(159,55,3,3,'#70dca3');
   const arc=36*Math.PI;
-  const pos=partialLap/stadiumLap*(308+arc*2);
-  const point=d=>{
-    if (d<=154) return [83+d,92];
+  // Share the same angular position across lanes. Keep a complete loop
+  // visible even when the final, incomplete lap is only a few metres long.
+  const length=308+arc*2, pos=partialLap/stadiumLap*length;
+  const point=(d,r)=>{
+    if (d<=154) return [83+d,56+r];
     d-=154;
-    if (d<=arc) return [237+Math.sin(d/36)*36,56+Math.cos(d/36)*36];
+    if (d<=arc) return [237+Math.sin(d/36)*r,56+Math.cos(d/36)*r];
     d-=arc;
-    if (d<=154) return [237-d,20];
+    if (d<=154) return [237-d,56-r];
     d-=154;
-    return [83-Math.sin(d/36)*36,56-Math.cos(d/36)*36];
+    return [83-Math.sin(d/36)*r,56-Math.cos(d/36)*r];
   };
-  for (let i=0;i<pos;i++) {
-    const [x,y]=point(i);
-    block(x-2,y-2,5,5,'#ffdb5e');
+  function trail(end,r,color) {
+    for (const half of [3,2]) for (let i=0;i<end;i++) {
+      const [x,y]=point(i,r);
+      block(x-half,y-half,2*half+1,2*half+1,half===3?'#192952':color);
+    }
   }
+  const mint='#54ffe0',gold='#ffdb5e';
+  if (laps) {
+    trail(length,40,mint);
+    const label=laps+' 圈';
+    c.font='16px Arcade, sans-serif';
+    c.textAlign='center';
+    c.textBaseline='middle';
+    const half=Math.min(60,Math.ceil(c.measureText(label).width/2)+10);
+    block(160-half,45,2*half,23,'#13304c');
+    block(163-half,43,2*half-6,27,'#13304c');
+    for (const edge of [160-half,157+half]) block(edge,50,3,13,mint);
+    c.fillStyle=mint;
+    c.fillText(label,160,57,2*half-14);
+  }
+  const lane=laps ? 32 : 36;
+  if (partialLap) trail(pos,lane,gold);
   for(let y=0;y<6;y++) for(let x=0;x<2;x++) block(80+3*x,84+3*y,3,3,(x+y)%2?'#fff':'#20183c');
-  const [x,y]=point(pos);
-  block(x-6,y-6,13,13,'#162051');block(x-4,y-4,9,9,'#fffce5');block(x-2,y-2,5,5,'#ff4762');
+  const [x,y]=point(pos,laps && !partialLap ? 40 : lane);
+  block(x-6,y-6,13,13,'#162051');block(x-4,y-4,9,9,partialLap?gold:'#fffce5');block(x-2,y-2,5,5,'#ff4762');
   c.restore();
-  canvas.setAttribute('aria-label','江湾体育场，跑了 '+meters+' 米');
+  canvas.setAttribute('aria-label','江湾体育场，跑了 '+meters+' 米，完成 '+laps+' 圈，另跑 '+partialLap+' 米');
 }
 
 // Illustrated course for this game's accelerated evening run.
@@ -277,10 +297,10 @@ export function renderRun(run) {
   write('finishState',run.duelResult?.title ?? (mode+' · '+(finished ? '完赛' : '结束')));
   // Round once so the marker returns to the start when the displayed lap rolls over.
   const tenths=Math.round(distance*10), meters=tenths/10;
-  const partialLap=(tenths%(stadiumLap*10))/10;
+  const laps=Math.floor(tenths/(stadiumLap*10)), partialLap=(tenths%(stadiumLap*10))/10;
   write('resultScore',run.chase ? '被咬 '+run.chase.bites+' 次' : sprint ? meters+' 米' : coins ? '收入 ¥'+score : score+' 分');
-  write('comboBest',run.chase ? (park?'AD 钙奶':'医药包')+'补心 '+run.chase.kits+' 次' : sprint ? Math.floor(meters/stadiumLap)+' 圈 + '+partialLap+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
-  const sprintLine=course.hurdles ? (run.hurdleHits?'跨过 '+run.hurdlesCleared+' 道栏，撞倒 '+run.hurdleHits+' 道。':'稳稳跨过 '+run.hurdlesCleared+' 道栏，一次都没碰！') : run.drinks?'风从耳边追上来，我又加了一档！':'这一圈没借风，全靠两条腿。';
+  write('comboBest',run.chase ? (park?'AD 钙奶':'医药包')+'补心 '+run.chase.kits+' 次' : sprint ? laps+' 圈 + '+partialLap+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
+  const sprintLine=course.hurdles ? (run.hurdleHits?'跨过 '+run.hurdlesCleared+' 道栏，撞倒 '+run.hurdleHits+' 道。':'稳稳跨过 '+run.hurdlesCleared+' 道栏，一次都没碰！') : run.drinks?'风从耳边追上来，我又加了一档！':'这一路没借风，全靠两条腿。';
   write('comment',run.chase ? (finished ? '冲过终点！终于听不见狗叫了。' : '下次换条路，这条路有狗！') : run.duelResult?.detail ?? (sprint?sprintLine:runQuip(run,formatKm(distance))));
   write('durationLabel',timed?'实跑时长':'运动时长');
   write('paceLabel',timed?'模拟配速':'平均配速');
@@ -304,7 +324,7 @@ export function renderRun(run) {
   write('finalLifts',sprint?run.drinks:lifts);
   write('personalBest',formatKm(best));
   write('runTitle',park?'淘气堡'+(sea?.canSwim?'跑泳':'跑步'):run.scene==='stadium'?district:sea?(run.runner.seal?'海豹跳水':sea.canSwim?'海岛跑泳':'海滩跑步'):district+(run.runner.seal?'弹跳':'夜跑'));
-  if (run.scene==='stadium') stadiumMap(meters,partialLap);
+  if (run.scene==='stadium') stadiumMap(meters,laps,partialLap);
   else drawCourse(distance,district,tokyo,sea || run.scene==='beach',park);
   const button=document.getElementById('makeRecap');
   button.disabled=false;
