@@ -1,4 +1,4 @@
-import {sceneFor} from './race.js?v=night55';
+import {sceneFor} from './race.js?v=night68';
 
 // Mainland China uses UTC+8 all year. Work in Beijing calendar days even
 // when a player's device is set to another time zone.
@@ -20,6 +20,27 @@ const firstDays=[
   209, // 2100
 ];
 
+// Seventh day of the regular seventh month (skip a leap seventh month).
+// MMDD from the same HKO tables, independent of the device's lunar calendar.
+const qixiDays=[
+  825,814,804,822,810,829,819,808,826,816, // 2020
+  805,824,812,801,820,810,828,817,807,826, // 2030
+  814,803,822,811,731,819,808,827,816,805, // 2040
+  823,812,801,820,810,829,817,806,825,814, // 2050
+  802,821,811,801,819,808,827,816,804,823, // 2060
+  812,802,820,810,828,818,806,824,814,803, // 2070
+  821,811,731,819,808,826,815,805,823,812, // 2080
+  802,821,809,828,817,806,824,813,803,822, // 2090
+  812, // 2100
+];
+
+export function romanceDay(now=Date.now()) {
+  const date=new Date(Number(now)+beijing);
+  const md=(date.getUTCMonth()+1)*100+date.getUTCDate();
+  return md===214 ? 'valentine' : md===qixiDays[date.getUTCFullYear()-2020] ? 'qixi' : '';
+}
+
+// The room dinner uses this three-season calendar for its food, too.
 export function shanghaiScene(now=Date.now()) {
   const date=new Date(Number(now)+beijing);
   const year=date.getUTCFullYear(), monthDay=(date.getUTCMonth()+1)*100+date.getUTCDate();
@@ -35,10 +56,10 @@ export function shanghaiScene(now=Date.now()) {
   return 'shanghai';
 }
 
-// A challenge already has a fixed scene. An explicit choice in Custom
-// also takes precedence over the seasonal default.
-export function sceneForToday(runner,course,now) {
+// Pinned maps and challenges survive a date change. For an automatic
+// Shanghai run, February 14 takes precedence even during Spring Festival.
+export function sceneForToday(runner,course,now=Date.now()) {
   const scene=sceneFor(runner,course);
-  if (course.id==='chase' || scene!=='shanghai' || course.duel || (course.id==='custom' && course.scene)) return scene;
-  return shanghaiScene(now);
+  if (course.id==='chase' || scene!=='shanghai' || course.duel || course.scene) return scene;
+  return romanceDay(now) ? 'romance' : shanghaiScene(now);
 }

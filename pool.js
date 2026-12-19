@@ -1,7 +1,7 @@
 import {drawDiver} from './diver-art.js?v=night56';
 import {drawBallSplash} from './playland.js?v=night56';
-import {courseRandom} from './race.js?v=night55';
-import {breakerTime} from './surf.js?v=night58';
+import {courseRandom} from './race.js?v=night68';
+import {breakerTime} from './surf.js?v=night68';
 
 const cap=n=>Math.min(1,Math.max(0,n));
 

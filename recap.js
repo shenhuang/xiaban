@@ -1,4 +1,4 @@
-import {durationLabel} from './race.js?v=night32';
+import {durationLabel} from './race.js?v=night68';
 
 // Loaded on the first tap of 晒战报. Draw from the same scene, portrait and
 // formatted results as the game. Only the replay is shared, never the PNG.
@@ -65,10 +65,12 @@ function poster(run,qrcode,link,code) {
   const logo=$('logo');
   if (logo.naturalWidth) {
     c.imageSmoothingEnabled=true;
-    c.drawImage(logo,72,12,216,59);
+    if (run.lightShow) c.drawImage(logo,16,20,165,45);
+    else c.drawImage(logo,72,12,216,59);
     c.imageSmoothingEnabled=false;
   } else text('漫游家夜跑',180,43,32,gold,265,'center',true);
-  for (const [x,y] of [[42,46],[58,26],[310,31],[328,61]]) stars(x,y,paper);
+  const skyStars=run.lightShow ? [[36,15],[173,69],[310,19],[337,52]] : [[42,46],[58,26],[310,31],[328,61]];
+  for (const [x,y] of skyStars) stars(x,y,paper);
 
   // Portrait & speech bubble. Break at Chinese punctuation when possible.
   const avatar=run.avatar || $('reportAvatar');

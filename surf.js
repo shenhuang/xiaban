@@ -1,5 +1,5 @@
 import {candies,toyFish,milk,toyMenu} from './toys.js?v=night58';
-import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night55';
+import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night68';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];

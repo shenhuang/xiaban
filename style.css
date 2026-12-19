@@ -3,12 +3,12 @@
   src: url("./assets/pixel.woff2") format("woff2");
   /* Extra glyphs only. Exclude characters missing from the source font so
      falling back to the system font never fetches the entire file. */
-  unicode-range: U+100-1EFF,U+2010-2027,U+2030-2037,U+203B-209C,U+2103-21FF,U+230C-2709,U+2766-5235,U+523B-5372,U+5375-5955,U+5958-62D5,U+62D7-62F2,U+62F4-65C9,U+65CC-6867,U+6869-6ED9,U+6EDC-70EC,U+70EE-7135,U+7137-8069,U+806D-836E,U+8370-8472,U+8474-990F,U+9911-FAD9,U+FE10-30F91;
+  unicode-range: U+100-1EFF,U+2010-2027,U+2030-2037,U+203B-209C,U+2103-21FF,U+230C-2709,U+2766-5235,U+523C-5372,U+5375-5955,U+5958-62D5,U+62D7-62F2,U+62F4-65C9,U+65CC-6867,U+6869-6A46,U+6A48-6ED9,U+6EDC-70EC,U+70EE-7135,U+7137-8069,U+806D-836E,U+8370-8472,U+8474-90CD,U+90CF-990F,U+9911-FAD9,U+FE10-30F91;
   font-display: swap;
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2?v=night66") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night68") format("woff2");
   font-display: swap;
 }
 :root {
@@ -1101,3 +1101,18 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   margin-top:5px;background:#152153cc;box-shadow:inset 0 0 0 2px #6378b9;
 }
 #powerReveal>button:focus-visible {outline:2px solid #82ffed;outline-offset:-2px;}
+
+/* The map label points at the skyline, leaving the food bubble clear. */
+#chooseMap {--hint:#ffb4d5;left:83%;top:40%;min-height:48px;}
+#chooseMap small {display:block;color:var(--paper);font-size:.85em;line-height:1.3;margin-top:2px;}
+#showResult {
+  position:absolute;bottom:max(7%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  min-height:43px;padding:.3em 1.3em;background:#191940ee;border:2px solid #ffb4d5;
+  color:#fff4d9;font-size:clamp(17px,3vmin,25px);box-shadow:0 4px #171435;
+}
+@media (max-width:360px) {
+  #chooseMap {left:84%;}
+}
+@media (max-height:560px) and (orientation:landscape) {
+  #chooseMap {top:33%;}
+}

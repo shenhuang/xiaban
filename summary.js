@@ -1,6 +1,6 @@
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel} from './race.js?v=night55';
+import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night68';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;
@@ -74,7 +74,7 @@ function stadiumMap(meters,laps,partialLap) {
 }
 
 // Illustrated course for this game's accelerated evening run.
-function drawCourse(distance,district,tokyo,sea,park) {
+function drawCourse(distance,district,tokyo,sea,park,romance) {
   const canvas = document.getElementById('route');
   const ctx = canvas.getContext('2d');
   const {width, height} = canvas;
@@ -159,9 +159,9 @@ function drawCourse(distance,district,tokyo,sea,park) {
                  [155,65],[168,67],[179,64],[192,64],[207,59],[224,56],[233,51],
                  [247,48],[260,40],[269,34],[283,22],[292,12]];
   path(route,8,'#102040');
-  path(route,4,'#43f4d5');
-  path(route.slice(7),4,'#85fb9f');
-  path(route.slice(14),4,'#e1fb62');
+  path(route,4,romance?'#ff78ae':'#43f4d5');
+  path(route.slice(7),4,romance?'#ff9ec6':'#85fb9f');
+  path(route.slice(14),4,romance?'#ffd6b3':'#e1fb62');
   for (const [x,y] of [route[5],route[10],route[15]]) {
     block(x-2,y-2,5,5,'#0e2545');
     block(x-1,y-1,3,3,'#f4fff7');
@@ -206,6 +206,19 @@ function drawCourse(distance,district,tokyo,sea,park) {
   }
   placeName(tokyo?'隅田川':'黄浦江',133,42,'#91b3f1');
   placeName(district,240,89,'#dce5ff');
+  if (romance) {
+    const earned=romancePresets.filter(p=>p.target<=distance);
+    if (earned.length) {
+      const last=earned[earned.length-1];
+      const label=(last.target/1000).toFixed(2);
+      block(6,6,78,27,'#201433');block(8,8,74,23,'#ffb6c5');block(10,10,70,19,'#831f57');
+      const heart=['0110110','1111111','1111111','0111110','0011100','0001000'];
+      earned.forEach((_,i)=>heart.forEach((row,y)=>[...row].forEach((v,x)=>{
+        if (v==='1') block(13+x*2+(earned.length-1-i)*4,14+y*2,2,2,i===earned.length-1?'#fff0a4':'#ff6191');
+      })));
+      placeName(label,60,24,'#fff3df');
+    }
+  }
   canvas.setAttribute('aria-label',district+'像素路线示意图，' + (distance/1000).toFixed(2) + ' 公里');
 }
 
@@ -214,7 +227,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const suffix='?v=night32'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night68'+(exportAttempt ? '&retry='+exportAttempt : '');
   // Keep the export tools lazy. A concatenation inside import() creates a bundle glob.
   const recap='./recap.js'+suffix, qr='./vendor/qrcode-generator.js'+suffix;
   return Promise.all([import(recap),import(qr)]).catch(error=>{
@@ -250,6 +263,10 @@ function runQuip(r,km) {
     if (culprit==='cake') return '第 '+meals+' 份夜宵，蛋糕给我画了个句号。';
     if (scene==='tokyo') return '跑了 '+km+' 公里，还是绕回了东京小吃街。';
     return '跑到 '+km+' 公里，'+r.comment;
+  }
+  if (scene==='romance' && finished && !r.course.timeLimit) {
+    const lines={2140:'心动这一刻，烟花刚好开了。',5200:'跑了 5.20 公里，整座上海都在说爱你。',7700:'踏过星河，在鹊桥上见了一面。',13140:'把一生一世，跑成了 13.14 公里。'};
+    if (lines[r.distance]) return runner.daydream && r.distance===13140?'算了，还是跑步靠谱。':lines[r.distance];
   }
   if (r.course.timeLimit) return '时间到！'+who+'在 '+durationLabel(r.course.timeLimit)+'里跑了 '+km+' 公里。';
   if (runner.daydream && thoughtHeals) return '想了前男友 '+thoughtHeals+' 次，回了 '+thoughtHeals+' 颗心。值了。';
@@ -327,7 +344,7 @@ export function renderRun(run) {
   write('personalBest',formatKm(best));
   write('runTitle',park?'淘气堡'+(sea?.canSwim?'跑泳':'跑步'):run.scene==='stadium'?district:sea?(run.runner.seal?'海豹跳水':sea.canSwim?'海岛跑泳':'海滩跑步'):district+(run.runner.seal?'弹跳':'夜跑'));
   if (run.scene==='stadium') stadiumMap(meters,laps,partialLap);
-  else drawCourse(distance,district,tokyo,sea || run.scene==='beach',park);
+  else drawCourse(distance,district,tokyo,sea || run.scene==='beach',park,run.scene==='romance');
   const button=document.getElementById('makeRecap');
   button.disabled=false;
   button.textContent='晒战报';

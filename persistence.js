@@ -1,9 +1,9 @@
 import {validChase,validEncounter} from './chase.js?v=night52';
-import {canSwim,isWaterScene,metersPerUnit,foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,presets,sceneFor,scenes} from './race.js?v=night55';
+import {canSwim,isWaterScene,metersPerUnit,foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night68';
 import {gum,milk} from './toys.js?v=night58';
-import {supplies} from './surf.js?v=night58';
-import {validTrace} from './ghost.js?v=night58';
-import {validRoute} from './challenge.js?v=night66';
+import {supplies} from './surf.js?v=night68';
+import {validTrace} from './ghost.js?v=night68';
+import {validRoute} from './challenge.js?v=night68';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -27,7 +27,7 @@ function decode(key,value) {
 }
 
 function validCourse(c) {
-  return c && presets.some(p=>p.id===c.id && p.name===c.name && validRoute(c,p)) &&
+  return c && allPresets.some(p=>p.id===c.id && p.name===c.name && validRoute(c,p)) &&
     typeof c.sport==='boolean' && typeof c.energy==='boolean' &&
     ['slow','medium','fast'].includes(c.pace) &&
     ['none','few','normal','many'].includes(c.food) &&
@@ -243,6 +243,10 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
               !Number.isInteger(day) || day<0 || day>6 || !finite(savedAt) ||
               (latest && latest.savedAt>=savedAt)) continue;
           if (data.version===1) state.course.legacyDrinks=course.legacyDrinks=true;
+          // Before challenges stored the layout's scene, Sophia defaulted
+          // to Shanghai. Continue those runs with the same obstacle pool.
+          if (state.runner==='sophia' && state.scene==='shanghai' && !course.duel &&
+              !course.scene && !state.course.scene) state.course.scene=course.scene='shanghai';
           updatePlaylandSave(state);
           const runner=runners.find(r=>r.id===state?.runner);
           if (!runner || !available(runner) || !restoreDrinks(state,course) ||

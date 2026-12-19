@@ -24,6 +24,15 @@ export const presets = [
   {id:'endless', sport:true, energy:true, name:'无尽', target:null, pace:'slow', food:'few', weights:'few', wells:false, coffee:true},
   {id:'custom', sport:false, energy:false, name:'自定义', target:5000, pace:'medium', food:'few', weights:'many', wells:false, coffee:false}
 ];
+// These goals belong to the riverfront. Keep the order and contents of the
+// ordinary presets independent of the map selected in the menu.
+export const romancePresets = [
+  {id:'love214', name:'怦然心动', scene:'romance', target:2140, pace:'slow', food:'few', weights:'few', wells:false, coffee:true, sport:false, energy:false},
+  {id:'love520', name:'浪漫告白', scene:'romance', target:5200, pace:'slow', food:'few', weights:'few', wells:false, coffee:true, sport:true, energy:false},
+  {id:'love770', name:'鹊桥相会', scene:'romance', target:7700, pace:'medium', food:'normal', weights:'normal', wells:false, coffee:true, sport:true, energy:true},
+  {id:'love1314', name:'一生一世', scene:'romance', target:13140, pace:'fast', food:'many', weights:'many', wells:true, coffee:true, sport:true, energy:true}
+];
+export const allPresets=[...presets,...romancePresets];
 
 const tiers = {slow:0, medium:1, fast:2};
 const familiar = ['skewers','boba','tanghulu','squid','cake'];
@@ -31,9 +40,11 @@ export const tokyoFood=['sushi','dango','ramen','onigiri','takoyaki'];
 const festivalFood=['jiaozi','boba','tangyuan','fish','chicken','orange','icecream','niangao','durian','tanghulu'];
 const christmasMeals=['gingerbread','cocoa','candy-cane','roast-turkey','xmas-pudding','xmas-cake'];
 export const christmasFood=[...christmasMeals,'mulled-wine'];
+const romanceMeals=['love-chocolate','love-cake','love-macarons','love-sundae','love-tea'];
+export const romanceFood=[...romanceMeals,'mulled-wine'];
 export const wineDuration=3;
 export const isHoliday=scene=>scene==='festival'||scene==='christmas';
-export const scenes=['shanghai','tokyo','festival','christmas','beach','stadium','playland'];
+export const scenes=['shanghai','tokyo','festival','christmas','beach','stadium','playland','romance'];
 export const isWaterScene=scene=>scene==='beach' || scene==='playland';
 export const canSwim=(scene,runner)=>isWaterScene(scene) && Boolean(runner.surf || runner.seal || runner.diver);
 // A custom stadium run may share the drink layout, but never removes
@@ -46,7 +57,8 @@ export function isDrinkTrack(c) {
 export function sceneFor(runner,course) {
   if (course.duel && scenes.includes(course.duel.scene)) return course.duel.scene;
   if (course.id==='sprint') return 'stadium';
-  if ((course.id==='custom' || course.id==='chase') && scenes.includes(course.scene)) return course.scene;
+  if (scenes.includes(course.scene)) return course.scene;
+  if (runner?.daydream || runner?.id==='sophia') return 'romance';
   if (runner?.diver) return 'playland';
   return runner?.surf || runner?.seal ? 'beach':runner?.fortune?'festival':runner?.tokyo?'tokyo':'shanghai';
 }
@@ -60,7 +72,9 @@ export function courseRandom(s) {
   return ((value^(value>>>14))>>>0)/4294967296;
 }
 function fortuneRoute(runner,course) {
-  if (sceneFor(runner,course)==='stadium') return false;
+  // Preserve the old stadium layouts. The newly selectable standard
+  // distances use CY's ordinary meal spacing on every map.
+  if (isSprint(course) || (course.id==='custom' && sceneFor(runner,course)==='stadium')) return false;
   return course.duel?.ownerId ? course.duel.ownerId==='cy' : runner?.fortune;
 }
 function layoutFactor(s) {
@@ -79,6 +93,7 @@ export function foodFor(runner,course,day=new Date().getDay()) {
   if (scene==='christmas') return christmasFood;
   if (course.food==='none' && !fortuneRoute(runner,course) && !isHoliday(scene)) return [];
   if (scene==='festival') return festivalFood;
+  if (scene==='romance') return romanceFood;
   if (scene==='tokyo') return tokyoFood;
   const meals=course.food==='few' && course.id!=='endless' ? familiar : [...familiar,...extra];
   return scene==='shanghai' && day===4 ? [...meals,'kfc-bucket'] : meals;
@@ -213,11 +228,14 @@ function nextDrink(s) {
   let at;
   switch (c.id) {
     case 'timed': at=([380,1040,1850][i] ?? Infinity)+jitter*80;break;
+    case 'love520':
     case 'easy':
       if (i===2 && jitter<-.15) return Infinity;
       at=([1100,4340,7850][i] ?? Infinity)+jitter*540;
       break;
+    case 'love770':
     case 'medium': at=680+i*1360+jitter*390;break;
+    case 'love1314':
     case 'hard': at=530+i*1030+jitter*280;break;
     case 'endless':
       at=850+Math.min(i,6)*1600+Math.min(8,Math.max(0,i-6))*1200+Math.max(0,i-14)*980+jitter*300;
@@ -249,7 +267,7 @@ function nextDrink(s) {
 export function placeDrink(s,x,y=1.65) {
   const {id,sport,energy}=s.course, i=s.drinkIndex;
   const gold=energy && (!sport || (id==='timed' ? i===2 :
-    id==='medium' ? i%4===3 : id==='endless' ? s.drinkAt>=10000 && i%2===1 : i%2===1));
+    id==='medium' || id==='love770' ? i%4===3 : id==='endless' ? s.drinkAt>=10000 && i%2===1 : i%2===1));
   s.weights.push({x,y,phase:i,drink:gold?'energy':'sport'});
   s.drinkIndex++;
   s.drinkAt=nextDrink(s);
@@ -281,7 +299,7 @@ export function startCourse(s,course,day=new Date().getDay()) {
     meters:0, skipped:0, recovery:Infinity, pit:0, fall:null, falls:0,
     speedFactor:isSprint(course) ? 1 : s.runner.speedFactor || 1, slowed:false,
     bucketDay:s.scene==='shanghai' && day===4 && course.food!=='none',
-    dizzy:0, nextWine:s.scene==='christmas' ? 3+Math.floor(courseRandom(s)*2) : Infinity,
+    dizzy:0, nextWine:s.scene==='christmas' || s.scene==='romance' ? 3+Math.floor(courseRandom(s)*2) : Infinity,
     score:0, topCombo:0, calories:0, sweets:0, finished:false,
     nextWell:180+courseRandom(s)*100, nextCoffee:coffeeGap(s,0,true),
     nextFood:0, group:0, rewardGroups:0, lastFood:-Infinity, lastWeight:-Infinity
@@ -355,8 +373,9 @@ function placeGroup(s) {
     if (s.bucketDay && s.nextFood%7===2) kind='kfc-bucket';
     if (s.scene==='tokyo') kind=tokyoFood[s.nextFood%tokyoFood.length];
     if (s.scene==='festival') kind=festivalFood[s.nextFood%festivalFood.length];
-    if (s.scene==='christmas') {
-      kind=christmasMeals[s.nextFood%christmasMeals.length];
+    if (s.scene==='christmas' || s.scene==='romance') {
+      const meals=s.scene==='romance' ? romanceMeals : christmasMeals;
+      kind=meals[s.nextFood%meals.length];
       // Keep each cup far enough apart to let even a fast runner recover.
       if (s.nextFood>=s.nextWine) {
         kind='mulled-wine';

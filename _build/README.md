@@ -18,3 +18,10 @@ node _build/build.mjs --check
 - 单人选角、自拍造型和好友房共用 [role-card.js](../role-card.js) 和 [choices.css](../choices.css)。加角色或形态时用 `roleCard(portrait,name,lives)` 创建按钮，切换名称用 `nameRoleCard`。特殊背景、滤镜和动画都放在 `.runnerArt` 内。名字与爱心由卡片布局，避免给单个角色单独改字号或边框。
 - 角色卡与关卡大选项分别用 `.roleCard` 和 `.choiceTile`，紧凑选项用 `.choiceGroup`，单人选择面板用 `.choicePanel`。用 `aria-pressed` 表示选中，边框和对勾由公共样式绘制。焦点和选中状态分别保留。外层页面负责网格、滚动和尺寸，按需设置 `--frame`、`--name-size`、`--check-size`。
 - 更新公共文件时，同步三处引用版本并更新各自的入口版本。构建和 `--check` 都会检查公共资源版本。至少核对小屏横竖屏、九张卡、长名称、连续点按切换、竞速、自拍保存返回、多人换角和滚动区的最后一项。
+
+## 地图与模式
+
+- 单人首页的地图和模式分别在 [map-picker.js](../map-picker.js) 和 [modes.js](../modes.js)。预览使用实跑的场景绘制函数和首页跑姿。滑动、箭头、圆点都只改变预览，确认才写入地图。角色、自拍与房间仍用各自原有入口。
+- [selections.js](../selections.js) 用 `map-角色ID` 记录手选地图，恢复默认清空该项。普通配置与上次选择分别用 `ordinary-mode` 和 `run-mode`，换图时保留原始自定义值，按场景启用水果、陆地补给或跨栏。竞速锁定江湾，挑战沿用原主地图，恶犬追逐保持独立。无手动模式时普通角色热身，Sophia 在浪漫上海默认浪漫告白。
+- 自动选图先看角色，再由 [calendar.js](../calendar.js) 为普通上海匹配北京时间节日。2 月 14 日和农历七月初七优先进入浪漫上海，前者与春节重叠时也生效。七夕和春节日期表覆盖 2020–2100 年。好友房餐厅继续使用三种菜单。
+- 浪漫上海使用陆家嘴原全景、[romance-art.js](../romance-art.js) 的灯光与演出、`assets/love-letter.mp3`。四次里程用 [race.js](../race.js) 的 `romancePresets`，终点演出不计成绩用时。新地图或模式需同步 `sceneFor`、战报、续跑与[挑战码](../_worker/README.md)，涉及新编码时先部署挑战 Worker。

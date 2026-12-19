@@ -2,8 +2,8 @@ import {spritePrefix,shoreSheet} from './assets.js?v=night66';
 import {drawDiver} from './diver-art.js?v=night56';
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {presets,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night55';
-import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night58';
+import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night68';
+import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night68';
 import {drawBoost,drinks} from './drinks.js?v=night32';
 import {hurdlePose} from './hurdles.js?v=night31';
 import {drawSeal} from './seal-art.js?v=night55';
@@ -20,16 +20,20 @@ const maps=['shanghai','tokyo','festival','christmas','beach','stadium'];
 // original stadium slot for running and all previously shared courses.
 const hurdleSlot=6;
 const poolSlot=7;
+const romanceSlot=8;
 const outcomes=[null,'well','spike','blast'];
-const modes=['beginner','easy','medium','hard','endless','custom','warmup','timed','sprint'];
+const modes=['beginner','easy','medium','hard','endless','custom','warmup','timed','sprint',
+  'love214','love520','love770','love1314'];
 // v4 fits nine modes into the same six route bits (9 × 7 slots). Keep
 // v2/3's eight-slot stride and whole-kilometer goals for existing links.
 // v5 keeps the v4 layout but selects the faster drink rules. This marker
 // must travel with the course even when the host missed every pickup.
 // v6 adds one byte after the seed. Its low four bits extend the role,
 // owner, and route fields and preserve legacy drink rules on a relay.
-// Unextended runs still emit the original v2–v5 packets byte-for-byte.
-const mapSlots=version=>version===4 || version===5 ? 7 : 8;
+// v7 adds a ninth slot to v6. Its 13 × 9 routes still fit in seven bits.
+// Preserve the old packet layout and version for all earlier combinations.
+const mapSlots=version=>version===7 ? 9 : version===4 || version===5 ? 7 : 8;
+const needsV7=(scene,mode)=>scene==='romance' || (scene==='stadium' && mode!=='custom' && mode!=='sprint');
 const needsV4=(scene,mode,{target,timeLimit})=>scene==='stadium' || mode==='sprint' ||
   (mode==='custom' && (timeLimit!==undefined ? timeLimit%60!==0 : target!==null && target%1000!==0));
 const paces=['slow','medium','fast'], amounts=['none','few','normal','many'];
@@ -51,8 +55,9 @@ export function validRoute(course,preset,goal=course) {
   const scene=course.duel?.scene ?? course.scene;
   if (course.legacyDrinks!==undefined && typeof course.legacyDrinks!=='boolean') return false;
   if (course.hurdles!==undefined && typeof course.hurdles!=='boolean') return false;
-  if (course.hurdles && scene!=='stadium') return false;
-  if (preset.id!=='sprint') return scene!=='stadium' || preset.id==='custom';
+  if (course.hurdles && (scene!=='stadium' || !(isSprint(preset) || preset.id==='custom'))) return false;
+  if (scene!==undefined && !scenes.includes(scene)) return false;
+  if (!isSprint(preset)) return !preset.scene || scene===preset.scene;
   return scene===preset.scene && ['pace','food','weights','wells','coffee','sport','energy']
     .every(key=>course[key]===preset[key]);
 }
@@ -71,7 +76,7 @@ export function makeChallengeUrl(s) {
   if (!d || s.traceUnavailable || !s.trace || !(s.time>0 && s.meters>0) || s.time>4294967) return null;
   try {
     const role=roles.indexOf(s.runner.id), owner=roles.indexOf(d.ownerId);
-    const map=d.scene==='playland'?poolSlot:c.hurdles?hurdleSlot:maps.indexOf(d.scene);
+    const map=d.scene==='romance'?romanceSlot:d.scene==='playland'?poolSlot:c.hurdles?hurdleSlot:maps.indexOf(d.scene);
     if (role<0 || owner<0 || map<0 || !modes.includes(c.id)) return null;
     const trace=encodeGhost(s,maxTrace);
     const data=new Uint8Array(header+trace.length+4), view=new DataView(data.buffer);
@@ -79,7 +84,8 @@ export function makeChallengeUrl(s) {
     const finished=s.meters===c.target;
     const variableTime=isSprint(c) || (c.id==='custom' && !!c.timeLimit);
     const drinkFlags=(c.sport?64:0) | (c.energy?128:0);
-    const version=role>=16 || owner>=16 || map===poolSlot ? 6 : !c.legacyDrinks ? 5 : needsV4(d.scene,c.id,c) ? 4 : drinkFlags ? 3 : 2;
+    const version=needsV7(d.scene,c.id) ? 7 : role>=16 || owner>=16 || map===poolSlot ? 6 :
+      !c.legacyDrinks ? 5 : needsV4(d.scene,c.id,c) ? 4 : drinkFlags ? 3 : 2;
     if (c.hurdles && d.scene!=='stadium') return null;
     const route=modes.indexOf(c.id)*mapSlots(version)+map;
     data.set([version,(role&15) | (owner&15)<<4,
@@ -88,7 +94,7 @@ export function makeChallengeUrl(s) {
       Number(c.wells) | Number(c.coffee)<<1 | Number(c.fruit!==false)<<2 | outcomes.indexOf(lastHit)<<3 | d.day<<5]);
     view.setUint32(5,d.seed);
     let pos=9;
-    if (version===6) data[pos++]=(role>>4) | (owner>>4)<<1 | (route>>6)<<2 | (c.legacyDrinks?8:0);
+    if (version>=6) data[pos++]=(role>>4) | (owner>>4)<<1 | (route>>6)<<2 | (c.legacyDrinks?8:0);
     function write(n) {
       if (!Number.isSafeInteger(n) || n<0) throw Error('Invalid challenge number');
       while (n>=128) {data[pos++]=(n&127)|128;n=Math.floor(n/128);}
@@ -122,11 +128,11 @@ function unpack(data,view) {
       seconds:view.getUint32(20)/1000,meters:view.getFloat64(24),total:view.getUint32(32),
       score:view.getUint32(36),offset:header};
   }
-  if (data[0]<2 || data[0]>6) return null;
-  const extended=data[0]===6, high=extended?data[9]:0;
+  if (data[0]<2 || data[0]>7) return null;
+  const extended=data[0]>=6, high=extended?data[9]:0;
   if (high>15) return null;
   const route=(data[2]&63) | (high&4)<<4, slots=mapSlots(data[0]);
-  const mode=modes[Math.floor(route/slots)], preset=presets.find(p=>p.id===mode);
+  const mode=modes[Math.floor(route/slots)], preset=allPresets.find(p=>p.id===mode);
   const variableTime=Boolean(data[2]&128);
   if (!preset || (mode!=='custom' && variableTime!==isSprint(preset))) return null;
   let pos=extended?10:9;
@@ -155,8 +161,9 @@ function unpack(data,view) {
   if (!(data[2]&64)) {meters=view.getFloat64(pos);pos+=8;}
   const hurdles=data[0]>=4 && route%slots===hurdleSlot;
   const id=roles[(data[1]&15) | (high&1)<<4], ownerId=roles[(data[1]>>4) | (high&2)<<3];
-  const scene=extended && route%slots===poolSlot?'playland':hurdles?'stadium':maps[route%slots];
-  if (extended && scene!=='playland' && id!=='diver' && ownerId!=='diver') return null;
+  const scene=route%slots===romanceSlot?'romance':
+    extended && route%slots===poolSlot?'playland':hurdles?'stadium':maps[route%slots];
+  if (data[0]===6 && scene!=='playland' && id!=='diver' && ownerId!=='diver') return null;
   return {id,ownerId,scene,mode,hurdles,legacyDrinks:Boolean(high&8),
     day:data[4]>>5,settings:data[3],flags:data[4]&31,seed:view.getUint32(5),
     goal,seconds,meters,total,score,offset:pos};
@@ -172,13 +179,14 @@ export function readChallenge(code) {
     const fields=unpack(data,view);
     if (!fields) return null;
     const {id,ownerId,scene,mode,day,settings,flags,seed,goal,seconds,meters,total,score,offset}=fields;
-    const preset=presets.find(p=>p.id===mode);
+    const preset=allPresets.find(p=>p.id===mode);
     // Never inherit a new preset's drinks when opening an older invitation.
     if (data[0]<3 && settings>63) return null;
     const sport=Boolean(settings&64), energy=Boolean(settings&128);
     const pace=paces[settings&3], food=amounts[(settings>>2)&3], weights=amounts[(settings>>4)&3];
     if (!id || !ownerId || !scene || !preset || day>6 || !pace || !weights || flags>31) return null;
     if (data[0]<4 && needsV4(scene,mode,goal)) return null;
+    if ((data[0]===7)!==needsV7(scene,mode)) return null;
     if (isSprint(preset) && (!sprintAllowed(id) || !sprintAllowed(ownerId))) return null;
     if (data.length-offset-4>maxTrace) return null;
     // The fastest runner covers 1 km in 15 seconds before a boost.
@@ -224,9 +232,10 @@ export function resultAgainst(s,rival) {
 export function showInvitation(rival,avatar,km) {
   const el=id=>document.getElementById(id);
   const c=rival.course;
-  const scene={shanghai:'上海',tokyo:'东京',festival:'新年上海',christmas:'圣诞上海',beach:'海滩',playland:'淘气堡',stadium:'江湾体育场'}[c.scene];
+  const scene={shanghai:'上海',tokyo:'东京',festival:'新年上海',christmas:'圣诞上海',romance:'浪漫上海',beach:'海滩',playland:'淘气堡',stadium:'江湾体育场'}[c.scene];
   const pace=c.id==='endless'?'逐级提速':{slow:'慢速',medium:'中速',fast:'快速'}[c.pace];
-  const target=c.timeLimit ? durationLabel(c.timeLimit) : c.target===null?'无限':Number((c.target/1000).toFixed(4))+' km';
+  const target=c.timeLimit ? durationLabel(c.timeLimit) : c.target===null?'无限':
+    (romancePresets.some(p=>p.id===c.id)?(c.target/1000).toFixed(2):Number((c.target/1000).toFixed(4)))+' km';
   const duration=[Math.floor(rival.total/3600),Math.floor(rival.total/60)%60,rival.total%60]
     .map(n=>String(n).padStart(2,'0')).join(':');
   el('rivalAvatar').src=avatar;

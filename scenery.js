@@ -3,6 +3,8 @@ import {decodeImage} from './assets.js?v=night66';
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
 import {christmasFerry} from './ferry-trim.js?v=night63';
 import {sleighPass,sleighPeriod} from './sleigh.js?v=night65';
+import {roseFerry,roseCar,romanticLights,romanticSky,romanticSkyline} from './romance-art.js?v=night68';
+export {roseRail} from './romance-art.js?v=night68';
 const legLength = 10000;
 const route = [
   { name: '前滩滨江', image: 'qiantan-wide' },
@@ -28,7 +30,8 @@ function routePosition(meters, shuttle) {
   };
 }
 
-export function districtAt(meters,shuttle=false,tokyo=false,festival=false,christmas=false) {
+export function districtAt(meters,shuttle=false,tokyo=false,festival=false,christmas=false,romance=false) {
+  if (romance) return '浪漫上海';
   if (christmas) return '上海圣诞';
   if (festival) return '上海新春';
   if (tokyo) return '东京湾';
@@ -81,7 +84,7 @@ function loadPanorama(name,notify,reload,priority='auto') {
   if (notify) request.notify=notify;
   return request.task;
 }
-const special={tokyo:'tokyo',festival:'shanghai-festival',christmas:'shanghai-christmas'};
+const special={tokyo:'tokyo',festival:'shanghai-festival',christmas:'shanghai-christmas',romance:'lujiazui'};
 const alternate={'qiantan-tall':'qiantan-wide','qiantan-wide':'qiantan-tall'};
 function imageName(index) {
   return index===0 ? openingImage() : route[index].image;
@@ -122,18 +125,21 @@ function previewSky(ctx,w,h,name) {
   }
 }
 
-function panorama(ctx, screenWidth, screenHeight, name, progress, time) {
-  const city=name!=='tokyo' && !name.startsWith('shanghai-');
+function panorama(ctx, screenWidth, screenHeight, name, progress, time, romance=null) {
+  const city=!romance && name!=='tokyo' && !name.startsWith('shanghai-');
   const fallback=alternate[name] || lastShanghai;
   const scene = scenes.get(name) || (city && scenes.get(fallback));
   if (!scene) return previewSky(ctx,screenWidth,screenHeight,name);
   if (city && scenes.has(name)) lastShanghai=name;
-  const {image, lights} = scene;
+  const {lights} = scene;
+  const image=romance ? romanticSkyline(scene.image,romance.qixi) : scene.image;
   const scale = Math.max(screenHeight/image.height, 1.55*screenWidth/image.width);
   const slice = screenWidth / scale;
   const margin = 9;
   const travel = image.width - slice - 2*margin;
-  const offset = margin + travel * progress;
+  // Frame the Oriental Pearl at the start, even on a narrow phone.
+  const start = romance ? Math.max(margin,446-slice*.31) : margin;
+  const offset = start + (travel+margin-start) * progress;
   const waterline = Math.round(screenHeight * waterY / image.height);
   const surfaceHeight = screenHeight - waterline;
   ctx.drawImage(image,offset,0,slice,waterY,0,0,screenWidth,waterline+1);
@@ -171,6 +177,7 @@ function panorama(ctx, screenWidth, screenHeight, name, progress, time) {
     else if (offset<1875 && offset+slice>1685) ferrisWheel(ctx,t);
     ctx.restore();
   }
+  if (romance) romanticLights(ctx,offset,scale,screenWidth,screenHeight,lowMotion?0:time,romance,lowMotion);
   if (lowMotion) return;
   const previousAlpha=ctx.globalAlpha;
   for (const light of lights) {
@@ -186,9 +193,10 @@ function panorama(ctx, screenWidth, screenHeight, name, progress, time) {
 
 const deckReflections=['#72e6ff','#ffdf92','#ffdf92'];
 const festiveReflections=['#ff6574','#ffe389','#56ffcf'];
-function drawFerry(ctx, ferry, width, floor, time, unit, christmas) {
-  const colors=christmas ? festiveReflections : deckReflections;
-  const image=christmas ? christmasFerry(ferry,lowMotion) : ferry;
+const roseReflections=['#ff75d8','#ffcde0','#ffe3ac'];
+function drawFerry(ctx, ferry, width, floor, time, unit, christmas,romance) {
+  const colors=romance ? roseReflections : christmas ? festiveReflections : deckReflections;
+  const image=romance ? roseFerry(ferry,romance.qixi,lowMotion) : christmas ? christmasFerry(ferry,lowMotion) : ferry;
   // Keep the waterline and the original 44px hull fixed below the treetop.
   const top=image.height-44;
   const w = Math.round(Math.min(width*.245,Math.max(72,floor*.24)));
@@ -226,8 +234,20 @@ function drawFerry(ctx, ferry, width, floor, time, unit, christmas) {
   ctx.restore();
 }
 
-export function drawRiver(ctx, ferry, width, floor, time, meters, unit, shuttle=false,tokyo=false,target=null,festival=false,christmas=false,sceneTime=time) {
+export function drawRiver(ctx, ferry, width, floor, time, meters, unit, shuttle=false,tokyo=false,target=null,festival=false,christmas=false,sceneTime=time,romance=null) {
   const {leg,index,progress,local,reverse} = routePosition(meters,shuttle);
+  if (romance) {
+    const clock=lowMotion?0:time;
+    prefetch(special.romance);
+    ctx.save();
+    ctx.imageSmoothingEnabled=true;
+    const pos=romance.menu ? 0 : leg%2===0 ? local : 1-local;
+    panorama(ctx,width,floor,special.romance,pos,clock,romance);
+    ctx.restore();
+    romanticSky(ctx,width,floor,clock,romance,lowMotion);
+    drawFerry(ctx,ferry,width,floor,clock,unit,false,romance);
+    return;
+  }
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   const transition = .015;
@@ -267,7 +287,7 @@ const traffic = [
   {name:'bus', scale:1.80, duration:2.3},
   {name:'coupe', scale:1.32, duration:1.54}
 ];
-export function drawTraffic(ctx, art, width, floor, unit, time, christmas=false) {
+export function drawTraffic(ctx, art, width, floor, unit, time, christmas=false,romance=false) {
   if (christmas) sleighPass(ctx,width,floor,time,false,lowMotion);
   // Fit one vehicle between the street pass and the next flight. Keep the
   // previous Christmas rotation (bus, taxi, coupe) and other maps' timing.
@@ -279,7 +299,7 @@ export function drawTraffic(ctx, art, width, floor, unit, time, christmas=false)
   const age = elapsed % period;
   const {name, scale, duration} = traffic[pass%traffic.length];
   if (age >= duration) return;
-  const vehicle = art[name];
+  const vehicle = romance && name==='coupe' ? roseCar(art[name]) : art[name];
   const cell = vehicle.width/4;
   const h = Math.round(unit*scale);
   const w = Math.round(h*cell/vehicle.height);
