@@ -1,6 +1,6 @@
 // This file is assembled at build time, never evaluated as a script string.
 // One closure per race keeps the simulated world, input and audio separate.
-import {decodeImage,spriteUrl} from '../assets.js?v=night44';
+import {decodeImage,spriteUrl} from '../assets.js?v=night59';
 import {selfKind,selfKinds,selfRunner} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';
 const maxInputs=8192;

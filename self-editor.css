@@ -41,10 +41,6 @@
   clip-path:polygon(0 38%,16% 38%,16% 22%,32% 22%,32% 5%,52% 5%,52% 38%,100% 38%,
     100% 62%,52% 62%,52% 95%,32% 95%,32% 78%,16% 78%,16% 62%,0 62%);
 }
-#selfTitle {
-  color:var(--gold);font-size:clamp(24px,7.5vmin,40px);font-weight:400;
-  text-shadow:0 3px #ad4753,2px 5px #0c1436;-webkit-text-stroke:.5px;
-}
 #selfDelete {justify-self:end;gap:.35em;color:#ffb3ba;min-height:44px;}
 #selfDelete svg,#selfPrivacy svg {width:.85em;}
 
@@ -142,19 +138,10 @@
 #selfTip {color:var(--mint);text-wrap:balance;}
 #selfTip.warning {color:#ffc581;}
 #selfKinds {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,1.6vw,12px);}
-#selfKinds button {
-  position:relative;flex-direction:column;gap:4px;min-width:0;white-space:nowrap;
-  font-size:clamp(13px,3.65vw,18px);padding:7px 0 10px;
-  border:3px solid #4d5d9a;background:#26336b;
-  box-shadow:inset 0 3px #394c89,inset 0 -4px #1b214d,0 4px #080c2d;
-}
-#selfKinds canvas {width:88%;height:auto;max-width:105px;image-rendering:pixelated;}
-#selfKinds [aria-pressed=true] {
-  color:var(--mint);border-color:var(--mint);background:#175062;box-shadow:inset 0 3px #35848c,inset 0 -4px #162d50,0 4px #080c2d;
-}
-#selfKinds [aria-pressed=true]::after {
-  content:"";position:absolute;right:4px;top:4px;width:12px;height:10px;background:var(--mint);
-  clip-path:polygon(0 30%,23% 30%,23% 55%,46% 55%,46% 30%,62% 30%,62% 0,100% 0,100% 30%,84% 30%,84% 55%,69% 55%,69% 78%,52% 78%,52% 100%,31% 100%,31% 78%,15% 78%,15% 55%,0 55%);
+#selfKinds .roleCard {
+  height:clamp(86px,26vw,142px);
+  --name-size:clamp(13px,3.65vw,18px);
+  --line-size:calc(var(--name-size) * 1.5);
 }
 #selfPrivacy {
   margin-top:var(--gap);font-size:clamp(13px,3.6vmin,16px);color:#bdccf9;text-wrap:balance;
@@ -183,14 +170,11 @@
 @media(max-height:630px) {
   #selfEditor {--gap:10px;--pad:10px;}
   #selfEditor .self-stage {grid-template-rows:minmax(150px,1fr) auto;}
-  #selfKinds canvas {max-width:62px;}
+  #selfKinds .roleCard {height:84px;}
   #selfScene.adjusting .self-moon {display:none;}
-  #selfKinds button {gap:1px;padding:5px 0 7px;}
 }
 @media(max-width:359px) {
-  #selfKinds {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
-  #selfKinds button {flex-direction:row;justify-content:start;font-size:14px;padding:3px 1px;gap:2px;}
-  #selfKinds canvas {width:35%;}
+  #selfKinds .roleCard {--name-size:12px;--frame:2px;--check-size:12px;height:76px;}
 }
 @media(min-width:760px) and (orientation:landscape),(min-width:500px) and (max-height:540px) and (orientation:landscape) {
   #selfEditor {--gap:clamp(10px,2.6vh,22px);}
@@ -216,18 +200,15 @@
     background:#151d4b;
   }
   #selfKinds {grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);}
-  #selfKinds button {font-size:clamp(14px,2.6vmin,18px);}
-  #selfKinds canvas {width:min(85%,16vh);}
+  #selfKinds .roleCard {height:clamp(84px,21vh,146px);}
   #selfTip {font-size:.94em;}
+  #selfKinds .roleCard {--frame:2px;--check-size:13px;--name-size:14px;height:clamp(60px,20vh,94px);}
   #selfTools {gap:5px;}
 }
 @media(min-width:500px) and (max-height:540px) and (orientation:landscape) {
   #selfEditor {--gap:8px;}
   #selfEditor .self-options {font-size:clamp(15px,2.3vw,18px);}
   #selfBody {grid-template-columns:minmax(0,1fr) clamp(278px,47vw,414px);}
-  #selfKinds button {flex-direction:row;justify-content:start;font-size:clamp(13px,2.15vw,16px);padding:3px;gap:2px;}
-  #selfKinds canvas {width:35%;}
-  #selfKinds [aria-pressed=true]::after {top:2px;right:2px;}
   #selfEditor footer button {min-height:46px;}
   #selfEditor footer .action {font-size:1.05em;}
   #selfTip {font-size:14px;}

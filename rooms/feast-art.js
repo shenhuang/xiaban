@@ -1,3 +1,4 @@
+import {spriteUrl} from '../assets.js?v=night59';
 import {selfKind} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';
 import {restaurant} from './restaurant.js?v=table1';
@@ -565,7 +566,7 @@ export function createFeastArt(canvas,season='normal'){
     if(!sheets.has(key)){
       const image=new Image();
       image.fetchPriority='low';
-      image.src='./assets/'+key+'.png'+(key.startsWith('bao-')?'?v=night12':'');
+      image.src=spriteUrl(key);
       sheets.set(key,image);
     }
     const img=sheets.get(key);

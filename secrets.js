@@ -1,8 +1,14 @@
+import {roleCard,fillRoleCard,nameRoleCard} from './role-card.js?v=night59';
+
 // One card per runner. Secret forms replace the artwork on that same card.
 export function createRoster({roster,runners,variants,art,warmPreview,preview,heartRow,read,store,sound,reduced,progress,slot,editSelf,lockedCourse}) {
   let standardOnly=false, preferred;
   let chosen, lastCard, count=0, lastTime=0;
-  const cardFace='<div class="runnerFace"><canvas class="portrait" aria-hidden="true" style="image-rendering:pixelated"></canvas><span class="runnerName"></span><div class="lifePreview"></div><b aria-hidden="true">✓</b></div>';
+  function portraitCanvas() {
+    const canvas=document.createElement('canvas');
+    canvas.className='portrait';
+    return canvas;
+  }
   const options=new Map(), faces=new Map(), unlocked=new Set();
   const baseId=r=>r.self ? 'self' : r.base || r.id;
   const active=r=>faces.get(baseId(r));
@@ -70,7 +76,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
     card.classList.toggle('awakened',Boolean(runner.base));
     card.setAttribute('aria-label','选择'+runner.name+(standardOnly?'':'，'+runner.maxLives+'颗心，'+runner.trait));
     portrait(card,runner);
-    card.querySelector('.runnerName').textContent=runner.name;
+    nameRoleCard(card,runner.name);
     heartRow(card.querySelector('.lifePreview'),runner.maxLives);
   }
   function select(runner) {
@@ -101,18 +107,15 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
   }
   function add(base) {
     if (options.has(base.id)) return;
-    const card=document.createElement('button');
-    card.type='button';
+    const card=roleCard(portraitCanvas(),base.name,true);
     card.dataset.runner=base.id;
-    card.innerHTML=cardFace;
     if (base.surf) {
-      roster.classList.add('withSurf');
       for (const [cls,w,h] of [['rider',132,126],['breakers',96,144]]) {
         const water=document.createElement('canvas');
         water.className=cls;
         water.width=w; water.height=h;
         water.setAttribute('aria-hidden','true');
-        card.firstElementChild.prepend(water);
+        card.querySelector('.runnerArt').prepend(water);
       }
     }
     const secret=variants[base.id];
@@ -159,18 +162,17 @@ export function createRoster({roster,runners,variants,art,warmPreview,preview,he
       select(active(base));
     });
   }
-  const custom=document.createElement('button');
-  custom.type='button';
+  const custom=roleCard();
   custom.dataset.runner='self';
   options.set('self',custom);
   function updateSelf() {
     const runner=slot.runner;
     if (!runner) {
-      custom.innerHTML='<div class="runnerFace selfEmpty" aria-hidden="true"><span>+</span></div>';
+      fillRoleCard(custom);
       custom.setAttribute('aria-label','创建自定义角色');
       custom.setAttribute('aria-haspopup','dialog');
     } else {
-      custom.innerHTML=cardFace;
+      fillRoleCard(custom,portraitCanvas(),runner.name,true);
       custom.removeAttribute('aria-haspopup');
       display(custom,runner);
     }

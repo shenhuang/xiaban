@@ -4,11 +4,15 @@ const pending=new Map(), partial=new Map();
 const idleMs=8000;
 export function spriteUrl(name) {
   if (name==='hound' || name==='hound-rest' || name==='chase-hurt') return './assets/'+name+'.webp?v=night52';
-  if (name.startsWith('seal-')) return './assets/'+name+'.png?v=night51';
+  if (['bao-avatar','bao-fall','cy-avatar','diver-avatar','seal-avatar','seal-faces'].includes(name)) {
+    return './assets/'+name+'.png?v=night59';
+  }
+  if (name==='home-bao' || name==='home-cy' || name==='shore-hurt' || name==='cy-snacks' ||
+      /^(bao|cy)-(jogger|dumbbell-lift|cry)$/.test(name)) return './assets/'+name+'.webp?v=night59';
   if (name.startsWith('home-')) return './assets/'+name+'.webp?v=night42';
   // Lossless action sheets. Keep the individual PNGs for older clients.
   if (/(?:^|-)(?:jogger|dumbbell-lift|cry|sit)$/.test(name) ||
-      ['duo-buddy','power-punch','flight-flight','shore-hurt','duo-urchin','cy-snacks','surf-swim','sophia-think'].includes(name)) {
+      ['duo-buddy','power-punch','flight-flight','duo-urchin','surf-swim','sophia-think'].includes(name)) {
     return './assets/'+name+'.webp?v=night43';
   }
   const suffix=name.startsWith('bao-') ? '?v=night12' : ['taxi','coupe'].includes(name) ? '?v=night8' : '';

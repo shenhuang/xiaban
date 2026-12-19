@@ -13,7 +13,7 @@ export function createChasePicker(onConfirm,onCancel) {
   modal.id='chasePicker';
   modal.setAttribute('aria-labelledby','chaseTitle');
   modal.innerHTML=`
-    <div class="chase-panel">
+    <div class="chase-panel choicePanel">
       <header>
         <button type="button" class="control" id="chaseBack" aria-label="取消设置，返回首页" autofocus>
           <svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="#fff4bf">
@@ -22,7 +22,7 @@ export function createChasePicker(onConfirm,onCancel) {
         </button>
         <h2 id="chaseTitle">恶犬追逐</h2><span>自定义</span>
       </header>
-      <div id="chaseOptions">
+      <div id="chaseOptions" class="choiceGroup">
         <div class="chase-row" role="group" aria-label="地图">
           <span>地图</span>
           <div class="chase-scenes">
@@ -59,6 +59,15 @@ export function createChasePicker(onConfirm,onCancel) {
   const options=get('chaseOptions'), save=get('chaseSave'), kit=get('chaseMedkit');
   const length=get('chaseDistance'), minus=get('chaseMinus'), plus=get('chasePlus');
   const scenes=[...modal.querySelectorAll('[data-scene]')];
+  const hint=modal.querySelector('header span');
+  function updateScrollHint() {
+    if (!modal.open) return;
+    hint.textContent=options.scrollHeight>options.clientHeight+1?'上下滑动':'自定义';
+  }
+  // Showing the distance row or its error can change the contents without resizing the panel.
+  const overflow=new ResizeObserver(updateScrollHint);
+  overflow.observe(options);
+  for (const row of options.children) overflow.observe(row);
   let scene,coffee,unlimited;
 
   function chooseMap(id) {
@@ -142,6 +151,7 @@ export function createChasePicker(onConfirm,onCancel) {
     showGoal(course.target==null);
     if (!modal.open) modal.showModal();
     options.scrollTop=0;
+    updateScrollHint();
   }
   return {open};
 }

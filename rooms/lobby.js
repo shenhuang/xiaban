@@ -1,7 +1,9 @@
+import {roleCard} from '../role-card.js?v=night59';
+import {spriteUrl} from '../assets.js?v=night59';
 import {createProgress} from '../progression.js?v=night23';
 import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';
-import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=resume2';
+import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night59';
 import {normalizeNickname} from './nickname.js?v=names1';
 
 if(window.nightStyles)await window.nightStyles;
@@ -41,7 +43,7 @@ const preferred=({power:'lufei',flight:'shiwu',duo:'nezha'})[saved]||saved;
 let lastRole=preferred;
 function icon(a,id,mine){
   const kind=selfKind(id);
-  if(!kind)return './assets/'+(id==='lufei'?'':id+'-')+'avatar.png'+(id==='bao'?'?v=night12':'');
+  if(!kind)return spriteUrl((id==='lufei'?'':id+'-')+'avatar');
   const local=mine&&kind===a.profile?.kind,key=local?'mine':id;
   if(!a.icons.has(key))a.icons.set(key,selfSheet(kind,local?a.profile.photo:null,'avatar').toDataURL());
   return a.icons.get(key);
@@ -473,8 +475,10 @@ window.addEventListener('storage',event=>{
 function roleButtons(a){
   if($('roles').children.length)return;
   for(const id of a.choices){
-    const b=document.createElement('button'),img=new Image();
-    b.dataset.role=id;img.alt='';img.src=icon(a,id,true);b.append(img,isSelf(id)?'自己':roles[id]);
+    const img=new Image();
+    img.alt='';img.src=icon(a,id,true);
+    const b=roleCard(img,isSelf(id)?'自己':roles[id]);
+    b.dataset.role=id;
     b.onclick=()=>choose(current,id);
     $('roles').append(b);
   }
@@ -652,7 +656,7 @@ async function prepare(a){
   controls(a);
   let imported=false;
   try{
-    const {prepareRace}=await import('./engine.js?v=resume2'+(a.reloadModule?'&retry='+Date.now():''));
+    const {prepareRace}=await import('./engine.js?v=night59'+(a.reloadModule?'&retry='+Date.now():''));
     if(!active())return;
     imported=true;a.reloadModule=false;
     const race=await prepareRace({

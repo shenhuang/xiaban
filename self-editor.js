@@ -1,4 +1,5 @@
 import {drawSelf,selfFace,bagEyes} from './self-art.js?v=night41';
+import {roleCard} from './role-card.js?v=night59';
 
 const looks={male:'男',female:'女',heli:'武装直升机',bag:'超市购物袋'};
 const clamp=(x,limit)=>Math.min(limit,Math.max(-limit,x));
@@ -146,13 +147,12 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
     paint();
   }
   for (const [id,name] of Object.entries(looks)) {
-    const button=document.createElement('button');
-    button.dataset.selfKind=id;
     const icon=document.createElement('canvas');
     icon.width=192;icon.height=176;
     icon.setAttribute('aria-hidden','true');
     drawSelf(icon.getContext('2d'),id,null,0);
-    button.append(icon,name);
+    const button=roleCard(icon,name);
+    button.dataset.selfKind=id;
     button.onclick=()=>{selected=id;update()};
     el('Kinds').append(button);
   }

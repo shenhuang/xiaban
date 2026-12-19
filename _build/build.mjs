@@ -8,6 +8,19 @@ import {gzipSync} from 'node:zlib';
 const root=new URL('../',import.meta.url);
 const check=process.argv.includes('--check');
 if (version!=='0.28.2') throw Error('Expected esbuild 0.28.2, got '+version);
+// The lobby loads plain modules while the game and editor bundle them.
+// Detect missing or stale shared picker references across all three entries.
+async function checkSharedAsset(name,files) {
+  const refs=await Promise.all(files.map(async file=>{
+    const source=await readFile(new URL(file,root),'utf8');
+    return source.match(new RegExp('/'+name.replace('.','\\.')+'\\?v=([\\w.-]+)'))?.[1];
+  }));
+  if (!refs[0] || new Set(refs).size!==1) {
+    throw Error('Use the same '+name+' version in '+files.join(', '));
+  }
+}
+await checkSharedAsset('choices.css',['index.html','self.html','rooms.html']);
+await checkSharedAsset('role-card.js',['secrets.js','self-editor.js','rooms/lobby.js']);
 const config={
   absWorkingDir:fileURLToPath(root),
   entryPoints:['game.js','self-editor.js'],
@@ -23,7 +36,7 @@ for (const [name,info] of Object.entries(metafile.outputs)) {
   const editor=name==='self-editor.min.js';
   if ((!editor && name!=='game.min.js') || info.imports.length ||
       modules.some(path=>/^(?:rooms\/|vendor\/|recap\.js|.*\.min\.js)/.test(path) ||
-        (editor ? !['self-editor.js','self-art.js'].includes(path) : path==='self-editor.js'))) {
+        (editor ? !['self-editor.js','self-art.js','role-card.js'].includes(path) : path==='self-editor.js'))) {
     throw Error('Unexpected dependency in '+name+': '+JSON.stringify(info));
   }
   if (new Set(modules).size!==modules.length) throw Error('Conflicting module versions in '+name);

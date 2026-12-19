@@ -25,7 +25,7 @@ export function warmFeast(){
   if(loading||createArt||loadAttempts>=2)return;
   const retry=loadAttempts++>0;
   const version=revision;
-  loading=import('./feast-art.js?v=resume2'+(retry?'&retry='+Date.now():''))
+  loading=import('./feast-art.js?v=night59'+(retry?'&retry='+Date.now():''))
     .then(m=>{
       if(version!==revision)return;
       createArt=m.createFeastArt;

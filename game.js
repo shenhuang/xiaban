@@ -3,10 +3,10 @@ import {drawPlayland,drawPlayCard,drawBallWipe} from './playland.js?v=night56';
 import {drawMask,drawPoolJump} from './pool.js?v=night58';
 import {drawPinwheel,pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {drawGum,gumPop,gumEnd} from './gum.js?v=night58';
-import {candies,gum,milk,toyMenu} from './toys.js?v=night58';
+import {gum,milk,toyMenu} from './toys.js?v=night58';
 import {drawChaseCard} from './chase-card.js?v=night54';
 import {chaseCourse,chaseTip,newChase,medkitSprite,chaseScale,pursue,dashOffset,drawHound,drawBarrier,drawEncounter,encounterLead,scheduleHound,advanceHound,wakeHound} from './chase.js?v=night52';
-import {createChasePicker} from './chase-picker.js?v=night58';
+import {createChasePicker} from './chase-picker.js?v=night59';
 import {playDog,prepareDog} from './dog-sound.js?v=night52';
 import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night58';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
@@ -25,19 +25,19 @@ import {drawCoast,drawBreaker} from './coast.js?v=night51';
 import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night58';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night12';
 import {isWaterScene, presets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night55';
-import {createModePicker} from './modes.js?v=night58';
+import {createModePicker} from './modes.js?v=night59';
 import {sceneForToday,untilMidnight} from './calendar.js?v=night55';
 import {renderRun} from './summary.js?v=night58';
-import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night55';
+import {drawRiver,drawTraffic,districtAt,openingScene} from './scenery.js?v=night59';
 import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
-import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night52';
-import {createRoster} from './secrets.js?v=night55';
+import {createLoader,decodeImage,spriteUrl} from './assets.js?v=night59';
+import {createRoster} from './secrets.js?v=night59';
 import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night58';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
-import {openStudio} from './self-page.js?v=night45';
+import {openStudio} from './self-page.js?v=night59';
 
 if (window.nightStyles) await window.nightStyles;
 
@@ -497,7 +497,8 @@ function heartRow(row,lives,maximum=lives) {
 }
 const coastMeals={...seafoodMenu,...toyMenu};
 const coastHeals=[...supplies('beach').heals,...supplies('playland').heals];
-const menuFood={shanghai:'skewers',beach:'lobster',playland:candies[0],christmas:'gingerbread',festival:'jiaozi',tokyo:'sushi',stadium:'skewers'};
+// Menu decorations never advance the race seed or its pickup order.
+const lastMenuFood=new Map();
 function snowTiles(scene) {
   return scene==='christmas' ? ['xmas-embankment','xmas-track'] : [];
 }
@@ -507,9 +508,17 @@ function parkArt(course) {
   return items;
 }
 function previewProps(scene,course) {
-  const items=isDrinkTrack(course) ? [] : [menuFood[scene],...snowTiles(scene)];
-  if (scene==='playland') items.push(...parkArt(course));
-  return items;
+  const images=scene==='playland' ? parkArt(course) : [];
+  let food;
+  if (!isDrinkTrack(course)) {
+    // Use the whole local menu even when this course has few or no meals.
+    const pool=isWaterScene(scene) ? supplies(scene).land
+      : foodFor(null,{id:'custom',scene,food:'many'},course.duel?.day);
+    const choices=pool.length>1 ? pool.filter(kind=>kind!==lastMenuFood.get(scene)) : pool;
+    food=choices[Math.floor(Math.random()*choices.length)];
+    images.push(food,...snowTiles(scene));
+  }
+  return {scene,food,images};
 }
 function previewRunner(runner) {
   $('editSelf').hidden=!runner.self;
@@ -775,7 +784,7 @@ function layoutChoices() {
     state.weights = (state.runner.seal ? [0] : [-1,0,1]).map(i => ({
       x:(mid + i*spacing - heroX)/stepX, y:base+i*.17, phase:i*2, toy:state.scene==='playland'
     }));
-    state.foes = [{kind:menuFood[state.scene],preview:true, x:(width*(wide ? .81 : .80)-heroX)/stepX}];
+    state.foes = [{kind:lastMenuFood.get(state.scene),preview:true, x:(width*(wide ? .81 : .80)-heroX)/stepX}];
   }
   function target(el,x,top,bottom,span) {
     const label = el.firstElementChild;
@@ -839,7 +848,7 @@ function planCourse() {
   return {...course,duel};
 }
 
-function homePreview() {
+function homePreview(prepared) {
   const newIds=progress.takeNew();
   if (pendingSurf) {
     pendingSurf=false;
@@ -865,7 +874,11 @@ function homePreview() {
   }
   selectedRunner=courseRunner(selectedMode);
   newRound(planCourse());
-  for (const name of previewProps(state.scene,state.course)) prefetchImage(name);
+  // On boot and role confirmation, display exactly the sprite we preloaded.
+  // Relayouts (font loading or rotation) reuse that same choice.
+  const props=prepared?.scene===state.scene ? prepared : previewProps(state.scene,state.course);
+  if (props.food) lastMenuFood.set(state.scene,props.food);
+  for (const name of props.images) prefetchImage(name);
   modeTo('ready');
   layoutChoices();
   if (slot.changed()) syncSelf();
@@ -921,7 +934,7 @@ function keepActionSheets(runner) {
   }
 }
 
-function modeTo(value) {
+function modeTo(value,initialRunner=selectedRunner) {
   if (mode==='over' && value!=='over') {
     $('makeRecap').onclick=null;
     $('reportAvatar').removeAttribute('src');
@@ -971,10 +984,11 @@ function modeTo(value) {
   report.hidden = value !== 'over';
   if (modal) {
     picker.hidden = !choosing;
+    $('card').classList.toggle('choicePanel',choosing);
     $('dialogTitle').textContent = choosing ? '选择角色' : state.course.timeLimit
       ? '还剩 '+remainingTime(state) : '中场休息';
     $('comboSteps').hidden = choosing || state.course.weights==='none';
-    if (choosing) rosterControl.open(selectedRunner,sprint,preferredRunner);
+    if (choosing) rosterControl.open(initialRunner,sprint,preferredRunner);
     else if (state.chase) {
       const park=state.scene==='playland', heal=park?'AD 钙奶':'医药包';
       $('quip').textContent=(state.course.target?state.course.target/1000+' 公里':'无尽')+' · '+
@@ -1172,11 +1186,12 @@ function tap() {
     const images=homeImages(runner);
     const course=menuCourse(runner);
     const scene=sceneForToday(isSprint(course)&&runner.base?runners.find(r=>r.id===runner.base):runner,course);
-    images.push(...previewProps(scene,course));
+    const props=previewProps(scene,course);
+    images.push(...props.images);
     return prepare({label:runner.name+' · 准备角色',images,scene:openingScene(scene),begin:beginLoading,
       complete:()=>{
         preferredRunner=rosterControl.confirm(runner);
-        returnHome();
+        returnHome(props);
       },back:returnHome});
   }
   if (mode === 'ready' || mode === 'over') return prepareRun();
@@ -2998,17 +3013,28 @@ function paintPortrait(id,now,draw) {
   draw(portrait,still?1.8:now/1000);
   if (portrait.dataset.still!==still) portrait.dataset.still=still;
 }
+// The art window can be wide or tall. Draw actors with uniform scaling
+// and keep the name and hearts outside of the animated scene.
+function sizePortrait(canvas) {
+  const h=160,w=Math.round(h*canvas.clientWidth/canvas.clientHeight);
+  if (!Number.isFinite(w) || w<1) return false;
+  if (canvas.width!==w || canvas.height!==h) {
+    canvas.width=w;
+    canvas.height=h;
+  }
+  return true;
+}
 function diverPortrait(portrait,t) {
-  if (portrait.height!==288) {portrait.width=192;portrait.height=288;}
-  const c=portrait.getContext('2d');
+  if (!sizePortrait(portrait)) return;
+  const c=portrait.getContext('2d'), w=portrait.width, h=portrait.height;
   c.save();
-  c.scale(2,2);
+  c.scale(w/96,h/96);
   drawPlayCard(c,t);
   c.restore();
-  drawDiver(c,96,183,148,t,{avatar:art['bao-avatar']});
+  drawDiver(c,w/2,h-6,Math.min(w*.84,h*.81),t,{avatar:art['bao-avatar']});
 }
 function sealPortrait(portrait,t) {
-  if (portrait.height!==288) {portrait.width=192;portrait.height=288;}
+  if (!sizePortrait(portrait)) return;
   drawSealCard(portrait.getContext('2d'),art['seal-faces'],t);
 }
 function chasePortrait(portrait,t) {
@@ -3077,8 +3103,8 @@ $('settings').addEventListener('click',()=>{
   unlockSound();
   levels.open();
 });
-function returnHome() {
-  homePreview();
+function returnHome(prepared) {
+  homePreview(prepared);
   paint();
 }
 pause.addEventListener('click',suspend);
@@ -3097,8 +3123,7 @@ function openRoster(preferSelf=false) {
   if (available(variants.chen)) images.push('chase-avatar',...chasePortraitImages);
   prepare({label:'准备角色头像',images,begin:beginLoading,back:returnHome,complete:()=>{
     runners.filter(available).forEach(rosterControl.add);
-    modeTo('choosing');
-    if(preferSelf&&slot.runner)rosterControl.open(slot.runner,isSprint(selectedMode),preferredRunner);
+    modeTo('choosing',preferSelf && slot.runner ? slot.runner : selectedRunner);
     syncSelf();
   }});
 }
@@ -3353,11 +3378,12 @@ async function boot() {
     }
     rosterControl.updateSelf();
   }
-  const images=[...homeImages(selectedRunner),'track','embankment','ferry','coin','dumbbell','heart','trophy',
-    ...previewProps(sceneForToday(selectedRunner,menuCourse(selectedRunner)),menuCourse(selectedRunner))];
+  const course=menuCourse(selectedRunner);
+  const props=previewProps(sceneForToday(selectedRunner,course),course);
+  const images=[...homeImages(selectedRunner),'track','embankment','ferry','coin','dumbbell','heart','trophy',...props.images];
   prepare({label:'准备夜跑',images,begin:beginLoading,complete:()=>{
     updateSoundButton();
-    homePreview();
+    homePreview(props);
     refreshCalendar();
     start.disabled=false;
     choose.disabled=false;

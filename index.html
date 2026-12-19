@@ -32,8 +32,9 @@
     }
     .entryLoad img {max-width:86vw}
   </style>
-  <link rel="stylesheet" href="./style.css?v=night58" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
-  <link rel="stylesheet" href="./modes.css?v=night56" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./style.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./modes.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./choices.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
 </head>
 <body>
@@ -325,7 +326,7 @@
       window.addEventListener('offline',recover);
       window.setTimeout(recover,12000);
       // Paint the inline shell while the game module downloads. Defer its
-      // first layout until both styles have been applied.
+      // first layout until the styles have been applied.
       window.nightStyles=Promise.all([...document.querySelectorAll('[data-game-style]')].map(link=>{
         if (link.media==='all') return;
         return new Promise(resolve=>{
@@ -336,6 +337,6 @@
       }));
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.min.js?v=night58"></script>
+  <script id="gameModule" type="module" src="./game.min.js?v=night59"></script>
 </body>
 </html>

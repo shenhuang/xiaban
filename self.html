@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>自定义角色 · 漫游家夜跑</title>
   <link rel="icon" href="./assets/night-icon.png">
-  <link rel="preload" href="./assets/game-ui.woff2?v=night50" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/game-ui.woff2?v=night58" as="font" type="font/woff2" crossorigin>
   <style>
     html,body {margin:0; background:#08104e}
     .entryLoad[open] {
@@ -21,9 +21,10 @@
     .entryLoad a {color:#e3fcff}
     .entryLoad [hidden] {display:none!important}
   </style>
-  <link id="pageStyle" rel="stylesheet" href="./style.css?v=night50" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'">
+  <link id="pageStyle" data-game-style rel="stylesheet" href="./style.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'">
+  <link rel="stylesheet" href="./choices.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="./style.css?v=night50"></noscript>
+  <noscript><link rel="stylesheet" href="./style.css?v=night59"></noscript>
 </head>
 <body>
   <dialog id="entryPage" class="entryLoad" aria-label="准备自定义角色">
@@ -35,9 +36,9 @@
     </div>
   </dialog>
   <script>
-    // Keep the first paint independent of both stylesheets and the module.
+    // Keep the first paint independent of stylesheets and the module.
     (() => {
-      const wait=document.getElementById('entryPage'), link=document.getElementById('pageStyle');
+      const wait=document.getElementById('entryPage');
       const status=wait.querySelector('p'), retry=wait.querySelector('button');
       wait.showModal();
       wait.oncancel=event=>event.preventDefault();
@@ -52,12 +53,12 @@
         retry.hidden=false;
       },10000);
       window.addEventListener('offline',fail);
-      window.nightStyles=new Promise(resolve=>{
+      window.nightStyles=Promise.all([...document.querySelectorAll('[data-game-style]')].map(link=>new Promise(resolve=>{
         if (link.media==='all') return resolve();
         if (link.media==='not all') return fail();
         link.addEventListener('load',resolve,{once:true});
         link.addEventListener('error',fail,{once:true});
-      });
+      })));
       window.entryFailed=fail;
       window.entryReady=()=>window.nightStyles.then(()=>{
         clearTimeout(timer);
@@ -68,11 +69,11 @@
     })();
   </script>
   <main id="studioHome">
-    <a href="./?v=night50" class="action">返回夜跑</a>
+    <a href="./?v=night59" class="action">返回夜跑</a>
     <button type="button" onclick="location.reload()">重新加载</button>
   </main>
   <script type="module" onerror="window.entryFailed()">
-    import {openStudio} from './self-page.js?v=night45';
+    import {openStudio} from './self-page.js?v=night59';
     import {readSelf,saveSelf,deleteSelf} from './self-runner.js?v=night44';
     await window.nightStyles;
     const temporary=new URLSearchParams(location.search).get('debug')==='on';
@@ -87,7 +88,7 @@
       onDelete:()=>deleteSelf(temporary),
       onClose() {
         if (history.state?.fromRoster && history.length>1) return history.back();
-        const home=new URL('./?v=night50',location.href);
+        const home=new URL('./?v=night59',location.href);
         if (temporary) home.searchParams.set('debug','on');
         home.searchParams.set('roster',saved?'self':'open');
         location.replace(home);

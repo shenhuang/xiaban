@@ -3,7 +3,7 @@ import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {milk,candies} from './toys.js?v=night58';
 import {isWaterScene,canSwim,comboLimit, presets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night55';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
-import {spriteUrl} from './assets.js?v=night52';
+import {spriteUrl} from './assets.js?v=night59';
 import {sceneForToday} from './calendar.js?v=night55';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';
@@ -114,7 +114,7 @@ function modeButton(preset) {
   const label = preset.id === 'custom' ? '自由设置' : preset.timeLimit ? preset.timeLimit/60+' 分钟' :
     preset.target === null ? '无限' : preset.target/1000+' km';
   const venue=preset.id==='sprint' ? '<span class="mode-venue">江湾体育场<small>跑步 · 跨栏</small></span>' : '';
-  return '<button type="button" class="mode-option" data-mode-id="' + preset.id + '">' +
+  return '<button type="button" class="mode-option choiceTile" data-mode-id="' + preset.id + '">' +
     '<span aria-hidden="true">' + glyph + '</span>' +
     '<span><b>' + preset.name + '</b><small>' + label + '</small></span>'+venue+'</button>';
 }
@@ -140,7 +140,7 @@ export function createModePicker(onStart, onBack) {
   modal.id = 'modePicker';
   modal.setAttribute('aria-labelledby','modeTitle');
   modal.innerHTML = `
-    <div class="mode-panel">
+    <div class="mode-panel choicePanel">
       <header>
         <button id="modeBack" type="button" class="control" aria-label="返回首页"><span></span></button>
         <h2 id="modeTitle">关卡选择</h2>
@@ -148,7 +148,7 @@ export function createModePicker(onStart, onBack) {
       <div id="modeList" role="group" aria-label="跑步模式">
         ${menu.map(modeButton).join('')}
       </div>
-      <div id="modeForm" hidden>
+      <div id="modeForm" class="choiceGroup" hidden>
         <div class="mode-row" role="group" aria-label="跑步目标">
           <span>目标</span>
           <button type="button" id="modeByDistance">距离</button>
@@ -181,7 +181,7 @@ export function createModePicker(onStart, onBack) {
       <div id="modeDetails" aria-live="polite">
         <strong id="modeSummary"></strong>
         <p id="modeNotes"></p>
-        <div id="sprintControls" hidden>
+        <div id="sprintControls" class="choiceGroup" hidden>
           ${discipline('sprint')}
           <div id="sprintLength" role="group" aria-label="竞速时长">
             <button id="sprintMinus" type="button" aria-label="竞速减少 30 秒">−</button>

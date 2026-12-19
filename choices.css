@@ -1,0 +1,124 @@
+/* Selection controls shared by the game, editor and room lobby.
+   Art lives inside .runnerArt. The frame and tick always belong to the
+   choice, independent of the artwork, form, font or page background. */
+:root {
+  --choice-ink:#101638;
+  --choice-mint:#79ffdf;
+  --choice-surface:#303f75;
+  --choice-text:#fff8e4;
+  --choice-recess:inset 0 3px #4a5b99,inset 0 -4px #222d57;
+  --choice-lit:inset 0 3px #c0ffed,inset 0 -4px #39aeb3;
+}
+.roleCard,.choiceTile {
+  position:relative;
+  isolation:isolate;
+  min-width:0;
+  min-height:44px;
+  border-radius:0;
+  --check-size:clamp(14px,4.4vmin,20px);
+  --frame:3px;
+  --trim:var(--choice-ink);
+  --face:#2c3971;
+  --caption:var(--choice-text);
+  --shade:#111333;
+}
+:is(.roleCard,.choiceTile)[aria-pressed=true] {
+  --trim:var(--choice-mint);
+  --face:#175062;
+  --caption:var(--choice-mint);
+  --shade:#128d91;
+}
+.roleCard {
+  display:block;
+  padding:0;
+  border:0;
+  background:none;
+  font-family:Arcade,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-weight:400;
+  --name-size:clamp(15px,4.35vw,22px);
+  --line-size:calc(var(--name-size) * 1.32);
+}
+.roleCard > .runnerFace,.choiceTile {
+  border:var(--frame) solid var(--trim);
+  background:var(--face);
+  color:var(--caption);
+}
+.roleCard .runnerFace {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) var(--line-size);
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  container-type:inline-size;
+  box-shadow:0 3px var(--shade);
+}
+.roleCard .runnerArt {
+  display:grid;
+  place-items:center;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  background:linear-gradient(#a4bafa,#e1e9ff 76%,#c8d1fb 76%,#b8bfee);
+}
+.roleCard:where([aria-pressed=true]) .runnerArt {
+  background:linear-gradient(#69d9df,#d0fff5 76%,#94e9e3 76%,#67cbcc);
+}
+.runnerArt > :is(img,canvas) {
+  display:block;
+  width:100%;height:100%;min-width:0;min-height:0;
+  image-rendering:pixelated;
+  pointer-events:none;
+  object-fit:contain;
+}
+.roleCard .runnerName {
+  align-self:center;
+  justify-self:center;
+  white-space:nowrap;
+  line-height:1.1;
+  font-size:min(var(--name-size), 49px / var(--name-units));
+  font-size:min(var(--name-size), (100cqw - 6px) / var(--name-units));
+}
+.roleCard .runnerFace.selfEmpty {
+  display:grid;grid-template:1fr / 1fr;place-items:center;
+  font-size:clamp(32px,9vmin,54px);line-height:1;
+  background:#263160;color:#c4ceff;
+  box-shadow:var(--choice-recess),0 3px var(--shade);
+}
+.choiceTile {
+  background:var(--choice-surface);
+  box-shadow:var(--choice-recess);
+}
+.choiceTile[aria-pressed=true] {
+  color:var(--choice-text);background:var(--face);
+  box-shadow:inset 0 3px #35848c,inset 0 -4px #162d50;
+}
+:is(.roleCard,.choiceTile)[aria-pressed=true]::after {
+  content:'';
+  position:absolute;z-index:2;pointer-events:none;
+  top:0;left:0;
+  width:var(--check-size);height:var(--check-size);
+  background:var(--choice-mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23101638' d='M1 5h2v2h2V5h2V3h2V1h2v4H9v2H7v2H5v2H3V9H1z'/%3E%3C/svg%3E") center / 84% no-repeat;
+  box-shadow:1px 2px #0e183866;
+}
+.choiceTile[aria-pressed=true]::after {top:calc(-1 * var(--frame));left:calc(-1 * var(--frame));}
+.roleCard:active,.choiceTile:active {filter:brightness(1.12);}
+.roleCard:focus-visible,.choiceTile:focus-visible {
+  outline:2px solid #ffda50;outline-offset:1px;
+}
+/* Compact controls share a pressed treatment. Actions and toggle icons
+   keep their own semantics. No global [aria-pressed] rule. */
+.choiceGroup button {
+  position:relative;
+  border:3px solid var(--choice-ink);
+  border-radius:0;
+  background:var(--choice-surface);
+  color:var(--choice-text);
+  box-shadow:var(--choice-recess);
+}
+.choiceGroup button[aria-pressed=true] {
+  color:#151e46;background:#7ae9d8;box-shadow:var(--choice-lit);
+}
