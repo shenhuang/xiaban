@@ -1,6 +1,7 @@
+import {goalName} from './snowboard.js?v=night74';
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night71';
+import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night74';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;
@@ -227,7 +228,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const suffix='?v=night71'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night74'+(exportAttempt ? '&retry='+exportAttempt : '');
   // Keep the export tools lazy. A concatenation inside import() creates a bundle glob.
   const recap='./recap.js'+suffix, qr='./vendor/qrcode-generator.js'+suffix;
   return Promise.all([import(recap),import(qr)]).catch(error=>{
@@ -308,7 +309,7 @@ export function renderRun(run) {
     sweets,falls,speedFactor=1,fortune=false,coins=fortune,meals=0,punches=null,tokyo=false,sea=null}=run;
   const park=run.scene==='playland';
   const timed=Boolean(course.timeLimit), sprint=isDrinkTrack(course);
-  const total = timed ? timedSeconds(run.elapsed,course.timeLimit) : Math.round(duration);
+  const total = run.board?Math.round(run.elapsed):timed ? timedSeconds(run.elapsed,course.timeLimit) : Math.round(duration);
   const spec=drinksFor(course);
   const fastest=1+(course.energy ? spec.energy.extra : course.sport ? spec.sport.extra : 0);
   const pace = Math.max(Math.round(300/(speedFactor*fastest)), Math.round(duration / (Math.max(1,distance)/1000)));
@@ -318,44 +319,77 @@ export function renderRun(run) {
   stamp.textContent = startedAt.getFullYear() + '年' + (startedAt.getMonth()+1) + '月' +
     startedAt.getDate() + '日  ' + pad(startedAt.getHours()) + ':' + pad(startedAt.getMinutes());
   const formatKm = m => [42195,21097.5].includes(m) ? String(m/1000) : (m/1000).toFixed(2);
-  write('finalKm',formatKm(distance));
-  const event=course.hurdles?'跨栏':course.id==='sprint'?'竞速':'限时';
-  const mode=run.chase ? course.name : timed ? event+' '+durationLabel(course.timeLimit) : course.hurdles?'自定义跨栏':course.name;
-  write('finishState',run.duelResult?.title ?? (mode+' · '+(finished ? '完赛' : '结束')));
-  // Round once so the marker returns to the start when the displayed lap rolls over.
-  const tenths=Math.round(distance*10), meters=tenths/10;
-  const laps=Math.floor(tenths/(stadiumLap*10)), partialLap=(tenths%(stadiumLap*10))/10;
-  write('resultScore',run.chase ? '被咬 '+run.chase.bites+' 次' : sprint ? meters+' 米' : coins ? '收入 ¥'+score : score+' 分');
-  write('comboBest',run.chase ? (park?'AD 钙奶':'医药包')+'补心 '+run.chase.kits+' 次' : sprint ? laps+' 圈 + '+partialLap+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
-  const sprintLine=course.hurdles ? (run.hurdleHits?'跨过 '+run.hurdlesCleared+' 道栏，撞倒 '+run.hurdleHits+' 道。':'稳稳跨过 '+run.hurdlesCleared+' 道栏，一次都没碰！') : run.drinks?'风从耳边追上来，我又加了一档！':'这一路没借风，全靠两条腿。';
-  write('comment',run.chase ? (finished ? '冲过终点！终于听不见狗叫了。' : '下次换条路，这条路有狗！') : run.duelResult?.detail ?? (sprint && run.culprit!=='magic'?sprintLine:runQuip(run,formatKm(distance))));
-  write('durationLabel',timed?'实跑时长':'运动时长');
-  write('paceLabel',timed?'模拟配速':'平均配速');
+  const snow=run.board;
+  write('resultUnit',snow?'分':'公里');
+  write('paceUnit',snow?'圈':'/km');
+  write('calorieLabel',snow?'障碍滑行':'净消耗');
+  write('calorieUnit',snow?'米':'千卡');
+  write('bestLabel',snow?'同目标最高':'最佳距离');
+  write('bestUnit',snow?'分':'km');
+  document.querySelector('#retry span').textContent=snow?'再滑一次':'再跑一次';
   write('duration',[Math.floor(total/3600), Math.floor(total/60)%60, total%60].map(pad).join(':'));
-  write('pace',Math.floor(pace/60) + '′' + pad(pace%60) + '″');
-  const burned = Math.round(calories);
-  write('calories',fortune ? burned-sweets : Math.max(0,burned-sweets));
-  const deduction=park && sea ? '糖果 '+(meals-sea.fish)+(sea.canSwim?' · 充气鱼 '+sea.fish:'')+' · AD 钙奶 '+sea.fruit :
-    sea ? '美食 '+(meals-sea.fish)+' 份'+(sea.canSwim?' · 鱼 '+sea.fish+' 条':'')+' · 水果 '+sea.fruit+' 份'+(sea.pearls?' · 珍珠 '+sea.pearls:'') :
-    fortune ? '吃了 '+meals+' 份，共 '+sweets+' 千卡' : '甜食抵扣 '+sweets+' 千卡';
-  const magic=run.potionCount==null ? '' : ' · 药水 '+run.potionCount+' 瓶';
-  write('energyDetails','模拟消耗 '+burned+' 千卡'+magic+(sprint?'':(sea?'\n':' · ')+deduction));
-  const pitCount = document.getElementById('pitCount');
-  const setbacks=run.chase ? (run.chase.bumps?'撞路障 '+run.chase.bumps+' 次':'') : park && sea ? '小丑盒 '+sea.spikes+(sea.canSwim?' · 撞水母 '+sea.stings:'') : sea ?
-    [['踩刺',sea.spikes],['被蜇',sea.stings],['蟹钳',sea.crabs],['鳗鱼',sea.shocks],['中墨',sea.inks]]
-      .filter(([,count])=>count).map(([name,count])=>name+' '+count).join(' · ') :
-    [falls?'掉井 '+falls+' 次':'',run.hurdleHits?'撞栏 '+run.hurdleHits+' 次':''].filter(Boolean).join(' · ');
-  pitCount.hidden = park && sea ? !(sea.spikes+sea.stings) : !setbacks;
-  pitCount.textContent = setbacks;
-  write('actionType',punches===null ? '跳跃次数' : '出拳次数');
-  write('jumps',punches ?? jumps);
-  write('liftLabel',sprint?(park?'加速风车':'加速饮料'):run.runner.seal?(park?'玩具企鹅':'捉到企鹅'):coins ? '捡到金币' : run.scene==='romance'?'收集爱心':park?'收集奖券':'举起哑铃');
-  write('liftUnit',sprint?(park?'个':'份'):run.runner.seal?'只':coins ? '枚' : run.scene==='romance'?'颗':park?'张':'次');
-  write('finalLifts',sprint?run.drinks:lifts);
-  write('personalBest',formatKm(best));
-  write('runTitle',park?'淘气堡'+(sea?.canSwim?'跑泳':'跑步'):run.scene==='stadium'?district:sea?(run.runner.seal?'海豹跳水':sea.canSwim?'海岛跑泳':'海滩跑步'):district+(run.runner.seal?'弹跳':'夜跑'));
-  if (run.scene==='stadium') stadiumMap(meters,laps,partialLap);
-  else drawCourse(distance,district,tokyo,sea || run.scene==='beach',park,run.scene==='romance');
+  if (snow) {
+    write('runTitle','单板滑雪');
+    write('finishState',goalName(course)+' · '+(finished?timed?'时间到':'完赛':'心用完了'));
+    write('finalKm',score);
+    write('resultScore','滑了 '+Math.floor(distance)+' 米');
+    write('comboBest','摔倒 '+falls+' 次');
+    document.getElementById('pitCount').hidden=true;
+    write('comment',!snow.grinds?'提前起跳，落在障碍上才得分！':
+      !finished?'下次稳住，滑到箭头再起跳！':falls?'摔完接着滑，雪里也能翻盘！':'全程没摔，收板回家！');
+    write('durationLabel','滑雪时长');
+    write('paceLabel','空中转体');
+    write('pace',snow.spins);
+    write('calories',Math.floor(snow.slid*10)/10);
+    write('energyDetails','障碍上每米 10 分 · 每次摔倒扣 20 分，最低 0 分');
+    write('actionType','跳跃次数');
+    write('jumps',jumps);
+    write('liftLabel','滑上障碍');
+    write('liftUnit','次');
+    write('finalLifts',snow.grinds);
+    write('personalBest',run.personalScore);
+    const route=document.getElementById('route');
+    run.drawBackdrop(route.getContext('2d'),route.width,route.height);
+    route.setAttribute('aria-label','室内雪场，滑行 '+Math.floor(distance)+' 米');
+  } else {
+    write('finalKm',formatKm(distance));
+    const event=course.hurdles?'跨栏':course.id==='sprint'?'竞速':'限时';
+    const mode=run.chase ? course.name : timed ? event+' '+durationLabel(course.timeLimit) : course.hurdles?'自定义跨栏':course.name;
+    write('finishState',run.duelResult?.title ?? (mode+' · '+(finished ? '完赛' : '结束')));
+    // Round once so the marker returns to the start when the displayed lap rolls over.
+    const tenths=Math.round(distance*10), meters=tenths/10;
+    const laps=Math.floor(tenths/(stadiumLap*10)), partialLap=(tenths%(stadiumLap*10))/10;
+    write('resultScore',run.chase ? '被咬 '+run.chase.bites+' 次' : sprint ? meters+' 米' : coins ? '收入 ¥'+score : score+' 分');
+    write('comboBest',run.chase ? (park?'AD 钙奶':'医药包')+'补心 '+run.chase.kits+' 次' : sprint ? laps+' 圈 + '+partialLap+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
+    const sprintLine=course.hurdles ? (run.hurdleHits?'跨过 '+run.hurdlesCleared+' 道栏，撞倒 '+run.hurdleHits+' 道。':'稳稳跨过 '+run.hurdlesCleared+' 道栏，一次都没碰！') : run.drinks?'风从耳边追上来，我又加了一档！':'这一路没借风，全靠两条腿。';
+    write('comment',run.chase ? (finished ? '冲过终点！终于听不见狗叫了。' : '下次换条路，这条路有狗！') : run.duelResult?.detail ?? (sprint && run.culprit!=='magic'?sprintLine:runQuip(run,formatKm(distance))));
+    write('durationLabel',timed?'实跑时长':'运动时长');
+    write('paceLabel',timed?'模拟配速':'平均配速');
+    write('pace',Math.floor(pace/60) + '′' + pad(pace%60) + '″');
+    const burned = Math.round(calories);
+    write('calories',fortune ? burned-sweets : Math.max(0,burned-sweets));
+    const deduction=park && sea ? '糖果 '+(meals-sea.fish)+(sea.canSwim?' · 充气鱼 '+sea.fish:'')+' · AD 钙奶 '+sea.fruit :
+      sea ? '美食 '+(meals-sea.fish)+' 份'+(sea.canSwim?' · 鱼 '+sea.fish+' 条':'')+' · 水果 '+sea.fruit+' 份'+(sea.pearls?' · 珍珠 '+sea.pearls:'') :
+      fortune ? '吃了 '+meals+' 份，共 '+sweets+' 千卡' : '甜食抵扣 '+sweets+' 千卡';
+    const magic=run.potionCount==null ? '' : ' · 药水 '+run.potionCount+' 瓶';
+    write('energyDetails','模拟消耗 '+burned+' 千卡'+magic+(sprint?'':(sea?'\n':' · ')+deduction));
+    const pitCount = document.getElementById('pitCount');
+    const setbacks=run.chase ? (run.chase.bumps?'撞路障 '+run.chase.bumps+' 次':'') : park && sea ? '小丑盒 '+sea.spikes+(sea.canSwim?' · 撞水母 '+sea.stings:'') : sea ?
+      [['踩刺',sea.spikes],['被蜇',sea.stings],['蟹钳',sea.crabs],['鳗鱼',sea.shocks],['中墨',sea.inks]]
+        .filter(([,count])=>count).map(([name,count])=>name+' '+count).join(' · ') :
+      [falls?'掉井 '+falls+' 次':'',run.hurdleHits?'撞栏 '+run.hurdleHits+' 次':''].filter(Boolean).join(' · ');
+    pitCount.hidden = park && sea ? !(sea.spikes+sea.stings) : !setbacks;
+    pitCount.textContent = setbacks;
+    write('actionType',punches===null ? '跳跃次数' : '出拳次数');
+    write('jumps',punches ?? jumps);
+    write('liftLabel',sprint?(park?'加速风车':'加速饮料'):run.runner.seal?(park?'玩具企鹅':'捉到企鹅'):coins ? '捡到金币' : run.scene==='romance'?'收集爱心':park?'收集奖券':'举起哑铃');
+    write('liftUnit',sprint?(park?'个':'份'):run.runner.seal?'只':coins ? '枚' : run.scene==='romance'?'颗':park?'张':'次');
+    write('finalLifts',sprint?run.drinks:lifts);
+    write('personalBest',formatKm(best));
+    write('runTitle',park?'淘气堡'+(sea?.canSwim?'跑泳':'跑步'):run.scene==='stadium'?district:sea?(run.runner.seal?'海豹跳水':sea.canSwim?'海岛跑泳':'海滩跑步'):district+(run.runner.seal?'弹跳':'夜跑'));
+    if (run.scene==='stadium') stadiumMap(meters,laps,partialLap);
+    else drawCourse(distance,district,tokyo,sea || run.scene==='beach',park,run.scene==='romance');
+  }
   const button=document.getElementById('makeRecap');
   button.disabled=false;
   button.textContent='晒战报';

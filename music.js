@@ -77,6 +77,7 @@ function themeFor(runner,scene) {
   if (runner?.mermaid) return 'mermaid';
   if (scene==='romance') return scene;
   if (runner?.seal) return 'seal';
+  if (scene==='snow') return 'bells';
   if (scene==='stadium') return scene;
   if (scene==='christmas') return 'christmas';
   if (scene==='festival' || runner?.fortune) return 'festival';

@@ -83,6 +83,7 @@ function bead(c,style,x,y,r) {
   const size=max(3,round(r)*2+1);
   c.drawImage(atlas ||= ballSheet(),45*style,144,25,25,round(x-r),round(y-r),size,size);
 }
+export {bead as drawPlayBall};
 function star(c,x,y) {
   const rows=[0,1,1,2,6,5,4,3,3,4,4,4];
   for(let i=0;i<12;i++) {

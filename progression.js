@@ -22,6 +22,7 @@ export function createProgress(read,store,best,granted=[]) {
     if (record>0 || yes('completed-run') || yes('finished-run')) add('nezha');
     if (yes('unlocked-cy')) add('cy');
     if (yes('unlocked-chen')) add('chen');
+    if (yes('unlocked-ziwei')) add('ziwei');
     heals=Math.max(heals,count(read('heals',0)));
     if (heals>=threshold) add('sophia');
     return found;
@@ -50,6 +51,7 @@ export function createProgress(read,store,best,granted=[]) {
   }
   return {
     sync,
+    unlock,
     acquired,
     order,
     available(id){return unlocked.has(id);},

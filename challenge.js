@@ -1,11 +1,11 @@
-import {spritePrefix,shoreSheet} from './assets.js?v=night71';
+import {spritePrefix,shoreSheet} from './assets.js?v=night74';
 import {drawDiver} from './diver-art.js?v=night56';
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night71';
-import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night73';
-import {breakerTime} from './surf.js?v=night73';
-import {tides,tideNames} from './tide.js?v=night73';
+import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night74';
+import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night74';
+import {breakerTime} from './surf.js?v=night74';
+import {tides,tideNames} from './tide.js?v=night74';
 import {drawBoost,drinks} from './drinks.js?v=night32';
 import {hurdlePose} from './hurdles.js?v=night31';
 import {drawSeal} from './seal-art.js?v=night55';
@@ -16,7 +16,7 @@ const header=40, maxTrace=293;
 const maxCodeLength=Math.ceil((header+maxTrace+4)*4/3);
 // Wire indices must stay stable even if the roster or menu is rearranged.
 const roles=['lufei','bao','shiwu','nezha','cy','sophia','surf','chen','power','flight','duo',
-  'self-male','self-female','self-heli','self-bag','seal','diver','mermaid'];
+  'self-male','self-female','self-heli','self-bag','seal','diver','mermaid','ziwei'];
 const maps=['shanghai','tokyo','festival','christmas','beach','stadium'];
 // The seventh v4 map slot is the same stadium with hurdles. Keep the
 // original stadium slot for running and all previously shared courses.

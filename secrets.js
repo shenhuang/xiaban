@@ -1,4 +1,4 @@
-import {unlockKey} from './runners.js?v=night70';
+import {unlockKey} from './runners.js?v=night74';
 import {roleCard,fillRoleCard,nameRoleCard} from './role-card.js?v=night59';
 
 // One card per runner. Secret forms replace the artwork on that same card.

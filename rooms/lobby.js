@@ -1,9 +1,9 @@
 import {roleCard} from '../role-card.js?v=night59';
-import {spriteUrl} from '../assets.js?v=night71';
-import {createProgress} from '../progression.js?v=night23';
+import {spriteUrl} from '../assets.js?v=night74';
+import {createProgress} from '../progression.js?v=night74';
 import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';
-import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night60';
+import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night74';
 import {normalizeNickname} from './nickname.js?v=names1';
 
 if(window.nightStyles)await window.nightStyles;
@@ -35,7 +35,7 @@ const valid=s=>/^[A-Z0-9]{6}$/.test(s);
 const get=k=>{try{return localStorage.getItem('xiaban:'+k)}catch{return null}};
 const volume=k=>Math.max(0,Math.min(1,Number(get(k+'-volume')??.5)));
 const progress=createProgress(get,()=>{},Number(get('night-best'))||0);
-const roles={lufei:'路飞',bao:'堡主',shiwu:'十五',nezha:'哪吒',cy:'CY',sophia:'索菲亚',chen:'小陈',surf:'大聪明'};
+const roles={lufei:'路飞',bao:'堡主',shiwu:'十五',nezha:'哪吒',cy:'CY',sophia:'索菲亚',chen:'小陈',ziwei:'子葳',surf:'大聪明'};
 const choices=Object.keys(roles).filter(id=>progress.available(id)).sort((a,b)=>progress.order(a)-progress.order(b));
 for(const kind of selfKinds)roles['self-'+kind]='自定义';
 const saved=get('runner');
@@ -313,7 +313,10 @@ function connect(a){
       if(m.state.course.id!=='sprint'||m.state.course.scene!=='stadium')return home(errors.version);
       // The fallback role keeps earlier v3 clients compatible.
       for(const round of [m.state,m.state.previous]){
-        for(const p of round?.players||[])if(isSelf(p.selfRole))p.role=p.selfRole;
+        for(const p of round?.players||[]){
+          if(isSelf(p.selfRole))p.role=p.selfRole;
+          else if(p.runnerRole==='ziwei')p.role=p.runnerRole;
+        }
       }
       update(a,m.state,m.t==='welcome');
     }
@@ -654,7 +657,7 @@ async function prepare(a){
   controls(a);
   let imported=false;
   try{
-    const {prepareRace}=await import('./engine.js?v=night73'+(a.reloadModule?'&retry='+Date.now():''));
+    const {prepareRace}=await import('./engine.js?v=night74'+(a.reloadModule?'&retry='+Date.now():''));
     if(!active())return;
     imported=true;a.reloadModule=false;
     const race=await prepareRace({
@@ -894,7 +897,7 @@ async function showInvite(a){
   $('inviteTip').textContent=loading;
   dialog.showModal();
   try{
-    const suffix='?v=invite1'+(inviteAttempt?'&retry='+inviteAttempt:'');
+    const suffix='?v=night74'+(inviteAttempt?'&retry='+inviteAttempt:'');
     const {createInviteCard}=await import('./invite-card.js'+suffix);
     if(!active())return;
     const blob=await createInviteCard({code:a.code,url,course:a.state.course});

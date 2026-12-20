@@ -1,4 +1,4 @@
-import {isWaterScene,advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night71';
+import {isWaterScene,advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night74';
 import {drawSeal,drawPenguin,drawToyPenguin,swimPenguin,sealCarry} from './seal-art.js?v=night55';
 
 const chickHeight=.21, chickGap=1.38;
@@ -230,9 +230,10 @@ export function drawSealTease(ctx,faces,x,chickX,floor,unit,t,age,shadow) {
 
 export const sealReply='难道这就是无法上吊之人？';
 export function tryVisit(s) {
-  // Sophia starts submerged at stage 0 on the beach. Other swimmers
-  // enter at stage 1. Both reach their next dive two stages later.
-  const entry=1+Math.floor(s.sea.stage/2);
+  // The mermaid's opening swim on the beach counts as dive one (stage
+  // zero). In Playland her first swim is stage one, like other swimmers.
+  const entry=Math.floor(s.sea.stage/2)+(s.runner.mermaid?0:1);
+  if (!entry) return;
   const random=s.course.duel ? {layoutRng:(s.course.duel.seed^Math.imul(entry,0x7f4a7c15))>>>0} : null;
   if (courseRandom(random)<Math.min(25,entry*5)/100) s.sealVisit={at:s.time};
 }

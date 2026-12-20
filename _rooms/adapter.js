@@ -1,6 +1,6 @@
 // This file is assembled at build time, never evaluated as a script string.
 // One closure per race keeps the simulated world, input and audio separate.
-import {decodeImage,spriteUrl} from '../assets.js?v=night59';
+import {decodeImage,spriteUrl} from '../assets.js?v=night74';
 import {selfKind,selfKinds,selfRunner} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';
 const maxInputs=8192;
@@ -50,7 +50,8 @@ export async function prepareRace(options) {
   const remove=[];
   let log=[];
   /*TRACK*/
-  runners.push(...selfKinds.map(selfRunner));
+  // This runner joined after the frozen sprint roster. Rooms always use his running kit.
+  runners.push({id:'ziwei',name:'子葳',prefix:'ziwei-',maxLives:4},...selfKinds.map(selfRunner));
   const selectedRunner=runners.find(r=>r.id===role&&sprintAllowed(role));
   function updateHud(){
     updateLiftCount();

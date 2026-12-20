@@ -155,19 +155,16 @@ export function validEncounter(s,runner) {
     d.gap<=3 && d.cry<=1.15 && d.bark<=.65 && (d.bites===0 || d.bites===1);
 }
 
-export function scheduleHound(s,minute,random) {
-  s.nextDogRoll=(minute+1)*60;
-  const stream={layoutRng:(s.course.duel.seed^Math.imul(minute+1,0x1211135f))>>>0};
-  if (s.visitor || random(stream)>=Math.min(.5,.25+.05*minute)) return;
-  const at=minute*60+5+random(stream)*5;
-  s.dogVisit={at};
+export function scheduleHound(s,round,random) {
+  if (!round || s.dogVisit || s.visitor || s.dogMet) return;
+  const stream={layoutRng:(s.course.duel.seed^Math.imul(round,0x1211135f))>>>0};
+  if (random(stream)<Math.min(50,25+5*(round-1))/100) s.dogVisit={at:s.time};
 }
 
 export function wakeHound(s) {
   const visit=s.dogVisit;
   visit.woke=s.time;
   visit.dog={...newChase(),gap:.46,nextBark:s.time+2.1};
-  s.nextDogRoll=Infinity;
   s.dogMet=true;
 }
 

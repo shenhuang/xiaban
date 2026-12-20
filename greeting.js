@@ -1,34 +1,31 @@
-import {courseRandom,layoutSpeed,metersPerUnit} from './race.js?v=night71';
-import {drinksFor} from './drinks.js?v=night32';
-import {encounterRoll} from './surf.js?v=night73';
+import {courseRandom} from './race.js?v=night74';
+import {encounterRoll} from './surf.js?v=night74';
 import {drawZiwei} from './ziwei.js?v=night47';
 
-// One guest per run, even after a missed wave or a reload. Give Ziwei his
-// full chance first. The surfer keeps his share of the original 100% too.
-export function scheduleVisit(s,minute,{surf,ziwei}) {
-  surf=surf && s.guest!=='ziwei';
-  ziwei=ziwei && s.guest!=='surf' && !s.ziwei?.joinedAt;
-  s.nextVisitRoll=surf || ziwei ? (minute+1)*60 : Infinity;
-  const chance=ziwei ? Math.min(50,25+5*minute)/100 : 0;
-  if (ziwei) s.ziwei=rollGreeting(s,minute,chance);
-  if (surf && !s.ziwei) s.visitor=encounterRoll(s.course,minute,1-chance);
-  if (s.ziwei) s.guest='ziwei';
-  else if (s.visitor) s.guest='surf';
+// Race time alone advances the draw. Reloading at exactly 30 s cannot
+// repeat it, even for an old save with minute-based next-visit timers.
+export function encounterRound(before,time) {
+  const n=Math.floor((time+1e-7)/30);
+  return before+1e-7<n*30 ? n : 0;
 }
 
-function rollGreeting(s,minute,chance) {
-  const {course}=s;
-  const random=course.duel ? {layoutRng:(course.duel.seed^Math.imul(minute+1,0x85ebca6b))>>>0} : null;
-  if (courseRandom(random)>=chance) return null;
-  // Even a 1 km custom course at full boost needs time for the wave.
-  const drinks=drinksFor(course);
-  const extra=course.energy ? drinks.energy.extra : course.sport ? drinks.sport.extra : 0;
-  const pace=layoutSpeed(s,s.meters)*metersPerUnit*(1+extra);
-  const remaining=course.target!=null ? (course.target-s.meters)/pace : (course.timeLimit ?? Infinity)-s.time;
-  const latest=Math.max(0,Math.min(50,remaining-greetingDuration-1));
-  const earliest=Math.min(8,latest*.4);
-  const offset=earliest+(latest-earliest)*courseRandom(random);
-  return {at:minute*60+offset};
+// The waving guest and surfer stay mutually exclusive for the whole run.
+// Preserve the surfer's absolute chance when both are still eligible.
+export function scheduleVisit(s,round,{surf,ziwei}) {
+  if (!round || s.ziwei || s.visitor) return;
+  const chance=ziwei && s.guest!=='surf' ? Math.min(50,25+5*(round-1))/100 : 0;
+  if (chance) {
+    const roll=s.course.duel ? {layoutRng:(s.course.duel.seed^Math.imul(round,0x85ebca6b))>>>0} : null;
+    if (courseRandom(roll)<chance) {
+      s.ziwei={at:s.time};
+      s.guest='ziwei';
+      return;
+    }
+  }
+  if (surf && round>=2 && s.guest!=='ziwei') {
+    s.visitor=encounterRoll(s.course,round,1-chance);
+    if (s.visitor) s.guest='surf';
+  }
 }
 
 // Slow down to wave, then pass the runner and leave at the opposite edge.

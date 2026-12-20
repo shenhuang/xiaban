@@ -1,4 +1,4 @@
-import {decodeImage} from './assets.js?v=night71';
+import {decodeImage} from './assets.js?v=night74';
 // All distances in this module are simulated meters, including between restarts.
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
 import {christmasFerry} from './ferry-trim.js?v=night63';
@@ -90,7 +90,7 @@ function imageName(index) {
   return index===0 ? openingImage() : route[index].image;
 }
 export function openingScene(scene,meters=0,shuttle=false) {
-  if (scene==='beach' || scene==='playland' || scene==='stadium') return null;
+  if (scene==='snow' || scene==='beach' || scene==='playland' || scene==='stadium') return null;
   const name=special[scene] || imageName(routePosition(meters,shuttle).index);
   return {ready:()=>scenes.has(name)||scenes.has(alternate[name]),load:(notify,reload)=>loadPanorama(name,notify,reload),
     prefetch:()=>prefetch(name)};

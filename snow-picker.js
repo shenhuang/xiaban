@@ -1,0 +1,82 @@
+import {pickerBack} from './picker-header.js?v=night71';
+import {snowGoal} from './snowboard.js?v=night74';
+
+export function createSnowPicker(done) {
+  const modal=document.createElement('dialog');
+  modal.id='snowPicker';
+  modal.setAttribute('aria-labelledby','snowTitle');
+  modal.innerHTML=`
+    <div class="chase-panel choicePanel">
+      <header><h2 id="snowTitle">单板滑雪</h2></header>
+      <div class="choiceGroup" id="snowOptions">
+        <div class="snowInputs">
+          <div class="chase-row" role="group" aria-label="滑雪目标">
+            <button id="snowTimed">限时</button>
+            <button id="snowDistance">距离</button>
+          </div>
+          <div class="chase-row">
+            <button id="snowMinus" aria-label="减少">−</button>
+            <input type="number" inputmode="numeric" step="1" required id="snowAmount" aria-describedby="snowError">
+            <label for="snowAmount" id="snowUnit"></label>
+            <button id="snowPlus" aria-label="增加">+</button>
+          </div>
+          <span role="alert" id="snowError" hidden></span>
+          <button id="snowReset">恢复默认 · 90 秒</button>
+        </div>
+        <div class="snowTips">
+          <p><b>轻点跳跃</b>　长按滞空，最多转三圈</p>
+          <p><b>滑上障碍</b>　加速 2 秒，每米得 10 分</p>
+          <p><b>末端再跳</b>　没跳会向前摔进雪里</p>
+          <p>撞倒或吃雪扣 20 分和一颗心，四颗心用完就结束。</p>
+        </div>
+      </div>
+      <button class="action" id="snowSave">保存设置</button>
+    </div>`;
+  document.body.append(modal);
+  const get=id=>modal.querySelector('#snow'+id);
+  const input=get('Amount'),save=get('Save'),error=get('Error');
+  let timed,seconds,metres;
+  function validate() {
+    const n=input.valueAsNumber;
+    const valid=Number.isSafeInteger(n) && n>=input.min;
+    input.setAttribute('aria-invalid',String(!valid));
+    error.hidden=valid;
+    save.disabled=!valid;
+    if (valid) {
+      if (timed) seconds=n;
+      else metres=n;
+    }
+  }
+  function setGoal(byTime) {
+    timed=byTime;
+    get('Timed').setAttribute('aria-pressed',String(timed));
+    get('Distance').setAttribute('aria-pressed',String(!timed));
+    get('Unit').textContent=timed?'秒':'米';
+    input.min=timed?1:50;
+    input.value=timed?seconds:metres;
+    error.textContent=timed?'请输入整秒数，至少 1 秒。':'请输入整数，至少 50 米。';
+    validate();
+  }
+  function close(course) {modal.close();done(course);}
+  pickerBack(get('Title'),'snowBack',()=>close());
+  get('Timed').onclick=()=>setGoal(true);
+  get('Distance').onclick=()=>setGoal(false);
+  get('Reset').onclick=()=>{seconds=90;setGoal(true);};
+  for (const [id,sign] of [['Minus',-1],['Plus',1]]) get(id).onclick=()=>{
+    input.value=Math.max(Number(input.min),(timed?seconds:metres)+sign*(timed?30:100));
+    validate();
+  };
+  input.oninput=validate;
+  modal.oncancel=e=>{e.preventDefault();close();};
+  modal.onkeydown=e=>{
+    e.stopPropagation();
+    if (e.target===input && e.key==='Enter') {e.preventDefault();save.click();}
+  };
+  save.onclick=()=>close(snowGoal(timed?{timeLimit:seconds}:{target:metres}));
+  return {open(course){
+    seconds=course.timeLimit || 90;
+    metres=course.target || 1000;
+    setGoal(!!course.timeLimit);
+    modal.showModal();
+  }};
+}

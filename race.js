@@ -1,4 +1,4 @@
-import {fillChase} from './chase.js?v=night52';
+import {fillChase} from './chase.js?v=night74';
 import {drinksFor,boostExtra} from './drinks.js?v=night32';
 
 // Distance targets use meters. The timed goal uses active seconds, stored
@@ -66,6 +66,7 @@ export function isDrinkTrack(c) {
     c.food==='none' && c.weights==='none' && !c.wells && !c.coffee);
 }
 export function sceneFor(runner,course) {
+  if (course.id==='snowboard' && runner?.id==='ziwei') return 'snow';
   if (course.duel && scenes.includes(course.duel.scene)) return course.duel.scene;
   if (course.id==='sprint') return 'stadium';
   if (scenes.includes(course.scene)) return course.scene;
@@ -325,7 +326,7 @@ export function startCourse(s,course,day=new Date().getDay()) {
   if (isWaterScene(s.scene) && course.duel?.ownerId==='seal') s.nextX=7.95;
   s.foes = [];
   s.weights = [];
-  fillCourse(s);
+  if (s.scene!=='snow') fillCourse(s);
 }
 
 function interval(s,tier,density) {

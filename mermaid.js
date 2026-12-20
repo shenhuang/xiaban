@@ -1,6 +1,6 @@
 // This pickup has its own schedule. It must not move shared food, dumbbells,
 // obstacles or drinks, even when a different runner accepts the challenge.
-import {courseRandom,layoutSpeed} from './race.js?v=night71';
+import {courseRandom,layoutSpeed} from './race.js?v=night74';
 import {newCrush,afterRunning} from './sophia.js?v=night71';
 
 export function startMagic(s,locked) {
@@ -12,20 +12,26 @@ export function startMagic(s,locked) {
 }
 
 export function magicTip(scene) {
-  return scene==='beach'?'按住上浮，松开下潜。魔法满了就想他，上岸跑到魔法耗尽。':
+  return scene==='beach'?'按住上浮，松开下潜。水下每秒回 4% 魔法，满了就想他，上岸跑到魔法耗尽。':
     scene==='playland'?'跟着浪花进出球池，按住上浮，松开下潜。不耗魔法，也不想他。':
     '接住药水，想他也能补心和魔法。魔法耗尽就结束！';
 }
 
+// Only the secret unlock runs on the encounter clock. An in-flight
+// bottle (including one from an older save) keeps its position.
+export function scheduleBottle(s,round) {
+  const track=s.secretBottle;
+  if (!round || !track || track.bottle) return;
+  track.index=round;
+  const roll={layoutRng:((s.course.duel?.seed||0)^Math.imul(round,0x91e10da5))>>>0};
+  if (courseRandom(roll)<.85) track.bottle={x:s.distance+4.8,y:.48};
+}
+
 function placeBottle(s,track) {
-  const secret=!!s.secretBottle;
-  if (secret && s.time<track.index*12) return;
   const n=track.index++;
   const roll={layoutRng:((s.course.duel?.seed||0)^Math.imul(n+1,0x91e10da5))>>>0};
-  if (secret && courseRandom(roll)>=.85) return;
-  const delay=secret ? 5 : 4.7+courseRandom(roll)*1.4;
-  const high=!secret && (n%2===0);
-  track.bottle={x:s.distance+delay*layoutSpeed(s,s.meters),y:high ? 1.83 : .48};
+  const delay=4.7+courseRandom(roll)*1.4;
+  track.bottle={x:s.distance+delay*layoutSpeed(s,s.meters),y:n%2===0 ? 1.83 : .48};
 }
 
 // Wait until the lane has been generated before choosing a clear spot.
@@ -50,7 +56,7 @@ function clearSlot(s,b) {
 export function collectMagic(s,projection=1,travel=0) {
   const track=s.magic || s.secretBottle;
   if (!track || (s.sea?.wet && s.crush.phase!=='waiting')) return;
-  if (!track.bottle) placeBottle(s,track);
+  if (s.magic && !track.bottle) placeBottle(s,track);
   const b=track.bottle;
   if (!b) return;
   if (!b.placed && b.x-s.distance<4.25) clearSlot(s,b);
@@ -69,11 +75,12 @@ export function collectMagic(s,projection=1,travel=0) {
   return 'refill';
 }
 
+export const swimRefill=4;
 export function advanceMagic(s,dt,scale,tone) {
   const m=s.magic, wet=s.sea?.wet;
   if (s.crush.phase==='waiting') {
     const before=m.value;
-    m.value=wet ? Math.min(100,before+5*dt) : Math.max(0,before-dt*(s.sea ? 6.25 : 4.5));
+    m.value=wet ? Math.min(100,before+swimRefill*dt) : Math.max(0,before-dt*(s.sea ? 6.25 : 4.5));
     if (m.value<1e-7) {
       m.value=0;
       if (!s.sea) return 'empty';

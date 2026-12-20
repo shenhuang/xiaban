@@ -30,6 +30,10 @@ assert.equal(debug.powerReady(),false);
 const fresh=runnerProgress((_,fallback)=>fallback,()=>{},0,false);
 for (const form of Object.values(variants)) assert.equal(fresh.canSelect(form),false,form.id);
 assert.equal(fresh.available('sophia'),false);
+assert.equal(fresh.available('ziwei'),false);
+const christmas=runnerProgress(key=>key==='unlocked-ziwei'?'yes':'',()=>{},0,false);
+assert.equal(christmas.available('ziwei'),true);
+assert.equal(christmas.canSelect(variants.nezha),false);
 for (const [base,key] of Object.entries({lufei:'lufei',shiwu:'shiwu',nezha:'nezha',cy:'seal',chen:'chase',bao:'diver',sophia:'mermaid'})) {
   assert.equal(unlockKey(variants[base]),'unlocked-'+key);
 }

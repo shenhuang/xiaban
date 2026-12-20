@@ -1,17 +1,20 @@
-import {chaseTip} from './chase.js?v=night52';
-import {createProgress} from './progression.js?v=night70';
+import {chaseTip} from './chase.js?v=night74';
+import {createProgress} from './progression.js?v=night74';
 
 export const surfer={id:'surf',hidden:true,name:'大聪明',prefix:'surf-',maxLives:4,surf:true,
   trait:'乘风破浪',description:'自带海滩，浪来就下海游泳。按住上浮，松开下潜。'};
 export const chen={id:'chen',name:'小陈',prefix:'chen-',maxLives:4,speedFactor:1.2,foodDamage:2,
   trait:'快人一步',description:'同档快 20%，吃到伤血的食物一次掉两颗心。'};
 
+export const ziwei={id:'ziwei',name:'子葳',prefix:'ziwei-',maxLives:4,
+  trait:'单板滑雪',description:'在雪场轻点跳跃，长按转圈，落到障碍上滑行加速。换张地图就能跑步，有四颗心。'};
+
 export const runners = [
   {id:'lufei', name:'路飞', prefix:'', maxLives:3,
     trait:'不吃羊肉', description:'路过羊肉串不掉心，也不吃香菜、芹菜和胡萝卜。',
     immuneTo:'skewers', reply:'我不吃羊肉'},
   {id:'bao',name:'堡主',prefix:'bao-',maxLives:3,tokyo:true,
-    trait:'东京夜跑',description:'默认跑东京。除竞速外，每分钟有 50% 的机会看到面镜，点它解锁潜水装备！'},
+    trait:'东京夜跑',description:'默认跑东京。除竞速外，每 30 秒有 50% 的机会看到面镜，点它解锁潜水装备！'},
   {id:'shiwu', name:'十五', prefix:'shiwu-', maxLives:4, steadyPace:true,
     trait:'配速不降', description:'掉井起身照原速跑，喝热红酒也不减速。',
     lines:['一路跑向缅甸','谁又在天上打灯？'],
@@ -24,7 +27,7 @@ export const runners = [
     trait:'财迷', description:'哑铃变金币，掉井后恢复配速快一倍。'},
   {id:'sophia', name:'索菲亚', prefix:'sophia-', maxLives:3, daydream:true,
     trait:'恋爱脑', description:'默认跑浪漫上海。缺血跑 15～25 秒后冒心 3 秒，停下想前男友 3 秒，补一心。'},
-  surfer,chen
+  surfer,chen,ziwei
 ];
 export const nezhaDuoLine='I 人是 E 人的玩具';
 export const variants = {

@@ -1,7 +1,7 @@
 import {candies,toyFish,milk,toyMenu} from './toys.js?v=night71';
 import {nightLand,nightWater,nightMenu} from './nocturne-art.js?v=night73';
-import {beachLight,clearDive,pearlDive,octopusLane,seaDanger} from './tide.js?v=night73';
-import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night71';
+import {beachLight,clearDive,pearlDive,octopusLane,pairedDive,seaDanger} from './tide.js?v=night74';
+import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night74';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
@@ -21,11 +21,13 @@ const beach={land:beachMeals,water:reefMeals,heals:[...fruits,'pearl'],names:{..
 const moon={...beach,land:nightLand,water:nightWater};
 const playland={land:candies,water:toyFish,heals:[milk],names:{[milk]:'AD 钙奶'},menu:toyMenu};
 export const supplies=(scene,night=false)=>scene==='playland' ? playland : night ? moon : beach;
-export function encounterRoll(course,minute=0,remainingChance=1) {
-  const roll=course.duel ? {layoutRng:(course.duel.seed^Math.imul(minute+1,0x9e3779b1))>>>0} : null;
-  const chance=Math.min(25,10+minute*5)/100;
-  if (!['medium','hard','endless'].includes(course.id) || courseRandom(roll)*remainingChance>=chance) return null;
-  return {at:minute*60+8+42*courseRandom(roll),age:0,claimed:false,hit:null};
+export function encounterRoll(course,round,remainingChance=1) {
+  // The surfer starts at 60 seconds, one draw later than other guests.
+  if (round<2 || !['medium','hard','endless'].includes(course.id)) return null;
+  const roll=course.duel ? {layoutRng:(course.duel.seed^Math.imul(round-1,0x9e3779b1))>>>0} : null;
+  const chance=Math.min(25,10+(round-2)*5)/100;
+  if (courseRandom(roll)*remainingChance>=chance) return null;
+  return {at:round*30,age:0,claimed:false,hit:null};
 }
 
 export const breakerTime=1.4;
@@ -105,9 +107,10 @@ export function fillSea(s,metersPerUnit) {
     // A custom run can explicitly turn off sea hazards.
     const danger=!nearDrink && hazard && (course.id!=='custom' || course.wells);
     const high=danger && a.wet && courseRandom(s)<.48;
-    // Night dives have their own timed eel. The octopus approaches
-    // along an ordinary free slot, never at the expense of a meal.
-    const octopus=night && a.wet && !a.octopusPlaced && !fruit && !nearDrink && seaDanger(course);
+    // Only an early slot leaves time to dodge a separate ink jet before
+    // the warning. Otherwise the octopus waits for the eel to clear.
+    const octopus=night && a.wet && !a.octopusPlaced && poolTime<=3.15 &&
+      !pairedDive(s) && !fruit && !nearDrink && seaDanger(course);
     if (octopus) {
       s.foes.push({x,kind:'octopus',air:octopusLane(s)});
       a.octopusPlaced=true;
@@ -129,6 +132,21 @@ export function fillSea(s,metersPerUnit) {
       s.weights.push({x:x-.67,y:highFruit?1.51:.46,phase:n});
     }
   }
+  reserveEelLane(s);
+}
+
+// Move the actual pickups as well as the sprites, including objects that
+// were in view before the warning. Pearls and ordinary points stay put.
+export function reserveEelLane(s) {
+  const a=s.sea;
+  if (!a?.eel || !a.wet || s.scene!=='beach') return;
+  const air=!a.eel.air;
+  for (const f of s.foes) {
+    if (f.kind==='octopus' || nightWater.includes(f.kind) || reefMeals.includes(f.kind)) f.air=air;
+  }
+  for (const w of s.weights) if (w.drink) w.y=air?1.65:.46;
+  // A night73 checkpoint can contain a departing octopus in the warning.
+  if (a.spray && a.spray.air!==air) delete a.spray;
 }
 
 export function advanceTide(s,dt,release,splash,say) {

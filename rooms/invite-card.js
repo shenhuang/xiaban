@@ -6,7 +6,7 @@ export async function createInviteCard({code,url,course}){
   qr.addData(url,'Byte');
   qr.make();
   const venue=new Image();
-  venue.src=new URL('./jiangwan.webp',import.meta.url).href;
+  venue.src=new URL('./jiangwan.webp?v=night74',import.meta.url).href;
   const logo=document.querySelector('#front .logo');
   await Promise.allSettled([venue.decode(),logo?.decode(),document.fonts?.load('24px Arcade')]);
   const canvas=document.createElement('canvas');

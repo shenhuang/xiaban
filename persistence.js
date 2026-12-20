@@ -1,10 +1,11 @@
-import {validChase,validEncounter} from './chase.js?v=night52';
-import {canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night71';
+import {validSnow} from './snowboard.js?v=night74';
+import {validChase,validEncounter} from './chase.js?v=night74';
+import {canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night74';
 import {gum,milk} from './toys.js?v=night71';
-import {supplies} from './surf.js?v=night73';
-import {tides} from './tide.js?v=night73';
-import {validTrace} from './ghost.js?v=night73';
-import {validRoute} from './challenge.js?v=night73';
+import {supplies} from './surf.js?v=night74';
+import {tides} from './tide.js?v=night74';
+import {validTrace} from './ghost.js?v=night74';
+import {validRoute} from './challenge.js?v=night74';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -104,6 +105,8 @@ function validBottle(track) {
 // A stale or damaged entry must not put the player into an unrenderable run.
 function validState(s,runner,course,day,runners) {
   if (!s || s.finished!==false || !validEncounter(s,runner)) return false;
+  if (s.board || course.id==='snowboard') return validSnow(s,course,runner,day);
+  if (s.boardGuest && (s.scene!=='christmas' || runner.id==='ziwei' || !nonnegative(s.boardGuest.at))) return false;
   if (runner.chase) {
     if (!validChase(s,course)) return false;
   } else if (s.chase || !validCourse(course) || !validCourse(s.course)) return false;
@@ -170,7 +173,9 @@ function validState(s,runner,course,day,runners) {
     if (s.fall?.hurdle && (!s.hurdleHits || s.boost || s.fall.spike || s.fall.blast)) return false;
   } else if (s.fall?.hurdle) return false;
   if (runner.chase) kinds.add('barrier');
-  const item=f=>finite(f?.x) && kinds.has(f.kind) && (f.startleAt==null ||
+  const item=f=>finite(f?.x) && kinds.has(f.kind) &&
+    (f.ambushAt==null || (f.kind==='octopus' && s.sea?.wet && nonnegative(f.ambushAt) && f.ambushAt<=s.sea.clock+1)) &&
+    (f.startleAt==null ||
       (f.kind==='octopus' && s.sea?.wet && nonnegative(f.startleAt) && f.startleAt<=s.sea.clock));
   const obstacle=f=>f?.kind==='hurdle' ?
     course.hurdles && finite(f.x) && f.air===false && (!f.tipped || f.passed===true) : item(f);
@@ -202,7 +207,7 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
   function store(key,value) {
     if (testSave) {testSave.set(key,String(value));return;}
     try {
-      if (key==='night-best' || key==='heals' || key.startsWith('healed-') || key.startsWith('power-lifts')) {
+      if (key==='night-best' || key.startsWith('snow-best-') || key==='heals' || key.startsWith('healed-') || key.startsWith('power-lifts')) {
         value=Math.max(numeric(value),numeric(localStorage.getItem(namespace+key)));
       }
       localStorage.setItem(namespace+key,String(value));
@@ -290,7 +295,7 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
               !validState(state,runner,course,day,runners)) continue;
           if (course.duel?.locked && !validateChallenge(course)) continue;
           state.runner=runner;
-          if (!runner.chase && course.duel && (state.trace!=null || state.time>0) && !validTrace(state)) {
+          if (!runner.chase && !state.board && course.duel && (state.trace!=null || state.time>0) && !validTrace(state)) {
             state.trace=null;
             state.traceUnavailable=true;
           }

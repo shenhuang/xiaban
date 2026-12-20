@@ -1,17 +1,21 @@
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
-import {mapNames} from './selections.js?v=night73';
-import {romanceDay} from './calendar.js?v=night71';
-import {drawRiver,openingScene,roseRail} from './scenery.js?v=night71';
+import {mapNames} from './selections.js?v=night74';
+import {romanceDay} from './calendar.js?v=night74';
+import {drawRiver,openingScene,roseRail} from './scenery.js?v=night74';
 import {drawCoast} from './coast.js?v=night72';
-import {tides,tideNames,opensAtNight} from './tide.js?v=night73';
-import {drawPlayland} from './playland.js?v=night56';
-import {drawStadium} from './stadium.js?v=night71';
+import {tides,tideNames,opensAtNight} from './tide.js?v=night74';
+import {drawPlayland} from './playland.js?v=night74';
+import {drawStadium} from './stadium.js?v=night74';
 import {drawSnow} from './snow.js?v=night18';
 import {drawDiver} from './diver-art.js?v=night56';
 import {drawSeal} from './seal-art.js?v=night55';
 
+import {drawSnowHall} from './snow-hall.js?v=night74';
+import {drawBoarder} from './boarder-art.js?v=night74';
+
 const descriptions={
+  snow:'长按转圈，落上障碍滑行，末端再跳',
   shanghai:'沿黄浦江，跑过五段滨江夜色',
   romance:'心形烟花、鹊桥和四场里程灯光秀',
   tokyo:'东京湾的摩天轮和深夜食堂',
@@ -21,9 +25,9 @@ const descriptions={
   christmas:'雪橇飞过，江上亮起圣诞树',
   stadium:'环形跑道，每圈 800 米'
 };
-const maps=Object.keys(mapNames);
+const allMaps=Object.keys(mapNames);
 const low=matchMedia('(prefers-reduced-motion: reduce)');
-const at=i=>maps[(i+maps.length)%maps.length];
+
 const previewTime=3;
 
 // Use the track renderers and the home stride. No new rounds, RNG or saved
@@ -36,7 +40,8 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi,light) {
   const step=w*.27,scroll=t*1.3;
   c.save();
   c.imageSmoothingEnabled=false;
-  if (scene==='stadium') drawStadium(c,w,h,line,scroll,step,t,seed);
+  if (scene==='snow') drawSnowHall(c,w,h,y,u,t,scroll,step,low.matches);
+  else if (scene==='stadium') drawStadium(c,w,h,line,scroll,step,t,seed);
   else if (scene==='playland') drawPlayland(c,w,h,line,u,t,scroll,false,step,x,0,low.matches);
   else if (scene==='beach') drawCoast(c,w,h,y,u,t,scroll,swimming,step,{...light,playerX:x,air:0});
   else {
@@ -55,7 +60,8 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi,light) {
     if (snow) drawSnow(c,w,h,u,t,scroll,false,low.matches);
   }
   if (runner) {
-    if (swimming) c.drawImage(art['mermaid-swim'],Math.floor(t*8)%8*256,0,256,176,
+    if (scene==='snow') drawBoarder(c,art.ziwei,x,line,u,t,{reduced:low.matches});
+    else if (swimming) c.drawImage(art['mermaid-swim'],Math.floor(t*8)%8*256,0,256,176,
       x-.8*u,y-1.3*u,1.6*u,1.1*u);
     else if (runner.diver) drawDiver(c,x,y,u,t,{avatar:art['bao-avatar']});
     else if (runner.seal) drawSeal(c,art['seal-faces'],x,y,u,t,{});
@@ -79,6 +85,8 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi,light) {
 }
 
 export function createMapPicker(art,prefetchImage,preview) {
+  let maps=allMaps;
+  const at=i=>maps[(i+maps.length)%maps.length];
   const modal=document.createElement('dialog');
   modal.id='mapPicker';
   modal.setAttribute('aria-labelledby','mapTitle');
@@ -195,7 +203,7 @@ export function createMapPicker(art,prefetchImage,preview) {
   get('mapReset').onclick=()=>close(null);
   get('mapConfirm').onclick=()=>close(maps[current]);
   pickerBack(get('mapTitle'),'mapBack',()=>close());
-  dots.forEach((dot,i)=>dot.onclick=()=>change(i-current));
+  dots.forEach(dot=>dot.onclick=()=>change(maps.indexOf(dot.dataset.map)-current));
   modal.oncancel=e=>{e.preventDefault();close();};
   modal.onkeydown=e=>{
     e.stopPropagation();
@@ -221,6 +229,8 @@ export function createMapPicker(art,prefetchImage,preview) {
   };
   view.onpointercancel=e=>{if (drag?.id===e.pointerId) change(0);};
   function open(scene,defaultScene,role,stadiumSeed,callback,light='cycle') {
+    maps=role.id==='ziwei'?allMaps:allMaps.slice(1);
+    dots[0].hidden=role.id!=='ziwei';
     current=maps.indexOf(scene);home=defaultScene;runner=role;seed=stadiumSeed??1;done=callback;
     showTide(light);
     qixi=romanceDay()==='qixi';

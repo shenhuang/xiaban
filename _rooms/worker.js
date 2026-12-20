@@ -9,7 +9,7 @@ const origins = new Set([
   'https://shenhuang.github.io','https://xiaban-rooms.pages.dev','https://xiaban-rooms.shenhuang-games.workers.dev',
   'http://127.0.0.1:8794','http://localhost:8794'
 ]);
-const roles = ['lufei','bao','shiwu','nezha','cy','sophia','surf','chen',...selfKinds.map(kind=>'self-'+kind)];
+const roles = ['lufei','bao','shiwu','nezha','cy','sophia','surf','chen','ziwei',...selfKinds.map(kind=>'self-'+kind)];
 const poses = ['run','jump','sit'];
 const maxRooms = 2, maxPlayers = 4;
 const joinWindow = 10000, reconnectWindow = 90000;
@@ -173,9 +173,10 @@ export class Rooms extends DurableObject {
       room:room.code,host:room.host,round:room.round,course:room.course,startAt:room.startAt,
       previous:room.previous,dinner:room.dinner??null,
       players:room.players.map(p=>({
-        // Cached v3 clients know Chen's sprite. New clients prefer the
-        // template ID. The server never receives or stores a portrait.
-        id:p.id,...(isSelf(p.role)?{role:'chen',selfRole:p.role}:{role:p.role}),
+        // Keep a known sprite in role for cached v3 clients. New clients
+        // restore the public template or runner ID, including on prior results.
+        id:p.id,...(isSelf(p.role)?{role:'chen',selfRole:p.role}:
+          p.role==='ziwei'?{role:'chen',runnerRole:p.role}:{role:p.role}),
         nickname:p.nickname,ready:p.ready,online:open(this.links.get(p)),finished:p.finished,
         tableReady:p.tableReady!==false && open(this.links.get(p)),until:p.until||0,
         ...(p.coverAck && room.dinner?.phase==='covered'?{coverSeen:p.coverAt===room.dinner.at}:{}),

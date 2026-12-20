@@ -8,7 +8,7 @@
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2?v=night72") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night74") format("woff2");
   font-display: swap;
 }
 :root {
@@ -606,7 +606,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   animation:rays 12s linear infinite;
 }
 .roster .awakened .portrait {filter:drop-shadow(0 0 3px #ffdb75);}
-.roster :is([data-runner-id="mermaid"],[data-runner-id="chase"],[data-runner-id="seal"],[data-runner-id="diver"],[data-runner-id="flight"],[data-runner-id="duo"],[data-runner-id="power"][data-portrait="power-avatar"]).portrait {
+.roster :is([data-runner-id="ziwei"],[data-runner-id="mermaid"],[data-runner-id="chase"],[data-runner-id="seal"],[data-runner-id="diver"],[data-runner-id="flight"],[data-runner-id="duo"],[data-runner-id="power"][data-portrait="power-avatar"]).portrait {
   filter:none;object-fit:fill;
 }
 .roster [data-runner-id="chase"] {
@@ -958,7 +958,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #selfWait button {font-size:18px; min-height:44px;}
 
 /* Hidden Chen's custom course. Only the settings scroll on short screens. */
-#chasePicker {
+#snowPicker,#chasePicker {
   --rim:#121339;--aqua:#76f6df;--gap:clamp(8px,2.6vmin,14px);
   position:fixed;inset:0;margin:auto;padding:0;border:0;
   width:min(94vw,466px);max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 14px);
@@ -966,8 +966,8 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   overflow:hidden;touch-action:pan-y;font:inherit;color:var(--paper);background:none;
   filter:drop-shadow(0 6px #0b0e34ac);
 }
-#chasePicker::backdrop {background:#080d35b3;}
-#chasePicker .chase-panel {
+#snowPicker::backdrop,#chasePicker::backdrop {background:#080d35b3;}
+#snowPicker .chase-panel,#chasePicker .chase-panel {
   position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);
   grid-template-rows:auto minmax(0,1fr) auto;gap:var(--gap);max-height:inherit;
   padding:clamp(16px,4.9vmin,25px);font-size:clamp(16px,4.55vmin,20px);line-height:1.25;text-align:center;
@@ -976,12 +976,12 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #chasePicker header span {justify-self:end;font-size:.87em;color:var(--aqua);}
 #chasePicker #chaseBack {width:42px;height:42px;}
 #chasePicker #chaseBack::before {background:#ffdd58;}
-#chasePicker #chaseOptions {
+#snowPicker #snowOptions,#chasePicker #chaseOptions {
   display:grid;grid-template-columns:minmax(0,1fr);align-content:start;grid-auto-rows:max-content;gap:var(--gap);
   min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
   scrollbar-width:thin;scrollbar-color:#778bdb #151d46;
 }
-#chasePicker .chase-row {display:flex;align-items:center;gap:5px;}
+#snowPicker .chase-row,#chasePicker .chase-row {display:flex;align-items:center;gap:5px;}
 #chasePicker .chase-row>:first-child {width:2.5em;text-align:left;color:#dae5ff;}
 #chasePicker .chase-scenes {display:grid;flex:1;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr));}
 #chasePicker .chase-scenes button:last-child {grid-column:1/-1;}
@@ -990,10 +990,10 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #chasePicker :is(button,input):focus-visible {outline:2px solid #fff0a1;outline-offset:-2px;}
 #chasePicker button:active {filter:brightness(1.13);}
 #chasePicker :disabled {opacity:.5;cursor:default;}
-#chasePicker #chaseOptions button,#chasePicker input {
+#snowOptions button,#snowOptions input,#chasePicker #chaseOptions button,#chasePicker input {
   flex:1;min-width:0;min-height:clamp(44px,6dvh,50px);
 }
-#chasePicker #chaseDistance {
+#snowPicker #snowAmount,#chasePicker #chaseDistance {
   user-select:text;-webkit-user-select:text;appearance:textfield;
   font:inherit;font-size:1.15em;padding:0;width:0;flex:2.3;text-align:center;
   background:#10173b;color:var(--paper);border-radius:0;border:3px solid #596ea7;box-shadow:none;
@@ -1015,7 +1015,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #chasePicker .chase-supplies small {display:block;font-size:.94em;color:var(--aqua);}
 #chasePicker .chase-supplies div+div small {color:#ffdd58;}
 #chasePicker .chase-supplies p {grid-column:1/-1;color:#d6e1ff;line-height:1.5;text-wrap:balance;}
-#chasePicker #chaseSave {justify-self:center;min-width:65%;font-size:clamp(19px,5.4vmin,24px);}
+#snowPicker #snowSave,#chasePicker #chaseSave {justify-self:center;min-width:65%;font-size:clamp(19px,5.4vmin,24px);}
 @media (orientation:landscape) and (max-height:540px) and (min-width:630px) {
   #chasePicker {width:min(94vw,760px);--gap:8px;}
   #chasePicker #chaseOptions {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;}
@@ -1169,4 +1169,20 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 @media (min-width:480px) and (max-width:560px) and (max-height:550px) {
   #stats:has(#hunger ~ :not([hidden])) {--heart:20px;}
   #stats:has(#hunger ~ :not([hidden])) #weights {font-size:16px;}
+}
+
+#snowPicker .snowInputs {display:grid;gap:var(--gap);align-content:center;}
+#snowPicker button {touch-action:pan-y;}
+#snowPicker :disabled {opacity:.5;}
+#snowPicker #snowAmount[aria-invalid=true] {border-color:#ff7792;}
+#snowAmount::-webkit-inner-spin-button,#snowAmount::-webkit-outer-spin-button {appearance:none;}
+#snowPicker #snowReset {color:var(--aqua);background:#263570;}
+#snowError {font-size:.9em;color:#ffacb4;}
+#snowPicker .snowTips {display:grid;gap:8px;text-align:left;line-height:1.45;font-size:.92em;}
+#snowPicker b {color:var(--aqua);font-weight:normal;}
+#snowPicker .snowTips p:last-child {color:#ffe69b;}
+@media (orientation:landscape) and (max-height:540px) {
+  #snowPicker {width:min(94vw,760px);--gap:8px;}
+  #snowPicker #snowOptions {grid-template-columns:1fr 1.25fr;column-gap:14px;}
+  #snowPicker #snowSave {min-width:40%;}
 }

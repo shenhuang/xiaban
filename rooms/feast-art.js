@@ -1,4 +1,4 @@
-import {spriteUrl} from '../assets.js?v=night59';
+import {spriteUrl} from '../assets.js?v=night74';
 import {selfKind} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';
 import {restaurant} from './restaurant.js?v=table1';
@@ -18,7 +18,7 @@ const faces={
   lufei:[120,75,113,46,'#ff8f33'],bao:[111,74,108,58,'#ffca2f'],
   shiwu:[118,74,113,55,'#fff4e9'],nezha:[108,72,111,49,'#3d72f8'],
   cy:[98,75,98,57,'#fa2653'],sophia:[109,75,105,55,'#8cedcc'],
-  chen:[99,74,99,54,'#325b9d'],surf:[103,62,101,45,'#e59969']
+  chen:[99,74,99,54,'#325b9d'],ziwei:[101,73,102,54,'#232739'],surf:[103,62,101,45,'#e59969']
 };
 const ink='#191336',gold='#ffcf68',ivory='#fff6d2',aqua='#84ffdc';
 const {PI,sin,cos,round,min,max,abs,sqrt}=Math;
@@ -367,6 +367,8 @@ const costumes={
     [43,0,152,0,152,89,129,95,117,86,105,92,83,87,51,98,44,85]],
   chen: ['#255080','#182649','#608bc0',100,91,1.06,
     [57,0,141,0,141,68,116,90,99,96,85,93,65,72,57,38]],
+  ziwei: ['#232739','#101424','#44495a',99,91,1.05,
+    [60,0,141,0,141,67,122,78,111,91,94,97,79,91,70,79,60,57]],
   surf: ['#df8e5c','#a54f45','#ffc486',98,74,1.21,
     [62,0,138,0,129,63,111,81,84,77,69,65,65,42]]
 };
@@ -416,6 +418,13 @@ function tunic(c,role,soot){
     }
     oval(c,ink,0,-20,15,15);oval(c,gold,0,-20,12,12);
     box(c,'#dc6331',-5,-25,10,10);box(c,ivory,-6,-28,12,3);
+  }else if(role==='ziwei'){
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      poly(c,light,[1,-40,18,-55,26,-52,8,-34]);
+      box(c,'#b9c3df',8,-37,2,16);
+      c.restore();
+    }
   }else if(role==='chen'){
     for(const side of [-1,1]){
       c.save();c.scale(side,1);

@@ -1,17 +1,17 @@
 import {drawDiver} from './diver-art.js?v=night56';
-import {drawBallSplash} from './playland.js?v=night56';
-import {courseRandom} from './race.js?v=night71';
-import {breakerTime} from './surf.js?v=night73';
+import {drawBallSplash} from './playland.js?v=night74';
+import {courseRandom} from './race.js?v=night74';
+import {breakerTime} from './surf.js?v=night74';
 
 const cap=n=>Math.min(1,Math.max(0,n));
 
-// One independent 50% draw per game minute. A private stream keeps the
-// outcome fixed across frames and resumes without consuming layout rolls.
+// Deterministic per half minute. Repainting or resuming during the eight
+// seconds on screen does not give a second chance or consume layout rolls.
 export function maskAge(seed,time) {
-  const minute=Math.floor(time/60);
-  const age=time-minute*60-3;
-  if (age<=0 || age>=8) return 0;
-  const roll={layoutRng:(seed^Math.imul(minute+1,0x85ebca6b))>>>0};
+  const round=Math.floor(time/30);
+  const age=time-round*30;
+  if (!round || age>=8) return 0;
+  const roll={layoutRng:(seed^Math.imul(round,0x85ebca6b))>>>0};
   return courseRandom(roll)<.5 ? age : 0;
 }
 // Away from the ball pit, a bunch of balloons carries the same mask.

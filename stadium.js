@@ -166,10 +166,14 @@ function grandstand(width) {
       box(x,y,1,1,'#ffce85');box(x,169,1,2,'#fff1ae');
     }
   }
-  box(mid-39,174,78,14,'#502343');box(mid-38,175,76,12,'#762c46');
-  c.textAlign='center';c.textBaseline='middle';
-  c.font='bold 11px "PingFang SC", sans-serif';
-  c.fillStyle='#ffdf90';c.fillText('江湾体育场',mid,181,73);
+  // Lit clerestory above the three archways.
+  for(let dx=-33;dx<=33;dx+=11) {
+    box(mid+dx-4,176,9,10,'#733e57');
+    box(mid+dx-3,177,7,8,'#37305a');
+    box(mid+dx-2,178,2,6,'#ffcc72');
+    box(mid+dx+1,178,2,6,'#ffecab');
+    box(mid+dx-4,186,9,1,'#ffd087');
+  }
   for(let i=0;i<8;i++) {
     box(mid-65-i*3,230+3*i,130+i*6,3,'#45447b');
     box(mid-65-i*3,230+3*i,130+i*6,1,'#8581ae');

@@ -1,11 +1,12 @@
 // The last ordinary course is independent of both the calendar and the runner.
 // A sprint temporarily owns the stadium. A love run belongs to Romance only.
-import {allPresets,presets,romancePresets,scenes,isSprint,isWaterScene} from './race.js?v=night71';
-import {sceneForToday} from './calendar.js?v=night71';
-import {validGoal} from './challenge.js?v=night73';
-import {tides} from './tide.js?v=night73';
+import {allPresets,presets,romancePresets,scenes,isSprint,isWaterScene} from './race.js?v=night74';
+import {sceneForToday} from './calendar.js?v=night74';
+import {validGoal} from './challenge.js?v=night74';
+import {tides} from './tide.js?v=night74';
 
-export const mapNames={shanghai:'上海',romance:'浪漫上海',tokyo:'东京',beach:'海滩',
+export const defaultMap=runner=>runner.id==='ziwei'?'snow':sceneForToday(runner,presets[0]);
+export const mapNames={snow:'室内雪场',shanghai:'上海',romance:'浪漫上海',tokyo:'东京',beach:'海滩',
   playland:'淘气堡',festival:'新年上海',christmas:'圣诞上海',stadium:'江湾体育场'};
 export const loveRun=course=>romancePresets.some(p=>p.id===course?.id);
 const ordinary=presets[0];
@@ -48,13 +49,14 @@ export function createSelections(read,store) {
     if (course.duel?.locked) return;
     const {scene,coffee,target}=course;
     selectRunner(runner);
+    if (course.id==='snowboard') return;
     if (runner.chase) store('chase-mode',JSON.stringify({scene,coffee,target}));
     else if (mode!==ordinary) select(mode);
   }
   let standard=decode(read('ordinary-mode',''));
   if (!standard || loveRun(standard) || isSprint(standard)) standard=ordinary;
   function map(runner) {
-    return owner===runner.id && scenes.includes(manual)?manual:sceneForToday(runner,ordinary);
+    return owner===runner.id && scenes.includes(manual)?manual:defaultMap(runner);
   }
   function select(course) {
     const clean={...course};

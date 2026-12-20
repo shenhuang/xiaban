@@ -1,8 +1,8 @@
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {milk} from './toys.js?v=night71';
-import {tideNames,tides} from './tide.js?v=night73';
+import {tideNames,tides} from './tide.js?v=night74';
 import {drinkIcon,drinks} from './drinks.js?v=night32';
-import {medkitIcon,chaseCourse} from './chase.js?v=night52';
+import {medkitIcon,chaseCourse} from './chase.js?v=night74';
 
 const maps={
   shanghai:'上海',tokyo:'东京',beach:'海滩',

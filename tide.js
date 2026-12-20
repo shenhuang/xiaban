@@ -40,6 +40,8 @@ export function beachLight(s,ahead=0) {
 export const deepWater=s=>s.scene==='beach' && s.sea?.wet && beachLight(s).night===1;
 export const pearlDive=s=>roll(s,113)<.45;
 export const octopusLane=s=>roll(s,117)<.5;
+// Some dives hold the single octopus for the first eel's other lane.
+export const pairedDive=s=>roll(s,118)<.30;
 export function clearDive(a) {
   delete a.spray;
   delete a.inkAt;
@@ -58,6 +60,10 @@ export function startSpray(s,f,dx,cue) {
 }
 export const sprayTravel=.46;
 export const peekTime=.83, contactTime=1.28, tailTime=2.15;
+function sendOctopus(s,air,delay) {
+  s.foes.push({x:s.distance+6,kind:'octopus',air,ambushAt:s.sea.clock+delay});
+  s.sea.octopusPlaced=true;
+}
 export function diveEvents(s,cue,hit) {
   const a=s.sea;
   if (!deepWater(s) || !seaDanger(s.course)) return;
@@ -84,7 +90,14 @@ export function diveEvents(s,cue,hit) {
   const count=a.eelCount||0;
   if (!eel && clock>=3.85+roll(s,74+count)*1.05+count*7.5 &&
       (!s.magic || s.magic.value<88) && clock+tailTime<a.duration) {
-    a.eel={at:clock,air:roll(s,55+count)<.5,hit:false};
+    // Never redirect an ink jet already in flight.
+    const air=a.spray ? !a.spray.air : roll(s,55+count)<.5;
+    a.eel={at:clock,air,hit:false};
+    if (!count && !a.octopusPlaced && pairedDive(s)) {
+      // Startle when the eel lunges. The ink reaches the escape lane
+      // between head and tail, even if the player has a speed boost.
+      sendOctopus(s,!air,peekTime);
+    }
     a.eelCount=count+1;
     cue('eel');
   }
@@ -94,8 +107,10 @@ export function diveEvents(s,cue,hit) {
     eel.rushed=true;
     cue('rush');
   }
-  if (age>tailTime+.55) delete a.eel;
-  else if (!eel.hit && age>=contactTime && age<=tailTime && (eel.air?s.air>.52:s.air<.88)) {
+  if (age>tailTime+.55) {
+    delete a.eel;
+    if (!a.octopusPlaced && clock+2<a.duration) sendOctopus(s,octopusLane(s),.95);
+  } else if (!eel.hit && age>=contactTime && age<=tailTime && (eel.air?s.air>.52:s.air<.88)) {
     eel.hit=true;
     if (!s.invulnerable) {
       a.shocks=(a.shocks||0)+1;
