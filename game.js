@@ -26,8 +26,7 @@ import {createJoin} from './invites.js?v=night26';
 import {recordGhost} from './ghost.js?v=night79';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
-import {powerGoal} from './progression.js?v=night74';
-import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,createDebugSave,runnerProgress} from './runners.js?v=night74';
+import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,createDebugSave,runnerProgress} from './runners.js?v=night82';
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
@@ -46,7 +45,7 @@ import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?
 import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night74';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night79';
 import {createMapPicker} from './map-picker.js?v=night80';
-import {createModePicker} from './modes.js?v=night81';
+import {createModePicker} from './modes.js?v=night82';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
 import {renderRun} from './summary.js?v=night77';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
@@ -55,7 +54,7 @@ import {drawStadium} from './stadium.js?v=night74';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night75';
-import {createRoster} from './secrets.js?v=night74';
+import {createRoster} from './secrets.js?v=night82';
 import {encounterRound,scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night79';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
@@ -606,25 +605,15 @@ function previewRunner(runner) {
   }
   $('trait').textContent=runner.trait;
   $('trait').dataset.icon=runner.fortune ? 'coin' : (runner.steadyPace || runner.speedFactor) ? 'speed' : runner.immuneTo || 'heart';
-  if (runner.id==='lufei') {
-    $('quip').textContent=runner.description+(available(variants.lufei)?'再点路飞，切换璐姐！':'累计哑铃 '+progress.powerLifts()+' / '+powerGoal);
-    return;
+  let text=runner.mermaid ? magicTip(sceneForToday(runner,menuCourse(runner))) : runner.description;
+  const form=variants[runner.id];
+  if (form && available(form)) {
+    if (runner.id==='lufei') text+='再点路飞，切换璐姐！';
+    if (runner.id==='shiwu') text+='再点十五，切换鱼总！';
+    if (runner.id==='bao') text+='再点一次堡主，换上潜水装备！';
+    if (runner.id==='sophia') text='想前男友能补一心。再点索菲亚，变成人鱼 Sophia！';
   }
-  if (runner.id==='shiwu') {
-    $('quip').textContent=runner.description+(available(variants.shiwu)?'再点十五，切换鱼总！':'跑完这一局，记得抬头看！');
-    return;
-  }
-  if (runner.id==='sophia') {
-    $('quip').textContent=available(variants.sophia) ? '想前男友能补一心。再点索菲亚，变成人鱼 Sophia！' :
-      '缺心跑 15～25 秒，想前男友补一心。去海滩找神秘药水！';
-    return;
-  }
-  if (runner.mermaid) {
-    $('quip').textContent=magicTip(sceneForToday(runner,menuCourse(runner)));
-    return;
-  }
-  $('quip').textContent=runner.id==='bao' && available(variants.bao)
-    ? '自带东京夜景、日式小吃和专属配乐。再点一次堡主，换上潜水装备！' : runner.description;
+  $('quip').textContent=text;
 }
 const rosterControl=createRoster({roster,runners,variants,art,available,progress,slot,editSelf,lockedCourse:()=>!!rival,warmPreview,portraitKey,preview:previewRunner,
   heartRow,read:readPreference,store:storePreference,sound:play});
@@ -3720,6 +3709,8 @@ game.addEventListener('pointerdown',event => {
   const v=state.visitor;
   if (inside(v?.hit) && !v.claimed) {
     pendingSurf=v.claimed=true;
+    // The card appears on return home, but another guest can arrive first.
+    progress.acquired('surf');
     storePreference('surf-found','yes');
     play('finish');
     return;

@@ -388,8 +388,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
 
   function customNote(scene) {
     if (scene==='playland') {
-      const play=runner.seal?'跳满 500 米入球池。':canSwim(scene,runner)?'按住上浮，松开下潜。':
-        runner.id==='bao'?'留意球堆里的潜水面镜！':'沿岸跑，不能下水。';
+      const play=runner.seal?'跳满 500 米入球池。':canSwim(scene,runner)?'按住上浮，松开下潜。':'沿岸跑，不能下水。';
       if (custom.food==='none') return '无食物，不消耗体力。'+play;
       if (runner.seal && custom.weights!=='none') return '糖果、充气鱼和玩具企鹅补满体力。'+play;
       return (canSwim(scene,runner)?'糖果和充气鱼补体力。':'吃糖果补体力。')+play;

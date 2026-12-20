@@ -1,4 +1,4 @@
-import {unlockKey} from './runners.js?v=night74';
+import {unlockKey,rosterIds} from './runners.js?v=night82';
 import {roleCard,fillRoleCard,nameRoleCard} from './role-card.js?v=night59';
 
 // One card per runner. Secret forms replace the artwork on that same card.
@@ -14,17 +14,12 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
   const baseId=r=>r.self ? 'self' : r.base || r.id;
   const active=r=>faces.get(baseId(r));
   function sort() {
-    // Stable ties keep the original roster order for legacy saves. Sort the
-    // base cards, leaving the displayed forms and their event handlers intact.
-    const cards=runners.filter(r=>options.has(r.id)).map(r=>({
-      card:options.get(r.id),hidden:Boolean(r.hidden),order:progress.order(r.id)
-    }));
-    cards.sort((a,b)=>a.hidden-b.hidden || a.order-b.order);
+    const cards=rosterIds(progress,r=>options.has(r.id)).map(id=>options.get(id));
     // Both the empty slot and a saved selfie follow all unlocked runners.
-    cards.push({card:custom});
+    cards.push(custom);
     const focused=document.activeElement;
     let changed=false;
-    cards.forEach(({card},i)=>{
+    cards.forEach((card,i)=>{
       if (roster.children[i]===card) return;
       roster.insertBefore(card,roster.children[i] || null);
       if (focused===card) card.focus({preventScroll:true});

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {runners,variants,builtIns,createDebugSave,runnerProgress,unlockKey} from '../runners.js';
+import {runners,variants,builtIns,createDebugSave,runnerProgress,unlockKey,rosterIds} from '../runners.js';
 import {createPersistence} from '../persistence.js';
 
 // Exercise the shipping registry, including future additions, without a DOM or a real save.
@@ -28,6 +28,28 @@ assert.equal(debug.powerReady(),false);
 
 // An ordinary new game must still earn its forms, with legacy unlock keys intact.
 const fresh=runnerProgress((_,fallback)=>fallback,()=>{},0,false);
+assert.deepEqual(rosterIds(fresh),['lufei','bao']);
+// Later ordinary unlocks still go before the hidden cards. A pending surf
+// encounter keeps its place when the card becomes available on the home page.
+for (const pair of [['surf','ziwei'],['ziwei','surf']]) {
+  const save=new Map();
+  const load=()=>runnerProgress(key=>save.get(key),(key,value)=>save.set(key,value),0,false);
+  const progress=load();
+  for (const id of pair) {
+    if (id==='surf') progress.acquired(id);
+    else progress.unlock(id,'unlocked-ziwei');
+  }
+  assert.deepEqual(rosterIds(progress),['lufei','bao','ziwei']);
+  progress.acquired('surf');
+  save.set('unlocked-surf','yes');
+  progress.unlock('cy','unlocked-cy');
+  const expected=['lufei','bao','cy',...pair];
+  assert.deepEqual(rosterIds(progress),expected);
+  assert.deepEqual(rosterIds(load()),expected);
+  save.delete('acquired-surf');
+  save.delete('acquired-ziwei');
+  assert.deepEqual(rosterIds(load()),['lufei','bao','cy','surf','ziwei']);
+}
 for (const form of Object.values(variants)) assert.equal(fresh.canSelect(form),false,form.id);
 assert.equal(fresh.available('sophia'),false);
 assert.equal(fresh.available('ziwei'),false);

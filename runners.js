@@ -6,7 +6,7 @@ export const surfer={id:'surf',hidden:true,name:'大聪明',prefix:'surf-',maxLi
 export const chen={id:'chen',name:'小陈',prefix:'chen-',maxLives:4,speedFactor:1.2,foodDamage:2,
   trait:'快人一步',description:'同档快 20%，吃到伤血的食物一次掉两颗心。'};
 
-export const ziwei={id:'ziwei',name:'子葳',prefix:'ziwei-',maxLives:4,
+export const ziwei={id:'ziwei',hidden:true,name:'子葳',prefix:'ziwei-',maxLives:4,
   trait:'单板滑雪',description:'在雪场轻点跳跃，长按转圈，落到障碍上滑行加速。换张地图就能跑步，有四颗心。'};
 
 export const runners = [
@@ -14,7 +14,7 @@ export const runners = [
     trait:'不吃羊肉', description:'路过羊肉串不掉心，也不吃香菜、芹菜和胡萝卜。',
     immuneTo:'skewers', reply:'我不吃羊肉'},
   {id:'bao',name:'堡主',prefix:'bao-',maxLives:3,tokyo:true,
-    trait:'东京夜跑',description:'默认跑东京。除竞速外，每 30 秒有 50% 的机会看到面镜，点它解锁潜水装备！'},
+    trait:'东京夜跑',description:'自带东京夜景、日式小吃和专属配乐。'},
   {id:'shiwu', name:'十五', prefix:'shiwu-', maxLives:4, steadyPace:true,
     trait:'配速不降', description:'掉井起身照原速跑，喝热红酒也不减速。',
     lines:['一路跑向缅甸','谁又在天上打灯？'],
@@ -36,7 +36,7 @@ export const variants = {
   bao:{id:'diver',base:'bao',name:'淘气堡堡主',prefix:'diver-',maxLives:3,diver:true,
     trait:'波波球潜水',description:'穿着脚蹼跑进淘气堡，跳进波波球海。按住上浮，松开下潜。'},
   cy:{id:'seal',base:'cy',name:'CY',prefix:'seal-',maxLives:3,seal:true,
-    trait:'小海豹',description:'按住蓄力，松手弹跳。吃鱼补体力，追上逃跑的企鹅！'},
+    trait:'小海豹',description:'按住蓄力，松手弹跳。吃鱼或企鹅都能补满体力。'},
   lufei:{id:'power', base:'lufei',unlockAs:'lufei', name:'璐姐', prefix:'power-', maxLives:5, power:true,
     trait:'交替出拳', description:'出拳代替跳跃，能打飞食物。每秒攒一拳，最多三拳，井盖已封好。',
     lines:['我只是热个身，地怎么裂了？','一拳下去，奶茶变奶盖！','哑铃？这不是耳环吗？']},
@@ -54,6 +54,15 @@ export const variants = {
 // Only the three legacy forms share their base's key. New forms own theirs.
 export const unlockKey=runner=>'unlocked-'+(runner.unlockAs || runner.id);
 export const builtIns=[...runners,...Object.values(variants)];
+
+// Keep both pickers in sync. Stable ties use registry order for old saves
+// without acquisition numbers. Forms always keep their base card's place.
+export function rosterIds(progress,include=progress.canSelect) {
+  return runners.filter(include)
+    .map(({id,hidden=false})=>({id,hidden,order:progress.order(id)}))
+    .sort((a,b)=>a.hidden-b.hidden || a.order-b.order)
+    .map(r=>r.id);
+}
 
 export function createDebugSave(params) {
   if (params.get('debug')!=='on') return null;

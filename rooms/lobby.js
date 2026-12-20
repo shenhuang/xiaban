@@ -1,6 +1,6 @@
 import {roleCard} from '../role-card.js?v=night59';
 import {spriteUrl} from '../assets.js?v=night75';
-import {createProgress} from '../progression.js?v=night74';
+import {runners,runnerProgress,rosterIds} from '../runners.js?v=night82';
 import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';
 import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night75';
@@ -34,9 +34,7 @@ const newKey=()=>Array.from(random(16),x=>x.toString(16).padStart(2,'0')).join('
 const valid=s=>/^[A-Z0-9]{6}$/.test(s);
 const get=k=>{try{return localStorage.getItem('xiaban:'+k)}catch{return null}};
 const volume=k=>Math.max(0,Math.min(1,Number(get(k+'-volume')??.5)));
-const progress=createProgress(get,()=>{},Number(get('night-best'))||0);
-const roles={lufei:'路飞',bao:'堡主',shiwu:'十五',nezha:'哪吒',cy:'CY',sophia:'索菲亚',chen:'小陈',ziwei:'子葳',surf:'大聪明'};
-const choices=Object.keys(roles).filter(id=>progress.available(id)).sort((a,b)=>progress.order(a)-progress.order(b));
+const roles=Object.fromEntries(runners.map(r=>[r.id,r.name]));
 for(const kind of selfKinds)roles['self-'+kind]='自定义';
 const saved=get('runner');
 const preferred=({power:'lufei',flight:'shiwu',duo:'nezha'})[saved]||saved;
@@ -51,8 +49,7 @@ function icon(a,id,mine){
 function setProfile(a,profile){
   a.profile=profile;
   a.icons=new Map();
-  a.choices=choices.slice();
-  if(get('unlocked-surf')==='yes')a.choices.push('surf');
+  a.choices=rosterIds(runnerProgress(get,()=>{},Number(get('night-best'))||0));
   if(profile)a.choices.push('self-'+profile.kind);
   $('roles').replaceChildren();
 }
@@ -438,7 +435,7 @@ async function enter(code,create=false,restore=null){
   const profile=await readSelf();
   if(current!==a)return;
   setProfile(a,profile);
-  if(!restore&&!a.choices.includes(a.role))a.role=choices[0];
+  if(!restore&&!a.choices.includes(a.role))a.role=a.choices[0];
   a.loaded=true;
   connect(a);
   a.watch=setInterval(()=>watchConnection(a),1000);
@@ -642,7 +639,7 @@ function update(a,s,welcome=false){
       const host=s.players.find(x=>x.id===s.host);
       if(host)text(s.host===a.id?'你已成为房主':label(s.players,host)+' 已成为房主');
     }
-    if(!a.changing&&isSelf(p.role)&&!a.choices.includes(p.role))choose(a,choices[0]);
+    if(!a.changing&&isSelf(p.role)&&!a.choices.includes(p.role))choose(a,a.choices[0]);
   }
   if((a.loadRole!==p.role||s.startAt&&a.loadFailed&&!old?.startAt)&&!a.changing)prepare(a);
   else if(s.startAt&&a.engine)begin(a);
