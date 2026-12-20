@@ -16,11 +16,12 @@ import {createJoin} from './invites.js?v=night26';
 import {recordGhost} from './ghost.js?v=night69';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
-import {createProgress,powerGoal} from './progression.js?v=night66';
+import {powerGoal} from './progression.js?v=night70';
+import {runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,createDebugSave,runnerProgress} from './runners.js?v=night70';
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night69';
+import {createPersistence} from './persistence.js?v=night70';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan} from './seal.js?v=night68';
@@ -41,7 +42,7 @@ import {drawStadium} from './stadium.js?v=night44';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night69';
-import {createRoster} from './secrets.js?v=night69';
+import {createRoster} from './secrets.js?v=night70';
 import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night68';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
@@ -87,19 +88,11 @@ const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const reduceMotion = motionPreference.matches;
 // A QA session may switch every form but never writes a normal save.
 const debugParams=new URLSearchParams(location.search);
-const debugMode=debugParams.get('debug')==='on';
+const testSave=createDebugSave(debugParams);
+const debugMode=!!testSave;
 const mermaidPreview=debugMode && debugParams.get('story')==='mermaid';
 const fishPreview=debugMode && debugParams.get('story')==='fish';
-const testSave=debugMode ? new Map([
-  ['runner',mermaidPreview?'mermaid':fishPreview?'flight':['mermaid','diver','chase','seal','chen','power','lufei','shiwu','flight','duo','sophia','bao','cy','nezha'].includes(debugParams.get('runner'))?debugParams.get('runner'):'surf'],['completed-run','yes'],['finished-run','yes'],['heals','3'],['unlocked-chen','yes'],
-  ...['mermaid','diver','surf','cy','chase','seal','lufei','shiwu','nezha'].map(id=>['unlocked-'+id,'yes'])
-]) : null;
-const powerPreview=debugMode && debugParams.get('story')==='power';
-if (powerPreview) {
-  testSave.set('runner','lufei');
-  testSave.set('power-lifts',String(powerGoal));
-  testSave.delete('unlocked-lufei');
-}
+let powerPreview=debugMode && debugParams.get('story')==='power';
 let noticeTimer;
 function saveNotice(text) {
   const notice=$('saveNotice');
@@ -409,61 +402,16 @@ function play(kind) {
 let width, height, unit, stepX, homeX, heroX, floorY, pixel, hudSize;
 let mode = 'loading';
 let state, stadiumSeed, lastTime = 0, idle = 0, scareAt=Infinity;
-const runners = [
-  {id:'lufei', name:'路飞', prefix:'', maxLives:3,
-    trait:'不吃羊肉', description:'路过羊肉串不掉心，也不吃香菜、芹菜和胡萝卜。',
-    immuneTo:'skewers', reply:'我不吃羊肉'},
-  {id:'bao',name:'堡主',prefix:'bao-',maxLives:3,tokyo:true,
-    trait:'东京夜跑',description:'默认跑东京。除竞速外，每分钟有 50% 的机会看到面镜，点它解锁潜水装备！'},
-  {id:'shiwu', name:'十五', prefix:'shiwu-', maxLives:4, steadyPace:true,
-    trait:'配速不降', description:'掉井起身照原速跑，喝热红酒也不减速。',
-    lines:['一路跑向缅甸','谁又在天上打灯？'],
-    defeat:'昨天刚跑了100km越野跑，今天状态不太好。'},
-  {id:'nezha', name:'哪吒', prefix:'nezha-', maxLives:8, noCoffee:true,
-    trait:'八颗心', description:'全队血量最高，喝不了冰美式。',
-    lines:['孤立你们','创死！都创死！'],
-    defeat:'当我意识到生命的缩写是SM，我的痛苦就全都说得通了'},
-  {id:'cy', name:'CY', prefix:'cy-', maxLives:3, fortune:true, recoveryRate:2,
-    trait:'财迷', description:'哑铃变金币，掉井后恢复配速快一倍。'},
-  {id:'sophia', name:'索菲亚', prefix:'sophia-', maxLives:3, daydream:true,
-    trait:'恋爱脑', description:'默认跑浪漫上海。缺血跑 15～25 秒后冒心 3 秒，停下想前男友 3 秒，补一心。'}
-];
-const nezhaDuoLine='I 人是 E 人的玩具';
-const variants = {
-  sophia:{id:'mermaid',base:'sophia',name:'Sophia',prefix:'mermaid-',maxLives:3,mermaid:true,
-    trait:'为了爱情',description:'海里攒满魔法，想他就能变出双腿。岸上捡药水，魔法耗尽就回海里。'},
-  bao:{id:'diver',base:'bao',name:'淘气堡堡主',prefix:'diver-',maxLives:3,diver:true,
-    trait:'波波球潜水',description:'穿着脚蹼跑进淘气堡，跳进波波球海。按住上浮，松开下潜。'},
-  cy:{id:'seal',base:'cy',name:'CY',prefix:'seal-',maxLives:3,seal:true,
-    trait:'小海豹',description:'按住蓄力，松手弹跳。吃鱼补体力，追上逃跑的企鹅！'},
-  lufei:{id:'power', base:'lufei', name:'璐姐', prefix:'power-', maxLives:5, power:true,
-    trait:'交替出拳', description:'出拳代替跳跃，能打飞食物。每秒攒一拳，最多三拳，井盖已封好。',
-    lines:['我只是热个身，地怎么裂了？','一拳下去，奶茶变奶盖！','哑铃？这不是耳环吗？']},
-  shiwu:{...runners.find(r=>r.id==='shiwu'),id:'flight',base:'shiwu',name:'鱼总',prefix:'flight-',flight:true,
-    trait:'空中悬停',description:'长按悬停，松手落地。掉井、喝热红酒都不减速。',
-    lines:['灯一亮，我就得上班？','这段路，我飞过去。','鱼也有下班的时候！'],
-    defeat:'灯先关了吧，鱼总要下班了。'},
-  nezha:{...runners.find(r=>r.id==='nezha'),id:'duo',base:'nezha',name:'哪吒 x 子葳',prefix:'duo-',duo:true,maxLives:3,noCoffee:false,
-    trait:'同伴代吃',description:'子葳每 10 秒代吃一次，连海胆也吞。代吃只算他的。',
-    lines:[nezhaDuoLine]}
-};
 const parkPowerLines=['我只是热个身！','一拳下去，糖果飞上天！','奖券拿来换什么？'];
 function runningLines(s) {
   if (s.scene==='playland' && s.runner.power) return parkPowerLines;
   return s.ziwei?.joinedAt ? variants.nezha.lines : s.runner.lines;
 }
-const surfer={id:'surf',hidden:true,name:'大聪明',prefix:'surf-',maxLives:4,surf:true,
-  trait:'乘风破浪',description:'自带海滩，浪来就下海游泳。按住上浮，松开下潜。'};
-let surfUnlocked=readPreference('unlocked-surf','')==='yes';
+const progress=runnerProgress(readPreference,storePreference,best,debugMode);
+let surfUnlocked=progress.canSelect(surfer);
 let pendingSurf=readPreference('surf-found','')==='yes';
-const progress=createProgress(readPreference,storePreference,best);
-const chen={id:'chen',name:'小陈',prefix:'chen-',maxLives:4,speedFactor:1.2,foodDamage:2,
-  trait:'快人一步',description:'同档快 20%，吃到伤血的食物一次掉两颗心。'};
-variants.chen={id:'chase',base:'chen',name:'小陈',prefix:'chase-',maxLives:4,speedFactor:chen.speedFactor,chase:true,
-  trait:'恶犬追逐',description:chaseTip,defeat:'跑得过风，跑不过狗。'};
-runners.push(surfer,chen);
 const slot=createSelfSlot(art,debugMode);
-const allRunners=[...runners,...Object.values(variants),...slot.runners];
+const allRunners=[...builtIns,...slot.runners];
 function homeImages(runner) {
   // Keep a valid fallback for deleting a selfie, or racing in a mode
   // where the selected form reverts to its ordinary runner.
@@ -507,10 +455,7 @@ function avatarUrl(runner,scene) {
   return runner.self ? slot.avatar(runner) : spriteUrl(spritePrefix(runner,scene)+'avatar');
 }
 function available(runner) {
-  if (runner.self) return runner===slot.runner;
-  if (runner.surf) return surfUnlocked;
-  if (!progress.available(runner.base || runner.id)) return false;
-  return !runner.base || readPreference('unlocked-'+(runner.seal || runner.chase || runner.diver || runner.mermaid ? runner.id : runner.base),'')==='yes';
+  return runner.self ? runner===slot.runner : progress.canSelect(runner);
 }
 const savedRunner=readPreference('runner','lufei');
 let selectedRunner = allRunners.find(r=>r.id===savedRunner && available(r)) || runners[0];
@@ -602,7 +547,7 @@ function previewRunner(runner) {
   $('quip').textContent=runner.id==='bao' && available(variants.bao)
     ? '自带东京夜景、日式小吃和专属配乐。再点一次堡主，换上潜水装备！' : runner.description;
 }
-const rosterControl=createRoster({roster,runners,variants,art,progress,slot,editSelf,lockedCourse:()=>!!rival,warmPreview,portraitKey,preview:previewRunner,
+const rosterControl=createRoster({roster,runners,variants,art,available,progress,slot,editSelf,lockedCourse:()=>!!rival,warmPreview,portraitKey,preview:previewRunner,
   heartRow,read:readPreference,store:storePreference,sound:play});
 // Refresh every UI copy together. A different template has a different
 // replay ID, while changing the photo alone must replace the same atlas.
@@ -891,15 +836,15 @@ const chaseUnlock='在选角页再点小陈，切换恶犬追逐。';
 const sealTip='在选角页再点 CY 切换小海豹形态。';
 function unlockGuest(s) {
   if (s.runner.id==='chen' && s.dogMet && !available(variants.chen)) {
-    storePreference('unlocked-chase','yes');
+    storePreference(unlockKey(variants.chen),'yes');
     newChaseForm=true;
   }
   if ((s.runner.surf || s.runner.diver) && s.sealMet && progress.available('cy') && !available(variants.cy)) {
-    storePreference('unlocked-seal','yes');
+    storePreference(unlockKey(variants.cy),'yes');
     newSeal=true;
   }
   if (s.runner.id!=='nezha' || !s.ziwei?.joinedAt || available(variants.nezha)) return;
-  storePreference('unlocked-nezha','yes');
+  storePreference(unlockKey(variants.nezha),'yes');
   newDuo=true;
 }
 function flightTip(sprint) {
@@ -945,7 +890,7 @@ function homePreview(prepared) {
     surfUnlocked=true;
     storePreference('surf-found','');
     progress.acquired('surf');
-    storePreference('unlocked-surf','yes');
+    storePreference(unlockKey(surfer),'yes');
     newIds.push('surf');
   }
   if (newMermaid && art['mermaid-sit']) {
@@ -1149,7 +1094,7 @@ function modeTo(value,initialRunner=selectedRunner) {
     // Only an actual result counts. Pausing, abandoning and discarding a save
     // also call unlockGuest, so keep this separate from encounter rewards.
     const newFlight=state.runner.id==='shiwu' && !available(variants.shiwu);
-    if (newFlight) storePreference('unlocked-shiwu','yes');
+    if (newFlight) storePreference(unlockKey(variants.shiwu),'yes');
     const powerReady=state.runner.id==='lufei' && progress.powerReady();
     $('duoNotice').hidden=!newMermaid && !powerReady && !newFlight && !newDiver && !newDuo && !newSeal && !newChaseForm;
     if (newMermaid) $('duoNotice').textContent=mermaidTip;
@@ -1554,7 +1499,7 @@ $('discardRun').addEventListener('click',()=>{
 function syncProgress() {
   best=saves.best(best);
   const added=progress.sync(best);
-  if (!surfUnlocked && readPreference('unlocked-surf','')==='yes') {
+  if (!surfUnlocked && progress.canSelect(surfer)) {
     surfUnlocked=true;
     pendingSurf=false;
     added.push('surf');
@@ -2293,7 +2238,7 @@ function stepRun(dt) {
       const pickup=collectMagic(s,stepX/unit,travel);
       if (pickup) {
         if (pickup==='unlock') {
-          storePreference('unlocked-mermaid','yes');
+          storePreference(unlockKey(variants.sophia),'yes');
           s.foundMermaid=newMermaid=true;
         }
         say(pickup==='unlock'?'神秘药水！人鱼 Sophia 解锁啦！':'魔法 +25%！',pickup==='unlock'?2.4:1);
@@ -3381,7 +3326,7 @@ function openRoster(preferSelf=false) {
   if(mode!=='ready')return;
   // Load only the portraits and the sheets used by unlocked animated cards.
   const images=runners.filter(available).map(r=>r.prefix+'avatar');
-  const pendingPower=progress.powerReady();
+  const pendingPower=powerPreview || progress.powerReady();
   if (pendingPower) images.push('dumbbell-lift','home-lufei','gym-power');
   if (pendingPower || (available(variants.lufei) && !isSprint(selectedMode))) {
     const key=portraitKey(variants.lufei);
@@ -3401,7 +3346,8 @@ function openRoster(preferSelf=false) {
     runners.filter(available).forEach(rosterControl.add);
     modeTo('choosing',preferSelf && slot.runner ? slot.runner : selectedRunner);
     syncSelf();
-    if (pendingPower && progress.powerReady()) {
+    if (pendingPower && (powerPreview || progress.powerReady())) {
+      powerPreview=false;
       showPowerReveal(rosterControl.unlockPower(),art,heartRow,tone,motionPreference,isSprint(selectedMode));
     }
   }});
@@ -3442,7 +3388,7 @@ game.addEventListener('pointerdown',event => {
       (inside(maskHit.body) || inside(maskHit.bubble))) {
     state.findMask=false;
     maskHit=null;
-    storePreference('unlocked-diver','yes');
+    storePreference(unlockKey(variants.bao),'yes');
     newDiver=true;
     particles(.35,1,18,'prism');
     play('finish');

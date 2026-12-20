@@ -3,10 +3,10 @@ const threshold=3;
 export const powerGoal=10;
 const count=value=>Number.isFinite(+value) ? Math.max(0,Math.floor(+value)) : 0;
 
-export function createProgress(read,store,best) {
+export function createProgress(read,store,best,granted=[]) {
   const yes=key=>read(key,'')==='yes';
   const powerLifts=()=>Math.min(powerGoal,count(read('power-lifts',0)));
-  const unlocked=new Set(['lufei','bao']);
+  const unlocked=new Set(['lufei','bao',...granted]);
   const additions=[];
   let heals=0;
   function sync(record) {

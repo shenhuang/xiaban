@@ -180,7 +180,8 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
     queueMicrotask(onError);
   }
   function read(key,fallback) {
-    if (testSave) return testSave.get(key) ?? fallback;
+    // Debug grants every unlock, including abilities added after the save was created.
+    if (testSave) return key.startsWith('unlocked-') ? 'yes' : testSave.get(key) ?? fallback;
     if (pending.has(key)) return pending.get(key);
     try {return localStorage.getItem(namespace+key) ?? fallback;}
     catch {unavailable();return fallback;}

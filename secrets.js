@@ -1,7 +1,8 @@
+import {unlockKey} from './runners.js?v=night70';
 import {roleCard,fillRoleCard,nameRoleCard} from './role-card.js?v=night59';
 
 // One card per runner. Secret forms replace the artwork on that same card.
-export function createRoster({roster,runners,variants,art,warmPreview,portraitKey,preview,heartRow,read,store,sound,progress,slot,editSelf,lockedCourse}) {
+export function createRoster({roster,runners,variants,art,available,warmPreview,portraitKey,preview,heartRow,read,store,sound,progress,slot,editSelf,lockedCourse}) {
   let standardOnly=false, preferred;
   let chosen;
   function portraitCanvas() {
@@ -9,11 +10,9 @@ export function createRoster({roster,runners,variants,art,warmPreview,portraitKe
     canvas.className='portrait';
     return canvas;
   }
-  const options=new Map(), faces=new Map(), unlocked=new Set();
+  const options=new Map(), faces=new Map();
   const baseId=r=>r.self ? 'self' : r.base || r.id;
   const active=r=>faces.get(baseId(r));
-  // unlocked-cy already belongs to the ordinary three-meal unlock.
-  const unlockKey=id=>'unlocked-'+(['chen','cy','bao','sophia'].includes(id)?variants[id].id:id);
   function sort() {
     // Stable ties keep the original roster order for legacy saves. Sort the
     // base cards, leaving the displayed forms and their event handlers intact.
@@ -101,8 +100,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,portraitKe
       }
     }
     const secret=variants[base.id];
-    if (secret && read(unlockKey(base.id),'')==='yes') unlocked.add(base.id);
-    const saved=unlocked.has(base.id) && read('form-'+base.id,'')===secret.id;
+    const saved=secret && available(secret) && read('form-'+base.id,'')===secret.id;
     display(card,saved ? secret : base);
     options.set(base.id,card);
     sort();
@@ -114,8 +112,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,portraitKe
         return select(runner);
       }
       if (standardOnly || (secret?.chase && lockedCourse())) return select(base);
-      if (secret && read(unlockKey(base.id),'')==='yes') unlocked.add(base.id);
-      if (secret && unlocked.has(base.id) && baseId(chosen)===base.id) {
+      if (secret && available(secret) && baseId(chosen)===base.id) {
         display(card,active(base)===secret ? base : secret);
       }
       select(active(base));
@@ -168,8 +165,7 @@ export function createRoster({roster,runners,variants,art,warmPreview,portraitKe
     },
     unlockPower() {
       const card=options.get('lufei'), power=variants.lufei;
-      unlocked.add('lufei');
-      store(unlockKey('lufei'),'yes');
+      store(unlockKey(power),'yes');
       if (!standardOnly) {
         display(card,power);
         if (chosen.id==='lufei') select(power);

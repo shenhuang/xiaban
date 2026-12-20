@@ -4,6 +4,7 @@ import {build,version} from 'esbuild';
 import {fileURLToPath} from 'node:url';
 import {readFile,writeFile} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
+import './check-debug.mjs';
 
 const root=new URL('../',import.meta.url);
 const check=process.argv.includes('--check');

@@ -8,10 +8,16 @@ node _build/build.mjs
 node _build/build.mjs --check
 ```
 
-- 编辑 `game.js`、`self-editor.js` 和它们引用的源码。将生成的 `game.min.js`、`self-editor.min.js` 与改动的源码一同提交。`--check` 只比较文件，未同步时返回错误。
+- 编辑 `game.js`、`self-editor.js` 和它们引用的源码。将生成的 `game.min.js`、`self-editor.min.js` 与改动的源码一同提交。`--check` 会运行检查并核对产物，不写文件。
 - 发布时更新 `index.html` 的首页脚本版本。如果修改了自拍编辑器，先更新 `self-page.js` 的编辑器版本和 `self.html` 的入口版本，再构建首页。保留原有模块的独立访问路径，好友房也使用其中一些模块。
 - 自拍、战报、二维码和好友房按需加载。动态导入使用变量，避免构建工具把路径拼接展开成整个目录。生成文件与源码同级，保持相对资源路径有效。
 - 预览时检查首次启动、二次打开、自拍重试、战报分享和好友房。多人赛道有独立的[维护说明](../_rooms/README.md)。
+
+## 全解锁调试
+
+- 单人入口只加 `?debug=on` 就要开放所有内置角色、隐藏形态和对应能力。新角色和形态统一登记在 [runners.js](../runners.js) 的 `runners` 和 `variants`，调试选角和 `runner` 直选自动跟随。再次点击已选中的卡片切换形态。`story` 只触发演示，不改变解锁资格。
+- 选角、开跑和续跑统一用 `available` 判断。新形态用 `unlockKey` 读写独立解锁键，仅旧存档需要 `unlockAs`。独立能力沿用 `unlocked-` 前缀并通过 [存档接口](../persistence.js) 读取。调试进度只在本页内存中生效，不生成私人自拍，不改变竞速、挑战或地图本身的规则。
+- 构建和 `--check` 都会执行 [全解锁检查](check-debug.mjs)。新增角色功能时，在空白存档仅带 `debug=on` 从选角切换并实跑验证对应能力，再用普通入口核对解锁条件及存档隔离。
 
 ## 选择界面
 
