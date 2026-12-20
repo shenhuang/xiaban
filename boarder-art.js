@@ -217,34 +217,34 @@ function carry(c,head,t) {
   helmet(c,head,0,hip-46,-.1,-.07*walk);
   sleeve(c,14,hip-19,17,hip-6,26,hip-15);
 }
-// Overrunning a rail sends him head first into powder. The hips drop as
-// the knees bend behind him, kicking the tail up on impact.
+// The board pivots up against the boot soles while his knees fold under
+// his chest. Keep the buried pose low enough to read under the score bubble.
 function faceplant(c,head,age) {
-  // Catch the lip, bury the helmet and leave the board down behind him.
-  // The hips keep rocking in the air while each hand shovels snow away.
   const i=Math.max(0,Math.min(44,Math.round(age*20)));
   if (i===44) return ride(c,head,0,'ride',0,false,1);
   const squirm=Math.sin((i-7)*.84),kick=Math.sin((i-9)*1.23);
   const stuck=Math.max(0,Math.min(1,(i-4)/3,(35-i)/5));
-  const pose=i<8?[
+  // Hips and back angle, deck centre, projected slope and length, helmet.
+  const pose=i<9?[
     [-2,-28, 0, 0, -4,0,1, -6,-74,-.1],
     [-2,-31,.19,-5, -8,.06,.98, 9,-75,.14],
     [-4,-33,.52,-11,-12,.13,.94,20,-69,.4],
     [-8,-31,.99,-18,-14,.17,.86,33,-51,.72],
-    [-10,-30,1.44,-27,-15,.21,.79,37,-31,1.04],
-    [-12,-33,1.94,-36,-13,.18,.71,34,-20,1.41],
-    [-16,-48,2.16,-43,-10,.12,.65,32,-11,1.58],
-    [-19,-62,2.31,-46,-12,.16,.64,32,-10,1.66]
+    [-10,-30,1.44,-26,-15,.17,.76,37,-31,1.04],
+    [-12,-33,1.94,-34,-15,.16,.67,40,-20,1.41],
+    [-16,-44,2.11,-42,-17,.17,.58,42,-17,1.58],
+    [-17,-51,2.22,-48,-18,.2,.52,42,-16,1.66],
+    [-18,-57,2.28,-53,-21,.17,.46,42,-17,1.6]
   ][i]:i<31?[
-    -19+4*squirm,-62-5*Math.cos((i-8)*.84)-2*kick,2.33-.09*squirm,
-    -46+1.8*kick,-11-5*kick,.14+.13*kick,.64,
-    32+1.5*kick,-11+1.5*squirm,1.58+.08*kick
+    -17+2*squirm,-51-2*Math.cos((i-8)*.84)-kick,2.15-.04*squirm,
+    -53+kick,-14-.8*kick,.125+kick*.03,.46,
+    42+kick,-18+squirm,1.58+.04*kick
   ]:[
-    [-22,-56,2.27,-46,-10,.11,.65,31,-11,1.61],
-    [-20,-49,2.16,-45,-12,.16,.67,32,-14,1.40],
-    [-18,-41,1.94,-43,-11,.14,.68,33,-23,1.10],
-    [-15,-31,1.59,-40, -9,.10,.72,34,-25,.68],
-    [-12,-23,1.31,-38, -8,.08,.74,34,-37,.25],
+    [-18,-48,2.15,-53,-15,.125,.46,41,-18,1.61],
+    [-16,-43,2.06,-49,-16,.15,.5,40,-19,1.4],
+    [-16,-37,1.91,-45,-15,.16,.56,37,-23,1.10],
+    [-15,-31,1.59,-41,-12,.12,.64,34,-25,.68],
+    [-12,-23,1.31,-38, -8,.08,.72,34,-37,.25],
     [-10,-19,1.10,-36, -7,.06,.77,32,-40,.06],
     [-10,-17,1.16,-33, -7,.06,.79,32,-35,.27],
     [-10,-18,1.12,-30, -6,.04,.82,31,-37,.09],
@@ -268,56 +268,87 @@ function faceplant(c,head,age) {
           [55,-44,68,-60],[51,-22,74,-27]])[i];
       sleeve(c,x,y,ex,ey,gx,gy);
     } else {
-      const lift=Math.max(0,d*paddle)*stuck;
-      const ex=d>0?43-6*lift:-7+14*stuck-12*lift;
-      const gx=d>0?68+6*lift:6-21*lift;
-      sleeve(c,x,y,ex*flail+d*25*(1-flail),
-        (-16-12*lift)*flail-36*(1-flail),gx*flail+d*36*(1-flail),
-        (-9-38*lift)*flail-(d<0?42:54)*(1-flail));
+      const reach=1-stuck;
+      const gx=d>0?60:-11-4*paddle;
+      const gy=d>0?-10:-4-Math.max(0,paddle)*3;
+      // One sleeve lies limp alongside the folded knees.
+      sleeve(c,x+(d<0?24:0)*stuck,y+(d<0?15:0)*stuck,
+        (d>0?49:10)*flail+d*25*(1-flail),
+        (-9-10*reach)*flail-36*(1-flail),
+        (gx+(d>0?7:-16)*reach)*flail+d*36*(1-flail),
+        (gy-25*reach)*flail-(d<0?42:54)*(1-flail));
     }
   }
   arm(1);
   const f=Math.cos(a),s=Math.sin(a);
-  c.save();c.translate(bx,by);c.rotate(a);c.scale(span,.27+.09*flail);
-  snowboard(c,false);c.restore();
-  for (const d of [1,-1]) {
-    const foot=d*(18+4*flail)*span;
-    const x=bx+foot*f,y=by+foot*s,ax=x+8*s,ay=y-8*f;
-    const kx=(px+ax)*.5+d*7+6+stuck*(7+6*d*kick);
-    trousers(c,px+d*7,py+3*stuck,kx,(py+ay)*.5+4+stuck*d*4*kick,ax,ay,d<0);
-    c.save();c.translate(x,y);c.rotate(a);boot(c,0,0,d);c.restore();
-  }
-  // Puffed snow pants with a flap pocket and a bright stitched waistband.
-  if (stuck>0) {
-    c.save();c.translate(px-4*stuck,py+3*stuck);c.rotate(squirm*.15*stuck);
-    c.scale(.85+.29*stuck,.42+.69*stuck);
-    fill(c,'#303550','M-19 11Q-26 2 -22 -8L-13 -16L-5 -17L1 -15L8 -18L17 -14Q22 -6 19 3L12 11L-3 16L-14 16Z',5);
-    fill(c,'#515979','M-20 0Q-22 -10 -12 -13L-3 -15L1 -12L10 -15L16 -12L15 -5L8 1L-13 12Z');
-    line(c,'#9baed1',2.5,-19,-5,-14,-11,-6,-13,-3,-13);
-    fill(c,'#30354e','M-17 -4L-5 -9L-1 1L-6 6L-13 6Z',2);
-    line(c,'#8fa6cf',2,-16,-3,-10,-2,-6,-7);
-    disc(c,'#ffb12f',-10,-2,1.5);
-    line(c,ink,3,1,-14,4,-9,4,-5);
-    line(c,'#ecf0ff',2,9,-15,14,-10,15,-5);
+  // Roll the deck onto its long edge to match the soles of kneeling boots.
+  // The ends remain level in the snow. Only the view of the base opens up.
+  const roll=stuck*Math.PI/2,sole=a*(1-stuck)+roll;
+  function deckView() {
+    c.save();
+    c.transform(span*f,span*s,-s*.27*(1-stuck),.27*f+.72*Math.sin(roll),bx,by);
+    snowboard(c,stuck>.5);
     c.restore();
   }
-  c.save();c.translate(px+4*stuck,py+4*stuck);c.rotate(tilt);
-  c.scale(1,1+.42*stuck);jacket(c,0,0,.2,0);c.restore();
+  if (stuck<=.5) deckView();
+  for (const d of [-1,1]) {
+    const foot=d*(18+4*flail)*span;
+    const x=bx+foot*f,y=by+foot*s-7*stuck;
+    const ax=x+10*Math.sin(sole),ay=y-8*Math.cos(sole);
+    const kx=((px+ax)*.5+d*7+6)*(1-stuck)+(-9+4*d)*stuck;
+    const ky=((py+ay)*.5+4)*(1-stuck)+(-15+5*d)*stuck;
+    trousers(c,px+d*7,py+3*stuck,kx,ky,ax,ay,d>0);
+    c.save();c.translate(x,y);c.rotate(sole);
+    c.scale(1+.43*stuck,1+.25*stuck);boot(c,0,0,stuck>.5?1:d);
+    if (stuck>.5) {
+      line(c,ink,5,-8,0,-9,-6,-9,-12);
+      line(c,'#8297bc',2,-8,0,-9,-5,-9,-11);
+      line(c,'#ffb634',2,-8,-7,-9,-10);
+    }
+    c.restore();
+  }
+  if (stuck>0) {
+    c.save();c.translate(px,py);c.scale(.84+.16*stuck,.5+.5*stuck);
+    c.rotate(squirm*.04*stuck);
+    // Rounded, padded seat, a centre seam and a single flap pocket.
+    fill(c,'#303550','M-21 16Q-28 3 -24 -9Q-20 -22 -6 -22Q12 -24 20 -10L24 6L17 32Q10 45 1 39L-10 27Z',5);
+    fill(c,'#535e80','M-23 4Q-26 -15 -9 -19Q7 -23 18 -10L21 5L16 28L10 34L-4 17L-10 10Z');
+    fill(c,'#707e9e','M-21 -5L-16 -14L-9 -18L3 -18L11 -14L-2 -14L-8 -8L-11 -1Z');
+    line(c,'#becded',2.5,-22,-6,-17,-14,-10,-18,-4,-19);
+    line(c,'#282840',3,-10,-15,-14,-6,-13,4,-8,13);
+    line(c,'#282840',2,-20,6,-12,5,-3,9);
+    fill(c,'#38405f','M-4 -7L9 -10L12 0L8 5L0 5Z',2);
+    line(c,'#9fb6dc',2,-3,-6,4,-3,10,-8);
+    disc(c,'#ffb12f',4,-3,1.5);
+    line(c,'#31334d',3,4,25,10,23,15,24);
+    line(c,'#9fb3d4',2,9,29,15,27);
+    c.restore();
+  }
+  if (stuck>.5) {
+    deckView();
+    // Powder gathers along the lower edge as the board digs in.
+    c.save();c.translate(bx,0);c.scale(1,stuck);
+    fill(c,'#9ec3ed','M-33 -4L-25 -9L-17 -6L-10 -7L-3 -4L7 -3L10 0L20 -1L25 4L6 4L-19 0L-31 0Z');
+    fill(c,'#faffff','M-33 -3L-25 -7L-17 -4L-10 -5L-2 -2L5 -2L13 2L-10 0L-26 -1Z');
+    c.restore();
+  }
+  c.save();c.translate(px+15*stuck,py+stuck);c.rotate(tilt);
+  c.scale(1,1+.34*stuck);jacket(c,0,0,.2+Math.PI*stuck,0);c.restore();
   if (i>=6 && i<=32) {
     c.save();c.beginPath();c.rect(-4,-63,83,67);c.clip();
     helmet(c,null,hx,hy,Math.PI,lean);
     c.restore();
   } else helmet(c,head,hx,hy,.23+.55*stuck,lean);
-  arm(-1);
   if (i>8 && i<31 && Math.abs(squirm)>.42) {
-    c.save();c.translate(px-30,py-4);c.rotate(-.29*squirm);
+    c.save();c.translate(px-15,py-29);c.rotate(-.26*squirm);
     for (const d of [-1,1]) {
-      line(c,'#4a5c94',4,-9,d*5,-14,d*10);
-      line(c,'#fffbc3',2,-9,d*5,-14,d*10);
+      line(c,'#4a5c94',4,d*4,0,d*9,-7);
+      line(c,'#fffbc3',2,d*4,0,d*9,-7);
     }
     c.restore();
   }
   if (i<5) {
+    arm(-1);
     if (i>0) for (const d of [-1,1]) {
       const x=hx+d*35;
       line(c,'#34477d',4,x,hy-11,x+d*8,hy-18);
@@ -338,13 +369,14 @@ function faceplant(c,head,age) {
     line(c,'#b1dcfa',2,-15,-8,-10,-12,-5,-11);
     c.restore();
   }
+  arm(-1);
   if (i>=33 && i<=39) snowFace(c,hx,hy,lean);
-  // Snow flung by alternate gloves and the final head shake.
+  // Little puffs at the gloves, then the final head shake.
   for (const n of [11,14,17,21,24,27,31,35,40]) {
     const p=(i-n)/5;
     if (p<0 || p>=1) continue;
     const dir=n>=35?0:n===11||n===17||n===24||n===31?1:-1;
-    const x=dir>0?67:dir<0?-4:28;
+    const x=dir>0?62:dir<0?-12:28;
     for (let k=0;k<4;k++) {
       const dx=(dir||((k%2)*2-1))*(4+k*3+p*(dir>0?6:14+k*6));
       const dy=(n===40?-65:-10)+(n===40?60:9)*p*p-4*p*(1-p)*(13+(k*13+n*7)%32);

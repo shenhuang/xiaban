@@ -1,4 +1,4 @@
-import {drawBoarder} from './boarder-art.js?v=night77';
+import {drawBoarder} from './boarder-art.js?v=night78';
 import {edgeFraction,onEdge,trickPoints,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night77';
 import {runningLine} from './lane.js?v=night71';
 import {courseRandom} from './race.js?v=night74';
@@ -116,6 +116,12 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
   }
   const pose=b.down?b.headplant?'headplant':b.faceplant?'faceplant':'sit':s.leap>=0?'air':b.railEnd?'rail':'ride';
   const y=line-s.air*u;
+  // Follow the forward flop just far enough to keep the tail on narrow screens.
+  // Only move the artwork, shadow and caption. The rail stays where he left it.
+  if (pose==='faceplant') {
+    const slide=reduced?1:Math.min(1,(fallTime(b)-b.down)/.25,b.down/.4);
+    x+=.2*u*slide;
+  }
   c.save();
   c.fillStyle='#2c418655';c.beginPath();
   c.ellipse(x,b.railEnd?y:line,u*(.5-.14*s.air),u*.045,0,0,Math.PI*2);c.fill();c.restore();

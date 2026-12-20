@@ -1,7 +1,7 @@
 import {createBoardAudio} from './board-audio.js?v=night75';
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night77';
-import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night77';
+import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night78';
+import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night78';
 import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds} from './snowboard.js?v=night77';
 import {createSnowPicker} from './snow-picker.js?v=night77';
 import {runningLine,trackTop} from './lane.js?v=night71';
@@ -45,7 +45,7 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,reserve
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night74';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night75';
-import {createMapPicker} from './map-picker.js?v=night77';
+import {createMapPicker} from './map-picker.js?v=night78';
 import {createModePicker} from './modes.js?v=night75';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
 import {renderRun} from './summary.js?v=night77';
