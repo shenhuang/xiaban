@@ -31,6 +31,10 @@ export const metresPerStep=4.5,glowDuration=.74;
 export const turnSeconds=s=>turnDistance/s.velocity;
 const freezeTicks=15,kmhPerUnit=metresPerStep*3.6,topKmh=65;
 const railGain=.1,edgeGain=2;
+const nose=.12,lip=.24,boardNose=.62;
+// After a grab the extended nose can touch first. Do not award any
+// sliding distance until the binding centre actually crosses the lip.
+const reach=b=>b.turns===3 && b.glow>0 && !b.diving?boardNose:nose;
 function speed(b,ahead=0) {
   const base=initialSpeed+Math.min(speedGain,acceleration*((b.streakTime||0)+ahead));
   return Math.min(topKmh/kmhPerUnit,base+(b.railKmh||0)/kmhPerUnit);
@@ -40,6 +44,43 @@ function gainSpeed(s,kmh) {
   b.railKmh=Math.min(topKmh-initialSpeed*kmhPerUnit,(b.railKmh||0)+kmh);
   s.velocity=speed(b);
 }
+// Descending root of (launch + 4 * peak * p) * (1 - p) = height.
+function deckTime(launch,height) {
+  const offset=launch/(4*peak);
+  return airTime*(1-offset+Math.sqrt((1+offset)**2-height/peak))/2;
+}
+// At speed choose either a linked rail within the normal triple's reach
+// or a longer gap with time for a fresh jump. Draw once, before the next
+// feature comes into view. Released jumps never retarget a feature.
+function railGap(s) {
+  const roll=courseRandom(s), v=speed(s.board);
+  if (v<2.6) return 4.3+2.45*roll;
+  const triple=turnDistance*3;
+  if (roll<.55) return triple+.58*v-.16+.30*(roll/.55);
+  // A late release can use 0.96 s of travel in addition to the spins.
+  // Allow for speed earned before take-off and a further 0.42 s on snow.
+  const takeoff=Math.min(topKmh/kmhPerUnit,v+.29);
+  return triple+1.38*takeoff+.85*((roll-.55)/.45);
+}
+// Wind into a boardslide only on a descending contact. Project at most
+// 150 ms at the same 120 Hz speed ramp and lip tolerances as stepSnow.
+export function railApproach(s) {
+  const b=s.board;
+  if (!b || b.down || b.diving || b.railEnd || s.leap<.44) return 0;
+  for (const rail of b.rails) {
+    if (rail.passed || s.air<rail.height) continue;
+    const time=deckTime(b.launch,rail.height)-s.leap;
+    const ticks=Math.ceil(time*120);
+    if (ticks<1 || ticks>18) continue;
+    let x=s.distance;
+    for (let i=1;i<=ticks;i++) x+=speed(b,i/120)/120;
+    if (rail.x<=x+reach(b) && x<=rail.x+rail.width-lip)
+      return (19-ticks)/18*crossBoard(x-rail.x);
+  }
+  return 0;
+}
+// A nose-first contact pivots across the box as the bindings arrive.
+export const crossBoard=offset=>Math.max(0,Math.min(1,1+offset/boardNose));
 export function startSnow(s) {
   s.board={rails:[],next:6.3,index:0,down:0,turns:0,spins:0,grinds:0,railKmh:0,perfects:0,streakTime:0,glow:0,
     label:'',fade:0,railEnd:0,slid:0,railStart:0,faceplant:false,launch:0,hang:0,freeze:0,trick:0};
@@ -57,7 +98,7 @@ function fillRails(s) {
       break;
     }
     b.rails.push({x:b.next,width,height,kind});
-    b.next+=width+4.3+courseRandom(s)*2.45;
+    b.next+=width+railGap(s);
   }
   if (b.rails[0]?.x+b.rails[0]?.width<s.distance-3) b.rails.shift();
 }
@@ -226,7 +267,7 @@ export function stepSnow(s,dt,play) {
     if (b.diving) {
       // Missed tricks end in the snow, never in a grind or a second hit.
       for (const rail of b.rails) {
-        if (!rail.passed && rail.x<=s.distance+.12 && rail.x+rail.width>=s.distance && s.air<=rail.height) {
+        if (!rail.passed && rail.x<=s.distance+nose && rail.x+rail.width>=s.distance && s.air<=rail.height) {
           rail.passed=rail.hit=true;
         }
       }
@@ -245,9 +286,9 @@ export function stepSnow(s,dt,play) {
     return;
   }
   for (const rail of b.rails) {
-    if (rail.passed || rail.x>s.distance+.12) continue;
+    if (rail.passed || rail.x>s.distance+reach(b)) continue;
     const end=rail.x+rail.width;
-    if (s.distance>end-.24) {rail.passed=true;continue;}
+    if (s.distance>end-lip) {rail.passed=true;continue;}
     if (s.air>rail.height) continue;
     if (s.leap>=0 && before>=rail.height) {
       land(s,rail,play);

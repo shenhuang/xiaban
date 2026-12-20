@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {startCourse} from '../race.js';
 import {ziwei} from '../runners.js';
-import {snowGoal,stepSnow,jumpSnow,releaseSnow,startSnow,turnSeconds,validSnow} from '../snowboard.js';
+import {snowGoal,stepSnow,jumpSnow,releaseSnow,startSnow,turnSeconds,validSnow,railApproach} from '../snowboard.js';
 
 const dt=1/120, silent=()=>{}, kmh=4.5*3.6;
 const speedCap=65, maxRailKmh=speedCap-2.15*kmh;
@@ -209,6 +209,7 @@ for (const initial of [0,65]) {
   assert.ok(held.air>1);
   tick(held,accelerated+31-120);
   assert.ok(b.diving);
+  assert.equal(railApproach(held),0);
   const missed=checkpoint(held);
   until(held,()=>b.down>0);
   until(missed,()=>missed.board.down>0);
@@ -266,6 +267,69 @@ tick(burst,375-regular);
 assert.equal(burst.score,20);
 assert.equal(burst.lives,3);
 assert.ok(burst.board.down && !burst.board.faceplant && !burst.board.headplant);
+
+// A nose contact can catch the next feature, but should never stretch
+// flight. Compare against the identical jump over an unobstructed run.
+assert.equal(railApproach({}),0);
+for (const [lip,front,catchNose] of [[true,5.580264,true],[false,5.25,true],[false,7.5,false]]) {
+  const s=newRide(),b=s.board;
+  const rail={x:10+front,width:2.42,height:.42,kind:1};
+  s.distance=10;s.meters=45;s.air=lip?.36:0;
+  Object.assign(b,{streakTime:54,railKmh:maxRailKmh,rails:[rail],done:true,next:24});
+  if (lip) Object.assign(b,{railFrom:6.961741,railEnd:10.081741});
+  hold(s);
+  tick(s,104);
+  release(s);
+  assert.equal(b.freeze,15);
+  const score=lip?65:40;
+  assert.equal(s.score,score);
+  const open=checkpoint(s);
+  open.board.rails=[];
+  const resumed=checkpoint(s),approach=[];
+  for(let i=0;s.leap>=0 && i<100;i++) {
+    const progress=railApproach(s);
+    if(progress) approach.push(progress);
+    tick(s);tick(resumed);tick(open);
+    near(s.time,open.time);
+    near(s.distance,open.distance);
+    near(s.velocity,open.velocity);
+    if (s.leap>=0) {
+      near(s.leap,open.leap);
+      near(s.air,open.air);
+    }
+  }
+  assert.equal(s.leap,-1);
+  assert.equal(JSON.stringify(s),JSON.stringify(resumed));
+  assert.equal(s.score,score);
+  assert.equal(s.lives,4);
+  assert.equal(railApproach(s),0);
+  if (!catchNose) {
+    assert.equal(approach.length,0);
+    assert.equal(b.grinds,0);
+    assert.equal(s.air,0);
+    assert.equal(open.leap,-1);
+    continue;
+  }
+  assert.equal(approach.length,18);
+  assert.ok(approach.every((v,i)=>v>0 && v<=1 && (!i || v>approach[i-1])));
+  assert.ok(open.air<=rail.height && open.leap>=0);
+  assert.equal(b.grinds,1);
+  assert.equal(b.railEnd,rail.x+rail.width);
+  assert.equal(s.air,rail.height);
+  assert.ok(s.distance<rail.x && s.distance>=rail.x-.62);
+  tick(s);
+  assert.equal(s.score,score);
+  assert.equal(b.slid,0);
+  tick(s,29);
+  assert.ok(s.distance<b.railEnd);
+  const missed=checkpoint(s);
+  jumpSnow(s,silent);
+  tick(s,104);
+  assert.equal(s.leap,-1);
+  assert.equal(s.lives,4);
+  until(missed,()=>missed.lives===3);
+  assert.ok(missed.board.faceplant);
+}
 
 // First contact pays nothing. Accumulate the actual distance covered on
 // the rail, including fractional metres, and stop at the lip.
