@@ -46,7 +46,7 @@ import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?
 import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night74';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night79';
 import {createMapPicker} from './map-picker.js?v=night80';
-import {createModePicker} from './modes.js?v=night79';
+import {createModePicker} from './modes.js?v=night81';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
 import {renderRun} from './summary.js?v=night77';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
@@ -1154,7 +1154,10 @@ function modeTo(value,initialRunner=selectedRunner) {
     }
     else if (state.runner.seal) {
       const tip=state.scene==='playland'?'跳满 500 米入球池，按住上浮，松开下潜。':state.sea?'岸上跳满 500 米下水，按住上浮，松开下潜。':'按住蓄力，松开或蓄满起跳。';
-      $('quip').textContent=tip+(state.hungry?(state.scene==='playland'?'食物和金色风车补满体力。':'食物和能量饮料补满体力。'):'无食物，不消耗体力。');
+      const park=state.scene==='playland', supplies=['食物'];
+      if (state.course.weights!=='none') supplies.push(park?'玩具企鹅':'企鹅');
+      if (state.course.energy) supplies.push(park?'金色风车':'能量饮料');
+      $('quip').textContent=tip+(state.hungry?supplies.join('、')+'补满体力。':'无食物，不消耗体力。');
     }
     else if (!state.hungry && (state.sea || state.holiday || state.runner.fortune) && !isDrinkTrack(state.course)) {
       $('quip').textContent='本场没有食物，不消耗体力。'+(state.sea?.canSwim?'按住上浮，松开下潜。':'');
@@ -1721,16 +1724,22 @@ function reward(weight) {
   }
   addLift(state);
   if (state.seal) {
+    const refilled=weight.penguin && state.hungry && state.hungerRemaining<state.mealCapacity;
     // Retain the caught chick (including its position and panic pose)
     // after removing it from the pickup list. Scoring still happens once.
     if (weight.penguin) {
+      if (state.hungry) {
+        state.hungerRemaining=state.mealCapacity;
+        state.justAte=true;
+      }
       state.seal.fish=gulpTime;
       state.seal.bite={chick:weight,at:weight.x,x:(weight.x-state.distance)*stepX/unit,
         y:state.air-chickY(state,weight,state.time)};
       tone(380,105,.12,.15,'sine',.13);
     }
     state.queuedLine=null;
-    say(['一口吞！',state.scene==='playland'?'软乎乎的！':'别跑呀！','嘿嘿，又一只！'][(state.lifts-1)%3],1.05);
+    const line=['一口吞！',state.scene==='playland'?'软乎乎的！':'别跑呀！','嘿嘿，又一只！'][(state.lifts-1)%3];
+    say(line+(refilled?'体力全满！':''),1.05);
     particles(.3,state.air+.63,10,'prism');
     tone(580,880,.11,0,'triangle',.13);
     tone(950,1280,.14,.075,'sine',.13);
