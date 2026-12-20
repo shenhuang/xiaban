@@ -1,5 +1,5 @@
 import {roleCard} from '../role-card.js?v=night59';
-import {spriteUrl} from '../assets.js?v=night59';
+import {spriteUrl} from '../assets.js?v=night71';
 import {createProgress} from '../progression.js?v=night23';
 import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';

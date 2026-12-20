@@ -1,12 +1,13 @@
-import {magicTip} from './mermaid.js?v=night69';
-import {penguinIcon,sealCost} from './seal.js?v=night68';
+import {pickerBack} from './picker-header.js?v=night71';
+import {magicTip} from './mermaid.js?v=night71';
+import {penguinIcon,sealCost} from './seal.js?v=night71';
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
-import {milk,candies} from './toys.js?v=night58';
-import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night69';
+import {milk,candies} from './toys.js?v=night71';
+import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, pickupKind, foodSprite, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night71';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
-import {spriteUrl} from './assets.js?v=night69';
-import {mapNames,loveRun} from './selections.js?v=night68';
-import {romanceDay} from './calendar.js?v=night68';
+import {spriteUrl} from './assets.js?v=night71';
+import {loveRun} from './selections.js?v=night71';
+import {romanceDay} from './calendar.js?v=night71';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';
 const drinkAmounts={
@@ -25,10 +26,10 @@ function drinkLabel(kind,amount='',park=false) {
 
 const timedNote='比谁跑得远！心用完提前结束，暂停不计时。';
 const details = {
-  love214:['慢速 · 少量哑铃','躲开甜点，捡玫瑰补心。终点看爱心烟花。'],
-  love520:['慢速 · 少量哑铃','玫瑰补一心，跑到 5.20 km 看陆家嘴告白。'],
-  love770:['中速 · 适量哑铃','甜点渐多。跑过烟花和告白，去银河看鹊桥。'],
-  love1314:['快速 · 大量哑铃','小心井盖和空中甜点。终点有无人机表演。'],
+  love214:['慢速 · 少量爱心','甜点补体力，跳过情侣。终点看爱心烟花。'],
+  love520:['慢速 · 少量爱心','甜点补体力，玫瑰补心。跳过情侣去看告白。'],
+  love770:['中速 · 适量爱心','吃甜点，跳过情侣。跑到 7.70 km 看鹊桥。'],
+  love1314:['快速 · 大量爱心','甜点补体力，跳过井盖和情侣。终点看无人机。'],
   sprint: ['江湾体育场', '跳起来捡饮料加速'],
   warmup: ['慢速 · 少量哑铃', '先跑 1 公里热热身，跳起来捡哑铃。'],
   timed: ['中速 · 大量哑铃', timedNote],
@@ -79,7 +80,7 @@ const parkDetails = {
   endless:['奖券渐多','淘气堡和波波球海交替，每 50 km 折返。'],
   custom:['自由设置','淘气堡和海滩都能下水。选城市就专心跑步。']
 };
-const icons = {love214:'heart',love520:'rose',love770:'love-macarons',love1314:'love-chocolate',beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
+const icons = {love214:'heart',love520:'rose',love770:'snack-love-macarons',love1314:'snack-love-chocolate',beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
 // Show the sealed lid from above in both menus. Its track sprite is foreshortened.
 function hazardIcon(park,beach,runner) {
   if (park || beach) return spriteUrl(park?'spring-box':'urchin');
@@ -142,7 +143,7 @@ function settingRow([key, title, options]) {
       '" data-value="' + value + '">' + label + '</button>').join('') + '</div>';
 }
 
-export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
+export function createModePicker(onStart,onBack,map) {
   // Display the four extra modes only on their own map.
   const sprint=presets.find(mode=>mode.id==='sprint');
   const menu=[...romancePresets,...presets.filter(mode=>mode!==sprint),sprint];
@@ -152,9 +153,7 @@ export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
   modal.innerHTML = `
     <div class="mode-panel choicePanel">
       <header>
-        <button id="modeBack" type="button" class="control" aria-label="返回首页"><span></span></button>
         <h2 id="modeTitle">模式选择</h2>
-        <button id="modeMap" type="button" aria-haspopup="dialog"><canvas width="112" height="58"></canvas><span></span></button>
       </header>
       <div id="modeList" role="group" aria-label="跑步模式">
         ${menu.map(modeButton).join('')}
@@ -208,7 +207,7 @@ export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
   document.body.append(modal);
 
   const get = id => modal.querySelector('#' + id);
-  const back = get('modeBack');
+  const back=pickerBack(get('modeTitle'),'modeBack',goBack);
   const start = get('modeStart');
   const list = get('modeList');
   const form = get('modeForm');
@@ -275,11 +274,9 @@ export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
       note=season==='christmas' ? '圣诞上海 · 吃点心补体力，小心热红酒。' : '新年上海 · 吃年货补体力，跳过鞭炮。';
       if (course.timeLimit) note+= '时间到或心用完就结束。';
     } else if (form.hidden && course.id!=='sprint' && venue==='romance') {
-      if (runner.seal || runner.fortune) {
-        if (course.food!=='none' || runner.fortune) note='吃甜点补体力，玫瑰补一心。小心热红酒！';
-      } else if (course.food!=='none' && !loveRun(course)) {
-        note=runner.power?'出拳打飞甜点，玫瑰补一心。':'避开甜点和红酒，捡玫瑰补一心。';
-      }
+      if (!loveRun(course)) note='吃甜点补体力，跳过亲热的情侣。'+(course.coffee?'玫瑰补一心。':'');
+      if (runner.power) note='吃甜点补体力，出拳挡住狗粮。'+(course.coffee?'玫瑰补一心。':'');
+      if (course.timeLimit) note+='时间到或心用完就结束。';
     } else if (form.hidden && !course.timeLimit && runner?.power && !isWaterScene(venue)) {
       note=course.food==='none' ? '自动捡起高低两处的哑铃，井盖已封好。' :
         '点击出拳打飞小吃，每 1 秒补一拳。';
@@ -325,8 +322,9 @@ export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
       runner.fortune || season ? fortuneDetails : details;
     let [heading,note]=copy[selected.id] || details[selected.id];
     if (selected.id!=='sprint') {
-      if (runner.seal) heading=heading.replace(/哑铃|金币|奖券/g,'企鹅');
-      else if (runner.fortune) heading=heading.replace(/哑铃|奖券/g,'金币');
+      if (runner.seal) heading=heading.replace(/哑铃|金币|奖券|爱心/g,'企鹅');
+      else if (runner.fortune) heading=heading.replace(/哑铃|奖券|爱心/g,'金币');
+      else if (venue==='romance') heading=heading.replace('哑铃','爱心');
       if (isWaterScene(venue) && !canSwim(venue,runner) && selected.id!=='timed') {
         const safe=selected.id==='warmup' || selected.id==='beginner';
         const food=venue==='playland'?'糖果':'海鲜', danger=venue==='playland'?'小丑盒':'海胆';
@@ -339,7 +337,6 @@ export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
       if (venue==='tokyo') note=note.replace('夜市小吃','日式小吃').replace('跳过小吃','跳过寿司和团子');
     }
     setDescription(heading,note);
-    mapLabel(selected.id==='sprint'?'stadium':venue);
     start.querySelector('span').textContent = '确认模式';
   }
 
@@ -348,8 +345,7 @@ export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
     const beach=isWaterScene(scene), park=scene==='playland';
     eventRow.hidden=scene!=='stadium';
     if (!eventRow.hidden) showDiscipline('custom',custom.hurdles);
-    const coins=runner.fortune || isHoliday(scene);
-    const reward=runner.seal?'企鹅':coins?'金币':park?'奖券':'哑铃';
+    const reward={penguin:'企鹅',coin:'金币',ticket:'奖券',heart:'爱心',dumbbell:'哑铃'}[pickupKind(scene,runner)];
     rewardRow.firstElementChild.textContent=reward;
     rewardRow.setAttribute('aria-label',reward);
     modal.classList.toggle('beachSettings',beach);
@@ -412,8 +408,8 @@ export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
       return '躲开鞭炮。年货管饱 10 秒，大餐 15 秒。';
     }
     if (scene==='romance') {
-      const meal=custom.food==='none'?'沿途没有食物。':runner.fortune?'吃甜点补体力。':'避开甜点和红酒。';
-      return meal+(custom.coffee?'捡玫瑰花补一心。':'沿途有四场里程灯光秀。');
+      const tip=runner.power?'出拳挡住狗粮。':'跳过亲热的情侣。';
+      return '甜点补体力，留意热红酒。'+tip+(custom.coffee?'玫瑰补心。':'');
     }
     const meal=scene==='tokyo'?'寿司和团子':'夜市小吃';
     if (runner.fortune) return '记得吃'+meal+'补充体力。';
@@ -515,11 +511,10 @@ export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
         if (custom.food==='none') custom.food='few';
       } else if (safe && (runner.fortune || isHoliday(scene))) {
         custom.food='few';
-        custom.weights='none';
+        if (scene!=='romance' || runner.fortune) custom.weights='none';
       }
     }
     custom.scene=venue;
-    mapLabel(venue);
     if (custom.timeLimit) minutes=custom.timeLimit/60;
     else if (custom.target!==null) finiteKm=Number((custom.target/1000).toFixed(4));
     selected = custom;
@@ -558,21 +553,10 @@ export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
     onBack();
   }
 
-  function mapLabel(scene) {
-    const button=get('modeMap'),canvas=button.querySelector('canvas');
-    button.setAttribute('aria-label','选择地图，当前为'+mapNames[scene]);
-    button.querySelector('span').textContent=mapNames[scene];
-    if (canvas.dataset.scene!==scene) thumb(canvas,scene);
-  }
-  get('modeMap').onclick=()=>changeMap(selected.id==='sprint'?'stadium':venue,()=>{
-    if (selected.id==='sprint') selected=presets[0];
-    refreshCalendar();
-    if (form.hidden) list.scrollTop=0;
-  });
   function refreshCalendar() {
     if (!runner) return;
     venue=map(runner);
-    season=isHoliday(venue)?venue:null;
+    season=isHoliday(venue) && venue!=='romance'?venue:null;
     const park=venue==='playland',beach=venue==='beach',love=venue==='romance';
     const day=romanceDay(),recommend=day==='valentine'?'love214':day==='qixi'?'love770':null;
     for (const option of options.slice(0,romancePresets.length)) {
@@ -583,15 +567,14 @@ export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
     }
     if (!love && loveRun(selected)) selected=presets[0];
     list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
-      runner.seal ? 'url('+penguinIcon(park)+')' : 'url(./assets/'+(runner.fortune || season ? 'coin' : park ? 'ticket' : 'dumbbell')+'.png)';
+      runner.seal ? 'url('+penguinIcon(park)+')' : 'url(./assets/'+pickupKind(venue,runner)+'.png)';
     const meal=park?candies[0]:beach?'lobster':love?'love-cake':venue==='tokyo'?'sushi':venue==='christmas'?'gingerbread':season?'jiaozi':'burger';
-    list.querySelector('[data-mode-id="medium"] .mode-icon').style.backgroundImage='url(./assets/'+meal+'.png)';
+    list.querySelector('[data-mode-id="medium"] .mode-icon').style.backgroundImage='url(./assets/'+foodSprite(venue,meal)+'.png)';
     list.querySelector('[data-mode-id="hard"] .mode-icon').style.backgroundImage='url('+hazardIcon(park,beach,runner)+')';
     if (!modal.open) return;
     if (form.hidden) showModes();
     else {
       custom.scene=venue;
-      mapLabel(venue);
       updateSettings();
     }
   }
@@ -672,7 +655,6 @@ export function createModePicker(onStart,onBack,{map,thumb,changeMap}) {
     showGoal();
   });
   quantity.addEventListener('input',updateSettings);
-  back.addEventListener('click',goBack);
   start.addEventListener('click', () => {
     // Keep dormant land pickups and hurdles when another map uses fruit.
     if (selected.id === 'custom') selected=custom;

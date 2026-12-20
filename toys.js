@@ -1,7 +1,7 @@
 // Recovered playland runs can keep the same scores for older candy slots.
 export const gum='bubble-tape';
 export const candies=[gum,'swirl-pop','kiss-chocolate','cotton-candy','red-gummy','fruit-drop','rabbit-toffee','fruit-jelly','rainbow-candy'];
-export const toyFish=['balloon-clown','balloon-tang'];
+export const toyFish=['balloon-clown','balloon-tang','balloon-puffer','balloon-seahorse','balloon-butterfly'];
 export const milk='ad-milk';
 export const toyMenu={
   [gum]:[11,'吹个大泡泡！'],
@@ -14,5 +14,8 @@ export const toyMenu={
   'fruit-jelly':[11,'果冻比我还会跳！'],
   'rainbow-candy':[12,'彩虹糖，吃到彩虹啦！'],
   'balloon-clown':[9,'小丑鱼，打足了气！'],
-  'balloon-tang':[8,'蓝胖子，别漏气呀！']
+  'balloon-tang':[8,'蓝胖子，别漏气呀！'],
+  'balloon-puffer':[9,'捏捏河豚，噗！'],
+  'balloon-seahorse':[8,'给小海马上发条！'],
+  'balloon-butterfly':[9,'糖果色的蝴蝶鱼！']
 };

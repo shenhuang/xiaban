@@ -71,14 +71,20 @@ export function roseRail(original) {
 }
 export function roseCar(original) {
   if (car) return car;
-  car=canvas(original.width,original.height);
+  // The passengers share the regular chassis. Reserve space above their ears.
+  car=canvas(original.width,original.height+10);
   const c=car.getContext('2d');
-  c.drawImage(original,0,0);
+  c.drawImage(original,0,10);
   for (let i=0;i<4;i++) {
-    c.setTransform(1,0,0,1,i*car.width/4,0);
+    c.setTransform(1,0,0,1,i*car.width/4,10);
     strand(c,6,30,45,-4,1,i);
-    for (const [x,y] of [[17,27],[25,27],[32,26],[23,22],[110,18],[121,18],[115,14],[127,21]]) flower(c,x,y);
-    heart(c,73,36,1,cream);
+    for (const [x,y] of [[17,27],[25,27],[32,26],[23,22],[124,21],[131,23]]) flower(c,x,y);
+    const bob=[0,1,0,-1][i];
+    for (const [x,y,color] of [[89,-4+bob,rose],[113,-2-bob,pink]]) {
+      heart(c,x,y,1,color);
+      dot(c,cream,x-3,y-2,2);
+    }
+    heart(c,73,37,1,cream);
   }
   return car;
 }
@@ -257,30 +263,6 @@ function magpie(c,x,y,k,t,dir) {
   }
   c.restore();
 }
-function cupid(c,x,y,k,t,age) {
-  c.save();c.translate(round(x),round(y));c.scale(k,k);
-  const wing=round(4*sin(t*13));
-  for(let i=0;i<5;i++) {
-    const z=-17+2*i,v=6-i*2+wing;
-    rect(c,'#8862c4',z,v-6,13-i,5);rect(c,cream,z,v-6,13-i,3);
-  }
-  rect(c,'#ffca9e',-13,8,10,3);rect(c,'#ffca9e',-14,6,3,4);
-  rect(c,pink,-10,4,12,6);rect(c,cream,-7,2,10,4);
-  rect(c,'#ffca9e',-1,3,11,2);
-  dot(c,ink,1,-2,13);dot(c,'#ffd5af',2,-1,10);
-  for (const [x,y] of [[-6,-4],[-5,-7],[-1,-9],[3,-8],[6,-6],[-6,0]]) {
-    dot(c,'#d67539',x,y,6);dot(c,gold,x,y-1,5);dot(c,cream,x-1,y-2,2);
-  }
-  rect(c,ink,4,-3,2,3);rect(c,'#ff8173',1,0,3,2);
-  rect(c,cream,0,-15,10,1);rect(c,gold,-2,-14,14,1);
-  for(let j=-8;j<=8;j++) {
-    rect(c,gold,10+round(4*cos(j*Math.PI/16)),j+3,2,1);
-    rect(c,cream,10,j+3,1,1);
-  }
-  const arrow=age*age*34;
-  rect(c,gold,6+arrow,2,18,2);heart(c,24+arrow,3,1,rose);dot(c,cream,22+arrow,1,2);
-  c.restore();
-}
 // A sparse diagonal Milky Way with deterministic star clusters.
 function milkyWay(c,w,h,t) {
   const y=h*.23, k=Math.min(h/390,w/380);
@@ -309,10 +291,6 @@ function passing(c,w,h,t,qixi) {
   } else {
     const a=(t/36+.64)%1;
     balloon(c,a*(w+92*k)-46*k,h*(.31-a*.23+.028*cos(t*.36)),1.25*k,t);
-    const age=(t+6)%28-9;
-    if (age>=0 && age<=8) {
-      cupid(c,(w+96*k)*age/8-48*k,h*(.21+.046*sin(t*1.7)),1.65*k,t,Math.max(0,age-2.75));
-    }
   }
   const n=Math.min(40,round(w/21));
   for (let i=0;i<n;i++) {

@@ -1,10 +1,10 @@
-import {decodeImage} from './assets.js?v=night69';
+import {decodeImage} from './assets.js?v=night71';
 // All distances in this module are simulated meters, including between restarts.
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
 import {christmasFerry} from './ferry-trim.js?v=night63';
 import {sleighPass,sleighPeriod} from './sleigh.js?v=night65';
-import {roseFerry,roseCar,romanticLights,romanticSky,romanticSkyline} from './romance-art.js?v=night68';
-export {roseRail} from './romance-art.js?v=night68';
+import {roseFerry,roseCar,romanticLights,romanticSky,romanticSkyline} from './romance-art.js?v=night71';
+export {roseRail} from './romance-art.js?v=night71';
 const legLength = 10000;
 const route = [
   { name: '前滩滨江', image: 'qiantan-wide' },
@@ -299,9 +299,11 @@ export function drawTraffic(ctx, art, width, floor, unit, time, christmas=false,
   const age = elapsed % period;
   const {name, scale, duration} = traffic[pass%traffic.length];
   if (age >= duration) return;
-  const vehicle = romance && name==='coupe' ? roseCar(art[name]) : art[name];
+  const date = romance && name==='coupe';
+  const original = art[date ? 'coupe-date' : name];
+  const vehicle = date ? roseCar(original) : original;
   const cell = vehicle.width/4;
-  const h = Math.round(unit*scale);
+  const h = Math.round(unit*scale*vehicle.height/original.height);
   const w = Math.round(h*cell/vehicle.height);
   const x = Math.round(width-(width+w)*age/duration);
   // The asphalt spans rows 46–97. All sheets have one clear row below the tires.

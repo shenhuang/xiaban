@@ -1,9 +1,9 @@
 import {validChase,validEncounter} from './chase.js?v=night52';
-import {canSwim,isWaterScene,metersPerUnit,foodFor,isHoliday,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night69';
-import {gum,milk} from './toys.js?v=night58';
-import {supplies} from './surf.js?v=night69';
-import {validTrace} from './ghost.js?v=night69';
-import {validRoute} from './challenge.js?v=night69';
+import {canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night71';
+import {gum,milk} from './toys.js?v=night71';
+import {supplies} from './surf.js?v=night71';
+import {validTrace} from './ghost.js?v=night71';
+import {validRoute} from './challenge.js?v=night71';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -145,14 +145,15 @@ function validState(s,runner,course,day,runners) {
       Boolean(s.crush)!==Boolean((runner.daydream && !sprint) || usesMagic) ||
       (s.crush && !['waiting','hearts','thinking'].includes(s.crush.phase)) ||
       Boolean(s.fall)!==(s.pit>0) || (s.fall && ![s.fall.start,s.fall.hole,s.fall.air].every(finite))) return false;
-  if (s.holiday!==isHoliday(s.scene) || s.coins!==Boolean(!sprint && !runner.seal && !runner.chase && (runner.fortune || s.holiday)) ||
-      s.hungry!==Boolean(s.course.food!=='none' && (s.coins || runner.seal || coast)) || s.bucketDay!==(s.scene==='shanghai' && day===4 && s.course.food!=='none')) return false;
+  if (s.holiday!==isHoliday(s.scene) || s.coins!==Boolean(!sprint && !runner.chase && pickupKind(s.scene,runner)==='coin') ||
+      s.hungry!==Boolean(s.course.food!=='none' && (s.holiday || s.coins || runner.seal || coast)) || s.bucketDay!==(s.scene==='shanghai' && day===4 && s.course.food!=='none')) return false;
   if (s.gumAt!=null && (s.scene!=='playland' || !nonnegative(s.gumAt) || s.gumAt>s.time)) return false;
   const {heals,menu,water}=supplies(s.scene);
   if (s.seal?.bite?.kind!=null && !water.includes(s.seal.bite.kind)) return false;
   const kinds=new Set(coast ? [...heals,...Object.keys(menu),'urchin','jellyfish'] : foodFor(runner,s.course,day));
   if (!coast && (s.course.wells || s.course.id==='endless')) kinds.add('well');
   if (!runner.chase && s.scene==='festival') kinds.add('firecracker');
+  if (!runner.chase && s.scene==='romance') kinds.add('couple');
   if (course.hurdles) {
     if (![s.group,s.hurdleHits,s.hurdlesCleared].every(n=>Number.isSafeInteger(n) && n>=0)) return false;
     if (s.fall?.hurdle && (!s.hurdleHits || s.boost || s.fall.spike || s.fall.blast)) return false;
@@ -263,6 +264,15 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
           if (state.runner==='sophia' && state.scene==='shanghai' && !course.duel &&
               !course.scene && !state.course.scene) state.course.scene=course.scene='shanghai';
           updatePlaylandSave(state);
+          // Existing romance runs keep their food density, live hearts and
+          // remaining pickups. Start a full meal timer only if it is new.
+          if (state.scene==='romance' && state.holiday===false) {
+            state.holiday=true;
+            if (state.course.food!=='none' && !state.hungry) {
+              state.hungry=true;
+              state.hungerRemaining=state.mealCapacity=mealInterval;
+            }
+          }
           const runner=runners.find(r=>r.id===state?.runner);
           if (!runner || !available(runner) || !restoreDrinks(state,course) ||
               !validState(state,runner,course,day,runners)) continue;

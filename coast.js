@@ -1,3 +1,5 @@
+import {runningLine} from './lane.js?v=night71';
+
 // The coast is drawn on a small pixel grid. Each parallax layer is a seamless
 // strip generated once, with only the surf and wildlife painted every frame.
 const {sin,cos,round,ceil,abs,PI}=Math;
@@ -154,7 +156,7 @@ function shell(c,x,y,r) {
   oval(c,'#ffb7a5',x,y,r,r*.69);
   for(let n=-2;n<=2;n++)line(c,n%2?'#f4a378':'#fff5ce',x,y+r*.45,x+r*n*.48,y-r*(.72-abs(n)*.21));
 }
-function beachLayers(w,h,f) {
+function beachLayers(w,h,f,centre) {
   const rng=random(73), horizon=round(f*.573), shore=round(f*.865), u=Math.max(.35,Math.min(1.15,w/215,h/342));
   const base=surface(w,h), span=Math.max(940,w+300);
   gradient(base,0,horizon,['#163d93','#106cdb','#25b6f1','#72e4fc','#c1f4ff','#fffbc7']);
@@ -174,16 +176,23 @@ function beachLayers(w,h,f) {
   for(let x=-37;x<span;x+=round((192+rng()*104)*u)) {
     island(land,x,horizon,round((93+64*rng())*u),horizon*(.25+.26*rng()),rng,false);
   }
-  gradient(base,horizon,shore-horizon+13,['#1765b8','#008ace','#08b9cf','#27e9d3','#72f6dc','#cafde7']);
-  gradient(base,shore+12,h-shore-12,['#ffd998','#ffde97','#ffd48a','#f3ac65','#e69761']);
+  // The pale, smooth sand straddles the runner's foot line. Leave room for
+  // the moving wash behind the path and keep shells in the warmer foreground.
+  const wash=shore+Math.max(10,Math.min(14,round((f-shore)*.4)));
+  const half=Math.max(0,Math.min(round((f-shore)*.46),centre-wash,h-centre-1));
+  gradient(base,horizon,wash-horizon,['#1765b8','#008ace','#08b9cf','#27e9d3','#72f6dc','#cafde7']);
+  rect(base,'#ffd397',0,wash,w,Math.max(0,centre-half-wash));
+  if (half) gradient(base,centre-half,half*2,['#ffd397','#ffe2a4','#ffefbb','#ffe2a4','#ffd397']);
+  gradient(base,centre+half,h-centre-half,['#ffd397','#ffca81','#f3ac65','#e69761']);
   const beachTile=surface(1120,h-shore+24);
-  const py=f-shore+24;
+  const py=centre-shore+24;
   for(let i=0;i<1700;i++){
     const x=rng()*beachTile.canvas.width,y=27+rng()*(h-shore);
-    rect(beachTile,i%4?'#d883423f':'#fff4b29e',x,y,1+rng()*4);
+    const smooth=abs(y-py)<half*.7;
+    rect(beachTile,i%4?(smooth?'#d883421f':'#d883423f'):'#fff6c2ad',x,y,1+rng()*4);
   }
   for(let i=0;i<54;i++){
-    const x=8+rng()*(beachTile.canvas.width-16),y=py+(h-f)*(.16+.79*rng());
+    const x=8+rng()*(beachTile.canvas.width-16),y=py+(h-centre)*(.26+.69*rng());
     if(i%5===0) starfish(beachTile,x,y,3+rng()*4);
     else if(i%3===0) shell(beachTile,x,y,2+rng()*3);
     else {
@@ -203,7 +212,7 @@ function beachLayers(w,h,f) {
     if(x===646) palm(palms,x+round(k*.28),root+2,k*.67,rng);
     for(let i=0;i<20;i++)rect(palms,i%2?'#c68d50':'#ffe8b1',x+(rng()-.5)*k*.86,root+1+rng()*3,1+3*rng());
   }
-  return {base,air,land,beachTile,palms,horizon,shore,groves};
+  return {base,air,land,beachTile,palms,horizon,shore,wash,groves,centre};
 }
 // Project the splash into a gap between the palm groves on the current
 // sand tile. Prefer the nearest opening, even on a narrow phone screen.
@@ -235,8 +244,9 @@ function sailboat(c,x,y,s,t) {
   rect(c,'#812e52',x-s*.36,y+2,s*.76);
   rect(c,'#f9f9c8bd',x-s*.5,y+4,s*.94);
 }
-function drawBeach(c,w,h,f,t,d,ground) {
-  const {base,air,land,beachTile,palms,horizon,shore}=beach ||= beachLayers(w,h,f);
+function drawBeach(c,w,h,f,centre,t,d,ground) {
+  if (beach?.centre!==centre) beach=beachLayers(w,h,f,centre);
+  const {base,air,land,beachTile,palms,horizon,shore,wash}=beach;
   beach.ground=ground;
   c.drawImage(base.canvas,0,0);
   tile(c,air,d*.44+t*1.05);
@@ -271,7 +281,7 @@ function drawBeach(c,w,h,f,t,d,ground) {
   for(let x=0;x<w;x+=2) {
     const a=(x+d*9)*.068;
     const y=round(shore+swash*4+sin(a+t)*2+1.6*sin(a*2.4-t*.78)+cos(a*4.2+t*2));
-    rect(c,'#ffd397',x,y,2,shore+14-y);
+    rect(c,'#ffd397',x,y,2,wash-y);
     rect(c,'#cf8d60',x,y,2,2+motion*.5);
     rect(c,'#fff4c5',x,y+1,2,1);
     rect(c,'#eafffa',x,y-3,2,3+round(sin(a*7+t)));
@@ -492,7 +502,7 @@ export function drawCoast(ctx,width,height,floorY,unit,time,distance,underwater,
   // Match game.js stepX using the original CSS viewport, before grid rounding.
   const ground=round(distance*w*(stepX==null ? (width<height*.82 ? .289 : .27) : stepX/width));
   if(underwater) drawReef(c,w,h,f,t,distance,ground);
-  else drawBeach(c,w,h,f,t,distance,ground+118);
+  else drawBeach(c,w,h,f,round(h*runningLine(floorY,unit)/height),t,distance,ground+118);
   show(ctx,c,width,height);
 }
 

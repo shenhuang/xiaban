@@ -1,7 +1,7 @@
 // This pickup has its own schedule. It must not move shared food, dumbbells,
 // obstacles or drinks, even when a different runner accepts the challenge.
-import {courseRandom,layoutSpeed} from './race.js?v=night69';
-import {newCrush,afterRunning} from './sophia.js?v=night69';
+import {courseRandom,layoutSpeed} from './race.js?v=night71';
+import {newCrush,afterRunning} from './sophia.js?v=night71';
 
 export function startMagic(s,locked) {
   if (s.runner.id==='sophia' && s.scene==='beach' && locked)

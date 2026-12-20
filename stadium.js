@@ -1,3 +1,4 @@
+import {trackTop} from './lane.js?v=night71';
 // Jiangwan at dusk. Paint the detailed stands and skyline once, then move the
 // infield and lane markings independently. The poster uses the same scenery.
 let background, pitch, pitchSport, track, fence;
@@ -516,7 +517,7 @@ export function drawStadium(ctx,w,h,floor,scroll,step,time=0,seed=0) {
   }
   track??=runningTrack();
   fence??=wireFence();
-  const ground=Math.round(floor-23*unit);
+  const ground=trackTop(h,floor,true);
   const turf=Math.round(ground-72*unit);
   const shift=Math.round(10*scale*Math.sin(scroll*.044));
   const bw=Math.ceil(width*scale);

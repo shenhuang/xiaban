@@ -1,15 +1,18 @@
-import {candies,toyFish,milk,toyMenu} from './toys.js?v=night58';
-import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night69';
+import {candies,toyFish,milk,toyMenu} from './toys.js?v=night71';
+import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night71';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];
-export const reefMeals=['reef-fish','blue-fish'];
+export const reefMeals=['reef-fish','blue-fish','reef-puffer','reef-seahorse','reef-butterfly'];
 export const fruitNames={banana:'香蕉',pineapple:'菠萝','dragon-fruit':'火龙果'};
 export const fruits=Object.keys(fruitNames);
 export const seafoodMenu={
   'grilled-fish':[14,'烤鱼多放孜然！'],'shrimp-skewer':[11,'烤虾串，再来三串！'],
   'tom-yum':[10,'冬阴功，酸到开胃！'],lobster:[14,'龙虾，一口一个！'],'fried-rice':[16,'炒饭要加双份蛋！'],
-  'reef-fish':[9,'生鱼片自己游来了！'],'blue-fish':[8,'比我游得慢吧！']
+  'reef-fish':[9,'生鱼片自己游来了！'],'blue-fish':[8,'比我游得慢吧！'],
+  'reef-puffer':[9,'河豚鼓起了小肚子！'],
+  'reef-seahorse':[8,'海马的尾巴打了个卷！'],
+  'reef-butterfly':[9,'蝴蝶鱼，海底也开花！']
 };
 // The two maps share timing and collision rules, but use separate menus.
 const beach={land:beachMeals,water:reefMeals,heals:fruits,names:fruitNames,menu:seafoodMenu};

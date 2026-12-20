@@ -10,7 +10,7 @@
   <meta name="description" content="选路飞、堡主、十五、哪吒、财神 CY、索菲亚或人鱼 Sophia，夜跑上海和东京，举哑铃、吃小吃、捡金币。">
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
-  <link rel="preload" href="./assets/game-ui.woff2?v=night69" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/game-ui.woff2?v=night71" as="font" type="font/woff2" crossorigin>
   <style>
     html,body {margin:0; background:#08104e}
     #game:not([data-booted]) {width:100vw; height:100vh; overflow:hidden}
@@ -32,8 +32,8 @@
     }
     .entryLoad img {max-width:86vw}
   </style>
-  <link rel="stylesheet" href="./style.css?v=night69" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
-  <link rel="stylesheet" href="./modes.css?v=night68" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./style.css?v=night71" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./modes.css?v=night71" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./choices.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
 </head>
@@ -58,10 +58,10 @@
         <div id="lives" role="img" aria-label="3 颗心"></div>
         <button id="homeLevel" type="button" aria-haspopup="dialog" hidden><img src="./assets/dumbbell.png" alt=""><span></span></button>
         <div id="weights"><img src="./assets/dumbbell.png" alt="哑铃"><span id="liftTotal">× 0</span></div>
+        <div id="hunger" hidden><span>体力</span><strong id="hungerTime"></strong><i></i></div>
         <div id="buddyStatus" hidden></div>
         <div id="punchMeter" role="img" aria-label="拳力" hidden><i></i><i></i><i></i></div>
         <div id="magic" role="meter" aria-label="魔法" aria-valuemin="0" aria-valuemax="100" hidden><i></i><span>魔法</span><strong></strong></div>
-        <div id="hunger" hidden><span>体力</span><strong id="hungerTime"></strong><i></i></div>
       </div>
       <div id="score">
         <div class="meters"><span id="distance">0.00</span><span class="unit">km</span></div>
@@ -122,7 +122,7 @@
     </div>
     <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
       <div id="card">
-        <h2 id="dialogTitle">休息一下</h2>
+        <header><h2 id="dialogTitle">休息一下</h2></header>
         <div id="picker" hidden>
           <div class="roster" role="group" aria-label="可选角色"></div>
           <div class="traitLine"><div id="trait" aria-live="polite"></div>
@@ -368,6 +368,6 @@
       }));
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.min.js?v=night70"></script>
+  <script id="gameModule" type="module" src="./game.min.js?v=night71"></script>
 </body>
 </html>

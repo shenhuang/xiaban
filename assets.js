@@ -28,7 +28,7 @@ export function spriteUrl(name) {
       ['duo-buddy','power-punch','flight-flight','duo-urchin','surf-swim','sophia-think'].includes(name)) {
     return './assets/'+name+'.webp?v=night43';
   }
-  const suffix=name.startsWith('bao-') ? '?v=night12' : ['taxi','coupe'].includes(name) ? '?v=night8' : '';
+  const suffix=name.startsWith('bao-') ? '?v=night12' : name==='coupe' ? '?v=night71' : name==='taxi' ? '?v=night8' : '';
   return './assets/'+name+'.png'+suffix;
 }
 

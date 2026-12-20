@@ -135,22 +135,26 @@ function portrait(ctx,t,prince) {
     rect(21,45,4,1,'#a3eaff');rect(36,45,4,1,'#a3eaff');
     rect(29,48,3,6,'#5975cc');rect(30,49,1,1,pearl);rect(30,52,1,1,pearl);
   }
-  // Narrow blank face with a side part. The three glyphs are drawn separately.
-  rect(18,16,25,18,ink);rect(21,12,19,26,ink);rect(25,10,11,34,ink);
-  rect(17,26,27,7,ink);rect(18,27,25,5,'#ffc0a3');
-  rect(21,20,19,20,ink);rect(23,39,15,3,ink);rect(24,41,13,2,ink);
-  rect(22,17,17,22,'#ece7ff');rect(24,38,13,3,'#ece7ff');rect(26,40,9,2,'#ece7ff');
-  rect(23,17,15,21,'#fff');rect(25,36,11,4,'#fff');
-  rect(19,17,5,8,hair);rect(37,16,5,10,hair);rect(22,13,17,4,hair);
-  rect(22,15,5,4,hair);rect(23,19,3,3,hair);rect(35,16,3,4,hair);
-  rect(26,11,9,3,hair);rect(19,12,4,4,ink);rect(37,11,4,3,ink);
-  rect(22,15,5,2,glint);rect(20,17,3,2,glint);rect(35,15,4,2,glint);
+  // Round cheeks and a tapered jaw shared by both costumes.
+  const shadow='#ece7ff';
+  rect(17,19,27,12,ink);rect(19,16,23,18,ink);rect(22,14,17,8,ink);
+  rect(25,12,11,4,ink);rect(16,28,29,7,ink);rect(17,29,27,4,'#ffc0a3');
+  rect(19,23,23,14,ink);rect(21,35,19,5,ink);rect(23,37,15,4,ink);
+  rect(20,20,21,16,shadow);rect(22,34,17,5,shadow);rect(24,38,13,2,shadow);
+  rect(27,39,7,2,shadow);rect(21,20,19,15,'#fff');rect(23,34,15,4,'#fff');
+  rect(25,37,11,2,'#fff');rect(28,38,5,2,'#fff');
+  // Swept fringe, leaving the central column clear for the vertical label.
+  rect(26,13,9,5,hair);rect(23,15,15,5,hair);rect(20,17,21,3,hair);
+  rect(18,20,4,8,hair);rect(21,19,4,5,hair);rect(24,19,2,3,hair);
+  rect(36,18,4,5,hair);rect(39,20,4,8,hair);rect(38,22,3,3,hair);
+  rect(20,20,3,2,glint);rect(22,18,5,2,glint);rect(26,16,4,2,glint);
+  rect(36,17,3,2,glint);rect(39,19,2,2,glint);
   if (prince) {
-    rect(22,6,3,6,ink);rect(36,6,3,6,ink);rect(29,4,3,8,ink);
-    rect(24,8,13,6,ink);rect(27,7,7,4,ink);
-    rect(23,7,1,2,gold);rect(37,7,1,2,gold);rect(30,5,1,3,gold);
-    rect(25,9,11,4,gold);rect(28,8,5,3,gold);rect(25,12,11,1,'#fff688');
-    rect(29,9,3,2,ruby);rect(26,10,1,1,pearl);rect(34,10,1,1,pearl);
+    rect(22,8,3,6,ink);rect(36,8,3,6,ink);rect(29,6,3,8,ink);
+    rect(24,10,13,6,ink);rect(27,9,7,4,ink);
+    rect(23,9,1,2,gold);rect(37,9,1,2,gold);rect(30,7,1,3,gold);
+    rect(25,11,11,4,gold);rect(28,10,5,3,gold);rect(25,14,11,1,'#fff688');
+    rect(29,11,3,2,ruby);rect(26,12,1,1,pearl);rect(34,12,1,1,pearl);
   }
 }
 
@@ -216,11 +220,15 @@ export function drawCrush(ctx,c,heart,x,y,unit,width,height,reverse,still,mermai
     if (reverse) {ctx.translate(61,0);ctx.scale(-1,1);}
     portrait(ctx,t,mermaid);
     ctx.restore();
+    // Compress the glyphs vertically so the name fits the face in either direction.
+    ctx.save();
+    ctx.scale(k,.74*k);
     ctx.fillStyle=ink;
-    ctx.font=Math.round(6.8*k)+'px Arcade, sans-serif';
+    ctx.font='8px Arcade, sans-serif';
     ctx.textAlign='center';
     ctx.textBaseline='middle';
-    for (let i=0;i<3;i++) ctx.fillText('前男友'[i],0,((i-1)*7.14-.96)*k,12*k);
+    for (let i=0;i<3;i++) ctx.fillText('前男友'[i],0,(i-1)*8.2-.15);
+    ctx.restore();
   }
   if (pop>0) {
     ctx.scale(scale,scale);

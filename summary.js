@@ -1,6 +1,6 @@
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night69';
+import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night71';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;
@@ -227,7 +227,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const suffix='?v=night69'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night71'+(exportAttempt ? '&retry='+exportAttempt : '');
   // Keep the export tools lazy. A concatenation inside import() creates a bundle glob.
   const recap='./recap.js'+suffix, qr='./vendor/qrcode-generator.js'+suffix;
   return Promise.all([import(recap),import(qr)]).catch(error=>{
@@ -243,6 +243,7 @@ function runQuip(r,km) {
   if (!runner) return r.comment;
   const who=runner.name;
   if (!finished) {
+    if (culprit==='couple') return '单身狗受到暴击，今天的狗粮管饱。';
     if (culprit==='magic') return '魔法耗尽，没跑到下一瓶药水。';
     if (culprit==='kfc-bucket') return who+'跑了 '+km+' 公里，还是没跑过全家桶。';
     if (culprit==='hunger') return score && r.coins ? '揣着 ¥'+score+'，竟然饿倒在路边。' :
@@ -294,6 +295,7 @@ function runQuip(r,km) {
   if (topCombo>=25) return topCombo+' 连击！'+who+'的手比腿先练出了肌肉。';
   if (runner.id==='bao' && scene==='tokyo') return '堡主跑完东京湾，旋转寿司还在原地转。';
   if (r.lives===1) return '就剩一颗心，省着用还真跑完了！';
+  if (scene==='romance' && lifts && !r.coins) return '收集了 '+lifts+' 颗爱心，装满了口袋！';
   if (lifts && !r.coins) return '举了 '+lifts+' 次哑铃，健身卡又白办了。';
   if (meals) return '吃了 '+meals+' 份夜宵，终点居然没有打包盒。';
   return r.comment;
@@ -343,8 +345,8 @@ export function renderRun(run) {
   pitCount.textContent = setbacks;
   write('actionType',punches===null ? '跳跃次数' : '出拳次数');
   write('jumps',punches ?? jumps);
-  write('liftLabel',sprint?(park?'加速风车':'加速饮料'):run.runner.seal?(park?'玩具企鹅':'捉到企鹅'):coins ? '捡到金币' : park?'收集奖券':'举起哑铃');
-  write('liftUnit',sprint?(park?'个':'份'):run.runner.seal?'只':coins ? '枚' : park?'张':'次');
+  write('liftLabel',sprint?(park?'加速风车':'加速饮料'):run.runner.seal?(park?'玩具企鹅':'捉到企鹅'):coins ? '捡到金币' : run.scene==='romance'?'收集爱心':park?'收集奖券':'举起哑铃');
+  write('liftUnit',sprint?(park?'个':'份'):run.runner.seal?'只':coins ? '枚' : run.scene==='romance'?'颗':park?'张':'次');
   write('finalLifts',sprint?run.drinks:lifts);
   write('personalBest',formatKm(best));
   write('runTitle',park?'淘气堡'+(sea?.canSwim?'跑泳':'跑步'):run.scene==='stadium'?district:sea?(run.runner.seal?'海豹跳水':sea.canSwim?'海岛跑泳':'海滩跑步'):district+(run.runner.seal?'弹跳':'夜跑'));

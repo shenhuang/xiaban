@@ -1,5 +1,5 @@
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
-import {milk} from './toys.js?v=night58';
+import {milk} from './toys.js?v=night71';
 import {drinkIcon,drinks} from './drinks.js?v=night32';
 import {medkitIcon,chaseCourse} from './chase.js?v=night52';
 

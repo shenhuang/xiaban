@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {readFile,writeFile} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
 import './check-debug.mjs';
+import './check-lanes.mjs';
 
 const root=new URL('../',import.meta.url);
 const check=process.argv.includes('--check');

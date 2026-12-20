@@ -43,7 +43,18 @@ export const christmasFood=[...christmasMeals,'mulled-wine'];
 const romanceMeals=['love-chocolate','love-cake','love-macarons','love-sundae','love-tea'];
 export const romanceFood=[...romanceMeals,'mulled-wine'];
 export const wineDuration=3;
-export const isHoliday=scene=>scene==='festival'||scene==='christmas';
+export const isHoliday=scene=>scene==='festival'||scene==='christmas'||scene==='romance';
+// Collectibles and meals are independent. The valentine scores points,
+// the bouquet heals, and CY and the seal keep their usual collectibles.
+export function pickupKind(scene,runner) {
+  if (runner.seal) return 'penguin';
+  if (runner.fortune || scene==='festival' || scene==='christmas') return 'coin';
+  return scene==='romance' ? 'heart' : scene==='playland' ? 'ticket' : 'dumbbell';
+}
+export function foodSprite(scene,kind) {
+  const items=scene==='festival' ? festivalFood : scene==='romance' ? romanceFood : null;
+  return items?.includes(kind) ? 'snack-'+kind : kind;
+}
 export const scenes=['shanghai','tokyo','festival','christmas','beach','stadium','playland','romance'];
 export const isWaterScene=scene=>scene==='beach' || scene==='playland';
 export const canSwim=(scene,runner)=>isWaterScene(scene) && Boolean(runner.surf || runner.seal || runner.diver || runner.mermaid);
@@ -279,18 +290,20 @@ export function startCourse(s,course,day=new Date().getDay()) {
   s.layoutOffset=0;
   s.scene=sceneFor(s.runner,course);
   s.holiday=isHoliday(s.scene);
-  s.coins=!isSprint(course) && !s.runner?.seal && !s.runner?.chase && Boolean(s.runner?.fortune || s.holiday);
-  const noMeals=course.id==='chase' || (course.id==='custom' && course.food==='none');
+  s.coins=!isSprint(course) && !s.runner.chase && pickupKind(s.scene,s.runner)==='coin';
+  // Old locked romance challenges can explicitly have no food.
+  const noMeals=course.id==='chase' || (course.food==='none' &&
+    (course.id==='custom' || (s.scene==='romance' && course.duel?.locked)));
   if (isWaterScene(s.scene) && course.id!=='chase') course={...course,coffee:false,food:!noMeals && course.food==='none'?'few':course.food};
   // Festival meals apply to all runners. Never mutate the saved custom course.
   if (s.holiday || fortuneRoute(s.runner,course)) {
     course={...course};
     if (!noMeals && course.food==='none') course.food='few';
-    if (course.id==='beginner' || course.id==='warmup') course.weights='none';
+    if ((course.id==='beginner' || course.id==='warmup') && (s.scene!=='romance' || fortuneRoute(s.runner,course))) course.weights='none';
   }
   // CY can still collect coins when joining a no-food course; it would
   // be impossible to refill a hunger timer on that course.
-  s.hungry=course.food!=='none' && Boolean(s.coins || s.runner?.seal || isWaterScene(s.scene));
+  s.hungry=course.food!=='none' && Boolean(s.holiday || s.coins || s.runner?.seal || isWaterScene(s.scene));
   s.course=course;
   Object.assign(s, {
     meals:0, hungerRemaining:mealInterval, mealCapacity:mealInterval,
@@ -350,19 +363,24 @@ function placeGroup(s) {
   const hasWells = ramping ? tier>1 && courseRandom(s)<tier-1 : course.wells;
   const clearLane = !feast && first;
   const extraRoom=!shared || (s.nextFood>=2 && x-s.lastHazard>speed(tier)*6);
-  const room = course.food==='none' || !feast || (extraRoom && x-s.lastHazard>speed(tier)*3.8 && x-s.lastGround<speed(tier)*4.1);
+  const reach=s.scene==='romance' ? maxSpeed*layoutFactor(s) : speed(tier);
+  const room = course.food==='none' || !feast || (extraRoom && x-s.lastHazard>speed(tier)*3.8 && x-s.lastGround<reach*4.1);
   const well = mayPlace && !clearLane && room && hasWells && at>=s.nextWell;
   // Keep hazards separate and always leave a chance to eat after a setback.
   const blast = s.scene==='festival' && !first && !well && mayPlace && room &&
     x>speed(tier)*12 && x-s.lastBlast>speed(tier)*28 && courseRandom(s)<.043;
-  // A bottle gets an open upper lane, never on a hole or a firecracker.
+  // Couples stay behind the running line. A seeded gap keeps dates out of
+  // the path of drinks, away from wells, and gives runners time to eat.
+  const couple=s.scene==='romance' && !well && mayPlace && room && at<s.drinkAt &&
+    x>maxSpeed*6 && x-s.lastHazard>maxSpeed*(14+((course.duel?.seed ?? 0)%7));
+  // A bottle gets an open upper lane, never on top of a hazard.
   // Preserve meals even on a regular route: a hungry runner may join it.
   const hurdle=course.hurdles && s.scene==='stadium' && mayPlace && !well && s.group%3===1;
   const bottle=mayPlace && !well && !blast && at>=s.drinkAt;
   const wantFood = !clearLane && course.food!=='none' && (ramping || course.food!=='few' || x-s.lastFood>=speed(tier)*2.55);
   let high = false;
-  if (well || blast || hurdle) {
-    s.foes.push({kind:well?'well':hurdle?'hurdle':'firecracker',x:x+s.layoutOffset,air:false});
+  if (well || blast || couple || hurdle) {
+    s.foes.push({kind:well?'well':hurdle?'hurdle':couple?'couple':'firecracker',x:x+s.layoutOffset,air:false});
     s.lastHazard=x;
     if (well) s.nextWell = at + 450 + courseRandom(s)*340;
     else if (blast) s.lastBlast=x;
@@ -422,7 +440,7 @@ function placeGroup(s) {
     }
   }
   if (x<s.energyLaneEnd) s.nextX=Math.max(s.nextX,x+2.25*maxSpeed*layoutFactor(s));
-  const wantsCoffee=!bottle && course.coffee && at>=s.nextCoffee && !well && !blast && !clearFinish && !nearTurn;
+  const wantsCoffee=!bottle && !couple && course.coffee && at>=s.nextCoffee && !well && !blast && !clearFinish && !nearTurn;
   if (hasWeights && roomForTrail) {
     let count=sparse || density<.5 ? 1 : density<1.5 ? 3 : 4;
     if (clearFinish || finish-center<.8) count=1;

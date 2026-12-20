@@ -1,9 +1,11 @@
-import {mapNames} from './selections.js?v=night68';
-import {romanceDay} from './calendar.js?v=night68';
-import {drawRiver,openingScene,roseRail} from './scenery.js?v=night68';
-import {drawCoast} from './coast.js?v=night51';
+import {runningLine,trackTop} from './lane.js?v=night71';
+import {pickerBack} from './picker-header.js?v=night71';
+import {mapNames} from './selections.js?v=night71';
+import {romanceDay} from './calendar.js?v=night71';
+import {drawRiver,openingScene,roseRail} from './scenery.js?v=night71';
+import {drawCoast} from './coast.js?v=night71';
 import {drawPlayland} from './playland.js?v=night56';
-import {drawStadium} from './stadium.js?v=night44';
+import {drawStadium} from './stadium.js?v=night71';
 import {drawSnow} from './snow.js?v=night18';
 import {drawDiver} from './diver-art.js?v=night56';
 import {drawSeal} from './seal-art.js?v=night55';
@@ -21,23 +23,25 @@ const descriptions={
 const maps=Object.keys(mapNames);
 const low=matchMedia('(prefers-reduced-motion: reduce)');
 const at=i=>maps[(i+maps.length)%maps.length];
-const thumbTime=3;
+const previewTime=3;
 
 // Use the track renderers and the home stride. No new rounds, RNG or saved
 // selections are created when a finger passes over the next landscape.
 function picture(canvas,scene,art,t,runner,preview,seed,qixi) {
   const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
   const y=Math.round(h*.84),u=Math.min(w*.29,h*.265),x=w*.38;
+  const line=runningLine(y,u);
   const swimming=scene==='beach' && runner?.mermaid;
   const step=w*.27,scroll=t*1.3;
   c.save();
   c.imageSmoothingEnabled=false;
-  if (scene==='stadium') drawStadium(c,w,h,y,scroll,step,t,seed);
-  else if (scene==='playland') drawPlayland(c,w,h,y,u,t,scroll,false,step,x,0,low.matches);
+  if (scene==='stadium') drawStadium(c,w,h,line,scroll,step,t,seed);
+  else if (scene==='playland') drawPlayland(c,w,h,line,u,t,scroll,false,step,x,0,low.matches);
   else if (scene==='beach') drawCoast(c,w,h,y,u,t,scroll,swimming,step);
   else {
     const love=scene==='romance',snow=scene==='christmas';
-    drawRiver(c,art.ferry,w,y+1,t,scene==='tokyo'?6200:500,u,false,scene==='tokyo',
+    const top=trackTop(h,line);
+    drawRiver(c,art.ferry,w,top+1,t,scene==='tokyo'?6200:500,u,false,scene==='tokyo',
       null,scene==='festival',snow,t,love?{menu:true,qixi,show:0,elapsed:0}:null);
     const tile=(img,top,height,speed)=>{
       const span=Math.max(1,Math.round(img.width*height/img.height));
@@ -45,8 +49,8 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi) {
     };
     const rail=Math.round(Math.min(u*.61,h*.12));
     const fence=love?roseRail(art.embankment):snow && art['xmas-embankment'] || art.embankment;
-    tile(fence,y-rail+1,rail,u*.68);
-    tile(snow && art['xmas-track'] || art.track,y,h-y,step);
+    tile(fence,top-rail+1,rail,u*.68);
+    tile(snow && art['xmas-track'] || art.track,top,h-top,step);
     if (snow) drawSnow(c,w,h,u,t,scroll,false,low.matches);
   }
   if (runner) {
@@ -80,18 +84,20 @@ export function createMapPicker(art,prefetchImage,preview) {
   modal.innerHTML=`
     <div class="mapPanel choicePanel">
       <header>
-        <button type="button" id="mapBack" class="control" aria-label="返回"><span></span></button>
         <h2 id="mapTitle">地图选择</h2>
         <span id="mapCount"></span>
       </header>
       <div id="mapView">
-        <div id="mapStrip"><canvas></canvas><canvas></canvas><canvas></canvas></div>
+        <div id="mapStrip">
+          <canvas></canvas><canvas></canvas><canvas></canvas>
+          <span id="mapDefault">角色默认</span>
+        </div>
         <button type="button" id="mapPrev" aria-label="上一张地图"><i></i></button>
         <button type="button" id="mapNext" aria-label="下一张地图"><i></i></button>
       </div>
       <div id="mapCopy" aria-live="polite">
         <div id="mapDots">${maps.map(id=>'<button type="button" data-map="'+id+'" aria-label="'+mapNames[id]+'"></button>').join('')}</div>
-        <div id="mapCaption"><b id="mapName"></b><span id="mapDefault">角色默认</span></div>
+        <b id="mapName"></b>
         <p id="mapNote"></p>
       </div>
       <div id="mapActions">
@@ -103,7 +109,7 @@ export function createMapPicker(art,prefetchImage,preview) {
   const get=id=>modal.querySelector('#'+id);
   const strip=get('mapStrip'), view=get('mapView');
   const dots=[...get('mapDots').children];
-  const cards=[...strip.children];
+  const cards=[...strip.querySelectorAll('canvas')];
   let current,runner,seed,home,done,drag,active,qixi,token=0,frame=0,started=0,painted=-Infinity;
   function warm(scene,loaded) {
     const entry=openingScene(scene);
@@ -111,20 +117,13 @@ export function createMapPicker(art,prefetchImage,preview) {
     if (scene==='christmas') Promise.all(['xmas-track','xmas-embankment'].map(prefetchImage)).then(loaded);
     if (scene==='playland' && runner?.power) prefetchImage('teddy-jogger').then(loaded);
   }
-  function thumb(canvas,scene) {
-    canvas.dataset.scene=scene;
-    const paint=()=>{
-      if (canvas.dataset.scene===scene) picture(canvas,scene,art,thumbTime,null,null,1,romanceDay()==='qixi');
-    };
-    paint();warm(scene,paint);
-  }
   function draw(index,now) {
     const canvas=cards[index];
     const scale=Math.min(2,devicePixelRatio,1200/Math.max(1,canvas.clientWidth));
     const w=Math.round(canvas.clientWidth*scale),h=Math.round(canvas.clientHeight*scale);
     if (!w || !h) return;
     if (canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
-    const t=low.matches ? thumbTime : thumbTime+(now-started)/1000;
+    const t=low.matches ? previewTime : previewTime+(now-started)/1000;
     picture(canvas,at(current+index-1),art,t,index===1?runner:null,preview,seed,qixi);
   }
   function loop(now) {
@@ -170,7 +169,7 @@ export function createMapPicker(art,prefetchImage,preview) {
   get('mapNext').onclick=()=>change(1);
   get('mapReset').onclick=()=>close(null);
   get('mapConfirm').onclick=()=>close(maps[current]);
-  get('mapBack').onclick=()=>close();
+  pickerBack(get('mapTitle'),'mapBack',()=>close());
   dots.forEach((dot,i)=>dot.onclick=()=>change(i-current));
   modal.oncancel=e=>{e.preventDefault();close();};
   modal.onkeydown=e=>{
@@ -204,5 +203,5 @@ export function createMapPicker(art,prefetchImage,preview) {
     render();
     frame=requestAnimationFrame(loop);
   }
-  return {open,thumb};
+  return {open};
 }

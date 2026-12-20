@@ -1,19 +1,22 @@
-import {startMagic,collectMagic,advanceMagic,endDream,magicTip} from './mermaid.js?v=night69';
+import {runningLine,trackTop} from './lane.js?v=night71';
+import {drawCouple} from './couple.js?v=night71';
+import {pickerBack} from './picker-header.js?v=night71';
+import {startMagic,collectMagic,advanceMagic,endDream,magicTip} from './mermaid.js?v=night71';
 import {drawMermaidCard,drawChange,drawBottle,drawScales,showMermaidStory} from './mermaid-art.js?v=night69';
 import {drawDiver} from './diver-art.js?v=night56';
 import {drawPlayland,drawPlayCard,drawBallWipe} from './playland.js?v=night56';
-import {drawMask,drawPoolJump} from './pool.js?v=night69';
+import {drawMask,drawPoolJump} from './pool.js?v=night71';
 import {drawPinwheel,pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {drawGum,gumPop,gumEnd} from './gum.js?v=night58';
-import {gum,milk,toyMenu} from './toys.js?v=night58';
+import {gum,milk,toyMenu} from './toys.js?v=night71';
 import {drawChaseCard} from './chase-card.js?v=night54';
 import {chaseCourse,chaseTip,newChase,medkitSprite,chaseScale,pursue,dashOffset,drawHound,drawBarrier,drawEncounter,encounterLead,scheduleHound,advanceHound,wakeHound} from './chase.js?v=night52';
-import {createChasePicker} from './chase-picker.js?v=night59';
+import {createChasePicker} from './chase-picker.js?v=night71';
 import {playDog,prepareDog} from './dog-sound.js?v=night52';
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night69';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night71';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
-import {recordGhost} from './ghost.js?v=night69';
+import {recordGhost} from './ghost.js?v=night71';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {powerGoal} from './progression.js?v=night70';
@@ -21,29 +24,29 @@ import {runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,createDebug
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night70';
+import {createPersistence} from './persistence.js?v=night71';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
-import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan} from './seal.js?v=night68';
-import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night68';
+import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan} from './seal.js?v=night71';
+import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night71';
 import {createMusic,playSealJump} from './music.js?v=night69';
-import {drawCoast,drawBreaker} from './coast.js?v=night51';
-import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night69';
-import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night69';
-import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, punchInterval, punchCapacity} from './race.js?v=night69';
-import {createSelections,mapNames} from './selections.js?v=night68';
-import {createMapPicker} from './map-picker.js?v=night69';
-import {createModePicker} from './modes.js?v=night69';
-import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night68';
-import {renderRun} from './summary.js?v=night69';
+import {drawCoast,drawBreaker} from './coast.js?v=night71';
+import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night71';
+import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
+import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night71';
+import {createSelections,mapNames} from './selections.js?v=night71';
+import {createMapPicker} from './map-picker.js?v=night71';
+import {createModePicker} from './modes.js?v=night71';
+import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night71';
+import {renderRun} from './summary.js?v=night71';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
-import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night68';
-import {drawStadium} from './stadium.js?v=night44';
+import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night71';
+import {drawStadium} from './stadium.js?v=night71';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
-import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night69';
+import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night71';
 import {createRoster} from './secrets.js?v=night70';
-import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night68';
+import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night71';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
 import {openStudio} from './self-page.js?v=night59';
@@ -69,6 +72,9 @@ const ctx = canvas.getContext('2d', {alpha: false});
 const hearts = $('lives');
 const start = $('start');
 const dialog = $('dialog');
+const rosterBack=pickerBack($('dialogTitle'),'rosterBack',()=>{
+  if (mode==='choosing') returnHome();
+});
 const again = $('again');
 const pause = $('pause');
 const sound = $('sound');
@@ -146,16 +152,15 @@ const mapPicker=createMapPicker(art,prefetchImage,runner=>slot.preview(runner));
 const modePicker=createModePicker(course=>{
   selectedMode=selections.select(course);
   returnHome();
-},returnHome,{map:selections.map,thumb:mapPicker.thumb,changeMap:showMaps});
-function showMaps(scene,refresh) {
-  if (rival || state.chase || (!refresh && mode!=='ready')) return;
+},returnHome,selections.map);
+function showMaps(scene) {
+  if (rival || state.chase || mode!=='ready') return;
   unlockSound();
-  if (!refresh) modeTo('modes');
+  modeTo('modes');
   const runner=preferredRunner;
   mapPicker.open(scene,sceneForToday(runner,presets[0]),runner,stadiumSeed,choice=>{
     if (choice!==undefined) selectedMode=selections.choose(runner,choice,selectedMode);
-    if (!refresh) returnHome();
-    else if (choice!==undefined) refresh();
+    returnHome();
   });
 }
 let chaseMode=chaseCourse;
@@ -512,7 +517,7 @@ function previewProps(scene,course,runner) {
       : foodFor(null,{id:'custom',scene,food:'many'},course.duel?.day);
     const choices=pool.length>1 ? pool.filter(kind=>kind!==lastMenuFood.get(scene)) : pool;
     food=choices[Math.floor(Math.random()*choices.length)];
-    images.push(food,...snowTiles(scene));
+    images.push(foeArt(scene,food),...snowTiles(scene));
   }
   return {scene,food,images};
 }
@@ -624,9 +629,10 @@ function foeArt(scene,kind) {
     if (kind==='urchin') return 'spring-box';
     if (kind==='jellyfish') return 'balloon-jellyfish';
   }
-  return kind;
+  return foodSprite(scene,kind);
 }
 const villains = {
+  couple:{size:.80,pain:'单身狗受到暴击！',over:'狗粮吃饱了，跑不动了。'},
   magic:{over:'魔法用完了，我的海呢？'},
   ...Object.fromEntries(Object.entries(coastMeals).map(([kind,[,line]])=>[kind,{size:.63,line}])),
   urchin:{size:.63,pain:'我的脚！',over:'海胆扎脚，海边单脚跳。'},
@@ -776,7 +782,7 @@ function syncRoundHud() {
   const drinkTrack=isDrinkTrack(state.course);
   hearts.hidden=isSprint(state.course);
   const park=state.scene==='playland';
-  const item=state.coins ? 'coin' : park ? 'ticket' : 'dumbbell';
+  const item=pickupKind(state.scene,state.runner);
   for (const icon of document.querySelectorAll('#homeLevel img,#weights img')) {
     let src=state.runner.seal ? penguinIcon(state.scene==='playland') : './assets/'+item+'.png';
     if (drinkTrack) {
@@ -785,7 +791,7 @@ function syncRoundHud() {
     }
     if (icon.getAttribute('src')!==src) icon.src=src;
   }
-  $('weights').firstElementChild.alt=drinkTrack?(park?'风车':'饮料'):state.runner.seal?(park?'玩具企鹅':'企鹅'):state.coins?'金币':park?'奖券':'哑铃';
+  $('weights').firstElementChild.alt=drinkTrack?(park?'风车':'饮料'):state.runner.seal?(park?'玩具企鹅':'企鹅'):state.coins?'金币':item==='heart'?'爱心':park?'奖券':'哑铃';
   game.classList.toggle('fortune',state.coins);
   game.classList.toggle('coastal',isWaterScene(state.scene));
   $('record').hidden=Boolean(state.course.timeLimit);
@@ -1034,7 +1040,7 @@ function modeTo(value,initialRunner=selectedRunner) {
   dialog.hidden = !modal;
   report.hidden = value !== 'over';
   if (modal) {
-    picker.hidden = !choosing;
+    rosterBack.hidden=picker.hidden=!choosing;
     $('card').classList.toggle('choicePanel',choosing);
     $('dialogTitle').textContent = choosing ? '选择角色' : state.course.timeLimit
       ? '还剩 '+remainingTime(state) : '中场休息';
@@ -1072,14 +1078,14 @@ function modeTo(value,initialRunner=selectedRunner) {
       const heal=state.course.fruit===false?'':park?'AD 钙奶补心。':'水果补心。';
       $('quip').textContent='10 秒不吃扣一心。'+heal+hint;
     }
+    else if (state.scene==='romance') {
+      const tip=state.runner.power?'出拳挡住狗粮。':state.runner.duo?'同伴代吃不补体力。':'跳过亲热的情侣。';
+      $('quip').textContent='甜点补体力，10 秒不吃扣一心。'+(state.course.coffee?'玫瑰补心。':'')+tip;
+    }
     else if (state.holiday) {
       const hint=state.scene==='christmas' ? (state.runner.steadyPace?'热红酒只冒星，不减速。':'热红酒减速 3 秒，再从慢速跑起。') : '捡金币，躲鞭炮。';
       const tip=state.runner.duo?'同伴代吃不补体力。':state.runner.power?'打飞食物不补体力。':'';
       $('quip').textContent=hint+'小吃管饱 '+mealSeconds(state.scene)+' 秒，大餐 '+mealSeconds(state.scene,true)+' 秒。'+tip;
-    }
-    else if (state.scene==='romance' && !state.runner.fortune) {
-      const tip=state.runner.daydream?'冒心时不能跳。想起前男友能补一心。':'沿江跑，留意天上的灯光秀。';
-      $('quip').textContent=(state.course.coffee?'捡玫瑰花补一心。':'')+tip;
     }
     else if (state.runner.daydream) $('quip').textContent='冒心时不能跳，吃到东西照常结算。掉井后重新跑 15～25 秒。';
     else if (state.runner.power || state.runner.flight || state.runner.duo) $('quip').textContent=state.runner.description;
@@ -1125,7 +1131,7 @@ function modeTo(value,initialRunner=selectedRunner) {
       drinks:state.drinkCount ?? 0, punches:!sprint && state.runner.power ? state.punches : null, tokyo:state.scene==='tokyo',coins:state.coins,
       elapsed:state.time, duration:(state.time-state.protectedStop)*paceScale, speedFactor:state.speedFactor, startedAt:state.startedAt,
       finished:state.finished, course:state.course, calories:state.calories,
-      sweets:state.sweets, falls:state.falls, fortune:state.coins, meals:state.meals,
+      sweets:state.sweets, falls:state.falls, fortune:state.coins || state.scene==='romance', meals:state.meals,
       comment:state.finished ? (state.runner.fortune ? '跑完了！夜宵还有第二场吗？' : '冲线成功！今天的风都没追上你。')
         : state.runner.defeat || (state.culprit==='hunger' ? (state.sea?(state.scene==='playland'?'糖都去哪儿啦？':state.runner.surf?'腹肌还在，肚子先投降了！':'海风喝饱了，肚子还是空的。'):state.runner.fortune?'有钱没饭吃，财神也扛不住！':'金币攒够了，肚子却空了！') : (villains[state.culprit].over || '年货太好吃，跑不动了。'))
     });
@@ -1614,7 +1620,7 @@ function reward(weight) {
   // A group of pickups extends the press instead of restarting it three times.
   if (state.reaction < .25) {
     state.liftStart = state.time;
-    const lines = state.runner.fortune ? cashLines : state.scene==='christmas' ? ['圣诞快乐！','叮叮当！','礼物到账！'] : state.coins ? ['收红包啦！','开门红！','金光闪闪！'] : state.scene==='playland' ? ['奖券到手！','再攒一张！','去兑奖咯！'] : state.runner.power ? powerQuotes :
+    const lines = state.runner.fortune ? cashLines : state.scene==='romance' ? ['心动了！','爱心到手！','再来一颗！'] : state.scene==='christmas' ? ['圣诞快乐！','叮叮当！','礼物到账！'] : state.coins ? ['收红包啦！','开门红！','金光闪闪！'] : state.scene==='playland' ? ['奖券到手！','再攒一张！','去兑奖咯！'] : state.runner.power ? powerQuotes :
       state.runner.id==='lufei' ? lufeiLines : pickupLines;
     const phrase = lines[state.liftGroups % lines.length];
     state.liftGroups++;
@@ -1623,13 +1629,13 @@ function reward(weight) {
   } else if (!replying && !state.runner.fortune) {
     state.messageTime = liftDuration;
   }
-  if (!state.coins && state.scene!=='playland' && !isDrinkTrack(state.course) && progress.dumbbell(state)) {
+  if (pickupKind(state.scene,state.runner)==='dumbbell' && !isDrinkTrack(state.course) && progress.dumbbell(state)) {
     state.queuedLine=null;
     say('哑铃集齐啦！去选角页看看！',2);
   }
   state.reaction = liftDuration;
   state.hurt = 0;
-  particles(.28, state.air+.82, 10, 'star');
+  particles(.28, state.air+.82, 10, state.scene==='romance' && !state.coins?'heart':'star');
   const counter = $('weights');
   counter.classList.remove('pop');
   void counter.offsetWidth;
@@ -1763,8 +1769,8 @@ function encounter(foe) {
     say(state.runner.reply, 1.2);
     return;
   }
-  const food=!['well','firecracker','urchin','jellyfish'].includes(foe.kind);
-  if ((state.coins || state.seal) && food) return eatFood(foe);
+  const food=!['well','firecracker','couple','urchin','jellyfish'].includes(foe.kind);
+  if ((state.holiday || state.coins || state.seal) && food) return eatFood(foe);
   if (state.invulnerable > 0) return;
   if (food) {
     foe.eaten=true;
@@ -1879,7 +1885,7 @@ function intercept(s) {
   if (s.buddyCooldown>0) return;
   let first;
   for (const item of [...s.foes,...s.weights]) {
-    if (item.eaten || item.passed || item.kind==='hurdle' || item.kind==='well' || item.kind==='firecracker' || (!item.kind && !item.heal)) continue;
+    if (item.eaten || item.passed || item.kind==='hurdle' || item.kind==='well' || item.kind==='firecracker' || item.kind==='couple' || (!item.kind && !item.heal)) continue;
     // Beach meals and fruit belong to the runner. The companion guards against spines.
     if (s.sea && item.kind!=='urchin') continue;
     const dx=(item.x-s.distance)*stepX/unit;
@@ -2214,6 +2220,19 @@ function stepRun(dt) {
       if (mode!=='running' || s.pit) break;
       continue;
     }
+    if (foe.kind==='couple') {
+      // They are scenery on the far side of the lane. A punch blocks the
+      // floating hearts instead of hitting the people. Never eat or launch them.
+      if (!foe.passed && s.runner.power && s.punch && dx>=-.25 && dx<1.18) {
+        foe.passed=true;
+        say('不吃狗粮！',1.1);
+        particles(.66,.83,9,'heart');
+      } else if (!foe.passed && dx<.36 && (dx>=-.22 || dx+travel>=.36) && s.air<.56) {
+        encounter(foe);
+        if (mode!=='running') break;
+      }
+      continue;
+    }
     const collect=s.seal && !['firecracker','urchin','jellyfish'].includes(foe.kind);
     const half=(collect ? .34 : .17)+size*.34;
     const overlapX=Math.abs(dx-.06)<half || (dx<=.06-half && dx+travel>=.06+half);
@@ -2277,19 +2296,21 @@ function sparkle(x,y,size,color) {
   ctx.fillRect(Math.round(x-2*r), Math.round(y-2*r),r*4,r*4);
 }
 function landscape(t,scroll) {
+  const line=runningLine(floorY,unit);
   if (state.scene==='stadium') {
-    drawStadium(ctx,width,height,floorY,state.reverse?-scroll:scroll,stepX,reduceMotion?0:t,state.course.duel?.seed ?? stadiumSeed);
+    drawStadium(ctx,width,height,line,state.reverse?-scroll:scroll,stepX,reduceMotion?0:t,state.course.duel?.seed ?? stadiumSeed);
     if (state.reverse) {ctx.translate(width,0);ctx.scale(-1,1);}
     return;
   }
   if (isWaterScene(state.scene)) {
     if (state.reverse) {ctx.translate(width,0);ctx.scale(-1,1);}
-    if (state.scene==='playland') return drawPlayland(ctx,width,height,floorY,unit,t,scroll,state.sea?.wet,stepX,heroX,state.air,reduceMotion);
+    if (state.scene==='playland') return drawPlayland(ctx,width,height,state.sea?.wet?floorY:line,unit,t,scroll,state.sea?.wet,stepX,heroX,state.air,reduceMotion);
     drawCoast(ctx,width,height,floorY,unit,t,scroll,state.sea?.wet,stepX);
     return;
   }
   const viewMeters=Math.max(0,meters()-(state.distance-scroll)*metersPerUnit);
-  drawRiver(ctx,art.ferry,width,floorY+1,idle+state.time+(state.loveTail||0),viewMeters,unit,state.course.target===null,state.scene==='tokyo',state.course.target,state.scene==='festival',state.scene==='christmas',t,romanceView());
+  const top=trackTop(height,line);
+  drawRiver(ctx,art.ferry,width,top+1,idle+state.time+(state.loveTail||0),viewMeters,unit,state.course.target===null,state.scene==='tokyo',state.course.target,state.scene==='festival',state.scene==='christmas',t,romanceView());
   for (let i=0; i<11; i++) {
     const phase = Math.sin(t*2.3+i*1.352);
     if (phase>.49) {
@@ -2299,17 +2320,17 @@ function landscape(t,scroll) {
     }
   }
   const railH = Math.round(Math.min(unit*.60, height*.11));
-  const groundH = height-floorY;
+  const groundH = height-top;
   if (state.reverse) {
     ctx.translate(width,0);
     ctx.scale(-1,1);
   }
   if (state.visitor && mode!=='dying') {
-    drawVisitor(ctx,state.visitor,art['surf-avatar'],width,floorY,unit,state.reverse,speech);
+    drawVisitor(ctx,state.visitor,art['surf-avatar'],width,top,unit,state.reverse,speech);
   }
   const snow=state.scene==='christmas' && art['xmas-embankment'] && art['xmas-track'];
-  drawTile(snow?art['xmas-embankment']:state.scene==='romance'?roseRail(art.embankment):art.embankment, floorY-railH+1,railH,scroll*unit*.68);
-  drawTile(snow?art['xmas-track']:art.track, floorY,groundH,scroll*stepX);
+  drawTile(snow?art['xmas-embankment']:state.scene==='romance'?roseRail(art.embankment):art.embankment, top-railH+1,railH,scroll*unit*.68);
+  drawTile(snow?art['xmas-track']:art.track, top,groundH,scroll*stepX);
 }
 function shadow(x,half) {
   ctx.fillStyle='#2e163c74';
@@ -2469,7 +2490,7 @@ function drawFoes(t, foreground, bite) {
     if (foe===bite?.foe) continue;
     // New menu scenery can arrive after a change of mode or a midnight
     // rollover. A live course always waits for its own complete artwork.
-    if (foe.preview && !art[foe.kind]) continue;
+    if (foe.preview && !art[foeArt(state.scene,foe.kind)]) continue;
     // Let harmless food pass visibly in front of the runner, even at full overlap.
     if ((foe.kind === state.runner.immuneTo) !== foreground) continue;
     const x = Math.round(heroX + (foe.x-state.distance)*stepX);
@@ -2486,6 +2507,12 @@ function drawFoes(t, foreground, bite) {
     if (foe.kind==='hurdle') {
       const tip=foe.tipped ? Math.min(1,(stopTime-state.pit)/.34) : 0;
       drawHurdle(ctx,x,floorY,unit,tip*tip);
+      continue;
+    }
+    if (foe.kind==='couple') {
+      const line=runningLine(floorY,unit);
+      const back=Math.min(unit*.09,(line-trackTop(height,line))*.45);
+      drawCouple(ctx,x,line-back,unit,t,reduceMotion);
       continue;
     }
     if (foe.kind === 'well') {
@@ -2521,6 +2548,7 @@ function drawFoes(t, foreground, bite) {
 }
 function drawWeights(t,chicks=false) {
   const still=state.seal && !state.sea?.wet;
+  const item=pickupKind(state.scene,state.runner);
   for (const weight of state.weights) {
     if (!!weight.penguin!==chicks) continue;
     const coin = state.coins && !weight.heal && !weight.drink;
@@ -2552,7 +2580,7 @@ function drawWeights(t,chicks=false) {
     }
     const halo=ctx.createRadialGradient(x,y,1,x,y,size*.94);
     halo.addColorStop(0,coin || weight.heal ? '#fffed5' : '#a1fff3eb');
-    halo.addColorStop(.5,coin ? '#ffb1288a' : '#25f8fb4a');
+    halo.addColorStop(.5,coin ? '#ffb1288a' : item==='heart' && !weight.heal ? '#ff408b99' : '#25f8fb4a');
     halo.addColorStop(1,'#45e1fc00');
     ctx.fillStyle=halo;
     ctx.fillRect(x-size,y-size,size*2,size*2);
@@ -2571,7 +2599,7 @@ function drawWeights(t,chicks=false) {
       }
     } else {
       const w=coin ? size*(.65+.35*Math.abs(Math.cos(4*t+weight.phase))) : size;
-      const icon=coin ? art.coin : state.scene==='playland' ? art.ticket : art.dumbbell;
+      const icon=art[item];
       if (icon) ctx.drawImage(icon,x-w*.5,y-size*.5,w,size);
     }
     sparkle(x+size*.39,y-size*.23,size*(.18+.06*wave),'#fffa9d');
@@ -2940,7 +2968,8 @@ function drawHero(t,bite) {
   const soaring=s.hovering && !dying;
   const snacking=s.snackTime>0 && !dying && !s.hurt && !punching && !soaring;
   const eating=snacking && s.runner.fortune && menu[s.snack][2]>=0;
-  const lifting = !snacking && s.reaction>0 && (!s.coins || s.runner.fortune) && !dying && !punching && !soaring && !eating && !s.sea?.wet;
+  const heartPickup=pickupKind(s.scene,s.runner)==='heart';
+  const lifting = !heartPickup && !snacking && s.reaction>0 && (!s.coins || s.runner.fortune) && !dying && !punching && !soaring && !eating && !s.sea?.wet;
   const dizzy=s.dizzy>0 && !dying && s.crush?.phase!=='thinking';
   const wobble=dizzy && !reduceMotion && !punching && !soaring;
   if (wobble) {
@@ -3021,7 +3050,7 @@ function drawHero(t,bite) {
     const bite=.5+.5*Math.cos(s.snackTime*5.3);
     const side=body*(.24+.05*s.snackTime/5);
     const hand=x+body*(.39-.12*bite),top=y-body*(.48+.12*bite);
-    ctx.drawImage(art[s.snack],Math.floor(t*6)%4*64,0,64,64,hand-side*.5,top,side,side);
+    ctx.drawImage(art[foeArt(s.scene,s.snack)],Math.floor(t*6)%4*64,0,64,64,hand-side*.5,top,side,side);
   }
   if (wobble) {ctx.restore();ctx.globalAlpha=1;}
   if (dizzy) drawDizzy(x,y-body*(lifting || punching ? 1.46 : soaring ? .84 : 1.115),body,s.dizzy);
@@ -3030,10 +3059,10 @@ function drawHero(t,bite) {
     const rise=1-s.reaction/liftDuration;
     ctx.drawImage(art.ticket,x+body*.23,y-body*(.86+rise*.41),body*.39,body*.39);
   }
-  if (s.coins && !s.runner.fortune && s.reaction>0 && !dying && !s.hurt && !snacking) {
+  if ((heartPickup || (s.coins && !s.runner.fortune)) && s.reaction>0 && !dying && !s.hurt && !snacking) {
     const rise=1-s.reaction/liftDuration;
     const size=unit*.28;
-    ctx.drawImage(art.coin,x+body*.29,y-body*(.64+rise*.54),size,size);
+    ctx.drawImage(heartPickup?art.heart:art.coin,x+body*.29,y-body*(.64+rise*.54),size,size);
   }
   if (s.magic && !s.sea?.wet && s.magic.value<=20 && !dying)
     drawScales(ctx,x,y,body,t,s.magic.value,reduceMotion);
@@ -3151,7 +3180,7 @@ function paint() {
     }
   }
   if ((mode==='running' || mode==='paused' || mode==='countdown') && !s.finished && !s.pit && !s.dogVisit && !isWaterScene(s.scene) && s.scene!=='stadium') {
-    drawTraffic(ctx,art,width,floorY,unit,t,s.scene==='christmas',s.scene==='romance');
+    drawTraffic(ctx,art,width,trackTop(height,runningLine(floorY,unit)),unit,t,s.scene==='christmas',s.scene==='romance');
   }
   if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,scroll,true,reduceMotion);
 }
@@ -3562,7 +3591,7 @@ function prepareRun(snapshot=null) {
     images.push(...parkArt(course));
     if (runner.chase && course.coffee) images.push(milk);
   }
-  const liftSheet=runner.fortune || (!source.coins && source.scene!=='playland');
+  const liftSheet=runner.fortune || pickupKind(source.scene,runner)==='dumbbell';
   if (liftSheet && !runner.seal && !runner.diver && course.weights!=='none') images.push(runner.prefix+'dumbbell-lift');
   if (runner.power) images.push(prefix+'punch');
   if (runner.flight) images.push('flight-flight');
@@ -3570,7 +3599,7 @@ function prepareRun(snapshot=null) {
   if (runner.id==='sophia' && source.scene==='beach' && (source.foundMermaid || !available(variants.sophia)))
     images.push('mermaid-sit');
   if (runner.chase) {
-    if (!isWaterScene(source.scene) && source.scene!=='stadium') images.push('taxi','coupe','bus');
+    if (!isWaterScene(source.scene) && source.scene!=='stadium') images.push('taxi',source.scene==='romance'?'coupe-date':'coupe','bus');
   } else if (source.sea) {
     const food=supplies(source.scene);
     images.push(...food.land,...food.heals,foeArt(source.scene,'urchin'));
@@ -3581,8 +3610,8 @@ function prepareRun(snapshot=null) {
       if (runner.duo && source.scene!=='playland') images.push('duo-urchin');
     }
   } else {
-    if (source.scene!=='stadium') images.push('taxi','coupe','bus');
-    images.push(...foodFor(runner,course,day));
+    if (source.scene!=='stadium') images.push('taxi',source.scene==='romance'?'coupe-date':'coupe','bus');
+    images.push(...foodFor(runner,course,day).map(kind=>foeArt(source.scene,kind)));
     if (runner.fortune && source.coins) images.push('cy-snacks');
     if (festival) images.push('firecracker');
     if (course.wells || course.id==='endless') {
