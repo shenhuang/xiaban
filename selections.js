@@ -2,8 +2,8 @@
 // A sprint temporarily owns the stadium. A love run belongs to Romance only.
 import {allPresets,presets,romancePresets,scenes,isSprint,isWaterScene} from './race.js?v=night71';
 import {sceneForToday} from './calendar.js?v=night71';
-import {validGoal} from './challenge.js?v=night72';
-import {tides} from './tide.js?v=night72';
+import {validGoal} from './challenge.js?v=night73';
+import {tides} from './tide.js?v=night73';
 
 export const mapNames={shanghai:'上海',romance:'浪漫上海',tokyo:'东京',beach:'海滩',
   playland:'淘气堡',festival:'新年上海',christmas:'圣诞上海',stadium:'江湾体育场'};

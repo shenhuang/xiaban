@@ -179,6 +179,13 @@ export function aimSeal(ctx,s,x,y,unit,stepX) {
   ctx.restore();
 }
 
+export function alarmMark(ctx,x,y,unit,age) {
+  const p=Math.max(2,Math.round(unit*.026));
+  const top=Math.round(y-unit*Math.min(.045,age*.5));
+  ctx.fillStyle='#211531';ctx.fillRect(x-2*p,top-p,4*p,9*p);
+  ctx.fillStyle='#ffe559';ctx.fillRect(x-p,top,2*p,4*p);ctx.fillRect(x-p,top+5*p,2*p,2*p);
+}
+
 export function drawChick(ctx,w,x,y,unit,t,wet,lift=0) {
   const age=w.flee;
   const scared=age!=null && age<1.22;
@@ -192,10 +199,7 @@ export function drawChick(ctx,w,x,y,unit,t,wet,lift=0) {
   if (wet) swimPenguin(ctx,x,y,unit*.46,t,scared);
   else drawPenguin(ctx,x,y,unit*.46,t,scared,!(age>.14));
   if (!w.eaten && scared && age<.75) {
-    const p=Math.max(2,Math.round(unit*.026));
-    const top=Math.round(y-unit*((wet ? .42 : .48)+Math.min(.045,age*.5)));
-    ctx.fillStyle='#211531';ctx.fillRect(x-2*p,top-p,4*p,9*p);
-    ctx.fillStyle='#ffe559';ctx.fillRect(x-p,top,2*p,4*p);ctx.fillRect(x-p,top+5*p,2*p,2*p);
+    alarmMark(ctx,x,y-unit*(wet?.42:.48),unit,age);
   }
 }
 
@@ -226,7 +230,9 @@ export function drawSealTease(ctx,faces,x,chickX,floor,unit,t,age,shadow) {
 
 export const sealReply='难道这就是无法上吊之人？';
 export function tryVisit(s) {
-  const entry=(s.sea.stage+1)/2;
+  // Sophia starts submerged at stage 0 on the beach. Other swimmers
+  // enter at stage 1. Both reach their next dive two stages later.
+  const entry=1+Math.floor(s.sea.stage/2);
   const random=s.course.duel ? {layoutRng:(s.course.duel.seed^Math.imul(entry,0x7f4a7c15))>>>0} : null;
   if (courseRandom(random)<Math.min(25,entry*5)/100) s.sealVisit={at:s.time};
 }

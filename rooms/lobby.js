@@ -232,6 +232,7 @@ function home(msg='',invite='',retryJoin=null){
   current=null;
   stopFeast();
   if(a){
+    a.roomAudio.abort();
     clearTimeout(a.rosterTimer);clearTimeout(a.retry);clearTimeout(a.timeout);clearInterval(a.watch);clearInterval(a.back);
     if(a.connected)send(a,{t:'leave'});
     a.ws?.close();stopTrack(a);saveLog(a,null);
@@ -426,6 +427,7 @@ async function enter(code,create=false,restore=null){
   if(retry)code=prior.code;
   else if(prior)remember(null);
   const a=current={code,create,role:restore?.role||lastRole,key:restore?.key||(retry?prior.key:newKey()),savedRound:restore?.round,
+    roomAudio:new AbortController(),
     nickname:restore?undefined:readName(),dinnerRounds,timeLimit,hurdles,tries:0,fails:0,route:0,rtt:Infinity,offset:0};
   composing=false;
   $('nameHint').textContent=nameHint;
@@ -652,11 +654,12 @@ async function prepare(a){
   controls(a);
   let imported=false;
   try{
-    const {prepareRace}=await import('./engine.js?v=night60'+(a.reloadModule?'&retry='+Date.now():''));
+    const {prepareRace}=await import('./engine.js?v=night73'+(a.reloadModule?'&retry='+Date.now():''));
     if(!active())return;
     imported=true;a.reloadModule=false;
     const race=await prepareRace({
       role,course,signal:load.signal,inputsLog:getLog(a),
+      starting:!!a.state.startAt,roomSignal:a.roomAudio.signal,
       audioEnabled:get('sound')!=='off',musicLevel:volume('music'),effectsLevel:volume('effects'),
       photo:selfKind(role)===a.profile?.kind?a.profile?.photo:null,
       getPeers:()=>nearby(a),

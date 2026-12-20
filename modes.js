@@ -1,12 +1,12 @@
 import {pickerBack} from './picker-header.js?v=night71';
 import {magicTip} from './mermaid.js?v=night72';
-import {penguinIcon,sealCost} from './seal.js?v=night71';
+import {penguinIcon,sealCost} from './seal.js?v=night73';
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {milk,candies} from './toys.js?v=night71';
 import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, pickupKind, foodSprite, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night71';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
 import {spriteUrl} from './assets.js?v=night71';
-import {loveRun} from './selections.js?v=night72';
+import {loveRun} from './selections.js?v=night73';
 import {romanceDay} from './calendar.js?v=night71';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';

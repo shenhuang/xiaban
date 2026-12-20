@@ -1,6 +1,6 @@
 import {courseRandom,layoutSpeed,metersPerUnit} from './race.js?v=night71';
 import {drinksFor} from './drinks.js?v=night32';
-import {encounterRoll} from './surf.js?v=night72';
+import {encounterRoll} from './surf.js?v=night73';
 import {drawZiwei} from './ziwei.js?v=night47';
 
 // One guest per run, even after a missed wave or a reload. Give Ziwei his

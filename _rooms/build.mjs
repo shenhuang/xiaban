@@ -86,7 +86,8 @@ const engine=[
   '  }',
   segment('  s.weights = s.weights.filter(t=>!t.eaten', 'function drawTile('),
   fn('sparkle'),
-  segment('function landscape(t,scroll)', '  if (state.sea) {'),'}',
+  segment('function landscape(t,scroll)', '  if (state.sea) {')
+    .replace('drawStadium(ctx,width,height,floorY,','drawStadium(ctx,width,height,runningLine(floorY,unit),'),'}',
   fn('shadow'),fn('speech'),fn('drawHurdleFall'),fn('runPhase'),fn('drawPose'),
   segment('function paint()', "  if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,s.distance,false"),
   '  drawPeers(t); drawTrackItems(t); drawHero(t);',
@@ -103,7 +104,7 @@ const engine=[
 // supply the already privacy-safe face and lay out up to three markers.
 const marker=between(source('challenge.js'),"  const ink='#161640', glow='#80ffff';",'  return true;')
   .replace("  const face=art[rival.runner.prefix+'avatar'];",'');
-const compiled=imports+'\n'+read('_rooms/adapter.js')
+const compiled=imports+'\nimport {runningLine} from "./lane.js";\n'+read('_rooms/adapter.js')
   .replace('/*TRACK*/',()=>engine)
   .replace('/*EDGE_MARKER*/',()=>marker)
   .replace('"TRACK_HUD"',()=>JSON.stringify('<style>'+sheet+'</style>'+hud));
@@ -112,7 +113,7 @@ const {outputFiles}=await build({
   stdin:{contents:compiled,sourcefile:'room-game.js'},bundle:true,write:false,format:'esm',
   target:'es2020',minify:true,charset:'utf8',treeShaking:true,
   plugins:[{name:'room-rules',setup(tool){
-    tool.onResolve({filter:/^\.\/(race|drinks|stadium|hurdles)\.js(\?|$)/},({path})=>({
+    tool.onResolve({filter:/^\.\/(race|drinks|stadium|lane|hurdles)\.js(\?|$)/},({path})=>({
       path:path.split('/').pop().split('?')[0],namespace:'room-rules'
     }));
     tool.onLoad({filter:/.*/,namespace:'room-rules'},({path})=>{
@@ -120,7 +121,7 @@ const {outputFiles}=await build({
       // the extra objects only affects visibility, never contact timing.
       // Use the same painted stadium for solo, challenges and rooms.
       // Multiplayer physics stay pinned to the tested revision.
-      let contents=path==='stadium.js'?read(path):source(path);
+      let contents=path==='stadium.js'||path==='lane.js'?read(path):source(path);
       if(path==='race.js')contents=contents.replace(
         /const ahead=s\.distance\+[^;]+;/,
         'const ahead=s.distance+Math.max(9,s.drawAhead||0);'

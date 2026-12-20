@@ -42,7 +42,7 @@ export async function prepareRace(options) {
   const art={},levels={effects:options.effectsLevel??.7};
   const level=options.musicLevel??.5;
   const musicVolume=.3*(level<=.5?2*level:1+(level-.5)*.8);
-  let soundOn=soundPreference??options.audioEnabled??false,synth,effectsBus,music;
+  let soundOn=soundPreference??options.audioEnabled??false,synth,effectsBus,music,routed=false;
   const selectedMode={...presets.find(p=>p.id==='sprint'),timeLimit,hurdles,
     duel:{locked:true,ownerId:'lufei',day,seed,scene}};
   let stopped=false,scheduled=false,raf=0,origin=0,tick=0;
@@ -58,6 +58,7 @@ export async function prepareRace(options) {
   }
   function finishRun(){
     modeTo('over');
+    stopCues();
     play('finish');
   }
   // The shared track is cosmetic. Remote runners do not enter collision,
@@ -310,32 +311,53 @@ export async function prepareRace(options) {
     stopped=true;
     cancelAnimationFrame(raf);
     nearby.clear();
-    for(const unsubscribe of remove)unsubscribe();
-    stopCues();
+    for(const unsubscribe of remove.splice(0))unsubscribe();
     if(music){music.pause();music.removeAttribute('src');music.load()}
-    synth?.close().catch(()=>{});
+    releaseEffects();
     if(previousStop===stop){root.replaceChildren();previousStop=null}
   }
   function listen(el,event,fn,opts){
     el.addEventListener(event,fn,opts);
     remove.push(()=>el.removeEventListener(event,fn,opts));
   }
-  function musicPlayer(){
-    if(music)return music;
+  function releaseEffects(){
+    // Results dispose the track in the same frame as the 820 ms fanfare.
+    // Only let that chord ring out, never a replay or an abandoned run.
+    let timer;
+    function close(){
+      clearTimeout(timer);
+      for(const unsubscribe of remove.splice(0))unsubscribe();
+      stopCues();
+      synth?.close().catch(()=>{});
+    }
+    if(mode!=='over'||!voices.size||!canPlayCue()||options.roomSignal?.aborted)return close();
+    if(options.roomSignal)listen(options.roomSignal,'abort',close);
+    listen(document,'visibilitychange',close);
+    listen(window,'pagehide',close);
+    listen(synth,'statechange',()=>{if(synth.state!=='running')close()});
+    timer=setTimeout(close,1000);
+  }
+  function preloadMusic(){
+    if(stopped||!soundOn||!musicVolume||music||document.hidden)return;
     music=new Audio();
     music.loop=true;
+    music.preload='auto';
+    try{music.volume=musicVolume}catch{}
+    if(Math.abs(music.volume-musicVolume)>.001)music.crossOrigin='anonymous';
+    music.src='./assets/jiangwan-sprint.mp3';
+  }
+  function musicPlayer(){
+    preloadMusic();
     // iOS can keep element volume at 100%. Route just this stream through
     // a separate gain so the user's music slider remains independent of SFX.
-    try{music.volume=musicVolume}catch{}
-    if(Math.abs(music.volume-musicVolume)>.001 && synth?.createMediaElementSource){
+    if(!routed && music.crossOrigin && synth?.createMediaElementSource){
       try{
-        music.crossOrigin='anonymous';
         const gain=synth.createGain();
         gain.gain.value=musicVolume;
         synth.createMediaElementSource(music).connect(gain).connect(synth.destination);
+        routed=true;
       }catch{}
     }
-    music.src='./assets/jiangwan-sprint.mp3';
     return music;
   }
   function armAudio(){
@@ -349,10 +371,15 @@ export async function prepareRace(options) {
     player.pause();
   }
   function syncAudio(){
-    if(stopped||!soundOn||!musicVolume||document.hidden||mode!=='running'){
+    // A forced start can skip the Ready gesture. Fetch during the server's
+    // countdown without starting the player or creating an AudioContext.
+    if(mode==='countdown')preloadMusic();
+    if(stopped||!soundOn||document.hidden||mode!=='running'){
       music?.pause();return;
     }
-    unlockSound();
+    // A runner can keep cues enabled with the music slider at zero.
+    if(musicVolume||levels.effects)unlockSound();
+    if(!musicVolume)return;
     const player=musicPlayer();
     if(player.error)player.load();
     if(player.paused)player.play().catch(()=>{});
@@ -530,6 +557,8 @@ export async function prepareRace(options) {
   try{
     if(!selectedRunner)throw Error('角色不存在');
     if(signal)listen(signal,'abort',stop);
+    // A reconnect can already be past GO. Overlap the fetch with sprite loads.
+    if(options.starting)preloadMusic();
     report(0);
     updateSoundButton();
     $('weights').querySelector('img').src=drinkIcon('sport');

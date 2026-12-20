@@ -1,10 +1,10 @@
 import {validChase,validEncounter} from './chase.js?v=night52';
 import {canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night71';
 import {gum,milk} from './toys.js?v=night71';
-import {supplies} from './surf.js?v=night72';
-import {tides} from './tide.js?v=night72';
-import {validTrace} from './ghost.js?v=night72';
-import {validRoute} from './challenge.js?v=night72';
+import {supplies} from './surf.js?v=night73';
+import {tides} from './tide.js?v=night73';
+import {validTrace} from './ghost.js?v=night73';
+import {validRoute} from './challenge.js?v=night73';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -125,7 +125,7 @@ function validState(s,runner,course,day,runners) {
       (s.seal.bite!=null && ![s.seal.bite.at,s.seal.bite.x,s.seal.bite.y].every(finite)) ||
       s.seal.charge>1 || !finite(s.seal.duration) || s.seal.duration<=0 || !nonnegative(s.hungerRemaining) ||
       s.hungerRemaining>100 || s.mealCapacity!==100)) return false;
-  if (s.sealVisit && (!(runner.surf || runner.diver) || !s.sea?.wet || !nonnegative(s.sealVisit.at) ||
+  if (s.sealVisit && (!(runner.surf || runner.diver || runner.mermaid) || !s.sea?.wet || !nonnegative(s.sealVisit.at) ||
       (s.sealVisit.joinedAt!=null && !nonnegative(s.sealVisit.joinedAt)))) return false;
   const coast=isWaterScene(s.scene) && !runner.chase;
   if (course.tide!==s.course.tide || (course.tide!==undefined &&
@@ -170,7 +170,8 @@ function validState(s,runner,course,day,runners) {
     if (s.fall?.hurdle && (!s.hurdleHits || s.boost || s.fall.spike || s.fall.blast)) return false;
   } else if (s.fall?.hurdle) return false;
   if (runner.chase) kinds.add('barrier');
-  const item=f=>finite(f?.x) && kinds.has(f.kind);
+  const item=f=>finite(f?.x) && kinds.has(f.kind) && (f.startleAt==null ||
+      (f.kind==='octopus' && s.sea?.wet && nonnegative(f.startleAt) && f.startleAt<=s.sea.clock));
   const obstacle=f=>f?.kind==='hurdle' ?
     course.hurdles && finite(f.x) && f.air===false && (!f.tipped || f.passed===true) : item(f);
   return Array.isArray(s.foes) && s.foes.every(obstacle) &&

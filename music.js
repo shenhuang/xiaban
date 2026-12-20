@@ -1,5 +1,5 @@
-import {decodeBeach,startBeach} from './beach-audio.js?v=night72';
-export {playBeachCue} from './beach-audio.js?v=night72';
+import {decodeBeach,decodeTracks,startBeach} from './beach-audio.js?v=night73';
+export {playBeachCue} from './beach-audio.js?v=night73';
 
 // Remote tracks 0–2 form the festival playlist. Bao's vocal is track 3.
 // A new run only requests the selected soundtrack, never the whole library.
@@ -19,19 +19,13 @@ const chorusStart=60.96, chorusEnd=78.676;
 const chorusUrl=preview(3)+'#t='+chorusStart;
 
 async function chorusBuffer(ctx) {
-  const abort=new AbortController();
-  const timeout=setTimeout(()=>abort.abort(),20000);
-  let data;
-  try {
-    const response=await fetch(preview(3),{signal:abort.signal});
-    if (!response.ok) throw new Error('Preview unavailable');
-    data=await response.arrayBuffer();
-  } finally { clearTimeout(timeout); }
-  const audio=await ctx.decodeAudioData(data);
+  const [audio]=await decodeTracks(ctx,[preview(3)],new AbortController(),20000);
   if (audio.duration<chorusEnd) throw new Error('Preview too short');
   // Keep only the refrain. Blend the last 32 ms into the quiet lead-in so
   // the audio thread can wrap without a click, even during a busy frame.
   const rate=audio.sampleRate, first=Math.round(chorusStart*rate);
+  if (!audio.getChannelData(0).subarray(first,first+rate).some(sample=>Math.abs(sample)>.0001))
+    throw new Error('Silent vocal loop');
   const frames=Math.round((chorusEnd-chorusStart)*rate), fade=Math.round(rate*.032);
   const clip=ctx.createBuffer(audio.numberOfChannels,frames,rate);
   for (let ch=0;ch<audio.numberOfChannels;ch++) {
@@ -151,7 +145,7 @@ export function createMusic(player,read,store,getContext) {
   const remote=()=>typeof current==='number' && current>=0;
   const selected=()=>current!==-1;
   let clip, decoding, source, started=0, offset=0, decodeAfter=0;
-  let coast;
+  let coast, lastBeach, handoff;
   let generation=0, retryTimer, loopTimer, decodeTimer, watchdog, attempts=0;
   let watched, resuming, stale, clock=0, clockAt=0, mediaTime=0, movedAt=0;
   let wantSeek=false, reloadOnReturn=false, resumeOnTap=false, blocked=false;
@@ -164,7 +158,7 @@ export function createMusic(player,read,store,getContext) {
 
   // On iOS the hardware can own HTMLMediaElement.volume. Only route the
   // element through Web Audio when native software volume really is absent.
-  let volume=.30, musicBus, mediaNode;
+  let volume=.30, musicBus, mediaNode, mediaGain;
   let needsGain=false;
   try {
     player.volume=volume;
@@ -202,7 +196,8 @@ export function createMusic(player,read,store,getContext) {
       wantSeek=true;
     }
     mediaNode=ctx.createMediaElementSource(player);
-    mediaNode.connect(bus(ctx));
+    mediaGain=ctx.createGain();
+    mediaNode.connect(mediaGain).connect(bus(ctx));
   }
 
   function session(type) {
@@ -217,10 +212,19 @@ export function createMusic(player,read,store,getContext) {
     }
   }
   function stopNode() {
+    if (handoff) {
+      clearTimeout(handoff);
+      handoff=null;
+      player.pause();
+    }
     if(!source) return;
     source.stop();
     source.disconnect();
     source=null;
+    if (mediaGain) {
+      mediaGain.gain.cancelScheduledValues(0);
+      mediaGain.gain.value=1;
+    }
   }
   function stopBeat() {
     if (burst) {burst.stop();burst.disconnect();burst=null;}
@@ -276,10 +280,23 @@ export function createMusic(player,read,store,getContext) {
     node.connect(level).connect(bus(ctx));
     level.gain.setValueAtTime(0,ctx.currentTime);
     level.gain.linearRampToValueAtTime(1,ctx.currentTime+.018);
-    node.onended=()=>level.disconnect();
+    node.onended=()=>{
+      level.disconnect();
+      if (source!==node) return;
+      // A looping node should end only when we stop it ourselves.
+      remember();
+      source=null;clip=null;decodeAfter=now()+30000;
+      wantSeek=true;
+      if (audible()) play(true);
+    };
     started=ctx.currentTime-offset;
+    try {node.start(0,offset);}
+    catch {
+      node.disconnect();level.disconnect();
+      clip=null;decodeAfter=now()+30000;
+      return false;
+    }
     player.pause();
-    node.start(0,offset);
     source=node;
     clearTimeout(loopTimer);clearTimeout(retryTimer);retryTimer=null;clearTimeout(decodeTimer);
     return true;
@@ -322,23 +339,54 @@ export function createMusic(player,read,store,getContext) {
   function beachLoop(ctx) {
     const pair=coast;
     if (!pair || pair.failed || !ctx?.decodeAudioData || ctx===stale) return false;
-    if (pair.loading) return true;
+    if (pair.loading) return false;
+    // Keep only the most recent arrangement (two long stereo buffers).
+    // Replaying a course should not decode the same music over and over.
+    const key=theme+'-'+pair.rotate+'-'+ctx.sampleRate;
+    if (lastBeach?.key!==key) lastBeach=null;
+    pair.audio??=lastBeach?.audio;
     if (!pair.audio) {
       pair.loading=true;
       const tracks=pair.rotate ? [theme,theme+'Night'] : [theme+'Night'];
-      decodeBeach(ctx,tracks.map(localUrl),pair.controller)
-        .then(audio=>{pair.audio=audio;})
+      // Start the audible track in the original tap, before waiting for
+      // either full download. Decode the synchronised pair in the background.
+      Promise.resolve().then(()=>decodeBeach(ctx,tracks.map(localUrl),pair.controller))
+        .then(audio=>{
+          if (pair!==coast) return;
+          pair.audio=audio;
+          lastBeach={key,audio};
+        })
         .catch(()=>{pair.failed=true;})
         .finally(()=>{
           pair.loading=false;
-          if (pair===coast && audible() && !source) play();
+          if (pair===coast && audible() && !source && (pair.audio || player.paused)) play();
         });
-      return true;
+      return false;
     }
-    if (ctx.state!=='running') return true;
-    if (!player.paused) {remember();player.pause();}
-    source=startBeach(ctx,bus(ctx),pair.audio,offset,pair.night);
+    if (ctx.state!=='running') return false;
+    const streaming=!player.paused && player.src===streamUrl() && player.readyState>=2;
+    if (streaming) remember();
+    const interrupted=()=>{
+      if (pair!==coast || source!==loop) return;
+      remember();stopNode();wantSeek=true;
+      pair.failed=true;
+      if (audible()) play(true);
+    };
+    let loop;
+    try {loop=startBeach(ctx,bus(ctx),pair.audio,offset,pair.night,interrupted,streaming);}
+    catch {pair.failed=true;return false;}
+    source=loop;
     started=source.started;
+    if (streaming) {
+      // The element continues until the synchronised nodes are audible.
+      // On iOS its dedicated gain fades out over their short entrance.
+      if (mediaGain) {
+        mediaGain.gain.setValueAtTime(1,ctx.currentTime+.008);
+        mediaGain.gain.linearRampToValueAtTime(0,ctx.currentTime+.026);
+      }
+      handoff=setTimeout(()=>{handoff=null;player.pause();},mediaGain?30:16);
+    } else player.pause();
+    blocked=false;
     return true;
   }
   function setNight(night) {
@@ -439,7 +487,7 @@ export function createMusic(player,read,store,getContext) {
       remember();stopNode();wantSeek=true;
     }
     renewContext();
-    if(!source && player.paused && !player.ended) play();
+    if(!source && ((player.paused && !player.ended) || (coast?.audio && !coast.failed))) play();
   }
   // A WebKit session can remain "running" with a frozen clock. Monitor the
   // context and element separately: a frozen stream must not restart a
@@ -450,7 +498,10 @@ export function createMusic(player,read,store,getContext) {
     if(ctx && ctx!==watched) renewContext();
     if(ctx && ctx.currentTime!==clock) {
       clock=ctx.currentTime;clockAt=t;
-      if(ctx===stale)stale=null;
+      if(ctx===stale) {
+        stale=null;
+        if (!source && coast?.audio && !coast.failed) play();
+      }
     } else if(ctx && t-clockAt>2200 && ctx!==stale) {
       stale=ctx;
       if(source) {
@@ -458,7 +509,7 @@ export function createMusic(player,read,store,getContext) {
         play();
       }
     }
-    if(source || coast?.loading) return;
+    if(source) return;
     if(current===3 && !clip && !decoding && decodeAfter && t>=decodeAfter) decode(ctx);
     if(!player.paused && !player.seeking && Math.abs(player.currentTime-mediaTime)>.05) {
       mediaTime=player.currentTime;movedAt=t;attempts=0;remember();

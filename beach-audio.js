@@ -1,16 +1,33 @@
+// Used for both beach arrangements and Bao's vocal loop.
+export async function decodeTracks(ctx,urls,controller,timeout) {
+  // Aborting a fetch cannot interrupt Safari's decodeAudioData. Let callers
+  // fall back even when a decoder never settles.
+  const {signal}=controller;
+  const timer=setTimeout(()=>controller.abort(),timeout);
+  let cancel;
+  try {
+    const cancelled=new Promise((_,reject)=>{
+      cancel=()=>reject(Error('Music decoding cancelled'));
+      if (signal.aborted) cancel();
+      else signal.addEventListener('abort',cancel,{once:true});
+    });
+    const decoding=Promise.all(urls.map(async url=>{
+      const response=await fetch(url,{signal});
+      if (!response.ok) throw Error('Music unavailable');
+      return ctx.decodeAudioData(await response.arrayBuffer());
+    }));
+    return await Promise.race([decoding,cancelled]);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort',cancel);
+  }
+}
+
 // The three arrangements share 32 bars with their respective daytime scores.
 // Play both on the same hardware clock. A frame drop can delay a mix update,
 // but cannot shift either arrangement out of phase.
 export async function decodeBeach(ctx,urls,controller) {
-  const timer=setTimeout(()=>controller.abort(),15000);
-  let tracks;
-  try {
-    tracks=await Promise.all(urls.map(async url=>{
-      const response=await fetch(url,{signal:controller.signal});
-      if (!response.ok) throw Error('Beach score unavailable');
-      return ctx.decodeAudioData(await response.arrayBuffer());
-    }));
-  } finally {clearTimeout(timer);}
+  const tracks=await decodeTracks(ctx,urls,controller,15000);
   const rate=tracks[0].sampleRate;
   let end=Math.min(...tracks.map(track=>track.length));
   if (end<rate*72 || tracks.some(track=>track.length-end>rate*.05)) throw Error('Incomplete beach score');
@@ -18,6 +35,7 @@ export async function decodeBeach(ctx,urls,controller) {
   // loop. Trim both parts identically and splice the first 4 ms into the tail.
   for (const track of tracks) {
     const pcm=track.getChannelData(0);
+    if (!pcm.subarray(0,rate).some(sample=>Math.abs(sample)>.0001)) throw Error('Silent beach score');
     let i=pcm.length;
     while (i>pcm.length-rate*.025 && Math.abs(pcm[i-1])<.0001) i--;
     if (pcm.length-i>rate*.002) end=Math.min(i,end);
@@ -33,9 +51,10 @@ export async function decodeBeach(ctx,urls,controller) {
   return {tracks,start:blend/rate,end:end/rate};
 }
 
-export function startBeach(ctx,bus,audio,offset,night) {
+export function startBeach(ctx,bus,audio,offset,night,interrupt,handoff=false) {
   const {tracks,start,end}=audio;
-  const when=ctx.currentTime+.018, position=offset%(end-start);
+  const lead=handoff?.008:.018,when=ctx.currentTime+lead;
+  const position=(offset+(handoff?lead:0))%(end-start);
   const output=ctx.createGain();
   output.gain.setValueAtTime(0,when);
   output.gain.linearRampToValueAtTime(1,when+.018);
@@ -47,7 +66,7 @@ export function startBeach(ctx,bus,audio,offset,night) {
     node.loopStart=start;
     node.loopEnd=end;
     node.connect(level).connect(output);
-    node.start(when,start+position);
+    if (interrupt) node.onended=interrupt;
     return {node,level};
   });
   function mix(t,initial=false) {
@@ -61,9 +80,19 @@ export function startBeach(ctx,bus,audio,offset,night) {
     });
   }
   mix(night,true);
+  try {
+    for (const {node} of voices) node.start(when,start+position);
+  } catch (error) {
+    output.disconnect();
+    for (const {node} of voices) {
+      node.onended=null;
+      try {node.stop();} catch { /* Never started. */ }
+    }
+    throw error;
+  }
   return {
     context:ctx, duration:end-start, started:when-position, mix,
-    stop(){for(const {node} of voices) node.stop();},
+    stop(){for(const {node} of voices){node.onended=null;node.stop();}},
     disconnect(){
       output.disconnect();
       for(const {node,level} of voices){node.disconnect();level.disconnect();}
@@ -86,11 +115,26 @@ export function playBeachCue(tone,sweep,kind) {
     tone(183,61,.31,.045,'triangle',.107);
     for(let i=0;i<5;i++) tone(145+i*47,468+i*139,.11,.105+i*.052,'sine',.069-i*.006);
   } else if (kind==='eel') {
-    for (const t of [0,.157]) {
-      tone(535,884,.154,t,'triangle',.109);
-      tone(1069,1769,.119,t,'sine',.043);
+    // A tritone siren in two pairs. The lower pulse cuts through the
+    // high, consonant pickup sounds even on a single phone speaker.
+    for (const [i,f] of [932,659,932,659].entries()) {
+      const t=i*.174;
+      tone(f,f*.97,.207,t,'triangle',.135);
+      tone(f/2,f*.485,.18,t,'square',.053);
+      tone(f*2,f*1.94,.138,t,'sine',.038);
     }
-    sweep(252,1520,.28,.032,.094,.103);
+  } else if (kind==='rush') {
+    // Water forced aside as the eel accelerates, then a falling whistle.
+    sweep(480,3900,.34,0,.128,.24);
+    sweep(3200,390,.34,.126,.032,.17);
+    tone(294,108,.34,0,'triangle',.145);
+    tone(1250,242,.29,.14,'sine',.093);
+  } else if (kind==='shock') {
+    tone(219,61,.32,0,'triangle',.158);
+    for (const [i,f] of [1280,980,650,430].entries()) {
+      tone(f,f*.28,.104,i*.057,'sawtooth',.085);
+      sweep(4400,880,.08,i*.057,.004,.116);
+    }
   } else if (kind==='foam') {
     // Sophia dissolves into a B minor ninth. Each rising bubble leaves
     // a fainter chime, with just a breath of foam behind the last one.

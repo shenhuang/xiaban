@@ -17,7 +17,8 @@ export const nightMenu={
 export function drawFlyingFish(ctx,art,drink,x,y,size,t) {
   const gold=drink==='energy', sheet=art[gold?'fly-gold':'fly-blue'];
   if (!sheet) return;
-  const d=Math.round(size*1.28);
+  // A spread wing fills the whole sprite, unlike the narrow drink cans.
+  const d=Math.round(size*.86);
   const halo=ctx.createRadialGradient(x,y,0,x,y,d*.8);
   halo.addColorStop(0,'#fff');
   halo.addColorStop(.46,gold?'#ffb31bc4':'#28d4ffdf');

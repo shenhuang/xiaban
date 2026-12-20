@@ -90,11 +90,16 @@ export function diveEvents(s,cue,hit) {
   }
   if (!eel) return;
   const age=clock-eel.at;
+  if (!eel.rushed && age>=peekTime && age<contactTime) {
+    eel.rushed=true;
+    cue('rush');
+  }
   if (age>tailTime+.55) delete a.eel;
   else if (!eel.hit && age>=contactTime && age<=tailTime && (eel.air?s.air>.52:s.air<.88)) {
     eel.hit=true;
     if (!s.invulnerable) {
       a.shocks=(a.shocks||0)+1;
+      cue('shock');
       hit('eel');
     }
   }

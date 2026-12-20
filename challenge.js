@@ -3,9 +3,9 @@ import {drawDiver} from './diver-art.js?v=night56';
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
 import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night71';
-import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night72';
-import {breakerTime} from './surf.js?v=night72';
-import {tides,tideNames} from './tide.js?v=night72';
+import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night73';
+import {breakerTime} from './surf.js?v=night73';
+import {tides,tideNames} from './tide.js?v=night73';
 import {drawBoost,drinks} from './drinks.js?v=night32';
 import {hurdlePose} from './hurdles.js?v=night31';
 import {drawSeal} from './seal-art.js?v=night55';

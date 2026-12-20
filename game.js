@@ -6,18 +6,18 @@ import {drawMermaidCard,drawChange,drawBottle,drawScales,showMermaidStory} from 
 import {drawFoam,foamSeconds} from './mermaid-foam.js?v=night72';
 import {drawDiver} from './diver-art.js?v=night56';
 import {drawPlayland,drawPlayCard,drawBallWipe} from './playland.js?v=night56';
-import {drawMask,drawPoolJump} from './pool.js?v=night72';
+import {drawMask,drawPoolJump} from './pool.js?v=night73';
 import {drawPinwheel,pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {drawGum,gumPop,gumEnd} from './gum.js?v=night58';
 import {gum,milk,toyMenu} from './toys.js?v=night71';
 import {drawChaseCard} from './chase-card.js?v=night54';
 import {chaseCourse,chaseTip,newChase,medkitSprite,chaseScale,pursue,dashOffset,drawHound,drawBarrier,drawEncounter,encounterLead,scheduleHound,advanceHound,wakeHound} from './chase.js?v=night52';
-import {createChasePicker} from './chase-picker.js?v=night72';
+import {createChasePicker} from './chase-picker.js?v=night73';
 import {playDog,prepareDog} from './dog-sound.js?v=night52';
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night72';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night73';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
-import {recordGhost} from './ghost.js?v=night72';
+import {recordGhost} from './ghost.js?v=night73';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
 import {powerGoal} from './progression.js?v=night70';
@@ -25,22 +25,22 @@ import {runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,createDebug
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night72';
+import {createPersistence} from './persistence.js?v=night73';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
-import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan} from './seal.js?v=night71';
-import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night72';
-import {createMusic,playSealJump,playBeachCue} from './music.js?v=night72';
-import {tideNames,tides,beachLight,opensAtNight,diveEvents,startSpray} from './tide.js?v=night72';
-import {drawFlyingFish,drawOctopus,nightMenu,nightWater,nightLand} from './nocturne-art.js?v=night72';
-import {drawDive,inkScreen} from './deep-sea.js?v=night72';
+import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night73';
+import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night73';
+import {createMusic,playSealJump,playBeachCue} from './music.js?v=night73';
+import {tideNames,tides,beachLight,opensAtNight,diveEvents,startSpray} from './tide.js?v=night73';
+import {drawFlyingFish,drawOctopus,nightMenu,nightWater,nightLand} from './nocturne-art.js?v=night73';
+import {drawDive,inkScreen} from './deep-sea.js?v=night73';
 import {drawCoast,drawBreaker} from './coast.js?v=night72';
-import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night72';
+import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night73';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night71';
-import {createSelections,mapNames} from './selections.js?v=night72';
-import {createMapPicker} from './map-picker.js?v=night72';
-import {createModePicker} from './modes.js?v=night72';
+import {createSelections,mapNames} from './selections.js?v=night73';
+import {createMapPicker} from './map-picker.js?v=night73';
+import {createModePicker} from './modes.js?v=night73';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night71';
 import {renderRun} from './summary.js?v=night72';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
@@ -50,7 +50,7 @@ import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night71';
 import {createRoster} from './secrets.js?v=night72';
-import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night72';
+import {scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night73';
 
 import {createSelfSlot} from './self-slot.js?v=night44';
 import {openStudio} from './self-page.js?v=night59';
@@ -325,7 +325,7 @@ function surfSound(kind) {
     }
     return;
   }
-  if (soundOn && levels.effects && synth && !document.hidden) waves.play(synth,kind,effectsBus);
+  if (canPlayCue()) waves.play(synth,kind,effectsBus);
 }
 function popSound() {
   if (!canPlayCue()) return;
@@ -860,12 +860,17 @@ let newDiver=false, newDuo=false, newSeal=false, newChaseForm=false;
 const diverTip='再点已选中的堡主，换上潜水装备！';
 const chaseUnlock='在选角页再点小陈，切换恶犬追逐。';
 const sealTip='在选角页再点 CY 切换小海豹形态。';
+const sealHost=runner=>runner.surf || runner.diver || runner.mermaid;
+function meetSeal(s) {
+  if (s.sea?.wet && sealHost(s.runner) && !s.sealMet &&
+      progress.available('cy') && !available(variants.cy)) tryVisit(s);
+}
 function unlockGuest(s) {
   if (s.runner.id==='chen' && s.dogMet && !available(variants.chen)) {
     storePreference(unlockKey(variants.chen),'yes');
     newChaseForm=true;
   }
-  if ((s.runner.surf || s.runner.diver) && s.sealMet && progress.available('cy') && !available(variants.cy)) {
+  if (sealHost(s.runner) && s.sealMet && progress.available('cy') && !available(variants.cy)) {
     storePreference(unlockKey(variants.cy),'yes');
     newSeal=true;
   }
@@ -976,6 +981,7 @@ function startRun(course) {
   stadiumSeed=undefined;
   newRound(course);
   selections.remember(preferredRunner,selectedMode,course);
+  meetSeal(state);
   if (state.chase && soundOn && levels.effects) prepareDog(synth);
   state.runId=saves.begin(course.duel.day);
   scheduleVisit(state,0,visitors(state));
@@ -1881,7 +1887,7 @@ function loseHeart(kind,foe,damage=1) {
     } else {
       say((kind==='jellyfish' && state.scene==='playland' ? '哎呀，撞上充气水母了！' : hit.pain || hit.line) + (damage>1 ? ' −2 心' : calories ? ' −'+calories+'千卡' : ''), .95);
     }
-    if (!blast) play(kind==='well'?'well':'hurt');
+    if (!blast && kind!=='eel') play(kind==='well'?'well':'hurt');
   } else {
     state.messageTime = 0;
     if (kind==='hunger') {state.fall=null;state.pit=0;}
@@ -2080,8 +2086,7 @@ function stepRun(dt) {
         else if (!s.sea.wet) sealLand();
       }
       if (!s.sea.wet) s.sealVisit=null;
-      if (!s.sea.transition && s.sea.wet && (s.runner.surf || s.runner.diver) && !s.sealMet &&
-          progress.available('cy') && !available(variants.cy)) tryVisit(s);
+      if (!s.sea.transition) meetSeal(s);
       return;
     }
     if (s.sealVisit && !s.sealVisit.joinedAt && s.time-s.sealVisit.at>=7) s.sealVisit=null;
@@ -2287,7 +2292,12 @@ function stepRun(dt) {
       continue;
     }
     if (foe.kind==='octopus') {
-      if (dx<=1.46) startSpray(s,foe,dx,beachCue);
+      if (foe.startleAt==null && dx>2.24) continue;
+      foe.startleAt??=s.sea.clock;
+      // Hold the startled octopus in view for the same time at every pace.
+      const p=Math.min(1,(s.sea.clock-foe.startleAt)/startleTime);
+      foe.x=s.distance+(2.24-.78*p)*unit/stepX;
+      if (p===1) startSpray(s,foe,1.46,beachCue);
       continue;
     }
     const collect=s.seal && !['firecracker','urchin','jellyfish','crab'].includes(foe.kind);
@@ -2542,6 +2552,7 @@ function springBoxFrame(s,foe) {
   if (elapsed<.38) return 3;
   return 2+Math.floor((elapsed-.38)*6)%2;
 }
+const startleTime=.32;
 function drawFoes(t, foreground, bite) {
   if (state.seal && !state.sea?.wet) t=0;
   for (const foe of state.foes) {
@@ -2586,7 +2597,17 @@ function drawFoes(t, foreground, bite) {
     const index=jack ? springBoxFrame(state,foe) : Math.floor(t*9)%4;
     const y=jack ? floorY-size+pixel*2 : foodTop(foe,size,t);
     if (foe.kind==='octopus') {
-      drawOctopus(ctx,art,x,y+size/2,size,t);
+      if (foe.startleAt==null) drawOctopus(ctx,art,x,y+size/2,size,t);
+      else {
+        const age=state.sea.clock-foe.startleAt;
+        const p=Math.min(1,age/startleTime);
+        const hop=reduceMotion?0:Math.sin(Math.PI*Math.sqrt(p));
+        const cx=Math.round(x+unit*(.26*hop+(reduceMotion?0:.029*Math.sin(8*Math.PI*p))));
+        const cy=Math.round(floorY-unit*((foe.air?1.79:.46)+.19*hop));
+        const frame=reduceMotion?1:Math.min(3,Math.floor(p*4));
+        ctx.drawImage(art['octopus-startle'],frame*64,0,64,64,cx-Math.round(size/2),cy-Math.round(size/2),size,size);
+        alarmMark(ctx,cx,cy-unit*.61,unit,age);
+      }
       continue;
     }
     if (!foe.air && !state.sea?.wet) shadow(x,size*.48);
@@ -3634,7 +3655,7 @@ function prepareRun(snapshot=null) {
   if (canMeetHound(source) || source.dogVisit) images.push(...encounterArt);
   if (runner.chase) images.push('chen-jogger','chase-hurt');
   else if (!runner.seal && !runner.diver) images.push(prefix+'jogger');
-  if ((runner.surf || runner.diver) && source.sea && (!available(variants.cy) || source.sealVisit)) images.push('seal-faces');
+  if (sealHost(runner) && source.sea && (!available(variants.cy) || source.sealVisit)) images.push('seal-faces');
   if (!isSprint(course)) images.push('heart-empty');
   if (runner.id==='shiwu' && !available(variants.shiwu)) {
     images.push('flight-avatar');
@@ -3680,7 +3701,7 @@ function prepareRun(snapshot=null) {
     if (source.scene==='beach') {
       if (course.tide && course.tide!=='day') {
         images.push(...nightLand,'night-crab');
-        if (source.sea.canSwim) images.push(...nightWater,'octopus');
+        if (source.sea.canSwim) images.push(...nightWater,'octopus','octopus-startle');
       }
       if (source.sea.canSwim) images.push('fly-blue','fly-gold');
     }
