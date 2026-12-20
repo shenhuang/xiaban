@@ -8,7 +8,7 @@
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2?v=night76") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night77") format("woff2");
   font-display: swap;
 }
 :root {
@@ -505,15 +505,35 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 }
 #comboSteps div {padding:7px 0; background:#2d3d79;}
 #comboSteps strong {display:block; margin-top:4px; color:#ffdc54; font-size:1.25em; font-weight:400;}
-#game[data-mode="paused"] #quip {font-size:clamp(14px,3.6vw,18px);line-height:1.35;height:4.05em;align-content:center;overflow-y:auto;}
+/* Grow the pause card with its instructions. On very short screens, only
+   the text scrolls so both actions stay within reach. */
+#game[data-mode="paused"] #dialog {
+  padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+    max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+}
+#game[data-mode="paused"] #card {
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;
+  width:min(100%,480px);max-height:100%;padding-inline:clamp(20px,6vw,28px);
+}
+#game[data-mode="paused"] #quip {
+  font-size:clamp(16px,4vw,18px);line-height:1.5;text-align:left;text-wrap:pretty;
+  margin:12px 0;overflow-y:auto;overflow-wrap:anywhere;
+}
+#game[data-mode="paused"] #again {justify-self:center;}
+#pauseHome {color:#344e7e;display:block;margin:0 auto 8px;min-height:36px;font-size:17px;text-decoration:underline;}
+@media (max-height:530px) and (orientation:landscape) {
+  #game[data-mode="paused"] #card {width:min(100%,560px);grid-template-columns:2fr 3fr;}
+  #game[data-mode="paused"] #card > :is(header,#quip,#comboSteps) {grid-column:1/-1;}
+  #game[data-mode="paused"] #quip {font-size:15px;margin:7px 0;}
+  #game[data-mode="paused"] #pauseHome {margin:auto;}
+  #game[data-mode="paused"] #again {justify-self:stretch;}
+}
 @media (max-height: 400px) {
   #comboSteps {margin-bottom:7px; font-size:13px;}
   #comboSteps div {padding:4px 0;}
-  #game[data-mode="paused"] #quip {font-size:14px;}
 }
 #timeBar {background:#1d2449;border:2px solid #0f1536; height:9px; margin:3px 0;}
 #timeBar i {display:block; height:100%; background:#75f9de;transform-origin:left;}
-#pauseHome {color:#344e7e;display:block;margin:9px auto 13px;font-size:17px;text-decoration:underline;}
 #game:is([data-mode="running"],[data-mode="countdown"]) .meters {font-size:clamp(28px,6.5vmin,62px);}
 #game:is([data-mode="running"],[data-mode="countdown"]) #record {font-size:clamp(14px,2.65vmin,23px);}
 .pointsRow,#energyDetails {display:flex;gap:14px;align-items:center;font-size:clamp(14px,3.75vw,18px);}
@@ -645,7 +665,6 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #loadRetry {font-size:19px;}
 @media(max-height:530px) and (orientation:landscape) {
   .loadPanel>img {width:70%;margin-bottom:16px;}
-  #game[data-mode="paused"] #pauseHome {margin:5px auto 7px;}
 }
 @media(prefers-reduced-motion:reduce) {.loadPanel>img {animation:none;}}
 

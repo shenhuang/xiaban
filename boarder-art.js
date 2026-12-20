@@ -220,76 +220,137 @@ function carry(c,head,t) {
 // Overrunning a rail sends him head first into powder. The hips drop as
 // the knees bend behind him, kicking the tail up on impact.
 function faceplant(c,head,age) {
-  // At 20 fps the nose catches, both hands flail, then the buried helmet
-  // stops and the bindings carry the legs over it. Two diminishing kicks.
-  const i=Math.max(0,Math.min(18,Math.round(age*20)));
-  const [px,py,tilt,bx,by,a,span,hx,hy,lean]=[
-    [-2,-28,-.09,  0, -4,0,   1,   -5,-74,-.12],
-    [ 0,-29, .07, -3, -8,.07, .98,  5,-75, .02],
-    [ 2,-29, .30, -7,-14,.18, .91, 16,-72, .24],
-    [ 2,-26, .56,-12,-19,.33, .77, 26,-64, .42],
-    [ 0,-23, .88,-18,-24,.54, .61, 34,-50, .65],
-    [-2,-21,1.26,-24,-31,.89, .52, 40,-32, .93],
-    [-4,-23,1.76,-31,-39,1.38,.51, 39,-20,1.29],
-    [-3,-33,2.07,-31,-51,1.96,.57, 38,-20,1.51],
-    [-1,-41,2.26,-19,-68,2.62,.67, 35,-20,1.67],
-    [ 1,-46,2.38, -6,-77,3.06,.82, 33,-20,1.74],
-    [ 2,-47,2.45,  1,-80,3.21,.86, 32,-20,1.76],
-    [ 0,-44,2.33, -6,-75,3.08,.84, 33,-20,1.67],
-    [-4,-35,2.05,-19,-62,2.86,.79, 35,-20,1.41],
-    [-8,-24,1.70,-34,-48,2.62,.73, 36,-23, .98],
-    [-9,-18,1.43,-38,-38,2.39,.72, 36,-28, .49],
-    [-8,-23,1.28,-32,-49,2.70,.76, 36,-33, .24],
-    [-7,-26,1.26,-24,-56,2.94,.80, 36,-35, .18],
-    [-8,-22,1.31,-30,-51,2.77,.77, 36,-32, .32],
-    [-9,-19,1.36,-35,-44,2.58,.72, 35,-29, .39]
-  ][i];
-  const fly=Math.max(0,Math.min(1,(i-4)/4));
-  const buried=Math.max(0,Math.min(1,(i-5)/2,(15-i)/3));
-  function arm(side) {
-    const x=px+18*Math.sin(tilt)+side*13*Math.cos(tilt);
-    const y=py-18*Math.cos(tilt)+side*13*Math.sin(tilt);
-    if (i<6) {
-      const [ex,ey,gx,gy]=(side<0?
-        [[-29,-41,-38,-55],[-39,-61,-44,-78],[-32,-72,-33,-90],
-          [-34,-60,-55,-64],[-25,-41,-43,-27],[-13,-24,0,-7]]:
+  // Catch the lip, bury the helmet and leave the board down behind him.
+  // The hips keep rocking in the air while each hand shovels snow away.
+  const i=Math.max(0,Math.min(44,Math.round(age*20)));
+  if (i===44) return ride(c,head,0,'ride',0,false,1);
+  const squirm=Math.sin((i-7)*.84),kick=Math.sin((i-9)*1.23);
+  const stuck=Math.max(0,Math.min(1,(i-4)/3,(35-i)/5));
+  const pose=i<8?[
+    [-2,-28, 0, 0, -4,0,1, -6,-74,-.1],
+    [-2,-31,.19,-5, -8,.06,.98, 9,-75,.14],
+    [-4,-33,.52,-11,-12,.13,.94,20,-69,.4],
+    [-8,-31,.99,-18,-14,.17,.86,33,-51,.72],
+    [-10,-30,1.44,-27,-15,.21,.79,37,-31,1.04],
+    [-12,-33,1.94,-36,-13,.18,.71,34,-20,1.41],
+    [-16,-48,2.16,-43,-10,.12,.65,32,-11,1.58],
+    [-19,-62,2.31,-46,-12,.16,.64,32,-10,1.66]
+  ][i]:i<31?[
+    -19+4*squirm,-62-5*Math.cos((i-8)*.84)-2*kick,2.33-.09*squirm,
+    -46+1.8*kick,-11-5*kick,.14+.13*kick,.64,
+    32+1.5*kick,-11+1.5*squirm,1.58+.08*kick
+  ]:[
+    [-22,-56,2.27,-46,-10,.11,.65,31,-11,1.61],
+    [-20,-49,2.16,-45,-12,.16,.67,32,-14,1.40],
+    [-18,-41,1.94,-43,-11,.14,.68,33,-23,1.10],
+    [-15,-31,1.59,-40, -9,.10,.72,34,-25,.68],
+    [-12,-23,1.31,-38, -8,.08,.74,34,-37,.25],
+    [-10,-19,1.10,-36, -7,.06,.77,32,-40,.06],
+    [-10,-17,1.16,-33, -7,.06,.79,32,-35,.27],
+    [-10,-18,1.12,-30, -6,.04,.82,31,-37,.09],
+    [-10,-19,1.03,-26, -6,.04,.86,30,-41,.33],
+    [ -9,-20,.91,-20,-5,.02,.89,27,-46,-.13],
+    [ -7,-21,.73,-14,-5,.02,.93,24,-53,.36],
+    [ -5,-24,.47, -8,-4,0,.96,16,-65,.12],
+    [ -3,-27,.27, -3,-4,0,.99, 9,-71,.04]
+  ][i-31];
+  const [px,py,tilt,bx,by,a,span,hx,hy,lean]=pose;
+  const flail=Math.max(0,Math.min(1,(i-4)/3,(42-i)/4));
+  const paddle=Math.sin((i-8)*.95);
+  function arm(d) {
+    const x=px+(18+10*stuck)*Math.sin(tilt)+d*(13-6*stuck)*Math.cos(tilt)+d*14*stuck;
+    const y=py-(18+10*stuck)*Math.cos(tilt)+d*(13-7*stuck)*Math.sin(tilt);
+    if (i<=4) {
+      const [ex,ey,gx,gy]=(d<0?
+        [[-29,-41,-38,-55],[-39,-61,-44,-78],[-34,-67,-35,-90],
+          [-37,-49,-54,-63],[-23,-34,-39,-24]]:
         [[22,-44,35,-56],[40,-51,51,-67],[47,-65,52,-81],
-          [55,-53,65,-66],[55,-35,70,-44],[51,-17,73,-22]])[i];
+          [55,-44,68,-60],[51,-22,74,-27]])[i];
       sleeve(c,x,y,ex,ey,gx,gy);
-    } else if (side>0) sleeve(c,x,y,44,-14,68+4*buried,-11-19*buried);
-    else sleeve(c,x,y,-8-6*buried,-11-17*buried,10-32*buried,-8-3*buried);
+    } else {
+      const lift=Math.max(0,d*paddle)*stuck;
+      const ex=d>0?43-6*lift:-7+14*stuck-12*lift;
+      const gx=d>0?68+6*lift:6-21*lift;
+      sleeve(c,x,y,ex*flail+d*25*(1-flail),
+        (-16-12*lift)*flail-36*(1-flail),gx*flail+d*36*(1-flail),
+        (-9-38*lift)*flail-(d<0?42:54)*(1-flail));
+    }
   }
   arm(1);
-  // Project both feet in the same board space. The knee follows the ankle
-  // after rotation, rather than sliding off the deck during the flip.
-  const f=Math.cos(a),s=Math.sin(a),depth=.27+.41*fly;
-  c.save();c.translate(bx,by);c.rotate(a);c.scale(span,depth);
+  const f=Math.cos(a),s=Math.sin(a);
+  c.save();c.translate(bx,by);c.rotate(a);c.scale(span,.27+.09*flail);
   snowboard(c,false);c.restore();
   for (const d of [1,-1]) {
-    const foot=d*(18+7*fly)*span;
-    const x=bx+foot*f,y=by+foot*s;
-    const dx=x+8*s,dy=y-8*f;
-    const knee=px+(dx-px)*.55+6*(1-fly)+d*(7-14*fly);
-    trousers(c,px+d*7*Math.cos(tilt),py+d*6*Math.sin(tilt),knee,(py+dy)/2+4,dx,dy,d<0);
+    const foot=d*(18+4*flail)*span;
+    const x=bx+foot*f,y=by+foot*s,ax=x+8*s,ay=y-8*f;
+    const kx=(px+ax)*.5+d*7+6+stuck*(7+6*d*kick);
+    trousers(c,px+d*7,py+3*stuck,kx,(py+ay)*.5+4+stuck*d*4*kick,ax,ay,d<0);
     c.save();c.translate(x,y);c.rotate(a);boot(c,0,0,d);c.restore();
   }
-  if (i>=6) arm(-1);
-  jacket(c,px,py,.2,tilt);
-  helmet(c,head,hx,hy,.23+.71*buried,lean);
-  if (i<6) {
-    arm(-1);
-    if (i>0 && i<5) {
-      for (const d of [-1,1]) {
-        const x=hx+d*35;
-        line(c,'#34477d',4,x,hy-11,x+d*8,hy-18);
-        line(c,'#ffcd3d',2.7,x,hy-13,x+d*8,hy-20);
-        line(c,'#34477d',3,x,hy-2,x+d*10,hy-3);
-      }
+  // Puffed snow pants with a flap pocket and a bright stitched waistband.
+  if (stuck>0) {
+    c.save();c.translate(px-4*stuck,py+3*stuck);c.rotate(squirm*.15*stuck);
+    c.scale(.85+.29*stuck,.42+.69*stuck);
+    fill(c,'#303550','M-19 11Q-26 2 -22 -8L-13 -16L-5 -17L1 -15L8 -18L17 -14Q22 -6 19 3L12 11L-3 16L-14 16Z',5);
+    fill(c,'#515979','M-20 0Q-22 -10 -12 -13L-3 -15L1 -12L10 -15L16 -12L15 -5L8 1L-13 12Z');
+    line(c,'#9baed1',2.5,-19,-5,-14,-11,-6,-13,-3,-13);
+    fill(c,'#30354e','M-17 -4L-5 -9L-1 1L-6 6L-13 6Z',2);
+    line(c,'#8fa6cf',2,-16,-3,-10,-2,-6,-7);
+    disc(c,'#ffb12f',-10,-2,1.5);
+    line(c,ink,3,1,-14,4,-9,4,-5);
+    line(c,'#ecf0ff',2,9,-15,14,-10,15,-5);
+    c.restore();
+  }
+  c.save();c.translate(px+4*stuck,py+4*stuck);c.rotate(tilt);
+  c.scale(1,1+.42*stuck);jacket(c,0,0,.2,0);c.restore();
+  if (i>=6 && i<=32) {
+    c.save();c.beginPath();c.rect(-4,-63,83,67);c.clip();
+    helmet(c,null,hx,hy,Math.PI,lean);
+    c.restore();
+  } else helmet(c,head,hx,hy,.23+.55*stuck,lean);
+  arm(-1);
+  if (i>8 && i<31 && Math.abs(squirm)>.42) {
+    c.save();c.translate(px-30,py-4);c.rotate(-.29*squirm);
+    for (const d of [-1,1]) {
+      line(c,'#4a5c94',4,-9,d*5,-14,d*10);
+      line(c,'#fffbc3',2,-9,d*5,-14,d*10);
+    }
+    c.restore();
+  }
+  if (i<5) {
+    if (i>0) for (const d of [-1,1]) {
+      const x=hx+d*35;
+      line(c,'#34477d',4,x,hy-11,x+d*8,hy-18);
+      line(c,'#ffcd3d',2.7,x,hy-13,x+d*8,hy-20);
+      line(c,'#34477d',3,x,hy-2,x+d*10,hy-3);
     }
     return;
   }
-  crashPowder(c,i);
-  if (i>=12) snowFace(c,hx,hy,lean);
+  if (i<42) {
+    c.save();c.scale(1,Math.min(1,(42-i)/6));
+    crashPowder(c,Math.min(18,i+1),36);
+    c.restore();
+  }
+  if (i>=11 && i<=34) {
+    c.save();c.translate(hx,0);c.scale(1,Math.min(1,(35-i)/4));
+    fill(c,'#8db6ea','M-29 -5Q-33 -18 -17 -17Q-9 -28 1 -21Q14 -24 17 -17Q26 -21 31 -9L26 -5L4 -1Z');
+    fill(c,'#fcffff','M-30 -3Q-26 -17 -16 -14Q-8 -26 0 -17Q11 -23 16 -13Q25 -18 29 -7L23 -2L4 0Z');
+    line(c,'#b1dcfa',2,-15,-8,-10,-12,-5,-11);
+    c.restore();
+  }
+  if (i>=33 && i<=39) snowFace(c,hx,hy,lean);
+  // Snow flung by alternate gloves and the final head shake.
+  for (const n of [11,14,17,21,24,27,31,35,40]) {
+    const p=(i-n)/5;
+    if (p<0 || p>=1) continue;
+    const dir=n>=35?0:n===11||n===17||n===24||n===31?1:-1;
+    const x=dir>0?67:dir<0?-4:28;
+    for (let k=0;k<4;k++) {
+      const dx=(dir||((k%2)*2-1))*(4+k*3+p*(dir>0?6:14+k*6));
+      const dy=(n===40?-65:-10)+(n===40?60:9)*p*p-4*p*(1-p)*(13+(k*13+n*7)%32);
+      snowClump(c,x+dx,dy,(1-.5*p)*(k+2));
+    }
+  }
 }
 function snowClump(c,x,y,r) {
   c.save();c.translate(x,y);c.scale(r/10,r/10);
@@ -625,7 +686,7 @@ function sprite(head,pose,t,age,turns,boost,air,trick) {
 export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,boost=false,reduced=false,trick=0,diving=false}={}) {
   if (diving && !reduced) pose='tumble';
   if (pose!=='air') trick=0;
-  if (reduced) {t=turns=0;age=trick?0:pose==='headplant'?.45:.9;}
+  if (reduced) {t=turns=0;age=trick?0:pose==='headplant'?.45:pose==='faceplant'?.85:.9;}
   c.save();
   if (!reduced && (pose==='ride'||pose==='rail')) {
     c.save();c.translate(x,y);c.scale(unit/100,unit/100);

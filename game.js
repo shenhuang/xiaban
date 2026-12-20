@@ -1,9 +1,9 @@
 import {createBoardAudio} from './board-audio.js?v=night75';
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night76';
-import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night76';
-import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds} from './snowboard.js?v=night76';
-import {createSnowPicker} from './snow-picker.js?v=night76';
+import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night77';
+import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night77';
+import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds} from './snowboard.js?v=night77';
+import {createSnowPicker} from './snow-picker.js?v=night77';
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {drawCouple} from './couple.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
@@ -31,7 +31,7 @@ import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,creat
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night76';
+import {createPersistence} from './persistence.js?v=night77';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night74';
@@ -45,10 +45,10 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,reserve
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night74';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night75';
-import {createMapPicker} from './map-picker.js?v=night76';
+import {createMapPicker} from './map-picker.js?v=night77';
 import {createModePicker} from './modes.js?v=night75';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night76';
+import {renderRun} from './summary.js?v=night77';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night75';
 import {drawStadium} from './stadium.js?v=night74';
@@ -1311,7 +1311,7 @@ function updateProgress() {
   const display=$('points');
   if (tier && display.dataset.tier!==tier) display.dataset.tier=tier;
   if (!tier && display.dataset.tier) delete display.dataset.tier;
-  const streak = s.board ? Math.round(s.velocity*metresPerStep*3.6)+' km/h'+(s.board.boost?' +35%':'')
+  const streak = s.board ? (s.velocity*metresPerStep*3.6).toFixed(1)+' km/h'
     : s.streak ? s.streak+' 连击' : '';
   if ($('streak').textContent !== streak) $('streak').textContent=streak;
   const combo = s.streak ? s.multiplier+'×' : '';
@@ -1338,8 +1338,7 @@ function updateProgress() {
     $('hunger').lastElementChild.style.transform='scaleX('+s.hungerRemaining/s.mealCapacity+')';
   }
   if ($('scoreValue').textContent !== score) $('scoreValue').textContent=score;
-  $('timeBar').hidden=!s.streak && !s.board?.boost;
-  if (s.board?.boost) $('timeBar').firstElementChild.style.transform='scaleX('+s.board.boost/2+')';
+  $('timeBar').hidden=!s.streak;
   if (s.streak) $('timeBar').firstElementChild.style.transform='scaleX('+s.comboRemaining/s.comboDuration+')';
 }
 

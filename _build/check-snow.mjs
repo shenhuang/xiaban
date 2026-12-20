@@ -1,15 +1,21 @@
 import assert from 'node:assert/strict';
 import {startCourse} from '../race.js';
 import {ziwei} from '../runners.js';
-import {snowGoal,stepSnow,jumpSnow,releaseSnow,startSnow,validSnow} from '../snowboard.js';
+import {snowGoal,stepSnow,jumpSnow,releaseSnow,startSnow,turnSeconds,validSnow} from '../snowboard.js';
 
-const dt=1/120, silent=()=>{};
+const dt=1/120, silent=()=>{}, kmh=4.5*3.6;
+const maxRailKmh=57-2.15*kmh;
+function near(x,y) {
+  if (!(Math.abs(x-y)<1e-8)) assert.fail(`Expected ${x} to be within 1e-8 of ${y}`);
+}
+const expectedKmh=(t,extra)=>Math.min(57,Math.min(2.63,2.15+.009*t)*kmh+extra);
 function newRide(goal,seed=5) {
   const course={...snowGoal(goal),duel:{scene:'snow',ownerId:'ziwei',seed,day:0}};
   const s={runner:ziwei,lives:4,startedAt:new Date(),time:0,distance:0,queued:0,
     leap:-1,air:0,jumps:0,input:null};
   startCourse(s,course);
   startSnow(s);
+  assert.equal(s.board.railKmh,0);
   return s;
 }
 function tick(s,n=1,play=silent) {
@@ -30,16 +36,41 @@ function checkpoint(s) {
   return copy;
 }
 function until(s,condition,play=silent) {
-  for (let i=0;i<240 && !condition();i++) tick(s,1,play);
+  for (let i=0;i<360 && !condition();i++) tick(s,1,play);
   assert.ok(condition(),'Timed out waiting for snowboard state');
 }
 
+// Restore while down. The last tick is still stationary; the following one
+// starts at the initial pace, with neither acceleration nor a rail bonus.
+function recovery(s,seconds) {
+  const b=s.board;
+  assert.equal(b.down,seconds);
+  assert.equal(b.streakTime,0);
+  assert.equal(b.railKmh,0);
+  assert.equal(s.velocity,0);
+  const rest=checkpoint(s);
+  const invalid={...rest,board:{...rest.board,down:seconds+dt}};
+  assert.ok(!validSnow(invalid,invalid.course,ziwei,0));
+  tick(rest,Math.round(seconds*120)-1);
+  jumpSnow(rest,silent);
+  assert.equal(rest.jumps,s.jumps);
+  near(rest.board.down,dt);
+  tick(rest);
+  assert.equal(rest.distance,s.distance);
+  assert.equal(rest.board.down,0);
+  tick(rest);
+  near(rest.velocity,2.15+.009*dt);
+  assert.equal(rest.board.railKmh,0);
+  assert.equal(rest.falls,s.falls);
+  return rest;
+}
+
 const prompt=['jump','turn','spin','turn','spin','turn','release'];
-// Find the third turn independently of the prompt. A boost can expire
-// between the opening of the release window and the third turn.
-function windowTest(streakTime,boost) {
+// Find the third turn independently of the prompt at different speeds.
+// The turn travels the same distance even as the base speed ramps up.
+function windowTest(streakTime,railKmh) {
   const start=newRide();
-  Object.assign(start.board,{streakTime,boost,rails:[],done:true,next:14});
+  Object.assign(start.board,{streakTime,railKmh,rails:[],done:true,next:14});
   start.score=60;
   const held=structuredClone(start),events=[];
   let frame=0,opening;
@@ -50,7 +81,12 @@ function windowTest(streakTime,boost) {
   hold(held,play);
   while (held.board.spins<3 && frame<180) {
     frame++;
+    const lastTurn=held.board.turns;
     tick(held,1,play);
+    near(held.velocity*kmh,expectedKmh(streakTime+frame*dt,railKmh));
+    near(turnSeconds(held)*held.velocity,.35*2.15);
+    if (held.board.turns>0 && held.board.turns<3)
+      near(held.board.turns-lastTurn,dt/turnSeconds(held));
     assert.equal(held.score,60);
   }
   assert.equal(held.board.spins,3);
@@ -65,8 +101,6 @@ function windowTest(streakTime,boost) {
     tick(s,frame+offset,sound);
     assert.equal(s.score,60);
     assert.equal(b.cue,offset>=-12 && offset<=30);
-    if (boost===.975 && offset===-12) assert.ok(b.boost>0 && b.boost<.1);
-    if (boost===.975 && offset===0) assert.equal(b.boost,0);
     if (offset===30) assert.ok(Math.abs(b.wait-.25)<1e-8);
     release(s,sound);
     // A second release for an already-cleared input cannot pay twice.
@@ -82,7 +116,9 @@ function windowTest(streakTime,boost) {
     } else if (offset===31) {
       assert.ok(b.diving && !b.freeze);
       assert.deepEqual(cues,[...prompt,'tumble']);
+      const missed=s.time-dt;
       until(s,()=>b.down>0,sound);
+      assert.ok(Math.abs(s.time-missed-.16)<=dt);
       assert.ok(b.headplant && b.faceplant);
       assert.equal(s.lives,3);
       assert.equal(s.score,40);
@@ -111,9 +147,11 @@ function windowTest(streakTime,boost) {
   return frame;
 }
 const regular=windowTest(0,0),fast=windowTest(55,0);
-const boosted=windowTest(0,2),fastBoosted=windowTest(55,2),expiring=windowTest(0,.975);
-assert.ok(regular>fast && fast>fastBoosted);
-assert.ok(fastBoosted<boosted && boosted<expiring && expiring<regular);
+const accelerated=windowTest(0,12),combined=windowTest(55,12),capped=windowTest(55,57-2.63*kmh);
+assert.ok(regular>fast && fast>accelerated && accelerated>combined && combined>capped);
+// Reach the base speed ceiling inside the 12-tick prompt, then stay at 57.
+const crossing=windowTest(52.5,57-2.63*kmh);
+assert.ok(crossing-12<100 && crossing>100);
 
 // A tap and partial spins finish without any trick or penalty.
 for (const [frames,spins] of [[8,0],[44,1],[85,2]]) {
@@ -163,35 +201,22 @@ for (const offset of [-12,0,30]) {
 for (const initial of [0,65]) {
   const held=newRide(),b=held.board;
   held.score=initial;
-  b.boost=2;
-  b.rails[0].x=4.3;
+  b.railKmh=12;
+  b.rails[0].x=3.7;
   hold(held);
   tick(held,120);
   assert.ok(held.air>1);
-  tick(held,boosted+31-120);
-  assert.ok(b.diving && b.boost>0);
+  tick(held,accelerated+31-120);
+  assert.ok(b.diving);
   const missed=checkpoint(held);
   until(held,()=>b.down>0);
   until(missed,()=>missed.board.down>0);
   assert.equal(missed.score,held.score);
   assert.equal(held.lives,3);
   assert.ok(b.headplant && b.rails[0].hit && b.grinds===0);
-  assert.equal(b.down,1.5);
   assert.equal(held.score,Math.max(0,initial-20));
-  assert.equal(b.streakTime,0);
-  assert.equal(b.boost,0);
-  assert.equal(held.velocity,0);
   release(held);
-  const rest=checkpoint(held),x=rest.distance;
-  tick(rest,179);
-  jumpSnow(rest,silent);
-  assert.equal(rest.jumps,1);
-  assert.ok(rest.board.down>0);
-  tick(rest);
-  assert.equal(rest.distance,x);
-  assert.ok(rest.board.down<1e-8);
-  tick(rest,2);
-  assert.ok(Math.abs(rest.velocity-2.15)<.001);
+  const rest=recovery(held,1.5);
   tick(rest,36);
   assert.equal(rest.falls,1);
   assert.equal(rest.lives,3);
@@ -204,11 +229,10 @@ const poses=new Set();
 for (let seed=1;seed<=24;seed++) {
   const s=newRide(undefined,seed);
   const b=s.board;
-  // Use a clear run to test multiple triples and a boost in progress.
-  b.rails=[];b.done=true;b.next=14;
+  // A successful grab and its freeze preserve the earned pace.
+  b.rails=[];b.done=true;b.next=14;b.railKmh=6;
   for (let i=0;i<2;i++) {
     const last=b.trick,rng=s.layoutRng;
-    b.boost=2;
     hold(s);
     until(s,()=>b.wait===0);
     release(s);
@@ -225,7 +249,7 @@ for (let seed=1;seed<=24;seed++) {
     const resume=checkpoint(saved);
     tick(resume,16);tick(s);
     assert.equal(JSON.stringify(s),JSON.stringify(resume));
-    assert.ok(b.boost<saved.board.boost);
+    assert.equal(b.railKmh,6);
     tick(s,60);
     assert.equal(s.leap,-1);
   }
@@ -242,46 +266,128 @@ assert.equal(burst.score,20);
 assert.equal(burst.lives,3);
 assert.ok(burst.board.down && !burst.board.faceplant && !burst.board.headplant);
 
-for (const exit of [false,true]) {
-  const s=newRide({target:50});
+// First contact pays nothing. Accumulate the actual distance covered on
+// the rail, including fractional metres, and stop at the lip.
+function firstRail(goal) {
+  const s=newRide(goal);
   tick(s,255);
   jumpSnow(s,silent);
-  tick(s,164);
-  assert.ok(s.board.railEnd && s.board.boost);
-  assert.equal(s.score,Math.floor(s.board.slid*10));
-  assert.ok(s.score>40);
-  assert.ok(validSnow(s,s.course,ziwei,0));
-  if (exit) jumpSnow(s,silent);
-  tick(s,75);
-  assert.equal(s.lives,exit?4:3);
-  assert.equal(s.board.faceplant,!exit);
-  assert.equal(s.score,Math.floor(s.board.slid*10)-(exit?0:20));
-  assert.ok(validSnow(s,s.course,ziwei,0));
-  tick(s,310);
+  until(s,()=>s.board.railEnd>0);
+  assert.equal(s.board.railKmh,0);
+  assert.equal(s.board.slid,0);
+  assert.equal(s.score,0);
+  return s;
+}
+for (const exit of [false,true]) {
+  const s=firstRail({target:50}),b=s.board;
+  const contact=Math.max(s.distance,b.railFrom),edge=b.railEnd;
+  for (let i=0;i<240 && s.distance<edge;i++) {
+    tick(s);
+    const metres=Math.max(0,Math.min(s.distance,edge)-contact)*4.5;
+    near(b.slid,metres);
+    near(b.railKmh,metres*.1);
+    near(s.velocity*kmh,expectedKmh(s.time,metres*.1));
+    assert.equal(s.score,Math.floor(b.slid*10));
+    if (exit && metres>5) break;
+  }
+  assert.ok(s.score>40 && b.railKmh>0);
+  checkpoint(s);
+  if (exit) {
+    jumpSnow(s,silent);
+    tick(s,75);
+    assert.equal(s.lives,4);
+    assert.ok(!b.faceplant);
+    near(b.railKmh,b.slid*.1);
+  } else {
+    const last=b.railKmh;
+    tick(s);
+    near(b.railKmh,last);
+    until(s,()=>b.down>0);
+    assert.equal(s.lives,3);
+    assert.ok(b.faceplant && !b.headplant);
+    recovery(s,2.2);
+  }
+  assert.equal(s.score,Math.floor(b.slid*10)-(exit?0:20));
+  checkpoint(s);
+  tick(s,480);
   assert.ok(s.finished);
   assert.equal(s.meters,50);
+}
+
+// The edge award stacks with fractional distance, survives a checkpoint,
+// and remains in effect more than two seconds after leaving the rail.
+for (const edge of [false,true]) {
+  const s=firstRail(),b=s.board;
+  until(s,()=>s.distance>=b.railFrom+(b.railEnd-b.railFrom)*(edge?.85:.55));
+  const earned=b.slid*.1+(edge?2:0);
+  jumpSnow(s,silent);
+  near(b.railKmh,earned);
+  near(s.velocity*kmh,expectedKmh(s.time,earned));
+  const resumed=checkpoint(s);
+  tick(resumed,250);
+  assert.equal(resumed.leap,-1);
+  assert.equal(resumed.falls,0);
+  near(resumed.board.railKmh,earned);
+  near(resumed.velocity*kmh,expectedKmh(resumed.time,earned));
+}
+
+// Legacy checkpoints can contain both a transient boost and old rail score.
+// Neither one should be re-applied when the game resumes.
+{
+  const s=firstRail();
+  tick(s,32);
+  jumpSnow(s,silent);
+  delete s.board.railKmh;
+  s.board.boost=1.75;
+  const old=checkpoint(s);
+  tick(old);
+  near(old.velocity*kmh,expectedKmh(old.time,0));
+  tick(old,130);
+  assert.equal(old.score,s.score);
+  near(old.velocity*kmh,expectedKmh(old.time,0));
+}
+
+// A legacy run saved on a rail earns speed only on newly travelled metres.
+{
+  const s=firstRail();
+  tick(s,32);
+  delete s.board.railKmh;
+  s.board.boost=1.75;
+  const old=checkpoint(s);
+  tick(old,8);
+  const extra=(old.meters-s.meters)*.1;
+  near(old.board.railKmh,extra);
+  near(old.velocity*kmh,expectedKmh(old.time,extra));
+  checkpoint(old);
 }
 
 const ramp=newRide();
 ramp.board.streakTime=64;
 tick(ramp);
-assert.ok(Math.abs(ramp.velocity-2.63)<1e-7);
-while (!ramp.falls) tick(ramp);
-assert.equal(ramp.board.streakTime,0);
-while (ramp.board.down) tick(ramp);
+near(ramp.velocity,2.63);
+checkpoint(ramp);
+for (const railKmh of [-.1,maxRailKmh+.01]) {
+  const invalid={...ramp,board:{...ramp.board,railKmh}};
+  assert.ok(!validSnow(invalid,invalid.course,ziwei,0));
+}
+ramp.board.railKmh=6;
 tick(ramp);
-assert.ok(Math.abs(ramp.velocity-2.15)<.001);
+near(ramp.velocity*kmh,2.63*kmh+6);
+until(ramp,()=>ramp.falls>0);
+assert.ok(!ramp.board.faceplant && !ramp.board.headplant);
+recovery(ramp,.9);
 for (const progress of [.799,.8,.99,1,1.01]) {
   const s=newRide(),events=[];
   tick(s,255);jumpSnow(s,silent);
   tick(s,164);
-  const b=s.board,score=s.score;
+  const b=s.board,score=s.score,pace=b.railKmh;
   s.distance=b.railFrom+(b.railEnd-b.railFrom)*progress;
   jumpSnow(s,e=>events.push(e));
   jumpSnow(s,e=>events.push(e));
   const edge=progress>=.8 && progress<=1;
   assert.equal(s.score,score+(edge?25:0));
   assert.equal(b.perfects,edge?1:0);
+  near(b.railKmh,pace+(edge?2:0));
   assert.deepEqual(events,[edge?'perfect':'jump']);
 }
 
@@ -297,6 +403,9 @@ for(let seed=0;seed<64;seed++) {
         jumpSnow(s,silent);
     }
     tick(s);
+    const earned=b.slid*.1+2*b.perfects;
+    near(b.railKmh,Math.min(maxRailKmh,earned));
+    near(s.velocity*kmh,expectedKmh(s.time,earned));
     if (frame%90===0) assert.ok(validSnow(s,s.course,ziwei,0));
   }
   assert.equal(s.falls,0);
@@ -304,5 +413,7 @@ for(let seed=0;seed<64;seed++) {
   assert.equal(s.drinkCount,0);
   assert.equal(s.weights.length,0);
   assert.ok(b.grinds>20);
+  near(s.velocity*kmh,57);
+  near(b.railKmh,maxRailKmh);
   assert.equal(s.score,Math.floor(b.slid*10)+25*b.perfects);
 }

@@ -1,5 +1,5 @@
-import {drawBoarder} from './boarder-art.js?v=night76';
-import {edgeFraction,onEdge,trickPoints,glowDuration,lateWindow,headplantTime} from './snowboard.js?v=night76';
+import {drawBoarder} from './boarder-art.js?v=night77';
+import {edgeFraction,onEdge,trickPoints,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night77';
 import {runningLine} from './lane.js?v=night71';
 import {courseRandom} from './race.js?v=night74';
 
@@ -105,7 +105,7 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
     const h=rail.height*u;
     // A knocked-over box folds into the snow so it cannot hit twice.
     const scale=!rail.hit?1:b.diving?Math.min(1,s.air/rail.height)
-      :b.headplant?0:Math.max(0,(b.down-.51)/.39);
+      :b.faceplant?0:Math.max(0,(b.down-.51)/.39);
     if (!scale) continue;
     c.save();
     c.translate(left,line);
@@ -131,8 +131,8 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
   }
   if (b.glow>0) spinHalo(c,x,y,u,b.glow,reduced);
   const trick=b.turns===3 && b.glow>glowDuration-.32?b.trick:0;
-  const age=b.diving?Math.max(0,(s.leap-.38)/.48):trick?glowDuration-b.glow:(b.headplant?headplantTime:.9)-b.down;
-  drawBoarder(c,head,x,y,u,t,{pose,trick,air:s.air,turns:b.turns,age,diving:b.diving,boost:!!b.boost,reduced});
+  const age=b.diving?Math.min(1,(s.leap-.38)/.37):trick?glowDuration-b.glow:fallTime(b)-b.down;
+  drawBoarder(c,head,x,y,u,t,{pose,trick,air:s.air,turns:b.turns,age,diving:b.diving,boost:s.velocity>2.63,reduced});
   if (home) return;
   let label='';
   if (b.down) label=b.label;
