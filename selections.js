@@ -2,7 +2,7 @@
 // A sprint temporarily owns the stadium. A love run belongs to Romance only.
 import {allPresets,presets,romancePresets,scenes,isSprint,isWaterScene} from './race.js?v=night74';
 import {sceneForToday} from './calendar.js?v=night74';
-import {validGoal} from './challenge.js?v=night75';
+import {validGoal} from './challenge.js?v=night79';
 import {tides} from './tide.js?v=night74';
 
 export const defaultMap=runner=>runner.id==='ziwei'?'snow':sceneForToday(runner,presets[0]);

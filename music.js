@@ -1,4 +1,5 @@
 import {decodeBeach,decodeTracks,startBeach} from './beach-audio.js?v=night73';
+import {waterMusic} from './underwater.js?v=night79';
 export {playBeachCue} from './beach-audio.js?v=night73';
 
 // Remote tracks 0–2 form the festival playlist. Bao's vocal is track 3.
@@ -158,9 +159,10 @@ export function createMusic(player,read,store,getContext) {
   const onApple=/iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
 
-  // On iOS the hardware can own HTMLMediaElement.volume. Only route the
-  // element through Web Audio when native software volume really is absent.
+  // On iOS the hardware can own HTMLMediaElement.volume. Elsewhere only
+  // swimmers need the stream in Web Audio, including before the loop loads.
   let volume=.30, musicBus, mediaNode, mediaGain;
+  let swimming=false,submerged=false,water;
   let needsGain=false;
   try {
     player.volume=volume;
@@ -172,32 +174,57 @@ export function createMusic(player,read,store,getContext) {
     if (!Number.isFinite(value)) return;
     volume=Math.max(0,Math.min(1,value));
     player.muted=volume===0;
-    if (!needsGain) player.volume=volume;
+    if (!needsGain) player.volume=mediaNode?1:volume;
     if (musicBus) musicBus.gain.value=volume;
   }
   function bus(ctx) {
-    if (musicBus?.context===ctx) return musicBus;
-    musicBus=ctx.createGain();
-    musicBus.gain.value=volume;
-    musicBus.connect(ctx.destination);
-    return musicBus;
+    if (musicBus?.context!==ctx) {
+      musicBus=ctx.createGain();
+      musicBus.gain.value=volume;
+      musicBus.connect(ctx.destination);
+      water=null;
+    }
+    if (!water && swimming && ctx.createBiquadFilter && ctx.createDelay) {
+      water=waterMusic(ctx,musicBus);
+      water.submerge(submerged,true);
+    }
+    return water?.input ?? musicBus;
+  }
+  function setUnderwater(value,immediate=false) {
+    submerged=!!(swimming && value);
+    water?.submerge(submerged,immediate);
+  }
+  function replacePlayer() {
+    const old=player;
+    old.pause();
+    mediaNode.disconnect();
+    mediaGain.disconnect();
+    mediaNode=mediaGain=null;
+    player=old.cloneNode(false);
+    player.removeAttribute('src');
+    old.replaceWith(player);
+    bindMedia();
+    setVolume(volume);
   }
   function routeMedia(ctx) {
-    if(!needsGain || !ctx?.createMediaElementSource || ctx.state==='closed' || mediaNode?.context===ctx) return;
+    if ((!needsGain && !swimming) || !ctx?.createMediaElementSource || ctx.state==='closed') return;
+    if (mediaNode?.context===ctx) {
+      if (swimming && !water) {
+        mediaGain.disconnect();
+        mediaGain.connect(bus(ctx));
+      }
+      return;
+    }
     // An element can only be associated with one AudioContext. On recovery
     // replace that one hidden element, preserving the same song and offset.
     if(mediaNode) {
       remember();
-      const old=player;
-      old.pause();
-      mediaNode.disconnect();
-      player=old.cloneNode(false);
-      player.removeAttribute('src');
-      old.replaceWith(player);
-      bindMedia();
+      replacePlayer();
       wantSeek=true;
     }
-    mediaNode=ctx.createMediaElementSource(player);
+    try {mediaNode=ctx.createMediaElementSource(player);}
+    catch {return;} // Leave the native stream playable on limited browsers.
+    if (!needsGain) player.volume=1;
     mediaGain=ctx.createGain();
     mediaNode.connect(mediaGain).connect(bus(ctx));
   }
@@ -241,6 +268,7 @@ export function createMusic(player,read,store,getContext) {
     stopNode();
     stopBeat();
     player.pause();
+    water?.submerge(false,true);
   }
   function seek() {
     if(!wantSeek || !selected() || player.src!==streamUrl()) return;
@@ -471,8 +499,8 @@ export function createMusic(player,read,store,getContext) {
       watched=ctx;stale=null;resuming=null;
       clock=ctx?.currentTime||0;clockAt=now();
       ctx?.addEventListener('statechange',onState);
-      routeMedia(ctx);
     }
+    routeMedia(ctx);
     if (!ctx || (ctx.state!=='interrupted' && ctx.state!=='suspended')) return;
     if(resuming && !gesture) return;
     // Never let an unresolved Safari resume() prevent a subsequent user tap.
@@ -610,15 +638,20 @@ export function createMusic(player,read,store,getContext) {
     });
   }
   bindMedia();
-  function select(runner,enabled,newRun=false,scene,night=0,rotate=false) {
+  function select(runner,enabled,newRun=false,scene,night=0,rotate=false,underwater=false) {
     const tidal=scene==='beach' && (rotate || night>0);
+    const swimmer=scene==='beach' && !!(runner?.seal || runner?.mermaid || runner?.surf || runner?.diver);
     const next=tidal ? (runner?.mermaid?'mermaid':runner?.seal?'seal':'beach') : themeFor(runner,scene);
     const cy=next==='festival'&&Boolean(runner?.fortune);
-    const reset=newRun || next!==theme || cy!==fortune || Boolean(coast)!==tidal || (tidal && coast.rotate!==rotate);
+    const reset=newRun || next!==theme || cy!==fortune || Boolean(coast)!==tidal || (tidal && coast.rotate!==rotate) || swimming!==swimmer;
     active=Boolean(next && enabled && volume>0);
     if(reset || !active) {
       stop();
       if(reset) {
+        // Release the local stream before a playlist can request a remote
+        // song. Native playback outside the beach keeps its original volume.
+        if (!needsGain && mediaNode && !swimmer) replacePlayer();
+        swimming=swimmer;
         coast?.controller.abort();
         coast=tidal ? {rotate,controller:new AbortController()} : null;
         current=-1;offset=0;attempts=0;reloadOnReturn=resumeOnTap=false;
@@ -626,6 +659,7 @@ export function createMusic(player,read,store,getContext) {
         theme=next;fortune=cy;pendingBeat=false;wantSeek=true;
       }
     }
+    setUnderwater(active && underwater,true);
     if (tidal) setNight(night);
     if(!active){session('auto');return;}
     if(!selected()) {
@@ -642,5 +676,6 @@ export function createMusic(player,read,store,getContext) {
   select.prime=prime;
   select.setVolume=setVolume;
   select.setNight=setNight;
+  select.setUnderwater=setUnderwater;
   return select;
 }

@@ -44,12 +44,16 @@ function nextBreak(s,seconds) {
   for (let i=0;i<seconds;i++) meters+=layoutSpeed(s,meters)*metersPerUnit;
   return meters;
 }
-export function newSea(enabled=true,s) {
+export function newSea(enabled=true,s,preview=false) {
   if (s?.runner) enabled=canSwim(s.scene,s.runner);
   const magic=s?.runner?.mermaid && s.scene==='beach';
-  const breakMeters=magic ? undefined : s?.runner?.seal ? 500 : s?.course?.duel && enabled ? nextBreak(s,15) : undefined;
-  return {canSwim:enabled,wet:!!magic, clock:0, duration:magic?Infinity:enabled?15:Infinity, transition:0, entering:!!magic, swimSpeed:0,
-    stage:0, breakMeters, shoreTime:0, nextFruit:s?.scene==='playland'?6+courseRandom(s)*3:20+courseRandom(s)*26, fish:0, fruit:0, stings:0, spikes:0};
+  // CY skips the first shore leg only in an actual beach run. Stage 1 is
+  // the daylight dive. Keep the starting side for replays after surfacing.
+  const sealDive=!preview && s?.runner?.seal && s.scene==='beach';
+  const wet=!!(magic || sealDive);
+  const breakMeters=wet ? undefined : s?.runner?.seal ? 500 : s?.course?.duel && enabled ? nextBreak(s,15) : undefined;
+  return {canSwim:enabled,wet,clock:0,duration:magic||!enabled?Infinity:wet?12:15,transition:0,entering:wet,swimSpeed:0,
+    stage:sealDive?1:0,startedWet:wet,breakMeters,shoreTime:0,nextFruit:s?.scene==='playland'?6+courseRandom(s)*3:20+courseRandom(s)*26,fish:0,fruit:0,stings:0,spikes:0};
 }
 
 // Food and hazards use separate slots. On either side of a hazard there is

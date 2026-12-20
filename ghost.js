@@ -1,5 +1,5 @@
 import {drinks,legacyDrinks,boostExtra} from './drinks.js?v=night32';
-import {sceneCut} from './surf.js?v=night74';
+import {sceneCut} from './surf.js?v=night79';
 
 // Record only changes in pace, actual actions, and in-water height. Coordinates
 // use the 120 Hz game clock, never wall time or the report's scaled duration.
@@ -653,18 +653,19 @@ export function sampleGhost(trace,t) {
   const clock=paceClock(effect,t,movingClock(stop,t));
   const k=clamp(prior(path,clock),0,path.length-2);
   const meters=t>=T?M:interpolate(path[k],path[k+1],clock);
-  const seal=moves[0]?.length===3;
+  const seal=trace.seal || moves[0]?.length===3;
   const pit=stopped && kind===1,thinking=!seal && stopped && kind===0,transition=stopped && kind>=2;
-  // Only a beach mermaid starts in water. Her thought comes before the
-  // shore transition and keeps the swimmer's recorded depth throughout.
-  const dreamAtSea=trace.startsWet && kind===0;
+  // A mermaid's thought keeps her submerged. A seal's wait or charge
+  // after the exit wave uses the same stop code but takes place on land.
+  const mermaid=trace.startsWet && !seal;
+  const dreamAtSea=mermaid && kind===0;
   const wet=kind>=2 ? (kind===2)===(t-stop[0]+1e-7>=sceneCut(seal,kind===2)) :
     Boolean((trace.startsWet && !stop) || dreamAtSea);
   let air=0,punch=false,hovering=false,moveAge=-1,moveIndex=-1,pose;
   if (wet && !transition) {
     const j=prior(water,t),a=water[j],b=water[j+1];
     const start=(dreamAtSea?stops[i-1]:stop)?.[1]??0;
-    const end=stops[trace.startsWet && stops[i+1]?.[2]===0 ? i+2 : i+1]?.[0]??T;
+    const end=stops[mermaid && stops[i+1]?.[2]===0 ? i+2 : i+1]?.[0]??T;
     const left=a && a[0]>=start?a:[start,0],right=b && b[0]<=end?b:[end,left[1]];
     if (right[0]>left[0]) air=interpolate(left,right,t);
     if (dreamAtSea && thinking) pose={dreamAge:t-stop[0]};

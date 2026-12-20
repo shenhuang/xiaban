@@ -6,7 +6,7 @@ import {milk,candies} from './toys.js?v=night71';
 import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, pickupKind, foodSprite, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night74';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
 import {spriteUrl} from './assets.js?v=night75';
-import {loveRun} from './selections.js?v=night75';
+import {loveRun} from './selections.js?v=night79';
 import {romanceDay} from './calendar.js?v=night74';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';
@@ -51,13 +51,13 @@ const fortuneDetails = {
   custom:['金币数量可选','食物选「无」时不消耗体力。']
 };
 const sealDetails = {
-  warmup:['慢速 · 企鹅','按住瞄准，松手起跳。跳满 500 米入海。'],
+  warmup:['慢速 · 企鹅','从水下出发，按住上浮，松开下潜。'],
   timed:['限时 · 企鹅','蓄满自动弹跳，落地后再按。金罐补满体力。'],
   beginner:['慢速 · 企鹅','上岸蓄力跳，水下按住上浮，松开下潜。'],
   easy:['慢速 · 企鹅','躲开海胆和水母。水果补心，吃鱼补体力。'],
   medium:['中速 · 企鹅','蓄满消耗 '+sealCost.charge+'% 体力，吃鱼补满。'],
   hard:['快速 · 企鹅','小心落点！蓄满或松手起跳，吃海鲜补体力。'],
-  endless:['逐渐加速 · 企鹅','每跳 500 米下水游 12 秒。按住上浮，松开下潜。'],
+  endless:['逐渐加速 · 企鹅','先游 12 秒，上岸跳满 500 米再下水。'],
   custom:['自由设置','海滩和淘气堡能下水。关闭食物就不消耗体力。']
 };
 const coastDetails = {
@@ -301,7 +301,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
       else if (canSwim(venue,runner)) {
         note=tide()==='cycle'?'白天躲海胆和水母。夜里跳过螃蟹，躲章鱼墨汁，换道等鳗鱼游过。':
           '夜跑跳过螃蟹。夜潜躲章鱼墨汁，鳗鱼探头就换道，等尾巴游过。';
-        if (runner.seal) note='跳满 500 米入海。'+note;
+        if (runner.seal) note='先游 12 秒，上岸跳满 500 米再下水。'+note;
         if (runner.mermaid) note='魔法满了就上岸。'+note;
       } else note=note.replace('海胆',tide()==='night'?'螃蟹':'海胆和螃蟹').replace('肚子长刺','休息');
     }
@@ -392,8 +392,8 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
       return (canSwim(scene,runner)?'糖果和充气鱼补体力。':'吃糖果补体力。')+play;
     }
     if (custom.food==='none' && (scene==='beach' || runner.fortune || runner.seal || isHoliday(scene)))
-      return '无食物，不消耗体力。'+(runner.seal?'按住蓄力，松手起跳。':'');
-    if (runner.seal) return scene==='beach'?'跳满 500 米入海，吃鱼补体力。':'只能蓄力跳跃，吃东西补体力。';
+      return '无食物，不消耗体力。'+(runner.seal?(scene==='beach'?'按住上浮，松开下潜。':'按住蓄力，松手起跳。'):'');
+    if (runner.seal) return scene==='beach'?'先游 12 秒，上岸跳满 500 米再下水。吃鱼补体力。':'只能蓄力跳跃，吃东西补体力。';
     if (scene==='stadium') {
       if (runner.fortune && custom.food!=='none') return '吃小吃补体力。食物选「无」可关闭体力消耗。';
       if (custom.hurdles && runner.power) return '出拳打飞栏架，撞到栏架会坐倒减速。';

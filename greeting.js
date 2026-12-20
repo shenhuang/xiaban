@@ -1,5 +1,5 @@
 import {courseRandom} from './race.js?v=night74';
-import {encounterRoll} from './surf.js?v=night74';
+import {encounterRoll} from './surf.js?v=night79';
 import {drawZiwei} from './ziwei.js?v=night47';
 
 // Race time alone advances the draw. Reloading at exactly 30 s cannot

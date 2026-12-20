@@ -1,6 +1,6 @@
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
-import {mapNames} from './selections.js?v=night75';
+import {mapNames} from './selections.js?v=night79';
 import {romanceDay} from './calendar.js?v=night74';
 import {drawRiver,openingScene,roseRail} from './scenery.js?v=night75';
 import {drawCoast} from './coast.js?v=night72';
@@ -32,11 +32,12 @@ const previewTime=3;
 
 // Use the track renderers and the home stride. No new rounds, RNG or saved
 // selections are created when a finger passes over the next landscape.
-function picture(canvas,scene,art,t,runner,preview,seed,qixi,light) {
+function picture(canvas,scene,art,t,runner,preview,seed,qixi,light,showRunner) {
   const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
   const y=Math.round(h*.84),u=Math.min(w*.29,h*.265),x=w*.38;
   const line=runningLine(y,u);
-  const swimming=scene==='beach' && runner?.mermaid;
+  // The reef is visible on the adjoining card even before the swimmer slides in.
+  const swimming=scene==='beach' && (runner.seal || runner.mermaid);
   const step=w*.27,scroll=t*1.3;
   c.save();
   c.imageSmoothingEnabled=false;
@@ -59,12 +60,12 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi,light) {
     tile(snow && art['xmas-track'] || art.track,top,h-top,step);
     if (snow) drawSnow(c,w,h,u,t,scroll,false,low.matches);
   }
-  if (runner) {
+  if (showRunner) {
     if (scene==='snow') drawBoarder(c,art.ziwei,x,line,u,t,{reduced:low.matches});
+    else if (runner.seal) drawSeal(c,art['seal-faces'],x,y,u,t,{wet:swimming});
     else if (swimming) c.drawImage(art['mermaid-swim'],Math.floor(t*8)%8*256,0,256,176,
       x-.8*u,y-1.3*u,1.6*u,1.1*u);
     else if (runner.diver) drawDiver(c,x,y,u,t,{avatar:art['bao-avatar']});
-    else if (runner.seal) drawSeal(c,art['seal-faces'],x,y,u,t,{});
     else {
       const teddy=runner.power && scene==='playland' && art['teddy-jogger'];
       const sheet=runner.self?preview(runner):teddy || art['home-'+runner.id];
@@ -152,7 +153,7 @@ export function createMapPicker(art,prefetchImage,preview) {
     if (!w || !h) return;
     if (canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
     const t=low.matches ? previewTime : previewTime+(now-started)/1000;
-    picture(canvas,at(current+index-1),art,t,index===1?runner:null,preview,seed,qixi,lightAt(now));
+    picture(canvas,at(current+index-1),art,t,runner,preview,seed,qixi,lightAt(now),index===1);
   }
   function loop(now) {
     if (!modal.open) return;
@@ -168,7 +169,9 @@ export function createMapPicker(art,prefetchImage,preview) {
     get('mapNote').textContent=runner?.mermaid ?
       scene==='beach'?'从海里出发，想他就变出双腿':scene==='playland'?'自由进出球池，不耗魔法也不想他':'在陆地捡药水，魔法耗尽就结束' :
       scene==='romance' && qixi?'七夕夜，跑到 7.70 km 看鹊桥':descriptions[scene];
-    if (scene==='beach') get('mapNote').textContent=tide==='cycle' ?
+    if (scene==='beach' && runner.seal) get('mapNote').textContent=tide==='cycle' ?
+      '白天从水下出发，上岸看日落' : tide==='night'?'夜潜，和发光的鱼一起游':'潜入碧蓝的海水';
+    else if (scene==='beach') get('mapNote').textContent=tide==='cycle' ?
       (runner.mermaid?'从第二次夜潜出发，上岸迎日出':'从白天出发，看日落和日出') :
       tide==='night'?'月光洒在海上，浪花点亮脚印':'晴空、椰树和碧蓝的海水';
     for (const dot of dots) dot.setAttribute('aria-pressed',String(dot.dataset.map===scene));
