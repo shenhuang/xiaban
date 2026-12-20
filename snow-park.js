@@ -1,5 +1,5 @@
-import {drawBoarder} from './boarder-art.js?v=night78';
-import {edgeFraction,onEdge,trickPoints,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night77';
+import {drawBoarder} from './boarder-art.js?v=night84';
+import {edgeFraction,onEdge,trickPoints,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night84';
 import {runningLine} from './lane.js?v=night71';
 import {courseRandom} from './race.js?v=night74';
 

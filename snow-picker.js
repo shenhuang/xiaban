@@ -1,5 +1,5 @@
 import {pickerBack} from './picker-header.js?v=night71';
-import {snowGoal,snowCourse} from './snowboard.js?v=night77';
+import {snowGoal,snowCourse} from './snowboard.js?v=night84';
 
 const defaultMetres=1000;
 export function createSnowPicker(done) {

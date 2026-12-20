@@ -29,7 +29,7 @@ const initialSpeed=2.15,acceleration=.009,speedGain=.48;
 const airTime=.86, peak=1.05, turnDistance=.35*initialSpeed;
 export const metresPerStep=4.5,glowDuration=.74;
 export const turnSeconds=s=>turnDistance/s.velocity;
-const freezeTicks=15,kmhPerUnit=metresPerStep*3.6,topKmh=57;
+const freezeTicks=15,kmhPerUnit=metresPerStep*3.6,topKmh=65;
 const railGain=.1,edgeGain=2;
 function speed(b,ahead=0) {
   const base=initialSpeed+Math.min(speedGain,acceleration*((b.streakTime||0)+ahead));

@@ -1,4 +1,4 @@
-import {goalName} from './snowboard.js?v=night77';
+import {goalName} from './snowboard.js?v=night84';
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
 import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night74';

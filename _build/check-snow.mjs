@@ -4,11 +4,11 @@ import {ziwei} from '../runners.js';
 import {snowGoal,stepSnow,jumpSnow,releaseSnow,startSnow,turnSeconds,validSnow} from '../snowboard.js';
 
 const dt=1/120, silent=()=>{}, kmh=4.5*3.6;
-const maxRailKmh=57-2.15*kmh;
+const speedCap=65, maxRailKmh=speedCap-2.15*kmh;
 function near(x,y) {
   if (!(Math.abs(x-y)<1e-8)) assert.fail(`Expected ${x} to be within 1e-8 of ${y}`);
 }
-const expectedKmh=(t,extra)=>Math.min(57,Math.min(2.63,2.15+.009*t)*kmh+extra);
+const expectedKmh=(t,extra)=>Math.min(speedCap,Math.min(2.63,2.15+.009*t)*kmh+extra);
 function newRide(goal,seed=5) {
   const course={...snowGoal(goal),duel:{scene:'snow',ownerId:'ziwei',seed,day:0}};
   const s={runner:ziwei,lives:4,startedAt:new Date(),time:0,distance:0,queued:0,
@@ -147,11 +147,12 @@ function windowTest(streakTime,railKmh) {
   return frame;
 }
 const regular=windowTest(0,0),fast=windowTest(55,0);
-const accelerated=windowTest(0,12),combined=windowTest(55,12),capped=windowTest(55,57-2.63*kmh);
+const accelerated=windowTest(0,12),combined=windowTest(55,12),capped=windowTest(55,speedCap-2.63*kmh);
 assert.ok(regular>fast && fast>accelerated && accelerated>combined && combined>capped);
-// Reach the base speed ceiling inside the 12-tick prompt, then stay at 57.
-const crossing=windowTest(52.5,57-2.63*kmh);
-assert.ok(crossing-12<100 && crossing>100);
+// Reach the base speed ceiling inside the 12-tick prompt, then stay at the cap.
+const rampTicks=88;
+const crossing=windowTest(.48/.009-rampTicks*dt,speedCap-2.63*kmh);
+assert.ok(crossing-12<rampTicks && crossing>rampTicks);
 
 // A tap and partial spins finish without any trick or penalty.
 for (const [frames,spins] of [[8,0],[44,1],[85,2]]) {
@@ -399,7 +400,7 @@ for(let seed=0;seed<64;seed++) {
     // Make a decision only every 100 ms, including the last jump at the lip.
     if (!(frame%12) && s.leap<0) {
       const rail=b.rails.find(r=>!r.passed);
-      if (b.railEnd?b.railEnd-s.distance<.25*s.velocity:rail?.x-s.distance<.57*s.velocity)
+      if (b.railEnd?b.railEnd-s.distance<.20*s.velocity:rail?.x-s.distance<.57*s.velocity)
         jumpSnow(s,silent);
     }
     tick(s);
@@ -413,7 +414,7 @@ for(let seed=0;seed<64;seed++) {
   assert.equal(s.drinkCount,0);
   assert.equal(s.weights.length,0);
   assert.ok(b.grinds>20);
-  near(s.velocity*kmh,57);
+  near(s.velocity*kmh,speedCap);
   near(b.railKmh,maxRailKmh);
   assert.equal(s.score,Math.floor(b.slid*10)+25*b.perfects);
 }
