@@ -1,11 +1,11 @@
-import {validSnow} from './snowboard.js?v=night74';
+import {validSnow} from './snowboard.js?v=night75';
 import {validChase,validEncounter} from './chase.js?v=night74';
 import {canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night74';
 import {gum,milk} from './toys.js?v=night71';
 import {supplies} from './surf.js?v=night74';
 import {tides} from './tide.js?v=night74';
 import {validTrace} from './ghost.js?v=night74';
-import {validRoute} from './challenge.js?v=night74';
+import {validRoute} from './challenge.js?v=night75';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';

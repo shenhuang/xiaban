@@ -1,8 +1,8 @@
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
-import {mapNames} from './selections.js?v=night74';
+import {mapNames} from './selections.js?v=night75';
 import {romanceDay} from './calendar.js?v=night74';
-import {drawRiver,openingScene,roseRail} from './scenery.js?v=night74';
+import {drawRiver,openingScene,roseRail} from './scenery.js?v=night75';
 import {drawCoast} from './coast.js?v=night72';
 import {tides,tideNames,opensAtNight} from './tide.js?v=night74';
 import {drawPlayland} from './playland.js?v=night74';
@@ -12,7 +12,7 @@ import {drawDiver} from './diver-art.js?v=night56';
 import {drawSeal} from './seal-art.js?v=night55';
 
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder} from './boarder-art.js?v=night74';
+import {drawBoarder} from './boarder-art.js?v=night75';
 
 const descriptions={
   snow:'长按转圈，落上障碍滑行，末端再跳',

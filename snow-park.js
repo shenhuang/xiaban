@@ -1,10 +1,11 @@
-import {drawBoarder} from './boarder-art.js?v=night74';
+import {drawBoarder} from './boarder-art.js?v=night75';
+import {edgeFraction,onEdge,turnPoints,glowDuration} from './snowboard.js?v=night75';
 import {runningLine} from './lane.js?v=night71';
 import {courseRandom} from './race.js?v=night74';
 
 // Snow boxes and two types of rail. The dark top edge is the contact line.
 const trims=[['#ed4864','#982f60'],['#ed772b','#993343'],['#7957dc','#473793'],['#179dad','#21518b']];
-function feature(c,x,y,w,h,u,kind,active) {
+function feature(c,x,y,w,h,u,kind,active,perfect=false) {
   const [paint,shade]=trims[kind],ink='#232044',r=Math.max(1,Math.round(u*.022));
   const box=(a,b,d,e,f)=>{c.fillStyle=f;c.fillRect(Math.round(a),Math.round(b),Math.round(d),Math.round(e));};
   c.save();c.translate(Math.round(x),Math.round(y));
@@ -30,10 +31,10 @@ function feature(c,x,y,w,h,u,kind,active) {
   box(0,r,w,r,active?'#fff67c':'#f5ffff');
   box(0,2*r,w,2*r,active?'#25edc8':paint);
   // The hazard tape and lift-off arrow mark the last section even before landing.
-  const lip=Math.min(w*.28,u*.56);
-  box(w-lip,0,lip,5*r,ink);
+  const lip=w*edgeFraction;
+  box(w-lip,0,lip,5*r,perfect?'#087378':ink);
   for (let i=w-lip+3*r;i<w-2*r;i+=5*r)
-    for (let j=0;j<3;j++) box(i-j*r,r+j*r,2*r,r,'#ffe67d');
+    for (let j=0;j<3;j++) box(i-j*r,r+j*r,2*r,r,perfect?'#9cfff1':'#ffe67d');
   const arrow=(color,d)=>{
     c.fillStyle=color;c.beginPath();
     c.moveTo(0,-6-d);c.lineTo(6+d,0);c.lineTo(3+d,0);
@@ -41,7 +42,57 @@ function feature(c,x,y,w,h,u,kind,active) {
     c.lineTo(-3-d,0);c.lineTo(-6-d,0);c.closePath();c.fill();
   };
   c.translate(w-lip*.5,-7*r);
-  c.scale(r*.85,r*.85);arrow(ink,1.6);arrow(active?'#89fff1':'#ffda54',0);
+  c.scale(r*.85,r*.85);arrow(ink,1.6);arrow(perfect?'#ffffff':active?'#89fff1':'#ffda54',0);
+  c.restore();
+}
+
+// The final turn gets a single gold pulse. Draw its light behind the body
+// and let the square sparks break out past the shoulders and board.
+function spinHalo(c,x,y,u,left,still) {
+  const age=1-left/glowDuration;
+  const step=Math.max(1,Math.round(u/46));
+  const p=still?.42:1-(1-age)**3;
+  const radius=(.61+.15*p)*u;
+  const strength=still?.86:Math.min(1,(1-age)*2.35);
+  c.save();
+  c.translate(Math.round(x),Math.round(y-u*.53));
+  c.globalAlpha=strength;
+  const light=c.createRadialGradient(0,0,0,0,0,radius*1.27);
+  light.addColorStop(0,'#fffce4');light.addColorStop(.47,'#ffe961');
+  light.addColorStop(.7,'#ffb21e99');light.addColorStop(1,'#ff932200');
+  c.fillStyle=light;
+  c.fillRect(-1.3*radius,-1.3*radius,2.6*radius,2.6*radius);
+  c.scale(step,step);
+  const r=radius/step;
+  const box=(x,y,w,h,color)=>{
+    c.fillStyle=color;
+    c.fillRect(Math.round(x),Math.round(y),w,h);
+  };
+  // Step along a rounded pixel circle so the arc thickness doesn't vary
+  // with the viewport or angle. Leave a gap at the top for the score.
+  const turn=Math.PI*2;
+  for (let i=0;i<160;i++) {
+    if (i%20>14 || Math.abs(i-120)<9) continue;
+    const a=i*turn/160+p*.13;
+    const dx=Math.cos(a)*r,dy=Math.sin(a)*r;
+    box(dx-1,dy-1,3,3,'#ffa62f');
+  }
+  for (let i=0;i<160;i++) {
+    if (i%20>14 || Math.abs(i-120)<9) continue;
+    const a=i*turn/160+p*.13;
+    box(Math.cos(a)*r-.5,Math.sin(a)*r-.5,2,2,'#fffcca');
+  }
+  for (let i=0;i<12;i++) {
+    if (i===9) continue;
+    const a=i*turn/12-.11+.23*p,reach=r*(i%2?1.16:.86)+2*p;
+    const dx=Math.round(reach*Math.cos(a)),dy=Math.round(reach*Math.sin(a));
+    const k=i%3?2:3;
+    box(dx-k-1,dy-1,2*k+3,3,'#ed871a');
+    box(dx-1,dy-k-1,3,2*k+3,'#ed871a');
+    box(dx-k,dy,2*k+1,1,'#fff493');
+    box(dx,dy-k,1,2*k+1,'#fff493');
+    box(dx-1,dy-1,3,3,'#fffde6');
+  }
   c.restore();
 }
 
@@ -58,7 +109,8 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
     c.save();
     c.translate(left,line);
     c.scale(1,scale);
-    feature(c,0,-h,span,h,u,rail.kind,b.railEnd===rail.x+rail.width);
+    const active=b.railEnd===rail.x+rail.width;
+    feature(c,0,-h,span,h,u,rail.kind,active,active && onEdge(s));
     c.restore();
   }
   const pose=b.down?b.faceplant?'faceplant':'sit':s.leap>=0?'air':b.railEnd?'rail':'ride';
@@ -66,12 +118,20 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
   c.save();
   c.fillStyle='#2c418655';c.beginPath();
   c.ellipse(x,b.railEnd?y:line,u*(.5-.14*s.air),u*.045,0,0,Math.PI*2);c.fill();c.restore();
-  drawBoarder(c,head,x,y,u,t,{pose,air:s.air,turns:b.turns,age:.9-b.down,boost:!!b.boost,reduced});
+  if (b.glow>0) spinHalo(c,x,y,u,b.glow,reduced);
+  // Let the pose ease back into the descent after the 125 ms stop.
+  const trick=b.turns===3 && b.glow>glowDuration-.14?b.trick:0;
+  drawBoarder(c,head,x,y,u,t,{pose,trick,air:s.air,turns:b.turns,age:.9-b.down,boost:!!b.boost,reduced});
   if (home) return;
   let label='';
   if (b.down) label=b.label;
+  else if (onEdge(s)) label='跳！+25';
   else if (b.railEnd) label=(b.railEnd-s.distance<.5*s.velocity?'再跳！':'滑行 ')+'+'+(s.score-b.railStart);
-  else if (b.turns>=1) label=Math.floor(b.turns)*360+'°';
+  else if (b.glow>0) label='1080° +25';
+  else if (b.turns>=1) {
+    const n=Math.floor(b.turns);
+    label=n*360+'° +'+turnPoints[n-1];
+  }
   else if (b.fade>0) label=b.label;
   else if (!s.jumps && t<3) label='轻点跳，长按转圈';
   if (label) speech(label,x+u*.12,y-u*(b.down?.95:1.19),b.down?'pain':b.railEnd?'greeting':'note');

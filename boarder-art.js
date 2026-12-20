@@ -4,7 +4,7 @@ import {drawSnowHall} from './snow-hall.js?v=night74';
 import {runningLine} from './lane.js?v=night71';
 
 const ink='#17142b', shell='#29293f', light='#565973';
-const grape='#80419f', deep='#542870', lilac='#be84df', ice='#d3edff';
+const cloth='#dee2ec', shadow='#828da7', snow='#fffdf5', ice='#d3edff';
 const tau=2*Math.PI;
 const paths=new Map();
 function path(d) {
@@ -25,113 +25,181 @@ function disc(c,color,x,y,r) {
   c.beginPath();c.arc(x,y,r,0,tau);c.fillStyle=color;c.fill();
 }
 
-// The green nose and hazard-striped tail in the reference are visible both
-// edge-on and face-on. The same deck is carried in the Christmas encounter.
-const deck='M-64 0Q-64 -12 -53 -12L-29 -10H28L53 -12Q64 -12 64 0Q64 12 53 12L28 10H-29L-53 12Q-64 12 -64 0Z';
-function snowboard(c,bindings) {
-  fill(c,'#1fd4a4',deck,4.5);
+// The carried board faces out base-first. Wrap the red base over the raised
+// nose so the same arrowhead is legible when the deck is nearly edge-on.
+const deck='M-64 -7Q-64 -12.5 -58 -12.5Q0 -7.5 58 -12.5Q64 -12.5 64 -7V7Q64 12.5 58 12.5Q0 7.5 -58 12.5Q-64 12.5 -64 7Z';
+function snowboard(c,base) {
+  const black='#090913';
+  fill(c,black,deck,4.5);
   c.save();c.clip(path(deck));
-  fill(c,'#119a82','M-64 12V1L-30 7L4 -7L18 -4L57 -8L64 -12V12Z');
-  fill(c,ink,'M-69 -16H5L-7 12H-69Z');
-  fill(c,'#ffcf24','M-69 -16H-19L-31 16H-69Z');
-  for (let i=-75;i<=-36;i+=8) line(c,shell,4,i,14,i+11,-14);
-  line(c,'#ff723a',3,-14,13,-3,-13);
-  line(c,'#fff4d6',1,-10,11,-1,-11);
-  line(c,'#c8ffde',2,32,3,39,-4,44,1,49,-4,56,3);
-  line(c,'#b9ffdb',1.6,5,-9,33,-9,55,-11,60,-9);
-  line(c,'#ffed79',1.6,-62,-9,-45,-10,-28,-9);
-  c.restore();
-  if (bindings) {
-    for (const side of [-1,1]) {
-      c.save();c.translate(21*side,0);c.rotate(.3*side);
-      fill(c,'#474b69','M-7 -10H7V10H-7Z',4);
-      line(c,ink,6,-7,5,6,5,10,-7);
-      line(c,'#c3d9e8',2,-6,4,6,4,8,-3);
-      line(c,ink,5,-5,-5,4,-5);
-      line(c,'#ff9a35',2,-5,-6,-1,-6);
-      c.restore();
+  fill(c,'#222333','M-64 -13H48L34 -7L-42 -8L-64 -6Z');
+  fill(c,'#282533','M-61 -13H-53V13H-61Z');
+  fill(c,'#514855','M-59 -13H-56V13H-59Z');
+  line(c,'#868294',1.7,-61,-10,-56,-11,-28,-9,8,-9);
+  line(c,'#612531',1.5,-60,11,-27,9,19,9,45,11);
+  if (!base) {
+    // Twin insert rows and a small red brush mark on the topsheet.
+    c.fillStyle='#f1f0eb';
+    for (const sign of [-1,1]) for (let i=0;i<4;i++) {
+      const x=sign*(17+3.5*i)-.9;
+      c.fillRect(x,-3,1.8,1.8);
+      c.fillRect(x,1.2,1.8,1.8);
     }
+    line(c,'#e12935',2.3,-52,5,-45,2,-47,6,-37,1);
+    line(c,'#ff684a',1.5,-40,5,-35,3);
+    line(c,'#93929a',1.4,-3,4,4,4);
   }
+  fill(c,'#ed1422','M31 -14Q38 4 54 14H65V-14Z');
+  fill(c,'#ff4330','M48 -14H64V14H54L48 9Z');
+  fill(c,'#ff7443','M52 -14H59V14H52Z');
+  fill(c,'#ff955d','M54 -14H57V14H54Z');
+  fill(c,'#db0718','M61 -14H65V14H61Z');
+  line(c,'#ffb07a',1.8,43,-10,58,-11,61,-10);
+  fill(c,black,'M30 -8H40L36 -13H40L45 -8H48L44 -13H48L54 -6L48 1H44L48 -4H45L40 1H36L40 -4H30Z');
+  c.restore();
 }
+// Match the other runners: an 80-pixel costume and a 160-pixel face.
+// Draw the sticker between the back and front clothing layers at full size.
+const w=152,h=108,ox=76,oy=96;
+const frames=new Map();
+let art,grid,layer,cachedHead;
+function surface(width,height) {
+  const canvas=document.createElement('canvas');
+  canvas.width=width;canvas.height=height;
+  const c=canvas.getContext('2d');
+  c.imageSmoothingEnabled=false;
+  return c;
+}
+function stamp(c) {
+  grid.clearRect(0,0,w,h);
+  grid.drawImage(c.canvas,0,0,w,h);
+  art.drawImage(grid.canvas,0,0,w*2,h*2);
+  c.save();c.resetTransform();c.clearRect(0,0,w*3,h*3);c.restore();
+}
+function face(c,head) {
+  stamp(c);
+  const m=c.getTransform(),u=2/3;
+  art.save();art.setTransform(m.a*u,m.b*u,m.c*u,m.d*u,m.e*u,m.f*u);
+  art.rotate(-.58);art.drawImage(head,-28,-28,56,56);
+  art.globalCompositeOperation='lighter';
+  art.globalAlpha=.34;art.drawImage(head,-28,-28,56,56);
+  art.restore();
+}
+
 function helmet(c,head,x,y,angle,lean) {
   const front=Math.cos(angle),side=Math.sin(angle);
   c.save();c.translate(x,y);c.rotate(lean);
-  // Earpieces sit behind the face. Leave the smile and jaw unobstructed.
-  fill(c,shell,'M-26 0Q-28 -25 0 -27Q26 -26 26 -2V10L21 17H-21L-26 10Z',4);
+  fill(c,shell,'M-25 -6L-21 -16L-9 -25H8L20 -16L25 -6V10L19 16H-19L-25 10Z',5);
   if (front>0 && head) {
-    c.save();c.translate(12*side,1);c.scale(.32+.68*front,1);
-    c.rotate(-.58);c.drawImage(head,-26,-26,52,52);
-    c.restore();
+    c.save();c.translate(12*side,0);c.scale(.44+.56*front,1);
+    face(c,head);c.restore();
   } else {
-    fill(c,shell,'M-25 -3H25L22 14L14 22L-14 22L-22 14Z',3);
-    line(c,light,2,-17,17,15,17);
+    fill(c,shell,'M-24 -5H24L21 14L14 21H-14L-21 14Z',4);
+    fill(c,'#424960','M-16 -5H23L20 12L14 17H-5L-16 10Z');
+    line(c,'#7988a2',2,-11,17,11,17,18,11);
+    line(c,ink,3,-11,10,-5,10);
+    line(c,ink,3,0,10,6,10);
   }
-  fill(c,shell,'M-27 1Q-28 -26 -2 -28Q24 -30 27 -4L26 2L18 -5H-18Z',4);
-  fill(c,'#43455d','M-23 -9Q-11 -35 13 -21L6 -19L0 -11Z');
-  line(c,'#79839a',2,-20,-14,-15,-20,-7,-23);
-  line(c,ink,2,2,-23,7,-22,10,-18);
-  line(c,ink,2,9,-22,14,-20,17,-16);
-  line(c,ink,10,-24,0,24,0);
-  line(c,'#e6e4ea',6,-25,0,25,0);
-  for (const x of [-24,-19,-14,14,19,24]) line(c,shell,3,x-1,2,x+1,-2);
-  if (front>-.38) {
-    c.translate(16*side,0);
-    c.scale(.22+.78*Math.max(0,front),1);
-    const lens='M-22 -6L-19 -9H17L22 -6L21 7L17 11H8L2 6H-1L-6 11H-16L-21 7Z';
-    fill(c,ice,lens,6);
-    c.clip(path(lens));
-    const mirror=c.createLinearGradient(0,-9,0,12);
-    mirror.addColorStop(0,'#46517c');mirror.addColorStop(.42,'#bfc8e2');
-    mirror.addColorStop(.54,'#f5eef5');mirror.addColorStop(1,'#8889ab');
-    fill(c,mirror,lens);
-    fill(c,'#647398','M-23 2L-17 -1L-8 4L-3 0L1 2L8 -3L19 2L23 -1V15H-23Z');
-    fill(c,'#fff9','M-18 0L-9 -5L-6 -3L-1 -6L4 -1L9 -3L16 3L6 1L-1 3L-8 -1Z');
-    fill(c,'#ffffff85','M-11 -10H-5L-12 12H-18ZM-3 -11H-1L-7 12H-9Z');
-    line(c,'#f9ffff',1.8,-20,-4,-18,-7,14,-7);
-    line(c,'#fffaea',2,18,-5,20,-4);
+  fill(c,'#242539','M-26 1L-26 -12L-20 -22L-12 -27L-6 -29H8L16 -26L23 -20L26 -11V1L20 -5L7 -8H-7L-20 -5Z',5);
+  fill(c,'#454d64','M-23 -8L-19 -19L-10 -26H8L19 -20L8 -21L-3 -17L-7 -12Z');
+  line(c,'#8792ae',2.5,-21,-15,-16,-22,-9,-26,2,-26);
+  line(c,'#fff5dc',2,-16,-22,-11,-25);
+  line(c,ink,2,5,-25,11,-23,14,-19);
+  line(c,ink,2,14,-23,19,-20,21,-16);
+  line(c,'#555c74',2,-22,-4,-13,-8,4,-10,16,-7,22,-4);
+  // Keep the pale strap outside the lens. Two thin glints leave the eyes
+  // and the prescription frames visible through the lightly smoked glass.
+  const visible=front>-.38,middle=15*side,span=.27+.73*Math.max(0,front);
+  for (const d of [-1,1]) {
+    const end=visible?middle+18*d*span:0;
+    line(c,ink,11,d*24,2,end,2);
+    line(c,'#fffbef',7,d*25,2,end,2);
+    if ((25*d-end)*d>5) {
+      line(c,ink,2,d*24,4,d*22,0);
+      line(c,ink,2,d*22,4,d*24,0);
+    }
   }
+  if (visible) {
+    c.translate(middle,3);
+    c.scale(span,1);
+    const lens='M-22 -5L-18 -9L-9 -10H9L18 -9L22 -5V4L17 9H8L2 5H-2L-8 9H-17L-22 4Z';
+    const p=path(lens);
+    c.strokeStyle=ink;c.lineWidth=5;c.stroke(p);
+    c.strokeStyle='#adb9cb';c.lineWidth=2.5;c.stroke(p);
+    c.clip(p);
+    fill(c,'#4253732c',lens);
+    fill(c,'#181e394d','M-24 -12H24V-4L7 -6H-7L-24 -4Z');
+    fill(c,'#f0f7ff55','M-12 -10H-8L-17 8H-21ZM11 -10H13L5 7H3Z');
+    line(c,'#faffff',1.8,-21,-3,-18,-7,-9,-8,-5,-8);
+    line(c,'#f9fcff',1.6,-16,7,-9,7,-5,5);
+    line(c,'#fff9e5',2,15,-7,18,-6,20,-4);
+    line(c,'#fffbf1',1.6,12,7,16,7,19,4);
+  }
+  c.restore();
+}
+
+function leaves(c,x,y,turn) {
+  c.save();c.translate(x,y);c.rotate(turn);
+  fill(c,'#a7aebe','M-5 2L-3 -1L0 -2L2 1L-2 2ZM1 1L2 -3L5 -4L4 -1Z');
+  line(c,'#788799',1.3,-2,4,1,1,5,1);
   c.restore();
 }
 function jacket(c,x,y,turn,lean) {
   c.save();c.translate(x,y);c.rotate(lean);
-  c.scale(.79+.21*Math.abs(Math.cos(turn)),1);
-  fill(c,deep,'M-17 -24L-10 -30H12L18 -24L16 -12L20 -2L11 2H-14L-20 0L-16 -9Z',4);
-  fill(c,grape,'M-12 -19L16 -20L15 -13L18 -3L3 0L-15 -2Z');
-  fill(c,shell,'M-17 -22L-12 -31H9L18 -25L16 -17L3 -14L-15 -18Z',2);
-  line(c,lilac,2,-13,-11,-9,-6);
-  line(c,light,2,-13,-24,-4,-22);
+  c.scale(.84+.16*Math.abs(Math.cos(turn)),1);
+  fill(c,shadow,'M-18 -23L-10 -30H12L18 -24L16 -12L19 -2L13 2H-14L-20 0L-16 -9Z',5);
+  fill(c,cloth,'M-13 -21L16 -21L15 -13L17 -3L3 0L-15 -2L-12 -9Z');
+  fill(c,snow,'M-8 -19L15 -17L13 -6L2 -9L-7 -7Z');
+  leaves(c,-10,-6,.5);leaves(c,10,-6,-.6);
+  leaves(c,0,-14,1.2);
+  fill(c,cloth,'M-17 -19L-13 -30H11L17 -25L14 -17L1 -13L-13 -15Z',3.2);
+  line(c,snow,3,-14,-21,-4,-17,3,-16,14,-21);
+  line(c,'#f9faff',1.6,-14,-2,3,0,14,-2);
   if (Math.cos(turn)>0) {
-    const z=13*Math.sin(turn);
-    line(c,deep,4,z,-23,z+1,-14,z,-1);
-    line(c,ice,1.6,z,-23,z+1,-14,z,-1);
-    if (z>-6) {
-      line(c,ice,1.5,z-8,-13,z-10,-5);
-      line(c,'#fff',2,z-4,-19,z-2,-19);
+    const z=12*Math.sin(turn);
+    line(c,'#8c97ae',3,z,-20,z-1,-11,z-1,-1);
+    line(c,ink,4,z,-20,z,-15);
+    line(c,'#de8626',3,z,-17,z,-10);
+    line(c,'#ffdc42',1.8,z+1,-17,z+1,-11);
+    if (z>-4) {
+      line(c,ink,3.5,z-14,-12,z-6,-13);
+      line(c,shell,2,z-12,-12,z-13,-4);
+      line(c,'#ffbc29',2.4,z-12,-10,z-12,-6);
     }
-  } else line(c,light,2,-12,-22,-8,-19,7,-19,12,-23);
+  } else {
+    line(c,shadow,2,-12,-22,-8,-19,7,-19,12,-23);
+    leaves(c,-7,-15,-.5);
+  }
   c.restore();
 }
 function boot(c,x,y,side,board=true) {
   c.save();c.translate(x,y);c.scale(side,1);
-  fill(c,'#34324c','M-6 -11H4L5 -6L10 -4V0H-7Z',3.5);
-  line(c,'#99a2c6',2,-5,-8,4,-8);
-  line(c,board?'#ef8737':ice,2,-4,-4,6,-5);
-  line(c,'#b9cee3',1.6,-5,-1,8,-1);c.restore();
+  fill(c,'#2c3453','M-7 -12H4L5 -7L11 -4V0H-7Z',4.5);
+  fill(c,'#57617f','M-5 -9H2L4 -5L9 -4L8 -2H-5Z');
+  line(c,'#b5c8e2',2,-5,-10,4,-10);
+  line(c,board?'#ff9f42':ice,2.4,-5,-5,4,-6);
+  line(c,'#fff9da',2.4,-5,-1,9,-1);
+  line(c,'#619bd0',2,-4,-2,0,-2);c.restore();
 }
 function sleeve(c,x,y,ex,ey,hx,hy) {
-  line(c,ink,16,x,y,ex,ey,hx,hy);
-  line(c,shell,12,x,y,ex,ey,hx,hy);
-  line(c,light,2,x,y-3,ex,ey-4);
-  line(c,grape,10,ex,ey,(hx+ex)*.5,(hy+ey)*.5);
-  line(c,lilac,2,ex,ey-3,(hx+ex)*.5,(hy+ey)*.5-3);
-  disc(c,ink,hx,hy,7.3);disc(c,shell,hx,hy,5.3);
-  line(c,light,2,hx-3,hy-2,hx+1,hy-3);
+  line(c,ink,17,x,y,ex,ey,hx,hy);
+  line(c,shadow,12,x,y,ex,ey,hx,hy);
+  line(c,cloth,9,x,y-1,ex,ey-1,hx,hy-1);
+  line(c,snow,3,x,y-4,ex,ey-4,hx,hy-4);
+  leaves(c,ex,ey-1,.6);
+  line(c,light,2,ex-2,ey+3,ex+2,ey+2);
+  c.save();c.translate(hx,hy);
+  fill(c,shell,'M-5 -3L-2 -6H3L6 -3V2L3 5H-3L-5 3Z',4.6);
+  fill(c,'#616f91','M-4 -2L-2 -4H3L4 -1L1 1H-4Z');
+  line(c,ice,2,-2,-3,1,-3);c.restore();
 }
 function trousers(c,x,y,kx,ky,ax,ay,near) {
-  line(c,ink,19,x,y,kx,ky,ax,ay);
-  line(c,near?'#3c4059':shell,15,x,y,kx,ky,ax,ay);
-  line(c,near?'#666987':light,3,x+5,y,kx+4,ky,ax+4,ay-2);
-  line(c,shell,2,kx-5,ky,kx,ky-2);
+  line(c,ink,18,x,y,kx,ky,ax,ay);
+  line(c,near?'#363858':shell,13,x,y,kx,ky,ax,ay);
+  line(c,near?'#505779':'#373b5c',7,x+2,y,kx+2,ky,ax+1,ay-2);
+  line(c,near?'#98a6cf':'#6d7395',2,x+5,y,kx+5,ky,ax+4,ay-2);
+  line(c,ink,2,kx-5,ky+1,kx,ky-2);
+  line(c,light,2,kx,ky+2,kx+4,ky+1);
 }
 
 function carry(c,head,t) {
@@ -146,7 +214,7 @@ function carry(c,head,t) {
   snowboard(c,true);c.restore();
   sleeve(c,-13,hip-21,-27,hip-14,-39+6*Math.sin(t*8),hip-32);
   jacket(c,0,hip,.24,.03*walk);
-  helmet(c,head,0,hip-47,-.1,-.07*walk);
+  helmet(c,head,0,hip-46,-.1,-.07*walk);
   sleeve(c,14,hip-19,17,hip-6,26,hip-15);
 }
 // Overrunning a rail sends him head first into powder. The hips drop as
@@ -204,12 +272,12 @@ function ride(c,head,t,pose,turns,boost,clearance) {
   const yaw=turns*tau,s=Math.sin(yaw),f=Math.cos(yaw);
   const pump=Math.sin(t*6),tuck=air?5:boost?3:1.7*pump;
   const lean=air?.15:rail?-.12:boost?.28:.14+.06*pump;
-  const hip=-31+tuck,px=air?-3*f:-2;
+  const hip=-28+tuck,px=air?-3*f:-2;
   const arm=(side)=>{
-    const reach=air?28:43;
-    const handY=air?(side<0?hip+11:hip-20):rail?hip-22:hip-(side<0?8:25)-4*pump;
+    const reach=air?27:36;
+    const handY=air?(side<0?hip+11:hip-20):rail?hip-22:hip-(side<0?14:27)-4*pump;
     sleeve(c,px+15*side*f+lean*18,hip-19+s*side*2,
-      px+28*side*f-6*s,hip-(air?8:14)+s*side*5,
+      px+25*side*f-6*s,hip-(air?8:side<0?4:11)+s*side*5,
       px+reach*side*f-9*s,handY+s*side*7);
   };
   c.save();
@@ -223,15 +291,56 @@ function ride(c,head,t,pose,turns,boost,clearance) {
   c.save();c.translate(0,-4);
   c.transform(f,.28*s,-s,.28*f,0,0);snowboard(c,false);c.restore();
   for (const side of [-near,near]) {
-    const ax=20*side*f,ay=-4+5.6*side*s;
-    const kx=f*side*(air?25:18)-10*s+6*f;
-    trousers(c,px+side*8*f,hip,kx,hip+9+s*side*3,ax,ay-7,side===near);
+    const ax=17*side*f,ay=-4+5.6*side*s;
+    const kx=f*side*(air?20:16)-10*s+6*f;
+    trousers(c,px+side*8*f,hip,kx,hip+7+s*side*3,ax,ay-7,side===near);
     boot(c,ax,ay,side*f<0?-1:1);
   }
   jacket(c,px,hip,yaw+.31,lean);
   arm(near);
-  helmet(c,head,px+lean*39-2*s,hip-44,yaw+.31,lean*.48-.05);
+  helmet(c,head,px+lean*39-2*s,hip-46,yaw+.31,lean*.48-.05);
   c.restore();
+}
+// Each freeze holds a camera-facing frame even if it was triggered while the
+// rider's back was turned. Locate the boots and grabbing hand on one deck.
+function freeze(c,head,trick) {
+  const grab=trick===1,point=trick===2;
+  const angle=grab?-.32:point?.19:-.065;
+  const base=grab?-12:point?-8:-5;
+  const stance=grab?19:point?18:23;
+  const hip=grab?-33:point?-35:-37;
+  const lean=grab?.36:point?-.07:.025;
+  const hx=grab?15:point?-4:0,hy=hip-(grab?41:44);
+  const boardY=x=>base+x*Math.tan(angle);
+  c.save();c.translate(0,base);c.rotate(angle);c.scale(1,grab?.48:.36);
+  snowboard(c,false);c.restore();
+  for (const d of [-1,1]) {
+    const foot=d*stance,fy=boardY(foot);
+    const knee=grab?d*22+5:point?d*17+4:d*21;
+    trousers(c,d*8,hip,knee,hip+7+(fy-base)*.5,foot,fy-7,d>0);
+    c.save();c.translate(foot,fy);c.rotate(angle);
+    boot(c,0,0,d);c.restore();
+  }
+  if (grab) {
+    sleeve(c,-8,hip-19,-28,-62,-41,-83);
+  } else if (point) {
+    sleeve(c,12,hip-19,34,-59,53,-66);
+    line(c,ink,9,54,-67,65,-71);
+    line(c,light,4,54,-67,65,-71);
+    line(c,ice,1.7,58,-70,64,-72);
+  } else {
+    for (const d of [-1,1]) {
+      sleeve(c,d*14,hip-19,d*34,-64,d*50,-79);
+      line(c,ink,7,d*51,-88,d*51,-79,d*60,-83);
+      line(c,light,3,d*51,-88,d*51,-79,d*60,-83);
+      line(c,ice,1.7,d*50,-88,d*50,-85);
+      line(c,ice,1.7,d*57,-83,d*59,-84);
+    }
+  }
+  jacket(c,0,hip,.26,lean);
+  if (grab) sleeve(c,18,hip-19,33,-42,38,boardY(38));
+  helmet(c,head,hx,hy,grab?.35:point?.16:-.12,grab?.14:point?-.1:.1);
+  if (point) sleeve(c,-15,hip-14,-37,-55,hx-22,hy+3);
 }
 function spray(c,t,boost,rail) {
   for (let i=0;i<16;i++) {
@@ -243,18 +352,49 @@ function spray(c,t,boost,rail) {
   }
 }
 
-// y is the board's contact line, already adjusted for jump or rail height.
-export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=.9,air=1,boost=false,reduced=false}={}) {
-  c.save();c.translate(x,y);c.scale(unit/100,unit/100);
-  c.lineCap=c.lineJoin='round';
-  if (reduced) {t=0;turns=0;}
-  if (pose==='carry') carry(c,head,t);
-  else if (pose==='sit') seated(c,head,t);
-  else if (pose==='faceplant') faceplant(c,head,reduced?.9:age);
+// Quantize motion like the other action sheets. Reuse the small frame buffers
+// on long runs; only the snow spray follows the display refresh rate.
+function sprite(head,pose,t,age,turns,boost,air,trick) {
+  const rate=pose==='carry'?10:pose==='sit'?7:6;
+  const beat=pose==='air'?Math.round(turns*24)%24:pose==='faceplant'?Math.round(age*20):Math.floor(t*rate*8/tau)%8;
+  const tilt=pose==='air'?Math.round(Math.min(1,air/.22)*4):0;
+  const key=trick?'freeze:'+trick:pose+':'+beat+':'+tilt+':'+Number((pose==='ride'||pose==='rail')&&boost);
+  if (head!==cachedHead) {frames.clear();cachedHead=head;}
+  const last=frames.get(key);
+  if (last) return last.canvas;
+  if (frames.size<48) art=surface(w*2,h*2);
   else {
-    if (!reduced && pose!=='air') spray(c,t,boost,pose==='rail');
-    ride(c,head,t,pose,turns,boost,air);
+    const first=frames.keys().next().value;
+    art=frames.get(first);
+    frames.delete(first);
+    art.clearRect(0,0,w*2,h*2);
   }
+  grid ||= surface(w,h);
+  const c=layer ||= surface(w*3,h*3);
+  c.setTransform(2.4,0,0,2.4,ox*3,oy*3);
+  c.lineCap='round';c.lineJoin='bevel';
+  const seconds=beat*tau/(rate*8);
+  if (trick) freeze(c,head,trick);
+  else if (pose==='carry') carry(c,head,seconds);
+  else if (pose==='sit') seated(c,head,seconds);
+  else if (pose==='faceplant') faceplant(c,head,beat/20);
+  else ride(c,head,seconds,pose,pose==='air'?beat/24:0,boost,tilt*.055);
+  stamp(c);frames.set(key,art);
+  return art.canvas;
+}
+// y is the board contact line, already adjusted for a jump or rail.
+export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=.9,air=1,boost=false,reduced=false,trick=0}={}) {
+  if (pose!=='air') trick=0;
+  if (reduced) {t=turns=0;age=.9;}
+  c.save();
+  if (!reduced && (pose==='ride'||pose==='rail')) {
+    c.save();c.translate(x,y);c.scale(unit/100,unit/100);
+    spray(c,t,boost,pose==='rail');c.restore();
+  }
+  const sheet=sprite(head,pose,t,age,turns,boost,air,trick);
+  const u=unit/80;
+  c.imageSmoothingEnabled=false;
+  c.drawImage(sheet,Math.round(x-ox*u),Math.round(y)-oy*u,w*u,h*u);
   c.restore();
 }
 

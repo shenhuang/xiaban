@@ -1,6 +1,7 @@
 import {pickerBack} from './picker-header.js?v=night71';
-import {snowGoal} from './snowboard.js?v=night74';
+import {snowGoal,snowCourse} from './snowboard.js?v=night75';
 
+const defaultMetres=1000;
 export function createSnowPicker(done) {
   const modal=document.createElement('dialog');
   modal.id='snowPicker';
@@ -21,13 +22,14 @@ export function createSnowPicker(done) {
             <button id="snowPlus" aria-label="增加">+</button>
           </div>
           <span role="alert" id="snowError" hidden></span>
-          <button id="snowReset">恢复默认 · 90 秒</button>
+          <button id="snowReset"></button>
         </div>
         <div class="snowTips">
-          <p><b>轻点跳跃</b>　长按滞空，最多转三圈</p>
-          <p><b>滑上障碍</b>　加速 2 秒，每米得 10 分</p>
-          <p><b>末端再跳</b>　没跳会向前摔进雪里</p>
-          <p>撞倒或吃雪扣 20 分和一颗心，四颗心用完就结束。</p>
+          <p><b>轻点跳跃</b>　长按转圈，滑得快转得快</p>
+          <p><b>转体得分</b>　三圈依次加 5、10、25 分</p>
+          <p><b>滑上障碍</b>　每米 10 分，加速 2 秒</p>
+          <p><b>末端再跳</b>　踩斜纹起跳再加 25 分</p>
+          <p>滑得越久越快。撞倒或吃雪扣 20 分和一颗心，速度重置。四心用完结束。</p>
         </div>
       </div>
       <button class="action" id="snowSave">保存设置</button>
@@ -52,6 +54,7 @@ export function createSnowPicker(done) {
     get('Timed').setAttribute('aria-pressed',String(timed));
     get('Distance').setAttribute('aria-pressed',String(!timed));
     get('Unit').textContent=timed?'秒':'米';
+    get('Reset').textContent='恢复默认 · '+(timed?snowCourse.timeLimit+' 秒':defaultMetres+' 米');
     input.min=timed?1:50;
     input.value=timed?seconds:metres;
     error.textContent=timed?'请输入整秒数，至少 1 秒。':'请输入整数，至少 50 米。';
@@ -61,7 +64,11 @@ export function createSnowPicker(done) {
   pickerBack(get('Title'),'snowBack',()=>close());
   get('Timed').onclick=()=>setGoal(true);
   get('Distance').onclick=()=>setGoal(false);
-  get('Reset').onclick=()=>{seconds=90;setGoal(true);};
+  get('Reset').onclick=()=>{
+    if (timed) seconds=snowCourse.timeLimit;
+    else metres=defaultMetres;
+    setGoal(timed);
+  };
   for (const [id,sign] of [['Minus',-1],['Plus',1]]) get(id).onclick=()=>{
     input.value=Math.max(Number(input.min),(timed?seconds:metres)+sign*(timed?30:100));
     validate();
@@ -74,8 +81,8 @@ export function createSnowPicker(done) {
   };
   save.onclick=()=>close(snowGoal(timed?{timeLimit:seconds}:{target:metres}));
   return {open(course){
-    seconds=course.timeLimit || 90;
-    metres=course.target || 1000;
+    seconds=course.timeLimit || snowCourse.timeLimit;
+    metres=course.target || defaultMetres;
     setGoal(!!course.timeLimit);
     modal.showModal();
   }};

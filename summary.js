@@ -1,4 +1,4 @@
-import {goalName} from './snowboard.js?v=night74';
+import {goalName} from './snowboard.js?v=night75';
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
 import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night74';
@@ -335,13 +335,13 @@ export function renderRun(run) {
     write('resultScore','滑了 '+Math.floor(distance)+' 米');
     write('comboBest','摔倒 '+falls+' 次');
     document.getElementById('pitCount').hidden=true;
-    write('comment',!snow.grinds?'提前起跳，落在障碍上才得分！':
+    write('comment',!snow.grinds?'试着跳上障碍，滑到斜纹再跳！':
       !finished?'下次稳住，滑到箭头再起跳！':falls?'摔完接着滑，雪里也能翻盘！':'全程没摔，收板回家！');
     write('durationLabel','滑雪时长');
     write('paceLabel','空中转体');
     write('pace',snow.spins);
     write('calories',Math.floor(snow.slid*10)/10);
-    write('energyDetails','障碍上每米 10 分 · 每次摔倒扣 20 分，最低 0 分');
+    write('energyDetails','压线起跳 '+(snow.perfects||0)+' 次 · 每次加 25 分 · 摔倒扣 20 分');
     write('actionType','跳跃次数');
     write('jumps',jumps);
     write('liftLabel','滑上障碍');

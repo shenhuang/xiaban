@@ -1,4 +1,4 @@
-import {decodeImage} from './assets.js?v=night74';
+import {decodeImage} from './assets.js?v=night75';
 // All distances in this module are simulated meters, including between restarts.
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
 import {christmasFerry} from './ferry-trim.js?v=night63';

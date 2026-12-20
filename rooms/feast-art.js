@@ -1,4 +1,4 @@
-import {spriteUrl} from '../assets.js?v=night74';
+import {spriteUrl} from '../assets.js?v=night75';
 import {selfKind} from '../self-runner.js?v=night44';
 import {selfSheet} from '../self-art.js?v=night41';
 import {restaurant} from './restaurant.js?v=table1';

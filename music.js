@@ -51,6 +51,7 @@ export function chooseFestival(previous,random=Math.random,fortune=true) {
 }
 
 const local = {
+  snow:     ['雪道飞驰','snow-ride'],
   bells:    ['铃儿响叮当','jingle-bells'],
   merry:    ['祝你圣诞快乐','merry-christmas'],
   chimes:   ['圣诞铃声','christmas'],
@@ -77,7 +78,7 @@ function themeFor(runner,scene) {
   if (runner?.mermaid) return 'mermaid';
   if (scene==='romance') return scene;
   if (runner?.seal) return 'seal';
-  if (scene==='snow') return 'bells';
+  if (scene==='snow') return scene;
   if (scene==='stadium') return scene;
   if (scene==='christmas') return 'christmas';
   if (scene==='festival' || runner?.fortune) return 'festival';

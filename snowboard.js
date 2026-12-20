@@ -4,7 +4,13 @@ import {courseRandom} from './race.js?v=night74';
 
 export const snowCourse={id:'snowboard',name:'单板滑雪',scene:'snow',target:null,timeLimit:90,
   pace:'medium',food:'none',weights:'none',coffee:false,wells:false,sport:false,energy:false};
-export const snowTip='轻点跳跃，长按最多转三圈。落上障碍加速 2 秒，每滑 1 米得 10 分。末端再跳！撞倒或吃雪扣 20 分和一颗心。';
+export const snowTip='长按转体，三圈依次加 5、10、25 分。滑上障碍每米 10 分，斜纹处起跳再加 25 分。撞倒或吃雪扣 20 分和一颗心，速度重置。';
+export const turnPoints=[5,10,25], edgePoints=25, edgeFraction=.20;
+export function onEdge(s) {
+  const {railEnd,railFrom}=s.board;
+  return railEnd>0 && s.distance<=railEnd &&
+    s.distance>=railEnd-(railEnd-railFrom)*edgeFraction;
+}
 export function snowGoal({target,timeLimit}={}) {
   if (Number.isSafeInteger(target) && target>0 && timeLimit==null) {
     const {timeLimit:unused,...course}=snowCourse;
@@ -16,12 +22,14 @@ export function snowGoal({target,timeLimit}={}) {
 export const goalKey=c=>c.timeLimit?'snow-best-t'+c.timeLimit:'snow-best-m'+c.target;
 export const goalName=c=>c.timeLimit?c.timeLimit+' 秒':c.target+' 米';
 
-const airTime=.86, peak=1.05, turnTime=.35, slideTime=2;
-export const metresPerStep=4.5;
-const crashTime=.9;
+const initialSpeed=2.15,acceleration=.009,speedGain=.48;
+const airTime=.86, peak=1.05, turnDistance=.35*initialSpeed, slideTime=2;
+export const metresPerStep=4.5,glowDuration=.74;
+export const turnSeconds=s=>turnDistance/s.velocity;
+const crashTime=.9,freezeTicks=15;
 export function startSnow(s) {
-  s.board={rails:[],next:6.3,index:0,down:0,turns:0,spins:0,grinds:0,boost:0,
-    label:'',fade:0,railEnd:0,slid:0,railStart:0,faceplant:false,launch:0,hang:0};
+  s.board={rails:[],next:6.3,index:0,down:0,turns:0,spins:0,grinds:0,boost:0,perfects:0,streakTime:0,glow:0,
+    label:'',fade:0,railEnd:0,slid:0,railStart:0,faceplant:false,launch:0,hang:0,freeze:0,trick:0};
   fillRails(s);
 }
 function fillRails(s) {
@@ -48,19 +56,23 @@ export function jumpSnow(s,play) {
     return;
   }
   b.launch=s.air;
-  if (b.railEnd) {
+  const perfect=onEdge(s);
+  if (perfect) {
+    b.perfects=(b.perfects||0)+1;
+    s.score+=edgePoints;
+    b.label='压线 +'+edgePoints;
+    b.fade=.9;
+  } else if (b.railEnd) {
     b.label='滑行 +'+(s.score-b.railStart);
     b.fade=.85;
   }
   b.turns=b.hang=b.railEnd=s.queued=0;
   s.leap=0;
   s.jumps++;
-  play('jump');
+  play(perfect?'perfect':'jump');
 }
 function land(s,rail,play) {
   const b=s.board;
-  const spins=Math.floor(b.turns+1e-6);
-  b.spins+=spins;
   b.turns=0;
   s.air=rail?.height || 0;
   s.leap=-1;
@@ -72,7 +84,6 @@ function land(s,rail,play) {
     b.boost=slideTime;
     b.railStart=s.score;
     b.fade=0;
-    play('grind');
   } else play('powder');
   if (s.queued>0) jumpSnow(s,play);
 }
@@ -83,15 +94,30 @@ function fall(s,faceplant,play) {
   s.score=Math.max(0,s.score-20);
   b.down=crashTime;
   b.faceplant=faceplant;
-  b.boost=b.turns=b.railEnd=s.air=s.queued=0;
+  b.glow=b.streakTime=s.velocity=b.boost=b.turns=b.railEnd=s.air=s.queued=0;
   s.leap=-1;
   b.fade=crashTime;
   b.label=(faceplant?'吃雪':'坐倒')+' −20';
-  play(s.lives?'crash':'knockout');
+  play(faceplant?'faceplant':'impact');
+}
+function celebrate(s) {
+  // Pick once per triple, independently of the rail layout. Skip the last pose.
+  const b=s.board,previous=b.trick||0;
+  const random=courseRandom({layoutRng:(s.course.duel.seed^Math.imul(s.jumps,0x746b82a1))>>>0});
+  const choice=1+Math.floor(random*(previous?2:3));
+  b.trick=previous && choice>=previous?choice+1:choice;
+  b.freeze=freezeTicks;
+  b.glow=glowDuration;
 }
 export function stepSnow(s,dt,play) {
   const b=s.board;
+  if (b.freeze>0) {
+    b.freeze--;
+    return;
+  }
+  s.time+=dt;
   b.fade=Math.max(0,b.fade-dt);
+  b.glow=Math.max(0,(b.glow||0)-dt);
   if (b.down) {
     b.down=Math.max(0,b.down-dt);
     s.velocity=0;
@@ -99,7 +125,10 @@ export function stepSnow(s,dt,play) {
   }
   s.queued=Math.max(0,s.queued-dt);
   b.boost=Math.max(0,b.boost-dt);
-  s.velocity=(2.15+Math.min(.48,s.time*.009))*(b.boost?1.35:1);
+  // Older checkpoints only recorded total time. Falls restart the ramp
+  // without affecting the countdown, distance or previous trick points.
+  b.streakTime=Math.min(speedGain/acceleration,(b.streakTime??(s.falls?0:s.time-dt))+dt);
+  s.velocity=(initialSpeed+acceleration*b.streakTime)*(b.boost?1.35:1);
   const old=s.distance;
   s.distance+=s.velocity*dt;
   s.meters=s.distance*metresPerStep;
@@ -114,14 +143,29 @@ export function stepSnow(s,dt,play) {
   if (s.leap>=0) {
     // Hold near the apex to add a turn. On release finish the current
     // rotation during descent so the board is level before contact.
-    const hold=s.input!=null && s.leap>=.23 && s.leap<.44 && b.hang<turnTime*3;
-    if (hold) b.hang+=dt;
+    const hold=s.input!=null && s.leap>=.23 && s.leap<.44 && b.turns<3;
+    if (hold) {
+      if (!b.hang) play('turn');
+      b.hang+=dt;
+    }
     if (!hold || s.leap<.38) s.leap+=dt;
     if (b.hang>0 && b.turns<3) {
-      const limit=hold?3:Math.ceil(b.hang/turnTime-1e-6);
-      const turns=Math.min(3,limit,b.turns+dt/turnTime);
-      if (Math.floor(turns)>Math.floor(b.turns)) play('spin');
-      b.turns=turns;
+      // Integrate distance, including any boost or mid-air boost expiry.
+      // A released button finishes only the turn already under way.
+      const limit=hold?3:Math.ceil(b.turns);
+      const previous=Math.floor(b.turns);
+      b.turns=Math.min(limit,b.turns+(s.distance-old)/turnDistance);
+      if (Math.floor(b.turns)>previous) {
+        b.spins++;
+        s.score+=turnPoints[previous];
+        if (previous===2) {
+          celebrate(s);
+          play('fullSpin');
+        } else {
+          play('spin');
+          if (hold) play('turn');
+        }
+      }
     }
     const p=Math.min(1,s.leap/airTime);
     s.air=(b.launch+4*peak*p)*(1-p);
@@ -162,9 +206,11 @@ export function validSnow(s,c,runner,day) {
   return runner.id==='ziwei' && s.scene==='snow' && valid(c) && valid(s.course) &&
     Number.isSafeInteger(c.duel.seed) && Number.isSafeInteger(s.layoutRng) && !s.sea && !s.chase && !s.boost &&
     Number.isInteger(s.lives) && s.lives>=1 && s.lives<=4 && Number.isFinite(Date.parse(s.startedAt)) &&
-    [s.time,s.meters,s.distance,s.air,s.queued,s.velocity,b.down,b.turns,b.boost,b.slid,b.railStart,b.railFrom??0,b.railEnd,b.hang,b.launch,b.fade].every(nonnegative) &&
+    [s.time,s.meters,s.distance,s.air,s.queued,s.velocity,b.down,b.turns,b.boost,b.slid,b.railStart,b.railFrom??0,b.railEnd,b.hang,b.launch,b.fade,b.streakTime??0,b.glow??0].every(nonnegative) &&
     (c.timeLimit?s.time<c.timeLimit:s.meters<c.target) && Math.abs(s.meters-s.distance*metresPerStep)<.001 &&
-    [s.score,s.jumps,s.falls,b.index,b.spins,b.grinds].every(n=>nonnegative(n)&&Number.isSafeInteger(n)) &&
+    [s.score,s.jumps,s.falls,b.index,b.spins,b.grinds,b.perfects??0].every(n=>nonnegative(n)&&Number.isSafeInteger(n)) &&
+    Number.isInteger(b.freeze??0) && (b.freeze??0)>=0 && (b.freeze??0)<=freezeTicks &&
+    [0,1,2,3].includes(b.trick??0) && (!b.freeze || (b.trick && b.turns===3 && b.glow===glowDuration)) &&
     Number.isFinite(s.leap) && s.leap>=-1 && s.leap<=airTime && b.down<=crashTime && b.turns<=3 &&
     b.boost<=slideTime && nonnegative(b.next) && b.next>=s.distance && b.next<s.distance+20 &&
     typeof b.label==='string' && Array.isArray(b.rails) && b.rails.length<=4 &&

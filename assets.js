@@ -12,7 +12,7 @@ export function shoreSheet(runner,scene) {
 }
 export function spriteUrl(name) {
   if (name.startsWith('ziwei-') || name==='home-ziwei')
-    return './assets/'+name+(name==='ziwei-avatar'?'.png':'.webp')+'?v=night74';
+    return './assets/'+name+(name==='ziwei-avatar'?'.png':'.webp')+'?v=night75';
   if (name.startsWith('mermaid-') || name==='home-mermaid')
     return './assets/'+name+(name==='mermaid-avatar'?'.png':'.webp')+'?v=night69';
   if (name.startsWith('flight-') || name==='home-flight' || name==='shore-hurt' || name==='gym-power')

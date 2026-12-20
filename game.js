@@ -1,8 +1,9 @@
+import {createBoardAudio} from './board-audio.js?v=night75';
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night74';
-import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night74';
-import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,metresPerStep} from './snowboard.js?v=night74';
-import {createSnowPicker} from './snow-picker.js?v=night74';
+import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night75';
+import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night75';
+import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,metresPerStep,turnSeconds} from './snowboard.js?v=night75';
+import {createSnowPicker} from './snow-picker.js?v=night75';
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {drawCouple} from './couple.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
@@ -19,7 +20,7 @@ import {drawChaseCard} from './chase-card.js?v=night54';
 import {chaseCourse,chaseTip,newChase,medkitSprite,chaseScale,pursue,dashOffset,drawHound,drawBarrier,drawEncounter,encounterLead,scheduleHound,advanceHound,wakeHound} from './chase.js?v=night74';
 import {createChasePicker} from './chase-picker.js?v=night74';
 import {playDog,prepareDog} from './dog-sound.js?v=night52';
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night74';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night75';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
 import {recordGhost} from './ghost.js?v=night74';
@@ -30,12 +31,12 @@ import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,creat
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night74';
+import {createPersistence} from './persistence.js?v=night75';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night74';
 import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night74';
-import {createMusic,playSealJump,playBeachCue} from './music.js?v=night74';
+import {createMusic,playSealJump,playBeachCue} from './music.js?v=night75';
 import {tideNames,tides,beachLight,opensAtNight,diveEvents,startSpray} from './tide.js?v=night74';
 import {drawFlyingFish,drawOctopus,nightMenu,nightWater,nightLand} from './nocturne-art.js?v=night73';
 import {drawDive,inkScreen} from './deep-sea.js?v=night74';
@@ -43,17 +44,17 @@ import {drawCoast,drawBreaker} from './coast.js?v=night72';
 import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,reserveEelLane,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night74';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night74';
-import {defaultMap,createSelections,mapNames} from './selections.js?v=night74';
-import {createMapPicker} from './map-picker.js?v=night74';
-import {createModePicker} from './modes.js?v=night74';
+import {defaultMap,createSelections,mapNames} from './selections.js?v=night75';
+import {createMapPicker} from './map-picker.js?v=night75';
+import {createModePicker} from './modes.js?v=night75';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night74';
+import {renderRun} from './summary.js?v=night75';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
-import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night74';
+import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night75';
 import {drawStadium} from './stadium.js?v=night74';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
-import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night74';
+import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night75';
 import {createRoster} from './secrets.js?v=night74';
 import {encounterRound,scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night74';
 
@@ -128,6 +129,7 @@ const art = {};
 const prepare=createLoader(art);
 const waves=createWaves();
 const snowSteps=createSnowSteps();
+const boardAudio=createBoardAudio();
 const music=$('tokyoMusic');
 const selectMusic=createMusic(music,readPreference,storePreference,(recover=false,stale=null)=>{
   if (recover && soundOn && !document.hidden) {
@@ -143,6 +145,7 @@ function syncMusic(newRun=false) {
   const menu=!newRun&&['ready','choosing','modes'].includes(mode);
   const active=soundOn && (menu || newRun || mode==='running' || previewMusic) && !document.hidden;
   if (!active || menu || levels.effects===0) {waves.stop();snowSteps.stop();}
+  if (!active || mode!=='running' || !levels.effects) boardAudio.stop();
   const beach=!menu && state?.scene==='beach';
   const night=beach && newRun ? Number(opensAtNight(state.course.tide,selectedRunner)) : beach ? beachLight(state).night : 0;
   selectMusic(selectedRunner,active && levels.music>0,newRun,menu?'home':state?.scene,night,beach && state.course.tide==='cycle');
@@ -292,6 +295,7 @@ function startCue(source,level,t,duration) {
   source.stop(t+duration);
 }
 function stopCues() {
+  boardAudio.stop();
   // Cancel delayed notes too, so a backgrounded tab never replays the chord.
   for (const voice of voices) {
     voice.disconnect();
@@ -359,16 +363,28 @@ function dogCue(kind,near) {
 function play(kind) {
   if (!canPlayCue()) return;
   const now=synth.currentTime;
-  if (kind==='grind') {
-    sweep(5500,1200,.36,0,.008,.17);
-    [660,988,1319].forEach((hz,i)=>tone(hz,hz*1.02,.17,.06*i,'triangle',.108));
+  if (kind==='impact' || kind==='faceplant') {
+    boardAudio.fall(synth,startCue,kind);
+    if (!state.lives) [330,247,165].forEach((f,i)=>tone(f,f*.89,.17,.42+i*.115,'triangle',.082));
+  } else if (kind==='perfect') {
+    [784,1175,1568].forEach((f,i)=>tone(f,f*1.006,.18,.06*i,'triangle',.145));
+    tone(330,760,.16,0,'sine',.11);
+  } else if (kind==='turn') {
+    const span=turnSeconds(state);
+    sweep(680,4200,span*.72,0,span*.29,.17);
+    sweep(3200,530,span*.63,span*.31,span*.11,.11);
   } else if (kind==='spin') {
-    sweep(1600,4700,.18,0,.035,.08);
-    tone(698,1046,.13,0,'sine',.09);
-  } else if (kind==='powder' || kind==='crash') {
-    const crash=kind==='crash';
-    sweep(crash?1800:3700,260,crash?.35:.15,0,.006,crash?.22:.11);
-    tone(crash?224:142,54,.14,0,'triangle',crash?.16:.08);
+    const f=state.board.turns<2?587:880;
+    tone(f,f*1.18,.11,0,'sine',.112);
+  } else if (kind==='fullSpin') {
+    // Resolve the two rising notes into a sustained chord. The lip jump
+    // uses three short, separated tones so the two rewards stay distinct.
+    [659,831,988,1319].forEach((f,i)=>tone(f,f,.39,i*.016,'triangle',.088));
+    tone(1976,1976,.2,.13,'sine',.067);
+    tone(2637,2637,.26,.205,'sine',.04);
+  } else if (kind==='powder') {
+    sweep(3700,260,.15,0,.006,.11);
+    tone(142,54,.14,0,'triangle',.08);
   } else if (kind==='lift' || kind==='coin') {
     // A cluster gets one full attack, then softer notes instead of overlapping attacks.
     const gap=now-lastPickup;
@@ -1290,7 +1306,8 @@ function updateProgress() {
   const display=$('points');
   if (tier && display.dataset.tier!==tier) display.dataset.tier=tier;
   if (!tier && display.dataset.tier) delete display.dataset.tier;
-  const streak = s.board ? (s.board.boost?'加速 +35%':'') : s.streak ? s.streak+' 连击' : '';
+  const streak = s.board ? Math.round(s.velocity*metresPerStep*3.6)+' km/h'+(s.board.boost?' +35%':'')
+    : s.streak ? s.streak+' 连击' : '';
   if ($('streak').textContent !== streak) $('streak').textContent=streak;
   const combo = s.streak ? s.multiplier+'×' : '';
   if ($('combo').textContent !== combo) $('combo').textContent=combo;
@@ -1378,7 +1395,11 @@ function tap() {
   }
   if (mode === 'ready' || mode === 'over') return prepareRun();
   if (mode !== 'running' || state.finished || state.pit>0 || state.sea?.transition || state.sea?.wet || (state.crush && state.crush.phase!=='waiting')) return;
-  if (state.board) return jumpSnow(state,play);
+  if (state.board) {
+    jumpSnow(state,play);
+    if (!state.board.railEnd) boardAudio.stop();
+    return;
+  }
   if (state.seal) return;
   if (state.runner.power) {
     if (state.charges<1) return;
@@ -2066,9 +2087,10 @@ function updateSnow(s,dt) {
     return;
   }
   if (limit) dt=Math.min(dt,limit-s.time);
-  s.time+=dt;
   const lives=s.lives;
   stepSnow(s,dt,play);
+  if (b.railEnd && canPlayCue()) boardAudio.grind(synth,effectsBus,s.velocity);
+  else boardAudio.stop();
   if (lives!==s.lives) {
     releaseInput();
     updateHud();
