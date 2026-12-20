@@ -1,5 +1,5 @@
 import {pickerBack} from './picker-header.js?v=night71';
-import {snowGoal,snowCourse} from './snowboard.js?v=night75';
+import {snowGoal,snowCourse} from './snowboard.js?v=night76';
 
 const defaultMetres=1000;
 export function createSnowPicker(done) {
@@ -26,10 +26,11 @@ export function createSnowPicker(done) {
         </div>
         <div class="snowTips">
           <p><b>轻点跳跃</b>　长按转圈，滑得快转得快</p>
-          <p><b>转体得分</b>　三圈依次加 5、10、25 分</p>
+          <p><b>三圈抓板</b>　亮圈时松手得 40 分</p>
+          <p>松早不加分，按太久会倒栽葱。</p>
           <p><b>滑上障碍</b>　每米 10 分，加速 2 秒</p>
           <p><b>末端再跳</b>　踩斜纹起跳再加 25 分</p>
-          <p>滑得越久越快。撞倒或吃雪扣 20 分和一颗心，速度重置。四心用完结束。</p>
+          <p>滑得越久越快。摔倒扣一心和 20 分，速度重置。四心用完结束。</p>
         </div>
       </div>
       <button class="action" id="snowSave">保存设置</button>

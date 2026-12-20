@@ -1,5 +1,5 @@
-import {drawBoarder} from './boarder-art.js?v=night75';
-import {edgeFraction,onEdge,turnPoints,glowDuration} from './snowboard.js?v=night75';
+import {drawBoarder} from './boarder-art.js?v=night76';
+import {edgeFraction,onEdge,trickPoints,glowDuration,lateWindow,headplantTime} from './snowboard.js?v=night76';
 import {runningLine} from './lane.js?v=night71';
 import {courseRandom} from './race.js?v=night74';
 
@@ -104,7 +104,8 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
     if (left>w+u*.1 || left+span<-u*.1) continue;
     const h=rail.height*u;
     // A knocked-over box folds into the snow so it cannot hit twice.
-    const scale=rail.hit?Math.max(0,(b.down-.51)/.39):1;
+    const scale=!rail.hit?1:b.diving?Math.min(1,s.air/rail.height)
+      :b.headplant?0:Math.max(0,(b.down-.51)/.39);
     if (!scale) continue;
     c.save();
     c.translate(left,line);
@@ -113,28 +114,37 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
     feature(c,0,-h,span,h,u,rail.kind,active,active && onEdge(s));
     c.restore();
   }
-  const pose=b.down?b.faceplant?'faceplant':'sit':s.leap>=0?'air':b.railEnd?'rail':'ride';
+  const pose=b.down?b.headplant?'headplant':b.faceplant?'faceplant':'sit':s.leap>=0?'air':b.railEnd?'rail':'ride';
   const y=line-s.air*u;
   c.save();
   c.fillStyle='#2c418655';c.beginPath();
   c.ellipse(x,b.railEnd?y:line,u*(.5-.14*s.air),u*.045,0,0,Math.PI*2);c.fill();c.restore();
+  const cue=b.cue && s.input!=null && !b.armed;
+  if (cue) {
+    c.save();
+    c.translate(x,y-u*.53);
+    c.lineWidth=Math.max(3,u*.052);
+    c.strokeStyle='#683411';c.beginPath();c.arc(0,0,u*.62,0,Math.PI*2);c.stroke();
+    c.strokeStyle='#ffe644';c.beginPath();
+    c.arc(0,0,u*.62,-Math.PI/2,Math.PI*(1.5-2*(b.wait||0)/lateWindow));c.stroke();
+    c.restore();
+  }
   if (b.glow>0) spinHalo(c,x,y,u,b.glow,reduced);
-  // Let the pose ease back into the descent after the 125 ms stop.
-  const trick=b.turns===3 && b.glow>glowDuration-.14?b.trick:0;
-  drawBoarder(c,head,x,y,u,t,{pose,trick,air:s.air,turns:b.turns,age:.9-b.down,boost:!!b.boost,reduced});
+  const trick=b.turns===3 && b.glow>glowDuration-.32?b.trick:0;
+  const age=b.diving?Math.max(0,(s.leap-.38)/.48):trick?glowDuration-b.glow:(b.headplant?headplantTime:.9)-b.down;
+  drawBoarder(c,head,x,y,u,t,{pose,trick,air:s.air,turns:b.turns,age,diving:b.diving,boost:!!b.boost,reduced});
   if (home) return;
   let label='';
   if (b.down) label=b.label;
   else if (onEdge(s)) label='跳！+25';
   else if (b.railEnd) label=(b.railEnd-s.distance<.5*s.velocity?'再跳！':'滑行 ')+'+'+(s.score-b.railStart);
-  else if (b.glow>0) label='1080° +25';
-  else if (b.turns>=1) {
-    const n=Math.floor(b.turns);
-    label=n*360+'° +'+turnPoints[n-1];
-  }
+  else if (b.diving) label='糟了！';
+  else if (cue) label='松手！';
+  else if (b.glow>0 && b.turns===3) label='1080° +'+trickPoints;
+  else if (b.turns>=1) label=b.turns>=2 && s.input!=null?'准备松手':Math.floor(b.turns)*360+'°';
   else if (b.fade>0) label=b.label;
   else if (!s.jumps && t<3) label='轻点跳，长按转圈';
-  if (label) speech(label,x+u*.12,y-u*(b.down?.95:1.19),b.down?'pain':b.railEnd?'greeting':'note');
+  if (label) speech(label,x+u*.12,y-u*(b.down&&!b.headplant?.95:1.26),b.down||b.diving?'pain':b.railEnd||cue?'greeting':'note');
 }
 
 // This is a separate character, not the wave that unlocks Nezha's companion.

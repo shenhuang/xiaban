@@ -4,8 +4,10 @@ import {courseRandom} from './race.js?v=night74';
 
 export const snowCourse={id:'snowboard',name:'单板滑雪',scene:'snow',target:null,timeLimit:90,
   pace:'medium',food:'none',weights:'none',coffee:false,wells:false,sport:false,energy:false};
-export const snowTip='长按转体，三圈依次加 5、10、25 分。滑上障碍每米 10 分，斜纹处起跳再加 25 分。撞倒或吃雪扣 20 分和一颗心，速度重置。';
-export const turnPoints=[5,10,25], edgePoints=25, edgeFraction=.20;
+export const snowTip='长按转体，看到「松手」就放开，三圈抓板加 40 分。松早了安全落地，按太久会倒栽葱。滑上障碍每米 10 分，斜纹处起跳再加 25 分。摔倒扣 20 分和一颗心，速度重置。';
+export const trickPoints=5+10+25, edgePoints=25, edgeFraction=.20;
+export const headplantTime=1.5, lateWindow=.25;
+const earlyWindow=.10, trickCount=5;
 export function onEdge(s) {
   const {railEnd,railFrom}=s.board;
   return railEnd>0 && s.distance<=railEnd &&
@@ -67,6 +69,8 @@ export function jumpSnow(s,play) {
     b.fade=.85;
   }
   b.turns=b.hang=b.railEnd=s.queued=0;
+  b.cue=b.armed=b.diving=b.headplant=false;
+  b.wait=null;
   s.leap=0;
   s.jumps++;
   play(perfect?'perfect':'jump');
@@ -74,6 +78,8 @@ export function jumpSnow(s,play) {
 function land(s,rail,play) {
   const b=s.board;
   b.turns=0;
+  b.cue=b.armed=false;
+  b.wait=null;
   s.air=rail?.height || 0;
   s.leap=-1;
   if (rail) {
@@ -87,27 +93,52 @@ function land(s,rail,play) {
   } else play('powder');
   if (s.queued>0) jumpSnow(s,play);
 }
-function fall(s,faceplant,play) {
+function fall(s,faceplant,play,headplant=false) {
   const b=s.board;
   s.falls++;
   s.lives--;
   s.score=Math.max(0,s.score-20);
-  b.down=crashTime;
+  b.down=headplant?headplantTime:crashTime;
   b.faceplant=faceplant;
+  b.headplant=headplant;
+  b.cue=b.armed=b.diving=false;
+  b.wait=null;
   b.glow=b.streakTime=s.velocity=b.boost=b.turns=b.railEnd=s.air=s.queued=0;
   s.leap=-1;
-  b.fade=crashTime;
-  b.label=(faceplant?'吃雪':'坐倒')+' −20';
+  b.fade=b.down;
+  b.label=(headplant?'倒栽葱':faceplant?'吃雪':'坐倒')+' −20';
   play(faceplant?'faceplant':'impact');
 }
-function celebrate(s) {
+function celebrate(s,play) {
   // Pick once per triple, independently of the rail layout. Skip the last pose.
   const b=s.board,previous=b.trick||0;
   const random=courseRandom({layoutRng:(s.course.duel.seed^Math.imul(s.jumps,0x746b82a1))>>>0});
-  const choice=1+Math.floor(random*(previous?2:3));
+  const choice=1+Math.floor(random*(trickCount-(previous?1:0)));
   b.trick=previous && choice>=previous?choice+1:choice;
+  b.cue=b.armed=false;
+  b.wait=null;
   b.freeze=freezeTicks;
   b.glow=glowDuration;
+  s.score+=trickPoints;
+  play('fullSpin');
+}
+// Look ahead twelve physics ticks, including a boost that expires midway.
+function readyToRelease(s) {
+  const b=s.board;
+  let left=(3-b.turns)*turnDistance,boost=b.boost;
+  for (let i=1;i<=earlyWindow*120;i++) {
+    boost-=1/120;
+    left-=(initialSpeed+Math.min(speedGain,acceleration*(b.streakTime+i/120)))*(boost>0?1.35:1)/120;
+  }
+  return left<=1e-9;
+}
+// Only a real pointer/key release can bank the trick. A pause, cancelled
+// touch or restored checkpoint without an input must not award it.
+export function releaseSnow(s,play) {
+  const b=s.board;
+  if (!b.cue || s.input==null || b.diving || b.down || b.freeze) return;
+  if (b.wait!=null) celebrate(s,play);
+  else b.armed=true;
 }
 export function stepSnow(s,dt,play) {
   const b=s.board;
@@ -119,7 +150,7 @@ export function stepSnow(s,dt,play) {
   b.fade=Math.max(0,b.fade-dt);
   b.glow=Math.max(0,(b.glow||0)-dt);
   if (b.down) {
-    b.down=Math.max(0,b.down-dt);
+    b.down=b.down>dt+1e-8?b.down-dt:0;
     s.velocity=0;
     return;
   }
@@ -141,9 +172,19 @@ export function stepSnow(s,dt,play) {
   fillRails(s);
   const before=s.air;
   if (s.leap>=0) {
+    if (b.wait!=null) {
+      if (s.input!=null) {
+        b.wait+=dt;
+        if (b.wait<=lateWindow+1e-8) return;
+        b.diving=true;
+        play('tumble');
+      }
+      b.wait=null;
+      b.cue=false;
+    }
     // Hold near the apex to add a turn. On release finish the current
     // rotation during descent so the board is level before contact.
-    const hold=s.input!=null && s.leap>=.23 && s.leap<.44 && b.turns<3;
+    const hold=(s.input!=null || b.armed) && s.leap>=.23 && s.leap<.44 && b.turns<3;
     if (hold) {
       if (!b.hang) play('turn');
       b.hang+=dt;
@@ -155,12 +196,16 @@ export function stepSnow(s,dt,play) {
       const limit=hold?3:Math.ceil(b.turns);
       const previous=Math.floor(b.turns);
       b.turns=Math.min(limit,b.turns+(s.distance-old)/turnDistance);
+      if (hold && b.turns>2 && !b.cue && readyToRelease(s)) {
+        b.cue=true;
+        play('release');
+      }
+      if (!hold) b.cue=false;
       if (Math.floor(b.turns)>previous) {
         b.spins++;
-        s.score+=turnPoints[previous];
         if (previous===2) {
-          celebrate(s);
-          play('fullSpin');
+          if (b.armed) celebrate(s,play);
+          else if (hold) b.wait=0;
         } else {
           play('spin');
           if (hold) play('turn');
@@ -169,6 +214,16 @@ export function stepSnow(s,dt,play) {
     }
     const p=Math.min(1,s.leap/airTime);
     s.air=(b.launch+4*peak*p)*(1-p);
+    if (b.diving) {
+      // Missed tricks end in the snow, never in a grind or a second hit.
+      for (const rail of b.rails) {
+        if (!rail.passed && rail.x<=s.distance+.12 && rail.x+rail.width>=s.distance && s.air<=rail.height) {
+          rail.passed=rail.hit=true;
+        }
+      }
+      if (s.leap>=airTime) fall(s,true,play,true);
+      return;
+    }
   } else if (b.railEnd) {
     // Carry fractional metres across all rails. A boost changes the distance
     // covered per tick, never the number of points awarded for a metre.
@@ -210,8 +265,11 @@ export function validSnow(s,c,runner,day) {
     (c.timeLimit?s.time<c.timeLimit:s.meters<c.target) && Math.abs(s.meters-s.distance*metresPerStep)<.001 &&
     [s.score,s.jumps,s.falls,b.index,b.spins,b.grinds,b.perfects??0].every(n=>nonnegative(n)&&Number.isSafeInteger(n)) &&
     Number.isInteger(b.freeze??0) && (b.freeze??0)>=0 && (b.freeze??0)<=freezeTicks &&
-    [0,1,2,3].includes(b.trick??0) && (!b.freeze || (b.trick && b.turns===3 && b.glow===glowDuration)) &&
-    Number.isFinite(s.leap) && s.leap>=-1 && s.leap<=airTime && b.down<=crashTime && b.turns<=3 &&
+    Number.isInteger(b.trick??0) && (b.trick??0)>=0 && (b.trick??0)<=trickCount &&
+    (!b.freeze || (b.trick && b.turns===3 && b.glow===glowDuration)) &&
+    (b.wait==null || (nonnegative(b.wait) && b.wait<=lateWindow+1e-8 && b.turns===3 && b.cue)) &&
+    (!b.armed || (b.cue && b.turns>2 && b.turns<3)) && (!b.diving || (b.turns===3 && s.leap>=0)) &&
+    Number.isFinite(s.leap) && s.leap>=-1 && s.leap<=airTime && b.down<=(b.headplant?headplantTime:crashTime) && b.turns<=3 &&
     b.boost<=slideTime && nonnegative(b.next) && b.next>=s.distance && b.next<s.distance+20 &&
     typeof b.label==='string' && Array.isArray(b.rails) && b.rails.length<=4 &&
     b.rails.every(r=>[r.x,r.height,r.width].every(nonnegative) && [0,1,2,3].includes(r.kind));

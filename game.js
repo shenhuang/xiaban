@@ -1,9 +1,9 @@
 import {createBoardAudio} from './board-audio.js?v=night75';
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night75';
-import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night75';
-import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,metresPerStep,turnSeconds} from './snowboard.js?v=night75';
-import {createSnowPicker} from './snow-picker.js?v=night75';
+import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night76';
+import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night76';
+import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds} from './snowboard.js?v=night76';
+import {createSnowPicker} from './snow-picker.js?v=night76';
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {drawCouple} from './couple.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
@@ -31,7 +31,7 @@ import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,creat
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night75';
+import {createPersistence} from './persistence.js?v=night76';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night74';
@@ -45,10 +45,10 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,reserve
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night74';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night75';
-import {createMapPicker} from './map-picker.js?v=night75';
+import {createMapPicker} from './map-picker.js?v=night76';
 import {createModePicker} from './modes.js?v=night75';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night75';
+import {renderRun} from './summary.js?v=night76';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night75';
 import {drawStadium} from './stadium.js?v=night74';
@@ -376,6 +376,11 @@ function play(kind) {
   } else if (kind==='spin') {
     const f=state.board.turns<2?587:880;
     tone(f,f*1.18,.11,0,'sine',.112);
+  } else if (kind==='release') {
+    tone(1397,1760,.085,0,'sine',.125);
+  } else if (kind==='tumble') {
+    tone(645,99,.4,0,'triangle',.105);
+    sweep(2100,325,.39,0,.04,.10);
   } else if (kind==='fullSpin') {
     // Resolve the two rising notes into a sustained chord. The lip jump
     // uses three short, separated tones so the two rewards stay distinct.
@@ -3721,6 +3726,7 @@ function canHold() {
 }
 function releaseInput(source,launch=false) {
   if (state && (source===undefined || state.input===source)) {
+    if (state.board && launch && mode==='running') releaseSnow(state,play);
     if (state.seal && !state.sea?.wet) {
       if (launch && mode==='running' && state.input!=null && !state.pit && !state.sea?.transition && state.leap<0)
         launchSeal(state,loseHeart,sealBounce);
