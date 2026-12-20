@@ -1,5 +1,6 @@
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {milk} from './toys.js?v=night71';
+import {tideNames,tides} from './tide.js?v=night72';
 import {drinkIcon,drinks} from './drinks.js?v=night32';
 import {medkitIcon,chaseCourse} from './chase.js?v=night52';
 
@@ -28,6 +29,10 @@ export function createChasePicker(onConfirm,onCancel) {
           <div class="chase-scenes">
             ${Object.entries(maps).map(([id,label])=>`<button type="button" data-scene="${id}">${label}</button>`).join('')}
           </div>
+        </div>
+        <div class="chase-row" id="chaseTide" role="group" aria-label="海滩昼夜" hidden>
+          <span>昼夜</span>
+          ${tides.map(id=>'<button type="button" data-sky="'+id+'">'+tideNames[id]+'</button>').join('')}
         </div>
         <div class="chase-row" role="group" aria-label="跑步目标">
           <span>目标</span>
@@ -68,10 +73,17 @@ export function createChasePicker(onConfirm,onCancel) {
   const overflow=new ResizeObserver(updateScrollHint);
   overflow.observe(options);
   for (const row of options.children) overflow.observe(row);
-  let scene,coffee,unlimited;
+  let scene,coffee,unlimited,tide;
+  const lights=[...modal.querySelectorAll('[data-sky]')];
+  function light(value) {
+    tide=value;
+    for (const b of lights) b.setAttribute('aria-pressed',String(b.dataset.sky===tide));
+  }
+  for (const b of lights) b.onclick=()=>light(b.dataset.sky);
 
   function chooseMap(id) {
     scene=id;
+    get('chaseTide').hidden=scene!=='beach';
     const park=scene==='playland', heal=park?'AD 钙奶':'医药包';
     const icon=kit.querySelector('img');
     icon.src=park?'./assets/'+milk+'.png':medkitIcon();
@@ -142,9 +154,10 @@ export function createChasePicker(onConfirm,onCancel) {
     if (save.disabled) return;
     const target=unlimited?null:Math.round(length.valueAsNumber*10000)/10;
     modal.close();
-    onConfirm({scene,target,coffee});
+    onConfirm({scene,target,coffee},tide);
   });
-  function open(course=chaseCourse) {
+  function open(course=chaseCourse,sky='cycle') {
+    light(sky);
     chooseMap(maps[course.scene]?course.scene:chaseCourse.scene);
     showKit(course.coffee??chaseCourse.coffee);
     length.value=course.target==null?5:Number((course.target/1000).toFixed(4));

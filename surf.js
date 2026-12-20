@@ -1,4 +1,6 @@
 import {candies,toyFish,milk,toyMenu} from './toys.js?v=night71';
+import {nightLand,nightWater,nightMenu} from './nocturne-art.js?v=night72';
+import {beachLight,clearDive,pearlDive,octopusLane,seaDanger} from './tide.js?v=night72';
 import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night71';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
@@ -15,9 +17,10 @@ export const seafoodMenu={
   'reef-butterfly':[9,'蝴蝶鱼，海底也开花！']
 };
 // The two maps share timing and collision rules, but use separate menus.
-const beach={land:beachMeals,water:reefMeals,heals:fruits,names:fruitNames,menu:seafoodMenu};
+const beach={land:beachMeals,water:reefMeals,heals:[...fruits,'pearl'],names:{...fruitNames,pearl:'珍珠'},menu:{...seafoodMenu,...nightMenu}};
+const moon={...beach,land:nightLand,water:nightWater};
 const playland={land:candies,water:toyFish,heals:[milk],names:{[milk]:'AD 钙奶'},menu:toyMenu};
-export const supplies=scene=>scene==='playland' ? playland : beach;
+export const supplies=(scene,night=false)=>scene==='playland' ? playland : night ? moon : beach;
 export function encounterRoll(course,minute=0,remainingChance=1) {
   const roll=course.duel ? {layoutRng:(course.duel.seed^Math.imul(minute+1,0x9e3779b1))>>>0} : null;
   const chance=Math.min(25,10+minute*5)/100;
@@ -50,7 +53,7 @@ export function newSea(enabled=true,s) {
 // Food and hazards use separate slots. On either side of a hazard there is
 // room to change lanes. No food or bonus is spawned in the path of a breaker.
 export function fillSea(s,metersPerUnit) {
-  const a=s.sea, course=s.course, food=supplies(s.scene);
+  const a=s.sea, course=s.course;
   const finish=course.target===null ? Infinity : course.target/metersPerUnit;
   const lookAhead=course.energy && !course.legacyDrinks?9:s.seal && !a.wet?7.5:6;
   const end=a.breakMeters!=null
@@ -64,6 +67,8 @@ export function fillSea(s,metersPerUnit) {
     // the current player's speed after a slowdown.
     const tier=course.duel ? courseTier(course,x*metersPerUnit) : s.tier;
     const speed=course.duel ? layoutSpeed(s,x*metersPerUnit) : Math.max(2.475,s.velocity);
+    const night=beachLight(s,(x-s.distance)/speed).night>=.5;
+    const food=supplies(s.scene,night);
     const nearDrink=Math.abs(s.drinkAt/metersPerUnit-x)<1.4 ||
       s.weights.some(w=>w.drink && Math.abs(w.x-x)<1.4);
     const density=course.id==='endless' ? tier : course.food==='few'?0:course.food==='normal'?1:2;
@@ -85,21 +90,30 @@ export function fillSea(s,metersPerUnit) {
     // Each pool visit has its own clock. Reserve a clear bonus slot on
     // the first dive and every other dive after that, independent of pace.
     const poolTime=a.clock+(x-s.distance)/speed;
-    const due=a.wet ? s.scene==='playland' && a.stage%4===1 && a.poolHealStage!==a.stage && poolTime>=4
+    const pearl=a.wet && night && !a.pearlPlaced && poolTime>=7.1 && pearlDive(s);
+    const due=a.wet ? pearl || (s.scene==='playland' && a.stage%4===1 && a.poolHealStage!==a.stage && poolTime>=4)
                     : arrival>=a.nextFruit;
     const fruit=!nearDrink && due && course.fruit!==false;
     if (fruit) {
-      const kind=s.scene==='playland' ? milk : fruits[Math.floor(courseRandom(s)*fruits.length)];
-      s.foes.push({x,kind,air:courseRandom(s)<.5});
-      if (a.wet) a.poolHealStage=a.stage;
+      const kind=pearl ? 'pearl' : s.scene==='playland' ? milk : fruits[Math.floor(courseRandom(s)*fruits.length)];
+      s.foes.push({x,kind,air:pearl ? !octopusLane(s) : courseRandom(s)<.5});
+      if (pearl) a.pearlPlaced=true;
+      else if (a.wet) a.poolHealStage=a.stage;
       else a.nextFruit=arrival+31+courseRandom(s)*24;
     }
     const hazard=!safe && !fruit && (n===3 || (n>3 && n%4===3 && courseRandom(s)<.58+density*.18));
     // A custom run can explicitly turn off sea hazards.
     const danger=!nearDrink && hazard && (course.id!=='custom' || course.wells);
     const high=danger && a.wet && courseRandom(s)<.48;
-    if (danger) s.foes.push({x,kind:a.wet?'jellyfish':'urchin',air:high});
-    const elevated=!nearDrink && (danger ? !high : s.rewardGroups%2===1);
+    // Night dives have their own timed eel. The octopus approaches
+    // along an ordinary free slot, never at the expense of a meal.
+    const octopus=night && a.wet && !a.octopusPlaced && !fruit && !nearDrink && seaDanger(course);
+    if (octopus) {
+      s.foes.push({x,kind:'octopus',air:octopusLane(s)});
+      a.octopusPlaced=true;
+    } else if (danger && !(night && a.wet))
+      s.foes.push({x,kind:a.wet?'jellyfish':night?'crab':'urchin',air:high});
+    const elevated=!nearDrink && (octopus ? !octopusLane(s) : danger ? !high : s.rewardGroups%2===1);
     // A fruit replaces a bonus slot, keeping both lanes unobstructed.
     if (course.weights==='none') continue;
     if (!fruit) {
@@ -145,6 +159,7 @@ export function advanceTide(s,dt,release,splash,say) {
   }
   if (a.transition+1e-7>=sceneCut(s.seal,a.entering) && a.entering!==a.wet) {
     a.wet=a.entering;
+    if (s.scene==='beach') clearDive(a);
     a.clock=0;
     a.stage++;
     a.duration=s.magic ? Infinity : a.wet ? 12 : 15;
@@ -157,6 +172,7 @@ export function advanceTide(s,dt,release,splash,say) {
       s.seal.bite=null;
       s.seal.camera=s.distance-(a.wet ? 0 : landingLead);
     } else if (a.breakMeters!=null) a.breakMeters=nextBreak(s,a.duration);
+    if (!a.wet && a.breakMeters!=null) a.shoreLength=a.breakMeters-s.meters;
     a.swimSpeed=0;
     s.air=0; s.leap=-1; s.hurt=s.reaction=s.smile=0;
     s.foes=[];s.weights=[];s.effects=[];s.group=0;
@@ -169,7 +185,11 @@ export function advanceTide(s,dt,release,splash,say) {
   if (a.transition>=breakerTime-1e-7) {
     a.transition=0;
     if (s.magic) s.magic.crossing=false;
-    say(a.wet?'按住上浮，松开下潜！':s.magic?'变出双腿啦！接住魔法药水。':s.runner.seal?'上岸啦，按住蓄力！':s.scene==='playland'?'回到淘气堡啦！':s.course.food==='none'?'上岸啦！':s.course.id==='beginner'||s.course.id==='warmup'||(s.course.id==='custom'&&!s.course.wells)?'上岸开饭！':'上岸！当心海胆！',1.65);
+    const night=beachLight(s).night>.5;
+    say(a.wet ? night && seaDanger(s.course)?'鳗鱼探头，换道等尾巴游过！':'按住上浮，松开下潜！':
+      s.magic?'变出双腿啦！接住魔法药水。':s.runner.seal?'上岸啦，按住蓄力！':s.scene==='playland'?'回到淘气堡啦！':
+      !seaDanger(s.course)?s.course.food==='none'?'上岸啦！':'上岸开饭！':
+      s.course.tide==='cycle'?'上岸！留神海胆和螃蟹！':night?'上岸！当心螃蟹！':'上岸！当心海胆！',1.65);
   }
   return true;
 }

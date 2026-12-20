@@ -1,12 +1,12 @@
 import {pickerBack} from './picker-header.js?v=night71';
-import {magicTip} from './mermaid.js?v=night71';
+import {magicTip} from './mermaid.js?v=night72';
 import {penguinIcon,sealCost} from './seal.js?v=night71';
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {milk,candies} from './toys.js?v=night71';
 import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, pickupKind, foodSprite, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night71';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
 import {spriteUrl} from './assets.js?v=night71';
-import {loveRun} from './selections.js?v=night71';
+import {loveRun} from './selections.js?v=night72';
 import {romanceDay} from './calendar.js?v=night71';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';
@@ -82,8 +82,8 @@ const parkDetails = {
 };
 const icons = {love214:'heart',love520:'rose',love770:'snack-love-macarons',love1314:'snack-love-chocolate',beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
 // Show the sealed lid from above in both menus. Its track sprite is foreshortened.
-function hazardIcon(park,beach,runner) {
-  if (park || beach) return spriteUrl(park?'spring-box':'urchin');
+function hazardIcon(park,beach,runner,tide) {
+  if (park || beach) return spriteUrl(park?'spring-box':tide==='night'?'night-crab':'urchin');
   return runner.power ? './assets/lid-icon.svg' : spriteUrl('well');
 }
 // Shoe, stopwatch and finish flag on the same 20px grid.
@@ -143,7 +143,7 @@ function settingRow([key, title, options]) {
       '" data-value="' + value + '">' + label + '</button>').join('') + '</div>';
 }
 
-export function createModePicker(onStart,onBack,map) {
+export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
   // Display the four extra modes only on their own map.
   const sprint=presets.find(mode=>mode.id==='sprint');
   const menu=[...romancePresets,...presets.filter(mode=>mode!==sprint),sprint];
@@ -295,13 +295,24 @@ export function createModePicker(onStart,onBack,map) {
       get('modeSummary').append(tip);
     }
     if (runner.mermaid && !competitive && !start.disabled) note=magicTip(venue);
+    if (venue==='beach' && !competitive && !start.disabled && tide()!=='day') {
+      const safe=['warmup','beginner'].includes(course.id) || (course.id==='custom' && !course.wells);
+      if (safe) note=note.replace('海胆和水母','障碍');
+      else if (canSwim(venue,runner)) {
+        note=tide()==='cycle'?'白天躲海胆和水母。夜里跳过螃蟹，躲章鱼墨汁，换道等鳗鱼游过。':
+          '夜跑跳过螃蟹。夜潜躲章鱼墨汁，鳗鱼探头就换道，等尾巴游过。';
+        if (runner.seal) note='跳满 500 米入海。'+note;
+        if (runner.mermaid) note='魔法满了就上岸。'+note;
+      } else note=note.replace('海胆',tide()==='night'?'螃蟹':'海胆和螃蟹').replace('肚子长刺','休息');
+    }
     get('modeNotes').textContent = note;
     get('modeNotes').scrollTop=0;
     if (form.hidden) {
       const park=!competitive && venue==='playland';
       const supplies=['sport','energy'].filter(kind=>course[kind]).map(kind=>
         `<span class="mode-${kind}">${drinkLabel(kind,drinkAmounts[course.id]?.[kind],park)}</span>`);
-      const rule=competitive?'全员同配速 · 金罐优先 · 同款刷新':drinkRule;
+      const rule=competitive?'全员同配速 · 金罐优先 · 同款刷新':venue==='beach' && canSwim(venue,runner)?
+        '水下变成蓝、金飞鱼 · 加速不叠加':drinkRule;
       get('modeSupply').innerHTML=supplies.length
         ? supplies.join('')+'<p class="mode-rule">'+rule+'</p>'
         : '<p class="mode-rule">'+(park?'本关没有加速风车':course.id==='custom'?'加速饮料未开启':'本模式没有加速饮料')+'</p>';
@@ -351,11 +362,13 @@ export function createModePicker(onStart,onBack,map) {
     modal.classList.toggle('beachSettings',beach);
     const swimming=canSwim(scene,runner);
     danger.lastChild.textContent=park ? (swimming?'小丑·水母':'小丑盒') : beach ? (swimming?'海胆水母':'海胆') : '井盖';
+    if (scene==='beach' && tide()!=='day') danger.lastChild.textContent=swimming?'海陆障碍':tide()==='night'?'螃蟹':'海胆螃蟹';
     if (park) danger.setAttribute('aria-label',swimming?'弹簧小丑盒和充气水母':'弹簧小丑盒');
     else danger.removeAttribute('aria-label');
     heal.lastChild.textContent=park?'AD 钙奶':beach?'热带水果':scene==='christmas'?'平安果':scene==='romance'?'玫瑰花':'冰美式';
+    if (scene==='beach' && swimming && tide()!=='day') heal.lastChild.textContent='水果珍珠';
     heal.dataset.toggle=beach?'fruit':'coffee';
-    const dangerIcon=hazardIcon(park,beach,runner);
+    const dangerIcon=hazardIcon(park,beach,runner,tide());
     const healIcon=park?milk:beach?'pineapple':scene==='christmas'?'apple':scene==='romance'?'rose':'coffee';
     for (const [button,src] of [[danger,dangerIcon],[heal,spriteUrl(healIcon)]]) {
       const image=button.querySelector('img');
@@ -568,9 +581,12 @@ export function createModePicker(onStart,onBack,map) {
     if (!love && loveRun(selected)) selected=presets[0];
     list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
       runner.seal ? 'url('+penguinIcon(park)+')' : 'url(./assets/'+pickupKind(venue,runner)+'.png)';
-    const meal=park?candies[0]:beach?'lobster':love?'love-cake':venue==='tokyo'?'sushi':venue==='christmas'?'gingerbread':season?'jiaozi':'burger';
+    const meal=park?candies[0]:beach?(tide()==='night'?'night-oyster':'lobster'):love?'love-cake':venue==='tokyo'?'sushi':venue==='christmas'?'gingerbread':season?'jiaozi':'burger';
     list.querySelector('[data-mode-id="medium"] .mode-icon').style.backgroundImage='url(./assets/'+foodSprite(venue,meal)+'.png)';
-    list.querySelector('[data-mode-id="hard"] .mode-icon').style.backgroundImage='url('+hazardIcon(park,beach,runner)+')';
+    const hard=list.querySelector('[data-mode-id="hard"] .mode-icon');
+    hard.style.backgroundImage='url('+hazardIcon(park,beach,runner,tide())+')';
+    hard.style.backgroundSize=beach?'400% 100%':'';
+    hard.style.backgroundPosition=beach?'0 0':'';
     if (!modal.open) return;
     if (form.hidden) showModes();
     else {

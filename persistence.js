@@ -1,9 +1,10 @@
 import {validChase,validEncounter} from './chase.js?v=night52';
 import {canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night71';
 import {gum,milk} from './toys.js?v=night71';
-import {supplies} from './surf.js?v=night71';
-import {validTrace} from './ghost.js?v=night71';
-import {validRoute} from './challenge.js?v=night71';
+import {supplies} from './surf.js?v=night72';
+import {tides} from './tide.js?v=night72';
+import {validTrace} from './ghost.js?v=night72';
+import {validRoute} from './challenge.js?v=night72';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -127,6 +128,8 @@ function validState(s,runner,course,day,runners) {
   if (s.sealVisit && (!(runner.surf || runner.diver) || !s.sea?.wet || !nonnegative(s.sealVisit.at) ||
       (s.sealVisit.joinedAt!=null && !nonnegative(s.sealVisit.joinedAt)))) return false;
   const coast=isWaterScene(s.scene) && !runner.chase;
+  if (course.tide!==s.course.tide || (course.tide!==undefined &&
+      (s.scene!=='beach' || !tides.includes(course.tide)))) return false;
   const usesMagic=runner.mermaid && s.scene!=='playland';
   const island=usesMagic && s.scene==='beach';
   if (s.secretBottle && (runner.id!=='sophia' || s.scene!=='beach' || !validBottle(s.secretBottle))) return false;
@@ -149,8 +152,16 @@ function validState(s,runner,course,day,runners) {
       s.hungry!==Boolean(s.course.food!=='none' && (s.holiday || s.coins || runner.seal || coast)) || s.bucketDay!==(s.scene==='shanghai' && day===4 && s.course.food!=='none')) return false;
   if (s.gumAt!=null && (s.scene!=='playland' || !nonnegative(s.gumAt) || s.gumAt>s.time)) return false;
   const {heals,menu,water}=supplies(s.scene);
-  if (s.seal?.bite?.kind!=null && !water.includes(s.seal.bite.kind)) return false;
+  if (s.seal?.bite?.kind!=null && !water.includes(s.seal.bite.kind) &&
+      !(s.scene==='beach' && supplies(s.scene,true).water.includes(s.seal.bite.kind))) return false;
   const kinds=new Set(coast ? [...heals,...Object.keys(menu),'urchin','jellyfish'] : foodFor(runner,s.course,day));
+  if (coast && s.scene==='beach') {
+    kinds.add('crab');kinds.add('octopus');
+    const {eel,spray,inkAt,clock}=s.sea;
+    for (const event of [eel,spray]) if (event && (!nonnegative(event.at) || event.at>clock ||
+        typeof event.air!=='boolean' || !s.sea.wet)) return false;
+    if (spray && !nonnegative(spray.from) || inkAt!=null && (!nonnegative(inkAt) || inkAt>clock)) return false;
+  }
   if (!coast && (s.course.wells || s.course.id==='endless')) kinds.add('well');
   if (!runner.chase && s.scene==='festival') kinds.add('firecracker');
   if (!runner.chase && s.scene==='romance') kinds.add('couple');

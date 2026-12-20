@@ -173,11 +173,10 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
       return card;
     },
     confirm(next) {
-      if (!standardOnly && !next.self) {
+      if (!lockedCourse() && !standardOnly && !next.self) {
         for(const [id,runner] of faces) store('form-'+id,runner.id);
       }
       standardOnly=false;
-      store('runner',next.id);
       return next;
     }
   };

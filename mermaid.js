@@ -37,7 +37,7 @@ function clearSlot(s,b) {
       const x1=b.x+step*.36;
       let cost=Math.abs(step)+(y1===b.y?0:5);
       for (const f of s.foes) if (Math.abs(f.x-x1)<.78) {
-        if (f.kind==='well' || f.kind==='hurdle' || f.kind==='urchin') cost+=y1<1?100:4;
+        if (f.kind==='well' || f.kind==='hurdle' || f.kind==='urchin' || f.kind==='crab') cost+=y1<1?100:4;
         else if ((y1>1)===!!f.air) cost+=30;
       }
       for (const w of s.weights) if (Math.abs(w.x-x1)<.56 && Math.abs(y1-w.y)<.55) cost+=w.drink || w.heal?20:7;

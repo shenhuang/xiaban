@@ -1,3 +1,6 @@
+import {decodeBeach,startBeach} from './beach-audio.js?v=night72';
+export {playBeachCue} from './beach-audio.js?v=night72';
+
 // Remote tracks 0–2 form the festival playlist. Bao's vocal is track 3.
 // A new run only requests the selected soundtrack, never the whole library.
 const songs = [
@@ -62,6 +65,9 @@ const local = {
   stadium:  ['江湾起跑','jiangwan-sprint'],
   tokyo:    ['海风到站','tokyo-groove'],
   beach:    ['椰风假日','island-sway'],
+  beachNight: ['月下潮汐','moon-tide'],
+  sealNight: ['月下潮汐 · 海豹变奏','moon-seal'],
+  mermaidNight: ['月下潮汐 · 人鱼变奏','moon-siren'],
   playland: ['波波球进行曲','ball-pit-parade'],
   romance:  ['江风里的情书','love-letter'],
   mermaid:  ['椰风假日 · 人鱼变奏','mermaid-tide'],
@@ -145,6 +151,7 @@ export function createMusic(player,read,store,getContext) {
   const remote=()=>typeof current==='number' && current>=0;
   const selected=()=>current!==-1;
   let clip, decoding, source, started=0, offset=0, decodeAfter=0;
+  let coast;
   let generation=0, retryTimer, loopTimer, decodeTimer, watchdog, attempts=0;
   let watched, resuming, stale, clock=0, clockAt=0, mediaTime=0, movedAt=0;
   let wantSeek=false, reloadOnReturn=false, resumeOnTap=false, blocked=false;
@@ -203,7 +210,7 @@ export function createMusic(player,read,store,getContext) {
   }
   function remember() {
     if (source) {
-      offset=Math.max(0,source.context.currentTime-started)%source.buffer.duration;
+      offset=Math.max(0,source.context.currentTime-started)%(source.duration ?? source.buffer.duration);
     } else if (selected() && player.src===streamUrl() && !wantSeek && !player.seeking) {
       const value=player.currentTime-(current===3?chorusStart:0);
       if (value>=0 && Number.isFinite(value)) offset=value;
@@ -312,10 +319,47 @@ export function createMusic(player,read,store,getContext) {
       }
     },delay);
   }
+  function beachLoop(ctx) {
+    const pair=coast;
+    if (!pair || pair.failed || !ctx?.decodeAudioData || ctx===stale) return false;
+    if (pair.loading) return true;
+    if (!pair.audio) {
+      pair.loading=true;
+      const tracks=pair.rotate ? [theme,theme+'Night'] : [theme+'Night'];
+      decodeBeach(ctx,tracks.map(localUrl),pair.controller)
+        .then(audio=>{pair.audio=audio;})
+        .catch(()=>{pair.failed=true;})
+        .finally(()=>{
+          pair.loading=false;
+          if (pair===coast && audible() && !source) play();
+        });
+      return true;
+    }
+    if (ctx.state!=='running') return true;
+    if (!player.paused) {remember();player.pause();}
+    source=startBeach(ctx,bus(ctx),pair.audio,offset,pair.night);
+    started=source.started;
+    return true;
+  }
+  function setNight(night) {
+    if (!coast || coast.night===night) return;
+    coast.night=night;
+    source?.mix?.(night);
+    const next=night>=.5 ? theme+'Night' : theme;
+    if (current===next) return;
+    // With no Web Audio or a failed download, retain a playable single
+    // stream and carry the current bar to the other track at twilight.
+    const streaming=!source && !player.paused && selected();
+    if (streaming) remember();
+    current=next;
+    player.dataset.track=local[current][0];
+    if (streaming) play(true);
+  }
   function play(reload=false) {
     if (!audible() || !selected() || source) return;
     clearTimeout(retryTimer);retryTimer=null;
     const ctx=getContext?.();
+    if (beachLoop(ctx)) return;
     if (current===3 && (reload || player.paused) && runLoop(ctx)) return;
     if(reload || player.error || player.src!==streamUrl()) load(streamUrl());
     seek();
@@ -414,7 +458,7 @@ export function createMusic(player,read,store,getContext) {
         play();
       }
     }
-    if(source) return;
+    if(source || coast?.loading) return;
     if(current===3 && !clip && !decoding && decodeAfter && t>=decodeAfter) decode(ctx);
     if(!player.paused && !player.seeking && Math.abs(player.currentTime-mediaTime)>.05) {
       mediaTime=player.currentTime;movedAt=t;attempts=0;remember();
@@ -513,18 +557,23 @@ export function createMusic(player,read,store,getContext) {
     });
   }
   bindMedia();
-  function select(runner,enabled,newRun=false,scene) {
-    const next=themeFor(runner,scene), cy=next==='festival'&&Boolean(runner?.fortune);
-    const reset=newRun || next!==theme || cy!==fortune;
+  function select(runner,enabled,newRun=false,scene,night=0,rotate=false) {
+    const tidal=scene==='beach' && (rotate || night>0);
+    const next=tidal ? (runner?.mermaid?'mermaid':runner?.seal?'seal':'beach') : themeFor(runner,scene);
+    const cy=next==='festival'&&Boolean(runner?.fortune);
+    const reset=newRun || next!==theme || cy!==fortune || Boolean(coast)!==tidal || (tidal && coast.rotate!==rotate);
     active=Boolean(next && enabled && volume>0);
     if(reset || !active) {
       stop();
       if(reset) {
+        coast?.controller.abort();
+        coast=tidal ? {rotate,controller:new AbortController()} : null;
         current=-1;offset=0;attempts=0;reloadOnReturn=resumeOnTap=false;
         holiday=[];interruptedSong=null;
         theme=next;fortune=cy;pendingBeat=false;wantSeek=true;
       }
     }
+    if (tidal) setNight(night);
     if(!active){session('auto');return;}
     if(!selected()) {
       if(playlist()){
@@ -539,5 +588,6 @@ export function createMusic(player,read,store,getContext) {
   }
   select.prime=prime;
   select.setVolume=setVolume;
+  select.setNight=setNight;
   return select;
 }

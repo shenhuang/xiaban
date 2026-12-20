@@ -1,9 +1,10 @@
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
-import {mapNames} from './selections.js?v=night71';
+import {mapNames} from './selections.js?v=night72';
 import {romanceDay} from './calendar.js?v=night71';
 import {drawRiver,openingScene,roseRail} from './scenery.js?v=night71';
-import {drawCoast} from './coast.js?v=night71';
+import {drawCoast} from './coast.js?v=night72';
+import {tides,tideNames,opensAtNight} from './tide.js?v=night72';
 import {drawPlayland} from './playland.js?v=night56';
 import {drawStadium} from './stadium.js?v=night71';
 import {drawSnow} from './snow.js?v=night18';
@@ -27,7 +28,7 @@ const previewTime=3;
 
 // Use the track renderers and the home stride. No new rounds, RNG or saved
 // selections are created when a finger passes over the next landscape.
-function picture(canvas,scene,art,t,runner,preview,seed,qixi) {
+function picture(canvas,scene,art,t,runner,preview,seed,qixi,light) {
   const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
   const y=Math.round(h*.84),u=Math.min(w*.29,h*.265),x=w*.38;
   const line=runningLine(y,u);
@@ -37,7 +38,7 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi) {
   c.imageSmoothingEnabled=false;
   if (scene==='stadium') drawStadium(c,w,h,line,scroll,step,t,seed);
   else if (scene==='playland') drawPlayland(c,w,h,line,u,t,scroll,false,step,x,0,low.matches);
-  else if (scene==='beach') drawCoast(c,w,h,y,u,t,scroll,swimming,step);
+  else if (scene==='beach') drawCoast(c,w,h,y,u,t,scroll,swimming,step,{...light,playerX:x,air:0});
   else {
     const love=scene==='romance',snow=scene==='christmas';
     const top=trackTop(h,line);
@@ -98,6 +99,9 @@ export function createMapPicker(art,prefetchImage,preview) {
       <div id="mapCopy" aria-live="polite">
         <div id="mapDots">${maps.map(id=>'<button type="button" data-map="'+id+'" aria-label="'+mapNames[id]+'"></button>').join('')}</div>
         <b id="mapName"></b>
+        <div id="beachTide" role="group" aria-label="海滩昼夜" hidden>
+          ${tides.map(id=>'<button type="button" data-tide="'+id+'">'+tideNames[id]+'</button>').join('')}
+        </div>
         <p id="mapNote"></p>
       </div>
       <div id="mapActions">
@@ -110,6 +114,22 @@ export function createMapPicker(art,prefetchImage,preview) {
   const strip=get('mapStrip'), view=get('mapView');
   const dots=[...get('mapDots').children];
   const cards=[...strip.querySelectorAll('canvas')];
+  const lights=[...get('beachTide').children];
+  let tide='cycle',previewAt=0;
+  function lightAt(now) {
+    const first=opensAtNight(tide,runner);
+    const phase=tide==='cycle' && !low.matches ? (now-previewAt)/1000%12 : 0;
+    const k=Math.min(1,Math.max(0,(phase%6-2)/3.3));
+    const dark=first!==(phase>=6);
+    const a=k*k*(3-2*k);
+    return {night:dark?1-a:a,dawn:dark,second:!!runner.mermaid};
+  }
+  function showTide(value) {
+    tide=value;
+    previewAt=performance.now();
+    for (const button of lights) button.setAttribute('aria-pressed',String(button.dataset.tide===tide));
+  }
+  for (const button of lights) button.onclick=()=>{showTide(button.dataset.tide);render();};
   let current,runner,seed,home,done,drag,active,qixi,token=0,frame=0,started=0,painted=-Infinity;
   function warm(scene,loaded) {
     const entry=openingScene(scene);
@@ -124,7 +144,7 @@ export function createMapPicker(art,prefetchImage,preview) {
     if (!w || !h) return;
     if (canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
     const t=low.matches ? previewTime : previewTime+(now-started)/1000;
-    picture(canvas,at(current+index-1),art,t,index===1?runner:null,preview,seed,qixi);
+    picture(canvas,at(current+index-1),art,t,index===1?runner:null,preview,seed,qixi,lightAt(now));
   }
   function loop(now) {
     if (!modal.open) return;
@@ -134,11 +154,15 @@ export function createMapPicker(art,prefetchImage,preview) {
   function render() {
     const scene=maps[current],generation=++token;
     get('mapName').textContent=mapNames[scene];
+    get('beachTide').hidden=scene!=='beach';
     get('mapCount').textContent=(current+1)+' / '+maps.length;
     get('mapDefault').hidden=scene!==home;
     get('mapNote').textContent=runner?.mermaid ?
       scene==='beach'?'从海里出发，想他就变出双腿':scene==='playland'?'自由进出球池，不耗魔法也不想他':'在陆地捡药水，魔法耗尽就结束' :
       scene==='romance' && qixi?'七夕夜，跑到 7.70 km 看鹊桥':descriptions[scene];
+    if (scene==='beach') get('mapNote').textContent=tide==='cycle' ?
+      (runner.mermaid?'从第二次夜潜出发，上岸迎日出':'从白天出发，看日落和日出') :
+      tide==='night'?'月光洒在海上，浪花点亮脚印':'晴空、椰树和碧蓝的海水';
     for (const dot of dots) dot.setAttribute('aria-pressed',String(dot.dataset.map===scene));
     cards.forEach((canvas,i)=>{
       const paint=()=>{if (token===generation && modal.open) draw(i,performance.now());};
@@ -152,6 +176,7 @@ export function createMapPicker(art,prefetchImage,preview) {
     active?.cancel();
     strip.style.transform='';
     current=maps.indexOf(at(current+delta));
+    if (delta) previewAt=performance.now();
     render();
     if (!low.matches && (delta || start)) {
       active=strip.animate([{transform:'translateX('+(Math.sign(delta)*stride+start)+'px)'},{transform:'translateX(0)'}],
@@ -162,7 +187,7 @@ export function createMapPicker(art,prefetchImage,preview) {
     cancelAnimationFrame(frame);
     active?.cancel();drag=null;strip.style.transform='';
     modal.close();
-    done(value);
+    done(value,tide);
   }
   new ResizeObserver(()=>{if (modal.open) render();}).observe(view);
   get('mapPrev').onclick=()=>change(-1);
@@ -195,8 +220,9 @@ export function createMapPicker(art,prefetchImage,preview) {
     change(Math.abs(d)>Math.min(60,view.clientWidth*.12)?-Math.sign(d):0);
   };
   view.onpointercancel=e=>{if (drag?.id===e.pointerId) change(0);};
-  function open(scene,defaultScene,role,stadiumSeed,callback) {
+  function open(scene,defaultScene,role,stadiumSeed,callback,light='cycle') {
     current=maps.indexOf(scene);home=defaultScene;runner=role;seed=stadiumSeed??1;done=callback;
+    showTide(light);
     qixi=romanceDay()==='qixi';
     modal.showModal();
     started=performance.now();

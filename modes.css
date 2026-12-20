@@ -468,6 +468,11 @@
 }
 #mapDefault::before {content:'★';margin-right:3px;}
 #mapNote {font-size:clamp(14px,3.6vmin,20px);color:#c8d9ff;line-height:1.4;margin:6px auto;text-wrap:balance;}
+#beachTide:not([hidden]) {display:flex;max-width:340px;margin:8px auto;gap:5px;justify-content:center;}
+#beachTide button {flex:1;color:#dceaff;background:#293567;padding:5px 4px;min-height:42px;
+  font-size:clamp(16px,4vmin,22px);border:2px solid #617dcc;box-shadow:inset 0 -3px #16224e;}
+#beachTide button[aria-pressed=true] {color:#142850;background:#76f8da;border-color:#defef5;box-shadow:inset 0 -3px #25bdae;}
+#beachTide button[aria-pressed=true]::before {content:'✓';margin-right:3px;}
 #mapActions {display:flex;gap:6%;align-items:center;justify-content:center;padding-bottom:5px;}
 #mapConfirm {font-size:clamp(19px,5vmin,26px);min-width:50%;}
 #mapReset {color:#88f3e0;font-size:clamp(15px,3.9vmin,21px);min-height:42px;}
@@ -482,6 +487,8 @@
   #mapName {font-size:21px;}
   #mapDots button {height:24px;}
   #mapNote {font-size:14px;}
+  #beachTide:not([hidden]) {margin:4px auto;}
+  #beachTide button {font-size:15px;min-height:36px;}
 }
 @media (max-height:520px) {
   .mapPanel {gap:4px;}

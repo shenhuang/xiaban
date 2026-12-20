@@ -1,57 +1,13 @@
 import {runningLine} from './lane.js?v=night71';
+import {wrap,random,surface,rect,gradient,oval,line,glow,tile,shine} from './coast-pixels.js?v=night72';
+import {coastColors,paintDusk,beacon,luminousSteps,nightReef,seaLights} from './coast-night.js?v=night72';
 
 // The coast is drawn on a small pixel grid. Each parallax layer is a seamless
 // strip generated once, with only the surf and wildlife painted every frame.
 const {sin,cos,round,ceil,abs,PI}=Math;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let view,beach,reef,breaker;
-const wrap=(n,w)=>n-w*Math.floor(n/w);
 
-function random(seed) {
-  return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-}
-function surface(w,h) {
-  const el=document.createElement('canvas');
-  el.width=w; el.height=h;
-  return el.getContext('2d');
-}
-function rect(c,color,x,y,w=1,h=1) {
-  c.fillStyle=color;
-  c.fillRect(round(x),round(y),round(w),round(h));
-}
-function gradient(c,y,h,colors) {
-  const g=c.createLinearGradient(0,y,0,y+h);
-  colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
-  rect(c,g,0,y,c.canvas.width,h);
-}
-// Hard-edged ellipses double as leafy crowns, rocks and rolling foam.
-function oval(c,color,x,y,rx,ry) {
-  ry=Math.max(1,round(ry));
-  c.fillStyle=color;
-  for(let i=-ry;i<=ry;i++) {
-    const k=round(rx*Math.sqrt(1-(i/(ry+.2))**2));
-    c.fillRect(round(x)-k,round(y)+i,2*k+1,1);
-  }
-}
-function line(c,color,x,y,a,b,thickness=1) {
-  const n=ceil(Math.max(abs(a-x),abs(b-y))) || 1;
-  c.fillStyle=color;
-  for(let i=0;i<=n;i++) c.fillRect(round(x+(a-x)*i/n),round(y+(b-y)*i/n),thickness,thickness);
-}
-function glow(c,x,y,r,light) {
-  const g=c.createRadialGradient(x,y,0,x,y,r);
-  g.addColorStop(0,light);
-  g.addColorStop(1,'#fffeec00');
-  rect(c,g,x-r,y-r,r*2,r*2);
-}
-function tile(c,strip,scroll,y=0) {
-  const image=strip.canvas;
-  for(let x=-wrap(round(scroll),image.width);x<c.canvas.width;x+=image.width) c.drawImage(image,x,y);
-}
-function shine(c,x,y,r=2,color='#fffdd5') {
-  rect(c,color,x-r,y,r*2+1);
-  rect(c,color,x,y-r,1,r*2+1);
-}
 function cloud(c,x,y,r,rng) {
   // High white rims and a cool blue shadow along the flat anvil base.
   const puffs=[];
@@ -212,7 +168,7 @@ function beachLayers(w,h,f,centre) {
     if(x===646) palm(palms,x+round(k*.28),root+2,k*.67,rng);
     for(let i=0;i<20;i++)rect(palms,i%2?'#c68d50':'#ffe8b1',x+(rng()-.5)*k*.86,root+1+rng()*3,1+3*rng());
   }
-  return {base,air,land,beachTile,palms,horizon,shore,wash,groves,centre};
+  return {base,air,land,beachTile,palms,horizon,shore,wash,half,groves,centre};
 }
 // Project the splash into a gap between the palm groves on the current
 // sand tile. Prefer the nearest opening, even on a narrow phone screen.
@@ -232,7 +188,7 @@ export function clearWater(width,desired,radius) {
   }
   return Math.max(margin,Math.min(view.w-margin,x))/scale;
 }
-function sailboat(c,x,y,s,t) {
+function sailboat(c,x,y,s,t,lamps) {
   const a=x+s*.03*sin(t*1.7);
   line(c,'#784968',x,y,a,y-s);
   for(let j=2;j<s-1;j++){
@@ -243,14 +199,28 @@ function sailboat(c,x,y,s,t) {
   rect(c,'#fff7ce',x-s*.47,y,s*.99,2);
   rect(c,'#812e52',x-s*.36,y+2,s*.76);
   rect(c,'#f9f9c8bd',x-s*.5,y+4,s*.94);
+  if(lamps){
+    c.globalAlpha=lamps;
+    glow(c,x,y-s*.38,s*.8,'#ffad42e0');
+    shine(c,x,y-s*.38,2,'#fffcc8');
+    for(let i=0;i<6;i++)rect(c,'#fed46f9a',x-2+sin(i*4+t*3)*4,y+5+i*2,2+i%4);
+    c.globalAlpha=1;
+  }
 }
-function drawBeach(c,w,h,f,centre,t,d,ground) {
+function drawBeach(c,w,h,f,centre,t,d,ground,light,scale,size) {
   if (beach?.centre!==centre) beach=beachLayers(w,h,f,centre);
   const {base,air,land,beachTile,palms,horizon,shore,wash}=beach;
   beach.ground=ground;
-  c.drawImage(base.canvas,0,0);
-  tile(c,air,d*.44+t*1.05);
-  tile(c,land,d*1.51);
+  const sky=light?.night ? coastColors(beach,w,h,light,reduced) : null;
+  let sx=w*.68;
+  if(sky) sx=paintDusk(c,w,beach,sky,t,d,light.home && h>w);
+  else {
+    c.drawImage(base.canvas,0,0);
+    tile(c,air,d*.44+t*1.05);
+    tile(c,land,d*1.51);
+    beach.steps=null;
+  }
+  c.globalAlpha=1-(sky?.lamps||0);
   for(let j=0;j<5;j++){
     const x=wrap(w*.23+j*15-t*5,w+24)-12,y=horizon*(.375+.026*(j%3))+.8*sin(t+j);
     const rise=round(2*sin(t*3.7+j));
@@ -260,33 +230,50 @@ function drawBeach(c,w,h,f,centre,t,d,ground) {
     }
   }
   const depth=shore-horizon;
-  const sx=w*.68;
+  const blue=sky?.lamps||0;
+  c.globalAlpha=1-.52*blue;
   const n=ceil(w*1.18);
   for(let i=0;i<n;i++){
     const a=i*37.961, k=wrap(i*.688341,.98);
     const x=wrap(a-d*2.8+sin(t*1.2+i)*2,w+12)-6;
     const y=horizon+3+(depth-6)*k+sin(a+t*2);
-    const light=sin(i*2+t*2.7);
-    rect(c,light>.52?'#e8ffed9e':light<-.2?'#0677a543':'#7dfff067',x,y,1+(i%6)*(.7+k));
+    const spark=sin(i*2+t*2.7);
+    rect(c,spark>.52?'#e8ffed9e':spark<-.2?'#0677a543':'#7dfff067',x,y,1+(i%6)*(.7+k));
   }
+  c.globalAlpha=sky?.reflection??1;
   for(let i=0;i<36;i++){
     const a=sin(t*2+i*9.75), y=horizon+3+depth*.82*(i/36);
     const x=sx+sin(i*7.65+.4*t)*(4+i*.58)+2*a;
-    if(a>.71)shine(c,x,y,1+round(a),'#fffed3');
-    else rect(c,'#fffbb1ad',x,y,2+i%5);
+    if(a>.71)shine(c,x,y,1+round(a),sky?.moon?'#e4ffff':'#fffed3');
+    else rect(c,sky?.moon?'#8adfffad':'#fffbb1ad',x,y,2+i%5);
   }
-  sailboat(c,wrap(t*2.4-d*1.56+w*.625,w+70)-30,horizon+depth*.34+sin(t*1.6),round(Math.min(24,h*.053)),t);
+  c.globalAlpha=1;
+  if(blue)beacon(c,w,beach,t,d,sky);
+  sailboat(c,wrap(t*2.4-d*1.56+w*.625,w+70)-30,horizon+depth*.34+sin(t*1.6),round(Math.min(24,h*.053)),t,blue);
   const swash=sin(t*1.64), motion=2+abs(swash)*2;
-  tile(c,beachTile,ground,shore-24);
+  if(blue<1)tile(c,beachTile,ground,shore-24);
+  if(blue){
+    c.globalAlpha=blue;
+    tile(c,sky.layers.sand,ground,shore-24);
+    c.globalAlpha=1;
+  }
+  const sand=sky?.colors[12]||'#ffd397',wet=sky?.colors[18]||'#cf8d60',foam=sky?.colors[19]||'#fff4c5';
+  const crest=sky?.colors[20]||'#eafffa',trim=sky?.colors[21]||'#d0fff5',spark=sky?.colors[22]||'#fbffff';
   for(let x=0;x<w;x+=2) {
     const a=(x+d*9)*.068;
     const y=round(shore+swash*4+sin(a+t)*2+1.6*sin(a*2.4-t*.78)+cos(a*4.2+t*2));
-    rect(c,'#ffd397',x,y,2,wash-y);
-    rect(c,'#cf8d60',x,y,2,2+motion*.5);
-    rect(c,'#fff4c5',x,y+1,2,1);
-    rect(c,'#eafffa',x,y-3,2,3+round(sin(a*7+t)));
-    rect(c,'#d0fff5',x,y-5,2,2);
-    if(sin(a*6+t*3)>.07)rect(c,'#fbffff',x,y-5-(sin(a*3)+1)*2,2,2);
+    rect(c,sand,x,y,2,wash-y);
+    rect(c,wet,x,y,2,2+motion*.5);
+    rect(c,foam,x,y+1,2,1);
+    rect(c,crest,x,y-3,2,3+round(sin(a*7+t)));
+    rect(c,trim,x,y-5,2,2);
+    if(sin(a*6+t*3)>.07)rect(c,spark,x,y-5-(sin(a*3)+1)*2,2,2);
+    if(blue && x%8===0 && sin(a*1.1+t*2)>.04){
+      c.globalAlpha=blue;
+      glow(c,x,y-2,11,'#00e2ff99');
+      rect(c,'#53fff7',x,y+4+sin(a+t)*2,2);
+      c.globalAlpha=1;
+    }
     const lace=y-9-round(2.2*sin(1.3*a+t*2.1)+1.6*cos(2.6*a+t));
     if(sin(2.8*a+t*1.8)>-.44)rect(c,'#ffffffaa',x,lace,2,1);
     if(sin(6.4*a+t*2.9)>.41)rect(c,'#ffffffa8',x,lace-3-(x%3),2,1);
@@ -300,9 +287,15 @@ function drawBeach(c,w,h,f,centre,t,d,ground) {
     for(let y=Math.max(0,round(root-208));y<palmImage.height;y+=6) {
       const height=Math.min(6,palmImage.height-y);
       const bend=round(Math.max(0,root-y-18)*.014*sin(t*1.63+y*.011));
-      c.drawImage(palmImage,0,y,palmImage.width,height,x+bend,y,palmImage.width,height);
+      if(blue<1)c.drawImage(palmImage,0,y,palmImage.width,height,x+bend,y,palmImage.width,height);
+      if(blue) {
+        c.globalAlpha=blue;
+        c.drawImage(sky.layers.palms.canvas,0,y,palmImage.width,height,x+bend,y,palmImage.width,height);
+        c.globalAlpha=1;
+      }
     }
   }
+  if(sky)luminousSteps(c,beach,sky,light,scale,size);
 }
 function coral(c,x,y,r,rng,colors) {
   function branch(x,y,ang,len,depth) {
@@ -437,8 +430,7 @@ function bubbles(c,w,h,t,d,n) {
     }else rect(c,'#dcffff99',x,y,1+(i%2),1+(i%2));
   }
 }
-function drawReef(c,w,h,f,t,d,ground) {
-  const {base,cliffs,bottom,kelp,pad}=reef ||= reefLayers(w,h,f);
+function dayReef(c,w,h,f,t,d,{base,cliffs}) {
   c.drawImage(base.canvas,0,0);
   // Light shafts narrow at the surface. Their separate phases catch moving swells.
   for(let i=0;i<10;i++){
@@ -469,13 +461,19 @@ function drawReef(c,w,h,f,t,d,ground) {
     fish(c,x,h*(.23+.019*(i%3))+3*sin(t*1.7+i),1,true,t*5+i);
   }
   turtle(c,wrap(w*.88+t*6-d*.65,w+132)-53,h*.265+5*sin(t*.76),t);
+}
+function drawReef(c,w,h,f,t,d,ground,light) {
+  const {bottom,kelp,pad}=reef ||= reefLayers(w,h,f);
+  if(light?.night) nightReef(c,w,h,f,t,d,reef,light);
+  else dayReef(c,w,h,f,t,d,reef);
   const span=bottom.canvas.width;
   tile(c,bottom,ground,f-pad);
   for(const plant of kelp) {
     const x=wrap(plant.x-ground+22,span)-22;
     if(x<w+22)drawKelp(c,plant,x,f-pad+plant.y,t);
   }
-  bubbles(c,w,h,t,d,round(w/5));
+  if(light?.night)seaLights(c,w,h,f,t,ground);
+  bubbles(c,w,h,t,d,round(w/(light?.night?12:5)));
 }
 
 // Match the artwork density in both orientations while limiting fill rate.
@@ -494,21 +492,30 @@ function show(ctx,c,width,height) {
   ctx.drawImage(c.canvas,0,0,width,height);
   ctx.restore();
 }
-export function drawCoast(ctx,width,height,floorY,unit,time,distance,underwater,stepX) {
+export function drawCoast(ctx,width,height,floorY,unit,time,distance,underwater,stepX,light) {
   if(width<=0 || height<=0) return;
   const {w,h,f,canvas:c}=grid(width,height,floorY);
   const t=reduced?time*.3:time;
   // Quantize the camera once for every object attached to the playing field.
   // Match game.js stepX using the original CSS viewport, before grid rounding.
   const ground=round(distance*w*(stepX==null ? (width<height*.82 ? .289 : .27) : stepX/width));
-  if(underwater) drawReef(c,w,h,f,t,distance,ground);
-  else drawBeach(c,w,h,f,round(h*runningLine(floorY,unit)/height),t,distance,ground+118);
+  // Only the rotating underwater preview passes fractional light. Blend the
+  // whole reef, including the kelp and plankton, on a reusable pixel buffer.
+  if(underwater && light?.night>0 && light.night<1) {
+    drawReef(c,w,h,f,t,distance,ground);
+    const overlay=reef.preview ||= surface(w,h);
+    drawReef(overlay,w,h,f,t,distance,ground,light);
+    c.globalAlpha=light.night;
+    c.drawImage(overlay.canvas,0,0);
+    c.globalAlpha=1;
+  } else if(underwater) drawReef(c,w,h,f,t,distance,ground,light);
+  else drawBeach(c,w,h,f,round(h*runningLine(floorY,unit)/height),t,distance,ground+118,light,w/width,unit*h/height);
   show(ctx,c,width,height);
 }
 
 // A travelling wall of water. Both banks of foam are outside the viewport
 // at the midpoint, so the swap underneath never leaks through.
-export function drawBreaker(ctx,width,height,floorY,unit,time,progress,entering) {
+export function drawBreaker(ctx,width,height,floorY,unit,time,progress,entering,light) {
   if(progress<=0 || progress>=1 || width<=0 || height<=0) return;
   const {w,h}=grid(width,height,floorY);
   const c=breaker ||= surface(w,h);
@@ -518,8 +525,9 @@ export function drawBreaker(ctx,width,height,floorY,unit,time,progress,entering)
   const p=progress*2;
   const top=h*(1.21-p*1.43),tail=top+h*1.44;
   const color=c.createLinearGradient(0,top,0,tail);
-  color.addColorStop(0,'#95ffed');color.addColorStop(.23,'#00c4d6');
-  color.addColorStop(.73,'#0c70cb');color.addColorStop(1,'#35e8df');
+  const night=light?.night>.5;
+  color.addColorStop(0,night?'#37e2e8':'#95ffed');color.addColorStop(.23,night?'#125893':'#00c4d6');
+  color.addColorStop(.73,night?'#101344':'#0c70cb');color.addColorStop(1,night?'#0776a0':'#35e8df');
   const t=time*2.75+p;
   for(let x=0;x<w;x+=2){
     const phase=x/h*8+t;

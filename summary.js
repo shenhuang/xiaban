@@ -252,6 +252,8 @@ function runQuip(r,km) {
     if (scene==='playland' && culprit==='urchin') return '被小丑盒吓了 '+sea.spikes+' 次，下次我先跳！';
     if (scene==='playland' && culprit==='jellyfish') return '撞了 '+sea.stings+' 次充气水母，弹得比球还高！';
     if (culprit==='urchin') return '海胆扎了 '+sea.spikes+' 次，脚底按摩到此结束。';
+    if (culprit==='crab') return '螃蟹夹住了脚趾，夜宵先吃到我了。';
+    if (culprit==='eel') return '下次一定等整条鳗鱼游过去！';
     if (culprit==='jellyfish') return '水母给我充了 '+sea.stings+' 次电，怎么还关机了？';
     if (culprit==='firecracker') return '鞭炮一响，'+who+'原地放假。';
     if (runner.id==='nezha') return '出门八颗心，吃了 '+meals+' 份，空着血条回家。';
@@ -334,14 +336,16 @@ export function renderRun(run) {
   const burned = Math.round(calories);
   write('calories',fortune ? burned-sweets : Math.max(0,burned-sweets));
   const deduction=park && sea ? '糖果 '+(meals-sea.fish)+(sea.canSwim?' · 充气鱼 '+sea.fish:'')+' · AD 钙奶 '+sea.fruit :
-    sea ? '美食 '+(meals-sea.fish)+' 份'+(sea.canSwim?' · 鱼 '+sea.fish+' 条':'')+' · 水果 '+sea.fruit+' 份' :
+    sea ? '美食 '+(meals-sea.fish)+' 份'+(sea.canSwim?' · 鱼 '+sea.fish+' 条':'')+' · 水果 '+sea.fruit+' 份'+(sea.pearls?' · 珍珠 '+sea.pearls:'') :
     fortune ? '吃了 '+meals+' 份，共 '+sweets+' 千卡' : '甜食抵扣 '+sweets+' 千卡';
   const magic=run.potionCount==null ? '' : ' · 药水 '+run.potionCount+' 瓶';
   write('energyDetails','模拟消耗 '+burned+' 千卡'+magic+(sprint?'':(sea?'\n':' · ')+deduction));
   const pitCount = document.getElementById('pitCount');
-  const setbacks=run.chase ? (run.chase.bumps?'撞路障 '+run.chase.bumps+' 次':'') : park && sea ? '小丑盒 '+sea.spikes+(sea.canSwim?' · 撞水母 '+sea.stings:'') : sea ? '踩刺 '+sea.spikes+(sea.canSwim?' · 被蜇 '+sea.stings:'') :
+  const setbacks=run.chase ? (run.chase.bumps?'撞路障 '+run.chase.bumps+' 次':'') : park && sea ? '小丑盒 '+sea.spikes+(sea.canSwim?' · 撞水母 '+sea.stings:'') : sea ?
+    [['踩刺',sea.spikes],['被蜇',sea.stings],['蟹钳',sea.crabs],['鳗鱼',sea.shocks],['中墨',sea.inks]]
+      .filter(([,count])=>count).map(([name,count])=>name+' '+count).join(' · ') :
     [falls?'掉井 '+falls+' 次':'',run.hurdleHits?'撞栏 '+run.hurdleHits+' 次':''].filter(Boolean).join(' · ');
-  pitCount.hidden = sea ? !(sea.spikes+sea.stings) : !setbacks;
+  pitCount.hidden = park && sea ? !(sea.spikes+sea.stings) : !setbacks;
   pitCount.textContent = setbacks;
   write('actionType',punches===null ? '跳跃次数' : '出拳次数');
   write('jumps',punches ?? jumps);
