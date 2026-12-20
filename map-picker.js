@@ -38,7 +38,10 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi,light,showRunner) {
   const line=runningLine(y,u);
   // The reef is visible on the adjoining card even before the swimmer slides in.
   const swimming=scene==='beach' && (runner.seal || runner.mermaid);
-  const step=w*.27,scroll=t*1.3;
+  // On land CY waits for a charged jump. Keep the ground and pose together
+  // while the scenery (lights, snow, etc.) continues on its own clock.
+  const still=runner.seal && !swimming;
+  const step=w*.27,scroll=still?0:t*1.3;
   c.save();
   c.imageSmoothingEnabled=false;
   if (scene==='snow') drawSnowHall(c,w,h,y,u,t,scroll,step,low.matches);
@@ -62,7 +65,7 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi,light,showRunner) {
   }
   if (showRunner) {
     if (scene==='snow') drawBoarder(c,art.ziwei,x,line,u,t,{reduced:low.matches});
-    else if (runner.seal) drawSeal(c,art['seal-faces'],x,y,u,t,{wet:swimming});
+    else if (runner.seal) drawSeal(c,art['seal-faces'],x,y,u,still?0:t,{wet:swimming});
     else if (swimming) c.drawImage(art['mermaid-swim'],Math.floor(t*8)%8*256,0,256,176,
       x-.8*u,y-1.3*u,1.6*u,1.1*u);
     else if (runner.diver) drawDiver(c,x,y,u,t,{avatar:art['bao-avatar']});

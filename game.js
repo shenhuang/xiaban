@@ -45,7 +45,7 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,reserve
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night74';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night79';
-import {createMapPicker} from './map-picker.js?v=night79';
+import {createMapPicker} from './map-picker.js?v=night80';
 import {createModePicker} from './modes.js?v=night79';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
 import {renderRun} from './summary.js?v=night77';
