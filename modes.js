@@ -6,7 +6,7 @@ import {milk,candies} from './toys.js?v=night71';
 import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, pickupKind, foodSprite, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night74';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
 import {spriteUrl} from './assets.js?v=night75';
-import {loveRun} from './selections.js?v=night79';
+import {defaultMode,loveRun} from './selections.js?v=night83';
 import {romanceDay} from './calendar.js?v=night74';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';
@@ -581,7 +581,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
       option.classList.toggle('recommended',today);
       option.style.order=today?'-1':'';
     }
-    if (!love && loveRun(selected)) selected=presets[0];
+    if (!love && loveRun(selected)) selected=defaultMode;
     list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
       runner.seal ? 'url('+penguinIcon(park)+')' : 'url(./assets/'+pickupKind(venue,runner)+'.png)';
     const meal=park?candies[0]:beach?(tide()==='night'?'night-oyster':'lobster'):love?'love-cake':venue==='tokyo'?'sushi':venue==='christmas'?'gingerbread':season?'jiaozi':'burger';
@@ -605,7 +605,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
     sprintDraft={...sprint,hurdles:initial?.id==='sprint' && Boolean(initial.hurdles)};
     if (initial?.id==='sprint') sprintDraft.timeLimit=initial.timeLimit;
     adjustSprint(0);
-    selected=initial?.id==='sprint' ? sprintDraft : allPresets.find(mode=>mode.id===initial?.id) || presets[0];
+    selected=initial?.id==='sprint' ? sprintDraft : allPresets.find(mode=>mode.id===initial?.id) || defaultMode;
     if (initial?.id === 'custom') {
       // Pre-drink saved runs have neither flag. Keep their original route.
       custom = {sport:false,energy:false,...initial};

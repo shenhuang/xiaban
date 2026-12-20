@@ -1,6 +1,6 @@
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
-import {mapNames} from './selections.js?v=night79';
+import {mapNames} from './selections.js?v=night83';
 import {romanceDay} from './calendar.js?v=night74';
 import {drawRiver,openingScene,roseRail} from './scenery.js?v=night75';
 import {drawCoast} from './coast.js?v=night72';

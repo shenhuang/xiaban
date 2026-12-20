@@ -2,14 +2,14 @@
 // A sprint temporarily owns the stadium. A love run belongs to Romance only.
 import {allPresets,presets,romancePresets,scenes,isSprint,isWaterScene} from './race.js?v=night74';
 import {sceneForToday} from './calendar.js?v=night74';
-import {validGoal} from './challenge.js?v=night79';
+import {validGoal} from './challenge.js?v=night83';
 import {tides} from './tide.js?v=night74';
 
-export const defaultMap=runner=>runner.id==='ziwei'?'snow':sceneForToday(runner,presets[0]);
+export const defaultMode=presets.find(p=>p.id==='medium');
+export const defaultMap=runner=>runner.id==='ziwei'?'snow':sceneForToday(runner,defaultMode);
 export const mapNames={snow:'室内雪场',shanghai:'上海',romance:'浪漫上海',tokyo:'东京',beach:'海滩',
   playland:'淘气堡',festival:'新年上海',christmas:'圣诞上海',stadium:'江湾体育场'};
 export const loveRun=course=>romancePresets.some(p=>p.id===course?.id);
-const ordinary=presets[0];
 const amount=x=>['none','few','normal','many'].includes(x);
 function decode(raw) {
   let value;
@@ -51,10 +51,10 @@ export function createSelections(read,store) {
     selectRunner(runner);
     if (course.id==='snowboard') return;
     if (runner.chase) store('chase-mode',JSON.stringify({scene,coffee,target}));
-    else if (mode!==ordinary) select(mode);
+    else if (mode!==defaultMode) select(mode);
   }
   let standard=decode(read('ordinary-mode',''));
-  if (!standard || loveRun(standard) || isSprint(standard)) standard=ordinary;
+  if (!standard || loveRun(standard) || isSprint(standard)) standard=defaultMode;
   function map(runner) {
     return owner===runner.id && scenes.includes(manual)?manual:defaultMap(runner);
   }
@@ -73,7 +73,7 @@ export function createSelections(read,store) {
   function resolve(runner,mode) {
     if (mode.duel?.locked || isSprint(mode)) return mode;
     const scene=map(runner);
-    if (mode===ordinary && runner.id==='sophia' && scene==='romance') mode=romancePresets[1];
+    if (mode===defaultMode && runner.id==='sophia' && scene==='romance') mode=romancePresets[1];
     if (loveRun(mode) && scene!=='romance') mode=standard;
     const course={...mode,scene};
     if (scene==='beach') course.tide=tide();
@@ -89,7 +89,7 @@ export function createSelections(read,store) {
   try {chase=JSON.parse(read('chase-mode',''));} catch {}
   const chaseSettings=owner==='chase' && chase && scenes.includes(chase.scene) && typeof chase.coffee==='boolean' &&
     (chase.target===null || (chase.target>=1000 && Number.isSafeInteger(chase.target*10))) ? chase : null;
-  return {initial:last?{...last}:ordinary,map,resolve,select,selectRunner,tide,setTide,remember,chaseSettings,
+  return {initial:last?{...last}:defaultMode,map,resolve,select,selectRunner,tide,setTide,remember,chaseSettings,
     choose(runner,scene,mode,light) {
       if (scene==='beach') setTide(light);
       selectRunner(runner,scene);

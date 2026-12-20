@@ -50,76 +50,114 @@ function eelFrame(w,frame,warning) {
   }
   if (eel.frame===frame && eel.warning===warning) return eel.canvas;
   const c=eel.c, tau=Math.PI*2, phase=frame*tau/16;
-  const line='#0c0d17', back='#24252c', flank='#424147', grey='#646166';
-  const silver='#a29fa1', belly='#d9d6d2', lip='#efe6d6';
+  const line='#100f17', back='#2e292a', flank='#524b3c', grey='#867a5e';
+  const sand='#b7a983', belly='#e0d3ad', ivory='#fff6db';
   function rect(color,x,y,width,height) {
     c.fillStyle=color;
     c.fillRect(x,y,width,height);
   }
   c.clearRect(0,0,w,h);
-  const nod=Math.round(Math.sin(phase)*1.6);
-  // The jaw narrows into a turned-up snout. The back and belly are drawn
-  // continuously across the gills, tapering to a single rounded tail.
+  const nod=Math.round(Math.sin(phase)*1.3);
+  // During the warning only the first 46 pixels are visible. Keep the
+  // snout, teeth and eye inside that crop, then hinge the jaw wider.
+  const gape=(warning?12:21)+Math.round(Math.sin(phase*2)*(warning?2:3));
+  const jaw=(x,open)=>26+nod+Math.round(x*.19+open*(1-x/35));
   for(let x=0;x<w;x++) {
     const neck=Math.min(1,x/54), u=Math.max(0,(x-50)/(w-50));
     const bend=Math.min(1,Math.max(0,(x-45)/70));
     const wave=Math.sin((x-45)*.043-phase);
-    const y=34+Math.round((1-neck)*(nod-9)+bend*(8+9*u)*wave);
+    const y=34+Math.round((1-neck)*(nod-6)+bend*(8+9*u)*wave);
     const tail=Math.min(1,(w-x)/Math.max(8,w*.29));
-    const r=Math.max(1,Math.round((14-6*u)*Math.sqrt(tail)*Math.min(1,.17+.91*Math.sqrt(neck))));
-    // Low continuous fin, growing towards the tail. No spines.
-    const fin=Math.round(Math.min(1,u*4)*Math.min(6,r*.51));
-    const top=y-r, bottom=y+r;
-    rect(line,x,top-fin,1,2*r+fin+1);
+    const r=Math.max(1,Math.round((14-6*u)*Math.sqrt(tail)));
+    const brow=Math.round(3*Math.sin(neck*Math.PI));
+    const top=y-r-brow+Math.round(10*Math.max(0,1-x/21)**2);
+    const bottom=y+r;
+    // A low, continuous dorsal fin follows the spine. The mottling stays
+    // attached to the skin as it bends, including on the trailing tail.
+    const fin=Math.min(top-8,Math.round(Math.min(1,u*6)*Math.min(5,r*.48)));
+    rect(line,x,top-fin,1,bottom-top+fin+1);
     if(r<2) continue;
-    if(fin>0){
-      rect('#535462',x,top-fin+1,1,fin);
-      rect(back,x,top-fin+2,1,fin-1);
+    if(fin>0) {
+      rect('#937c54',x,top-fin+1,1,fin);
+      rect('#4f4539',x,top-fin+2,1,fin-1);
     }
-    rect(back,x,top+1,1,2*r-1);
-    rect('#6e7178',x,top+1,1,1);
-    rect(flank,x,y-Math.ceil(r*.42),1,r);
-    rect(grey,x,y,1,r-1);
+    rect(back,x,top+1,1,bottom-top-1);
+    rect('#8e8265',x,top+1,1,1);
+    rect(flank,x,top+Math.ceil((y-top)*.29),1,r);
+    rect(grey,x,y-Math.round(r*.12),1,r);
     const side=y+Math.round(r*.29);
-    rect(silver,x,side,1,bottom-side-1);
+    rect(sand,x,side,1,bottom-side-1);
     rect(belly,x,y+Math.round(r*.57),1,Math.max(1,Math.round(r*.25)));
-    if(x<21) {
-      const mouth=y+Math.round(r*(.1+.27*x/21));
-      const gape=warning?0:Math.round((1-x/21)*(2.5+1.5*Math.sin(phase)));
-      rect(line,x,mouth,1,1+gape);
-      if(x>1)rect(lip,x,mouth+1+gape,1,1);
-    } else if(r>6) {
-      // Sparse pale pores along the lateral line, attached to the body.
-      if(x%11===3)rect(silver,x,y-1,1,1);
-      if(x%13===8)rect(grey,x,y-3,1,1);
-      if(x%7===3)rect(grey,x,side,1,1);
+    if(x<35) {
+      const upper=jaw(x,0), lower=jaw(x,gape);
+      const chin=Math.round((30+nod+gape)*(1-x/35)+bottom*x/35);
+      c.clearRect(x,upper,1,h-upper);
+      const gap=Math.round(11*(1-x/35));
+      if(x>=gap){
+        rect(line,x,upper,1,lower-upper+1);
+        if(x>=gap+2)rect('#451922',x,upper+1,1,Math.max(0,lower-upper-1));
+      }
+      rect(line,x,upper-2,1,3);
+      rect('#a86358',x,upper-1,1,1);
+      if(x>1) {
+        rect(line,x,lower,1,chin-lower+1);
+        rect('#a86358',x,lower+1,1,1);
+        rect(sand,x,lower+2,1,chin-lower-2);
+        rect(belly,x,chin-2,1,1);
+      }
+    } else if(r>3) {
+      const dark=Math.sin(x*.34)+Math.sin(x*.79)+.6*Math.sin(x*.15);
+      const spot=Math.round(r*(.36+.18*Math.cos(x*.23)));
+      const depth=Math.round(r*Math.max(0,dark+.39)*.22);
+      if(depth)rect('#302b2a',x,y-spot,1,depth);
+      if(x%11===3 || x%13===5)rect(sand,x,y-spot-2,1,1);
+      if(x%7===4)rect(flank,x,side,1,1);
+      if(x%19<3 && r>6)rect(grey,x,side,1,2);
     }
   }
-  // Narrow nostril, bronze iris, dark pupil and a curved gill slit.
-  const eye=25+nod;
-  rect(line,5,eye-2,2,1);
-  rect(silver,5,eye-3,2,1);
-  rect(line,12,eye-2,9,5);rect(line,14,eye-4,5,9);
-  rect(line,13,eye-3,7,7);
-  rect('#baa566',13,eye-1,7,3);rect('#d7be79',15,eye-3,3,7);
-  rect('#e3c981',14,eye-2,5,5);
-  rect(line,14,eye-1,5,3);rect(line,15,eye-2,3,5);
-  rect(lip,15,eye-2,1,2);
-  for(let i=0;i<9;i++){
-    const x=43+Math.round(2*Math.sin(i*.45));
-    rect(line,x,31+i,1,1);
-    rect(silver,x+1,31+i,1,1);
+  for(const [tip,size,up] of [[5,7,0],[12,5,0],[18,4,0],[24,3,0],[9,5,1],[15,4,1],[21,3,1]]) {
+    for(let i=-2;i<=2;i++) {
+      const x=tip+i, root=jaw(x,up?gape:0);
+      const height=Math.max(1,size-Math.abs(i)*Math.round(size/3));
+      rect(i===2?'#c4ad90':ivory,x,up?root-height+1:root,1,height);
+    }
   }
-  // A single rounded pectoral fin behind the gills folds with each stroke.
-  const flap=warning?.6:Math.sin(phase+.9);
-  const span=Math.round(17+4*flap), drop=Math.round(15-5*flap);
+  // The brow shades a recessed amber eye. A tiny highlight keeps the
+  // forward-looking pupil legible on a phone.
+  const eye=21+nod;
+  rect(line,5,eye,3,2);
+  rect(sand,6,eye-1,2,1);
+  for(let i=0;i<12;i++) {
+    const x=14+i,dy=Math.round(Math.sqrt(36-(i-6)**2));
+    const brow=1-Math.round(.48*i);
+    rect(line,x,eye+brow-2,1,dy-brow+3);
+    rect(grey,x,eye+brow-3,1,1);
+    if(dy>1)rect('#be6e2b',x,eye+brow,1,dy-brow);
+    if(dy>2)rect('#f4b44d',x,eye+brow+1,1,dy-brow-2);
+  }
+  rect(line,17,eye,5,3);
+  rect(line,18,eye-1,3,5);
+  rect(ivory,18,eye,2,1);
+  rect(back,30,eye+1,3,2);
+  rect(sand,28,eye+4,2,1);
+  rect(line,36,eye+1,2,1);
+  for(let i=0;i<10;i++){
+    const x=40+Math.round(2*Math.sin(i*.41));
+    rect(line,x,29+i,2,1);
+    rect(sand,x+2,29+i,1,1);
+  }
+  // A swept pectoral fin folds against the flank during the lunge.
+  const flap=Math.sin(phase+.9);
+  const span=warning?17:24, drop=Math.round((warning?15:9)-4*flap);
   for(let i=0;i<=span;i++){
     const u=i/span, x=47+i,y=36+Math.round(drop*u);
-    const r=Math.round(1.5+4.7*Math.sqrt(1-(u*2-1)**2));
+    const r=Math.round(6*Math.sin(Math.PI*(.1+u*.9))*(1-u*.35));
     rect(line,x,y-r,1,2*r+1);
-    rect(flank,x,y-r+1,1,2*r-1);
-    rect('#77747a',x,y-r+1,1,1);
-    if(r>4)rect('#59595e',x,y+1,1,2);
+    if(r>1) {
+      rect(flank,x,y-r+1,1,2*r-1);
+      rect('#a99b78',x,y-r+1,1,1);
+      rect('#413731',x,y+r-1,1,1);
+    }
   }
   eel.frame=frame;
   eel.warning=warning;

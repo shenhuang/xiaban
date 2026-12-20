@@ -1,5 +1,5 @@
 import {candies,toyFish,milk,toyMenu} from './toys.js?v=night71';
-import {nightLand,nightWater,nightMenu} from './nocturne-art.js?v=night73';
+import {nightLand,nightWater,nightMenu} from './nocturne-art.js?v=night83';
 import {beachLight,clearDive,pearlDive,octopusLane,pairedDive,seaDanger} from './tide.js?v=night74';
 import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night74';
 
