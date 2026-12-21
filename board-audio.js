@@ -68,19 +68,19 @@ function sound(ctx,kind) {
 
 export function createBoardAudio() {
   let context,bank,active,calls,loading,announcement;
-  // One short mono recording, in three 1.5 second slots. Load during
-  // countdown. Never play a late call over a subsequent jump or a pause.
+  // Grabs 2 through 5 share one mono recording in four 2 second slots.
+  // Load during countdown. Never queue a late call for the next jump.
   function prepare(ctx) {
     if (calls || loading) return;
-    loading=fetch(new URL('./assets/snow-calls.mp3?v=night86',import.meta.url))
+    loading=fetch(new URL('./assets/snow-calls.mp3?v=night87',import.meta.url))
       .then(response=>{
         if (!response.ok) throw Error('Snow calls unavailable');
         return response.arrayBuffer();
       })
       .then(bytes=>ctx.decodeAudioData(bytes))
       .then(buffer=>{
-        const samples=buffer.getChannelData(0),size=Math.round(buffer.sampleRate*1.5);
-        calls=[0,1,2].map(index=>{
+        const samples=buffer.getChannelData(0),size=buffer.sampleRate*2;
+        calls=[0,1,2,3].map(index=>{
           const clip=ctx.createBuffer(1,size,buffer.sampleRate);
           clip.getChannelData(0).set(samples.subarray(index*size,(index+1)*size));
           return clip;
@@ -92,11 +92,11 @@ export function createBoardAudio() {
   function announce(ctx,startCue,tier) {
     if (!calls) return;
     const source=ctx.createBufferSource(),level=ctx.createGain();
-    source.buffer=calls[tier-1];
+    source.buffer=calls[tier-2];
     level.gain.value=.30;
     source.connect(level);
     // Keep the first bite of the rail behind the last syllable of the call.
-    announcement={ctx,until:ctx.currentTime+[0,.56,.79,1.05][tier]};
+    announcement={ctx,until:ctx.currentTime+[.71,.81,.87,1.61][tier-2]};
     startCue(source,level,ctx.currentTime+.035,source.buffer.duration);
   }
   function sample(ctx,kind) {

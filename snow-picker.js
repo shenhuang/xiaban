@@ -1,5 +1,5 @@
 import {pickerBack} from './picker-header.js?v=night71';
-import {snowGoal,snowCourse} from './snowboard.js?v=night86';
+import {snowGoal,snowCourse} from './snowboard.js?v=night87';
 
 const defaultMetres=1000;
 export function createSnowPicker(done) {
@@ -27,8 +27,9 @@ export function createSnowPicker(done) {
         <div class="snowTips">
           <p><b>轻点跳跃</b>　长按转圈，滑得快转得快</p>
           <p><b>三圈抓板</b>　亮圈松手 +50 分</p>
-          <p><b>空中连招</b>　第二次 +75，之后每次 +100</p>
-          <p>接上障碍能续招，落雪才断。按太久会倒栽葱。</p>
+          <p><b>空中连招</b>　B +75　A +100</p>
+          <p><b>四连</b> S +150　<b>五连起</b> SSS +200</p>
+          <p>落雪断连，按太久会倒栽葱。</p>
           <p><b>滑上障碍</b>　每米提速 0.1 km/h</p>
           <p><b>斜纹起跳</b>　+10 分，再提速 2 km/h</p>
           <p>摔倒扣一心，速度重置，分数保留。</p>

@@ -1,5 +1,6 @@
 // The board and the two feet share one yaw transform. The torso, arms and
 // helmet turn separately so the rider can spot the landing before the board.
+import {bodyFire} from './snow-effects.js?v=night87';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {runningLine} from './lane.js?v=night71';
 
@@ -594,7 +595,7 @@ const grabs=[
   {deck:[8,-20,-.49,1,.94],body:[0,-53,.54,-.58,.4],
    knees:[-29,-27,30,-60],free:[-28,-93,-56,-125],elbow:[49,-56],grip:31,side:1}
 ];
-function aerial(c,head,trick,amount) {
+function aerial(c,head,trick,amount,gold) {
   const g=grabs[trick-1],d=g.side;
   const mix=(a,b)=>a+(b-a)*amount;
   const tween=(a,b)=>a.map((v,i)=>mix(v,b[i]));
@@ -622,7 +623,7 @@ function aerial(c,head,trick,amount) {
   }
   helmet(c,head,px+45*r,py-45*f,yaw,look);
   c.save();c.translate(x,y);c.rotate(a);c.scale(length,depth);
-  snowboard(c,true);
+  snowboard(c,true,gold);
   line(c,'#89a4ca',1.8,-60,10,-46,11,-15,10,16,10,43,11);
   line(c,'#ccefff',1.8,-52,10,-28,10);
   c.restore();
@@ -632,7 +633,7 @@ function aerial(c,head,trick,amount) {
 }
 // Open the arms as the rider loses control. Throw the boots overhead
 // first, then extend the body to meet the buried-helmet landing frame.
-function tumble(c,head,p) {
+function tumble(c,head,p,gold) {
   const angle=Math.PI*(p*p*(3-2*p)),kick=Math.sin(p*Math.PI);
   c.save();c.translate(0,-54);c.rotate(angle);c.translate(0,54);
   const hip=-24-4*p;
@@ -642,7 +643,7 @@ function tumble(c,head,p) {
     trousers(c,d*7,hip,d*(16+9*kick),hip+8,d*18,-11,d===1);
     boot(c,d*18,-4,d);
   }
-  c.save();c.translate(0,-4);c.scale(1,.31);snowboard(c,false);c.restore();
+  c.save();c.translate(0,-4);c.scale(1,.31);snowboard(c,false,gold);c.restore();
   jacket(c,0,hip,.2,0);
   helmet(c,head,0,hip-45,.2,-.16*kick);
   c.restore();
@@ -669,7 +670,7 @@ function sprite(head,pose,t,age,turns,boost,air,trick,slide,gold) {
   const unwind=trick?Math.min(8,Math.max(0,Math.round((age-.08)*48))):0;
   if (unwind===8) trick=0;
   const cross=Math.round(slide*10),flash=Math.round(gold*4);
-  const key=trick?'freeze:'+trick+':'+unwind:pose+':'+beat+':'+tilt+':'+Number((pose==='ride'||pose==='rail')&&boost)+':'+cross+':'+flash;
+  const key=trick?'freeze:'+trick+':'+unwind+':'+flash:pose+':'+beat+':'+tilt+':'+Number((pose==='ride'||pose==='rail')&&boost)+':'+cross+':'+flash;
   if (head!==cachedHead) {frames.clear();cachedHead=head;}
   const last=frames.get(key);
   if (last) return last.canvas;
@@ -685,8 +686,8 @@ function sprite(head,pose,t,age,turns,boost,air,trick,slide,gold) {
   c.setTransform(2.4,0,0,2.4,ox*3,oy*3);
   c.lineCap='round';c.lineJoin='bevel';
   const seconds=beat*tau/(rate*8);
-  if (trick) aerial(c,head,trick,1-unwind/8);
-  else if (pose==='tumble') tumble(c,head,beat/18);
+  if (trick) aerial(c,head,trick,1-unwind/8,flash/4);
+  else if (pose==='tumble') tumble(c,head,beat/18,flash/4);
   else if (pose==='headplant') headplant(c,head,beat/20);
   else if (pose==='carry') carry(c,head,seconds);
   else if (pose==='sit') seated(c,head,seconds);
@@ -696,7 +697,7 @@ function sprite(head,pose,t,age,turns,boost,air,trick,slide,gold) {
   return art.canvas;
 }
 // y is the board contact line, already adjusted for a jump or rail.
-export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,boost=false,reduced=false,trick=0,diving=false,slide=pose==='rail'?1:0,gold=0}={}) {
+export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,boost=false,reduced=false,trick=0,diving=false,slide=pose==='rail'?1:0,gold=0}={},fire=0,elapsed=0) {
   if (diving && !reduced) pose='tumble';
   if (pose!=='air') trick=0;
   if (reduced) {t=turns=0;age=trick?0:pose==='headplant'?.45:pose==='faceplant'?.85:.9;}
@@ -708,7 +709,9 @@ export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,b
   const sheet=sprite(head,pose,t,age,turns,boost,air,trick,reduced && pose!=='rail'?0:slide,gold);
   const u=unit/80;
   c.imageSmoothingEnabled=false;
-  c.drawImage(sheet,Math.round(x-ox*u),Math.round(y)-oy*u,w*u,h*u);
+  const left=Math.round(x-ox*u),top=Math.round(y)-oy*u;
+  if (fire>0) bodyFire(c,sheet,left,top,w*u,h*u,reduced?0:elapsed,fire);
+  c.drawImage(sheet,left,top,w*u,h*u);
   c.restore();
 }
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {startCourse} from '../race.js';
 import {ziwei} from '../runners.js';
-import {snowGoal,stepSnow,jumpSnow,releaseSnow,startSnow,turnSeconds,validSnow,railApproach,restoreSnow,goalKey} from '../snowboard.js';
+import {snowGoal,stepSnow,jumpSnow,releaseSnow,startSnow,turnSeconds,validSnow,railApproach,restoreSnow,goalKey,onEdge,atTopSpeed,trickPoints} from '../snowboard.js';
 
 const dt=1/120, silent=()=>{}, kmh=4.5*3.6;
 const speedCap=65, maxRailKmh=speedCap-2.15*kmh;
@@ -491,7 +491,7 @@ for(let seed=0;seed<64;seed++) {
 // A normal jump across boxes does not break a grab chain. Repeat, land
 // on snow, then start again. Check the score and chain after every save.
 for (const [seed,inputs,expected] of [
-  [519,[[108,276],[510,666],[894,1038],[1230,1368],[1560,1692]],[50,135,245,355,465]],
+  [519,[[108,276],[510,666],[894,1038],[1230,1368],[1560,1692]],[50,135,245,405,615]],
   [1,[[288,296],[493,501],[727,735],[908,916],[1169,1177],[1328,1336],[1530,1538],[1692,1700],
     [1799,1807],[1954,2077],[2248,2344],[2483,2596]],null]
 ]) {
@@ -539,4 +539,43 @@ for (const [seed,inputs,expected] of [
   restoreSnow(saved);
   assert.deepEqual(saved.board.legacy,{score:275,perfects:2});
   assert.equal(saved.score,285);
+}
+
+
+// Take the first stripe, the middle or the very last frame of the stripe.
+// The cap can be reached on takeoff itself. Every following triple should
+// catch the next box on the unchanged arc, even at both release limits.
+for (const delay of [0,12,42]) for (const ratio of [.8,.9,1]) {
+  const s=newRide(undefined,delay+Math.round(10*ratio)), b=s.board;
+  const stripe=()=>onEdge(s) && b.railEnd-s.distance<=Math.max(s.velocity*dt,(1-ratio)*(b.railEnd-b.railFrom));
+  for(let frame=0;frame<6000;frame++) {
+    if(s.leap<0) {
+      if(b.railEnd && stripe() && s.velocity*kmh>=speedCap-2) break;
+      if(b.railEnd?stripe():b.rails.find(r=>!r.passed)?.x-s.distance<.53*s.velocity) jumpSnow(s,silent);
+    }
+    tick(s);
+  }
+  const before=s.score;
+  for(let i=1;i<=10;i++) {
+    until(s,stripe);
+    hold(s);
+    assert.ok(atTopSpeed(s));
+    until(s,()=>b.cue);
+    tick(s,delay);
+    release(s);
+    until(s,()=>s.leap<0);
+    assert.equal(b.chain,i);
+    assert.equal(b.lastAward,trickPoints(i));
+    assert.ok(b.railEnd-s.distance>.25*s.velocity);
+    assert.equal(s.lives,4);
+  }
+  assert.equal(b.grabScore,1575);
+  assert.equal(s.score,before+1675);
+  const previous=checkpoint(s);
+  delete previous.board.lastAward;
+  restoreSnow(previous);
+  assert.equal(previous.board.lastAward,100);
+  assert.equal(previous.score,s.score);
+  assert.equal(previous.board.chain,10);
+  assert.ok(validSnow(previous,previous.course,ziwei,0));
 }

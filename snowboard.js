@@ -5,10 +5,10 @@ import {courseRandom} from './race.js?v=night74';
 export const snowCourse={id:'snowboard',name:'单板滑雪',scene:'snow',target:null,timeLimit:90,
   pace:'medium',food:'none',weights:'none',coffee:false,wells:false,sport:false,energy:false};
 export const edgePoints=10, edgeFraction=.20;
-export const trickTier=chain=>Math.min(chain,3);
-const awards=[0,50,75,100];
+const awards=[0,50,75,100,150,200];
+export const trickTier=chain=>Math.min(chain,awards.length-1);
 export const trickPoints=chain=>awards[trickTier(chain)];
-export const snowTip='轻点跳，长按转圈，亮圈松手抓板。没落雪就能连招，依次加 50、75、100 分，之后每次加 100 分。滑上障碍提速，末端斜纹起跳加 10 分。摔倒扣一心，速度重置，分数保留。';
+export const snowTip='轻点跳，长按转圈，亮圈松手抓板。没落雪就能连招，依次加 50、75、100、150、200 分，五连起每次 200 分。滑上障碍提速，斜纹起跳加 10 分。摔倒扣心不扣分。';
 export const lateWindow=.25;
 export const fallTime=b=>b.headplant?1.5:b.faceplant?2.2:.9;
 const earlyWindow=.10, trickCount=5;
@@ -33,7 +33,9 @@ const initialSpeed=2.15,acceleration=.009,speedGain=.48;
 const airTime=.86, peak=1.05, turnDistance=.35*initialSpeed;
 export const metresPerStep=4.5,glowDuration=.74;
 export const turnSeconds=s=>turnDistance/s.velocity;
-const freezeTicks=15,kmhPerUnit=metresPerStep*3.6,topKmh=65;
+export const freezeTicks=15;
+const kmhPerUnit=metresPerStep*3.6,topKmh=65;
+export const atTopSpeed=s=>s.velocity>=topKmh/kmhPerUnit;
 const railGain=.1,edgeGain=2;
 const nose=.12,lip=.24,boardNose=.62;
 // After a grab the extended nose can touch first. Do not award any
@@ -53,13 +55,24 @@ function deckTime(launch,height) {
   const offset=launch/(4*peak);
   return airTime*(1-offset+Math.sqrt((1+offset)**2-height/peak))/2;
 }
-// At speed choose either a linked rail within the normal triple's reach
-// or a longer gap with time for a fresh jump. Draw once, before the next
-// feature comes into view. Released jumps never retarget a feature.
-function railGap(s) {
-  const roll=courseRandom(s), v=speed(s.board);
+// Choose the gap once, before the next feature comes into view.
+// Released jumps never retarget a feature.
+function railGap(s,width) {
+  const b=s.board,roll=courseRandom(s),v=speed(b);
   if (v<2.6) return 4.3+2.45*roll;
   const triple=turnDistance*3;
+  // This rail is queued seven units ahead. Allow for both its own
+  // speed gains and the previous rail if its exit is still ahead.
+  const previous=b.rails[b.rails.length-1];
+  const pending=previous && previous.x+previous.width>=s.distance;
+  const gain=(width+(pending?previous.width:0))*metresPerStep*railGain+(pending?2:1)*edgeGain;
+  const approach=(b.next+width-s.distance)/v;
+  if (speed(b,approach)*kmhPerUnit+gain>=topKmh) {
+    // At the cap, 4.61–4.69 covers both ends of the release window:
+    // a nose catch off the first stripe, or time to jump off the next rail.
+    const launch=Math.min(topKmh/kmhPerUnit,v+edgeGain/kmhPerUnit);
+    return triple+.58*launch+.03+.07*roll;
+  }
   if (roll<.55) return triple+.58*v-.16+.30*(roll/.55);
   // A late release can use 0.96 s of travel in addition to the spins.
   // Allow for speed earned before take-off and a further 0.42 s on snow.
@@ -85,12 +98,16 @@ export function railApproach(s) {
 }
 // A nose-first contact pivots across the box as the bindings arrive.
 export const crossBoard=offset=>Math.max(0,Math.min(1,1+offset/boardNose));
-const trickStats=()=>({grabs:0,grabScore:0,chain:0,bestChain:0,edgeFlash:0});
+const trickStats=()=>({grabs:0,grabScore:0,chain:0,bestChain:0,edgeFlash:0,lastAward:0});
 // An old save contains points already banked but no count of successful
 // grabs. Carry the total forward once, without replaying a bonus or a voice.
 export function restoreSnow(s) {
   const b=s.board;
-  if (b.grabs!==undefined) return;
+  if (b.grabs!==undefined) {
+    // night86 could be saved mid-pose with a lower score on grabs 4+.
+    b.lastAward??=Math.min(100,trickPoints(b.chain));
+    return;
+  }
   Object.assign(b,trickStats(),{legacy:{score:s.score,perfects:b.perfects??0}});
   if (b.label?.startsWith('压线 ')) b.edgeFlash=b.fade;
   delete b.railStart;
@@ -113,8 +130,9 @@ function fillRails(s) {
       b.done=true;
       break;
     }
+    const gap=railGap(s,width);
     b.rails.push({x:b.next,width,height,kind});
-    b.next+=width+railGap(s);
+    b.next+=width+gap;
   }
   if (b.rails[0]?.x+b.rails[0]?.width<s.distance-3) b.rails.shift();
 }
@@ -189,6 +207,7 @@ function celebrate(s,play) {
   b.chain++;
   b.bestChain=Math.max(b.bestChain,b.chain);
   const points=trickPoints(b.chain);
+  b.lastAward=points;
   b.grabScore+=points;
   s.score+=points;
   play('fullSpin');
@@ -339,7 +358,7 @@ export function validSnow(s,c,runner,day) {
     (!b.armed || (b.cue && b.turns>2 && b.turns<3)) && (!b.diving || (b.turns===3 && s.leap>=0)) &&
     Number.isFinite(s.leap) && s.leap>=-1 && s.leap<=airTime && b.down<=fallTime(b) && b.turns<=3 &&
     (b.railKmh??0)<=topKmh-initialSpeed*kmhPerUnit && nonnegative(b.next) && b.next>=s.distance && b.next<s.distance+20 &&
-    b.chain<=b.bestChain && b.bestChain<=b.grabs && b.grabs<=s.jumps && b.edgeFlash<=.9 &&
+    awards.includes(b.lastAward) && b.chain<=b.bestChain && b.bestChain<=b.grabs && b.grabs<=s.jumps && b.edgeFlash<=.9 &&
     (!b.legacy || (Number.isSafeInteger(b.legacy.score) && nonnegative(b.legacy.score) &&
       Number.isSafeInteger(b.legacy.perfects) && nonnegative(b.legacy.perfects) && b.legacy.perfects<=(b.perfects??0))) &&
     Array.isArray(b.rails) && b.rails.length<=4 &&

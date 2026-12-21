@@ -8,7 +8,7 @@
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2?v=night86") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night87") format("woff2");
   font-display: swap;
 }
 :root {
@@ -1205,6 +1205,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   #snowPicker {width:min(94vw,760px);--gap:8px;}
   #snowPicker #snowOptions {grid-template-columns:1fr 1.25fr;column-gap:14px;}
   #snowPicker #snowSave {min-width:40%;}
+  #snowPicker .snowTips {gap:5px;}
 }
 @media (orientation:landscape) and (max-height:360px) {
   #snowPicker {--gap:5px;}

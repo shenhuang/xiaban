@@ -1,5 +1,6 @@
-import {drawBoarder} from './boarder-art.js?v=night85';
-import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,trickPoints,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night86';
+import {spinHalo,drawGrade} from './snow-effects.js?v=night87';
+import {drawBoarder} from './boarder-art.js?v=night87';
+import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,atTopSpeed,freezeTicks,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night87';
 import {runningLine} from './lane.js?v=night71';
 import {courseRandom} from './race.js?v=night74';
 
@@ -50,84 +51,6 @@ function feature(c,x,y,w,h,u,kind,active,perfect=false,step=u) {
   c.restore();
 }
 
-// Keep the original gold ring inside each larger burst. A second grab
-// adds an icy outer orbit, then a third lights up the tips of a sunburst.
-function spinHalo(c,x,y,u,left,still,tier) {
-  const age=1-left/glowDuration;
-  const step=Math.max(1,Math.round(u/46));
-  const p=still?.42:1-(1-age)**3;
-  const radius=(.61+.15*p)*u;
-  const strength=still?.86:Math.min(1,(1-age)*2.35);
-  c.save();
-  c.translate(Math.round(x),Math.round(y-u*.53));
-  c.globalAlpha=strength;
-  const light=c.createRadialGradient(0,0,0,0,0,radius*1.27);
-  light.addColorStop(0,'#fffce4');light.addColorStop(.47,'#ffe961');
-  light.addColorStop(.7,'#ffb21e99');light.addColorStop(1,'#ff932200');
-  c.fillStyle=light;
-  c.fillRect(-1.3*radius,-1.3*radius,2.6*radius,2.6*radius);
-  c.scale(step,step);
-  const r=radius/step;
-  const box=(x,y,w,h,color)=>{
-    c.fillStyle=color;
-    c.fillRect(Math.round(x),Math.round(y),w,h);
-  };
-  // Step along a rounded pixel circle so the arc thickness doesn't vary
-  // with the viewport or angle. Leave a gap at the top for the score.
-  const turn=Math.PI*2;
-  if (tier>=2) {
-    const hot=tier===3,outer=r*(1.21+p*.06),arc=hot?'#fa3658':'#355fff';
-    const core=hot?'#ffdf52':'#65ffff';
-    for (let i=0;i<144;i++) {
-      if (i%24>=17 || Math.abs(i-108)<9) continue;
-      const a=turn*i/144+.22-.45*p;
-      const dx=Math.cos(a)*outer,dy=Math.sin(a)*outer;
-      box(dx-1,dy-1,4,4,arc);
-      box(dx,dy,2,2,core);
-    }
-    for (let i=0;i<12;i++) {
-      if (i===9) continue;
-      const a=turn*i/12+.08-.16*p;
-      const length=hot?r*(.51+.34*p):r*.17;
-      const n=Math.round(length*(i%2?.63:1));
-      for (let j=0;j<n;j++) {
-        const dist=outer-2+j;
-        const k=1+Math.floor((hot?3:2)*(1-j/n));
-        const dx=dist*Math.cos(a),dy=dist*Math.sin(a);
-        box(dx-k,dy-k,k*2+1,k*2+1,arc);
-        box(dx-k+1,dy-k+1,k*2-1,k*2-1,core);
-      }
-      if (hot) {
-        const d=outer+n+3+4*p;
-        box(d*Math.cos(a)-1,d*Math.sin(a)-1,3,3,'#fffecc');
-      }
-    }
-  }
-  for (let i=0;i<160;i++) {
-    if (i%20>14 || Math.abs(i-120)<9) continue;
-    const a=i*turn/160+p*.13;
-    const dx=Math.cos(a)*r,dy=Math.sin(a)*r;
-    box(dx-1,dy-1,3,3,'#ffa62f');
-  }
-  for (let i=0;i<160;i++) {
-    if (i%20>14 || Math.abs(i-120)<9) continue;
-    const a=i*turn/160+p*.13;
-    box(Math.cos(a)*r-.5,Math.sin(a)*r-.5,2,2,'#fffcca');
-  }
-  for (let i=0;i<12;i++) {
-    if (i===9) continue;
-    const a=i*turn/12-.11+.23*p,reach=r*(i%2?1.16:.86)+2*p;
-    const dx=Math.round(reach*Math.cos(a)),dy=Math.round(reach*Math.sin(a));
-    const k=i%3?2:3;
-    box(dx-k-1,dy-1,2*k+3,3,'#ed871a');
-    box(dx-1,dy-k-1,3,2*k+3,'#ed871a');
-    box(dx-k,dy,2*k+1,1,'#fff493');
-    box(dx,dy-k,1,2*k+1,'#fff493');
-    box(dx-1,dy-1,3,3,'#fffde6');
-  }
-  c.restore();
-}
-
 // A reflection stays on the lip while the rider takes the gold edge away.
 function lipLight(c,y,span,u,light,still) {
   const lip=span*edgeFraction,age=1-light;
@@ -151,10 +74,11 @@ function lipLight(c,y,span,u,light,still) {
 // The rider's line stays conversational. Put points beside him so the
 // timing cues, speech and pose never compete for the same bubble.
 const boasts=['这招帅吧？','拍到了吗？','这张发我！','看我这腰！','倒着也帅！'];
-function award(c,x,y,u,points,chain,age,still) {
+function award(c,x,y,u,points,tier,age,still,elapsed=0,width=0) {
   const font=Math.round(Math.max(19,Math.min(38,u*.26)));
   c.save();
-  c.translate(Math.round(x+u*(chain?1.09:.81)),Math.round(y-u*(.66+(still?0:age*.3))));
+  const left=Math.round(x+u*(tier?.96:.81));
+  c.translate(left,Math.round(y-u*(.59+(still?0:age*.22))));
   c.globalAlpha=Math.min(1,(1-age)*5);
   c.textAlign='left';c.textBaseline='middle';
   c.font=font+'px Arcade, sans-serif';
@@ -162,14 +86,44 @@ function award(c,x,y,u,points,chain,age,still) {
   const text='+'+points;
   c.strokeStyle='#221437';
   c.strokeText(text,0,0);
-  c.fillStyle=chain===2?'#7effff':chain>=3?'#ffae71':'#fff16e';
+  c.fillStyle=tier===2?'#a9f9ff':'#fff16e';
   c.fillText(text,0,0);
+  if (tier>1) {
+    const start=c.measureText(text).width+u*.08;
+    drawGrade(c,start,0,u,tier,elapsed,still,width-left-start-5);
+  }
   c.restore();
+}
+
+// Keep only recent, already-displayed air poses. Sampling by distance
+// makes the two trailing images stop with the rider during a freeze.
+const trails=new WeakMap();
+function afterimages(c,head,s,x,line,u,t,options) {
+  const b=s.board;
+  const past=trails.get(b) || [];
+  while (past.length && s.distance-past[past.length-1].distance>.48) past.pop();
+  let previous;
+  for (const [gap,opacity] of [[.32,.13],[.16,.24]]) {
+    const frame=past.find(f=>s.distance-f.distance>=gap-.03);
+    if (!frame || frame===previous) continue;
+    c.save();
+    c.globalAlpha=opacity;
+    drawBoarder(c,head,x-(s.distance-frame.distance)*u,line-frame.air*u,u,frame.time,frame.options);
+    c.restore();
+    previous=frame;
+  }
+  if (!past.length || s.distance-past[0].distance>=.05) {
+    past.unshift({distance:s.distance,air:s.air,time:t,options});
+    trails.set(b,past);
+  }
 }
 
 export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
   const line=runningLine(floor,u), b=s.board;
   const gold=Math.min(1,Math.max(0,(b.edgeFlash-.38)/.34));
+  const fast=atTopSpeed(s);
+  const tier=trickTier(b.chain);
+  const elapsed=(freezeTicks-(b.freeze||0))/120+glowDuration-b.glow;
   if (home) feature(c,.48*w,line-.34*u,.43*w,.34*u,u,0,false);
   else for (const rail of b.rails) {
     const left=x+(rail.x-s.distance)*step, span=rail.width*step;
@@ -216,15 +170,19 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
     c.arc(0,0,u*.62,-Math.PI/2,Math.PI*(1.5-2*(b.wait||0)/lateWindow));c.stroke();
     c.restore();
   }
-  if (b.glow>0) spinHalo(c,x,y,u,b.glow,reduced,trickTier(b.chain));
+  if (b.glow>0) spinHalo(c,x,y,u,b.glow/glowDuration,tier||3,reduced);
   const trick=b.turns===3 && b.glow>glowDuration-.32?b.trick:0;
   const age=b.diving?Math.min(1,(s.leap-.38)/.37):trick?glowDuration-b.glow:fallTime(b)-b.down;
   const cross=b.railEnd?crossBoard(s.distance-b.railFrom):pose!=='air'?0:b.launch && s.leap<.18?1-s.leap/.18:railApproach(s);
   const slide=cross*cross*(3-2*cross);
-  drawBoarder(c,head,x,y,u,t,{pose,trick,slide,gold,air:s.air,turns:b.turns,age,diving:b.diving,boost:s.velocity>2.63,reduced});
+  const options={pose,trick,slide,gold:fast?1:gold,air:s.air,turns:b.turns,age,diving:b.diving,boost:s.velocity>2.63,reduced};
+  if (fast && pose==='air' && !reduced && !b.diving) afterimages(c,head,s,x,line,u,t,options);
+  else trails.delete(b);
+  const fire=tier===5?Math.min(1,b.glow*4):0;
+  drawBoarder(c,head,x,y,u,t,options,fire,elapsed);
   if (home) return;
   const posed=b.glow>0 && b.turns===3 && !b.diving;
-  if (posed && b.chain) award(c,x,y,u,trickPoints(b.chain),b.chain,1-b.glow/glowDuration,reduced);
+  if (posed && b.chain) award(c,x,y,u,b.lastAward,tier,1-b.glow/glowDuration,reduced,elapsed,w);
   else if (b.edgeFlash>0 && b.perfects>(b.legacy?.perfects||0))
     award(c,x,y,u,edgePoints,0,1-b.edgeFlash/.9,reduced);
   let label='';
