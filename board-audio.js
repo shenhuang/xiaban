@@ -67,7 +67,38 @@ function sound(ctx,kind) {
 }
 
 export function createBoardAudio() {
-  let context,bank,active;
+  let context,bank,active,calls,loading,announcement;
+  // One short mono recording, in three 1.5 second slots. Load during
+  // countdown. Never play a late call over a subsequent jump or a pause.
+  function prepare(ctx) {
+    if (calls || loading) return;
+    loading=fetch(new URL('./assets/snow-calls.mp3?v=night86',import.meta.url))
+      .then(response=>{
+        if (!response.ok) throw Error('Snow calls unavailable');
+        return response.arrayBuffer();
+      })
+      .then(bytes=>ctx.decodeAudioData(bytes))
+      .then(buffer=>{
+        const samples=buffer.getChannelData(0),size=Math.round(buffer.sampleRate*1.5);
+        calls=[0,1,2].map(index=>{
+          const clip=ctx.createBuffer(1,size,buffer.sampleRate);
+          clip.getChannelData(0).set(samples.subarray(index*size,(index+1)*size));
+          return clip;
+        });
+      })
+      .catch(()=>{}) // The original chord still plays offline.
+      .finally(()=>{loading=null;});
+  }
+  function announce(ctx,startCue,tier) {
+    if (!calls) return;
+    const source=ctx.createBufferSource(),level=ctx.createGain();
+    source.buffer=calls[tier-1];
+    level.gain.value=.30;
+    source.connect(level);
+    // Keep the first bite of the rail behind the last syllable of the call.
+    announcement={ctx,until:ctx.currentTime+[0,.56,.79,1.05][tier]};
+    startCue(source,level,ctx.currentTime+.035,source.buffer.duration);
+  }
   function sample(ctx,kind) {
     if (ctx!==context) {
       stop();
@@ -86,7 +117,9 @@ export function createBoardAudio() {
       return;
     }
     const t=source.context.currentTime;
-    level.gain.setValueAtTime(1,t);
+    const value=level.gain.value;
+    level.gain.cancelScheduledValues(t);
+    level.gain.setValueAtTime(value,t);
     level.gain.linearRampToValueAtTime(0,t+.012);
     source.stop(t+.012);
   }
@@ -97,6 +130,10 @@ export function createBoardAudio() {
       source.loop=true;
       // Only the first contact has a sharp onset.
       source.loopStart=.17;
+      if (announcement?.ctx===ctx && ctx.currentTime<announcement.until) {
+        level.gain.setValueAtTime(.33,ctx.currentTime);
+        level.gain.setTargetAtTime(1,announcement.until,.045);
+      }
       source.connect(level).connect(output);
       source.onended=()=>{source.disconnect();level.disconnect();};
       active={source,level};
@@ -111,5 +148,5 @@ export function createBoardAudio() {
     source.connect(level);
     startCue(source,level,ctx.currentTime,source.buffer.duration);
   }
-  return {grind,fall,stop};
+  return {grind,fall,stop,prepare,announce};
 }

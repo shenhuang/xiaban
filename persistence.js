@@ -1,4 +1,4 @@
-import {validSnow} from './snowboard.js?v=night85';
+import {validSnow,restoreSnow} from './snowboard.js?v=night86';
 import {validChase,validEncounter} from './chase.js?v=night74';
 import {canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night74';
 import {gum,milk} from './toys.js?v=night71';
@@ -281,6 +281,7 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
           if (state.runner==='sophia' && state.scene==='shanghai' && !course.duel &&
               !course.scene && !state.course.scene) state.course.scene=course.scene='shanghai';
           updatePlaylandSave(state);
+          if (state.board) restoreSnow(state);
           // Existing romance runs keep their food density, live hearts and
           // remaining pickups. Start a full meal timer only if it is new.
           if (state.scene==='romance' && state.holiday===false) {

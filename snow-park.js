@@ -1,5 +1,5 @@
 import {drawBoarder} from './boarder-art.js?v=night85';
-import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,trickPoints,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night85';
+import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,trickPoints,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night86';
 import {runningLine} from './lane.js?v=night71';
 import {courseRandom} from './race.js?v=night74';
 
@@ -50,9 +50,9 @@ function feature(c,x,y,w,h,u,kind,active,perfect=false,step=u) {
   c.restore();
 }
 
-// The final turn gets a single gold pulse. Draw its light behind the body
-// and let the square sparks break out past the shoulders and board.
-function spinHalo(c,x,y,u,left,still) {
+// Keep the original gold ring inside each larger burst. A second grab
+// adds an icy outer orbit, then a third lights up the tips of a sunburst.
+function spinHalo(c,x,y,u,left,still,tier) {
   const age=1-left/glowDuration;
   const step=Math.max(1,Math.round(u/46));
   const p=still?.42:1-(1-age)**3;
@@ -75,6 +75,34 @@ function spinHalo(c,x,y,u,left,still) {
   // Step along a rounded pixel circle so the arc thickness doesn't vary
   // with the viewport or angle. Leave a gap at the top for the score.
   const turn=Math.PI*2;
+  if (tier>=2) {
+    const hot=tier===3,outer=r*(1.21+p*.06),arc=hot?'#fa3658':'#355fff';
+    const core=hot?'#ffdf52':'#65ffff';
+    for (let i=0;i<144;i++) {
+      if (i%24>=17 || Math.abs(i-108)<9) continue;
+      const a=turn*i/144+.22-.45*p;
+      const dx=Math.cos(a)*outer,dy=Math.sin(a)*outer;
+      box(dx-1,dy-1,4,4,arc);
+      box(dx,dy,2,2,core);
+    }
+    for (let i=0;i<12;i++) {
+      if (i===9) continue;
+      const a=turn*i/12+.08-.16*p;
+      const length=hot?r*(.51+.34*p):r*.17;
+      const n=Math.round(length*(i%2?.63:1));
+      for (let j=0;j<n;j++) {
+        const dist=outer-2+j;
+        const k=1+Math.floor((hot?3:2)*(1-j/n));
+        const dx=dist*Math.cos(a),dy=dist*Math.sin(a);
+        box(dx-k,dy-k,k*2+1,k*2+1,arc);
+        box(dx-k+1,dy-k+1,k*2-1,k*2-1,core);
+      }
+      if (hot) {
+        const d=outer+n+3+4*p;
+        box(d*Math.cos(a)-1,d*Math.sin(a)-1,3,3,'#fffecc');
+      }
+    }
+  }
   for (let i=0;i<160;i++) {
     if (i%20>14 || Math.abs(i-120)<9) continue;
     const a=i*turn/160+p*.13;
@@ -120,9 +148,28 @@ function lipLight(c,y,span,u,light,still) {
   c.restore();
 }
 
+// The rider's line stays conversational. Put points beside him so the
+// timing cues, speech and pose never compete for the same bubble.
+const boasts=['这招帅吧？','拍到了吗？','这张发我！','看我这腰！','倒着也帅！'];
+function award(c,x,y,u,points,chain,age,still) {
+  const font=Math.round(Math.max(19,Math.min(38,u*.26)));
+  c.save();
+  c.translate(Math.round(x+u*(chain?1.09:.81)),Math.round(y-u*(.66+(still?0:age*.3))));
+  c.globalAlpha=Math.min(1,(1-age)*5);
+  c.textAlign='left';c.textBaseline='middle';
+  c.font=font+'px Arcade, sans-serif';
+  c.lineWidth=Math.max(4,font*.22);c.lineJoin='round';
+  const text='+'+points;
+  c.strokeStyle='#221437';
+  c.strokeText(text,0,0);
+  c.fillStyle=chain===2?'#7effff':chain>=3?'#ffae71':'#fff16e';
+  c.fillText(text,0,0);
+  c.restore();
+}
+
 export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
   const line=runningLine(floor,u), b=s.board;
-  const gold=b.fade>0 && b.label==='压线 +'+edgePoints?Math.min(1,Math.max(0,(b.fade-.38)/.34)):0;
+  const gold=Math.min(1,Math.max(0,(b.edgeFlash-.38)/.34));
   if (home) feature(c,.48*w,line-.34*u,.43*w,.34*u,u,0,false);
   else for (const rail of b.rails) {
     const left=x+(rail.x-s.distance)*step, span=rail.width*step;
@@ -169,24 +216,32 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
     c.arc(0,0,u*.62,-Math.PI/2,Math.PI*(1.5-2*(b.wait||0)/lateWindow));c.stroke();
     c.restore();
   }
-  if (b.glow>0) spinHalo(c,x,y,u,b.glow,reduced);
+  if (b.glow>0) spinHalo(c,x,y,u,b.glow,reduced,trickTier(b.chain));
   const trick=b.turns===3 && b.glow>glowDuration-.32?b.trick:0;
   const age=b.diving?Math.min(1,(s.leap-.38)/.37):trick?glowDuration-b.glow:fallTime(b)-b.down;
   const cross=b.railEnd?crossBoard(s.distance-b.railFrom):pose!=='air'?0:b.launch && s.leap<.18?1-s.leap/.18:railApproach(s);
   const slide=cross*cross*(3-2*cross);
   drawBoarder(c,head,x,y,u,t,{pose,trick,slide,gold,air:s.air,turns:b.turns,age,diving:b.diving,boost:s.velocity>2.63,reduced});
   if (home) return;
+  const posed=b.glow>0 && b.turns===3 && !b.diving;
+  if (posed && b.chain) award(c,x,y,u,trickPoints(b.chain),b.chain,1-b.glow/glowDuration,reduced);
+  else if (b.edgeFlash>0 && b.perfects>(b.legacy?.perfects||0))
+    award(c,x,y,u,edgePoints,0,1-b.edgeFlash/.9,reduced);
   let label='';
-  if (b.down) label=b.label;
-  else if (onEdge(s)) label='跳！+25';
-  else if (b.railEnd) label=(b.railEnd-s.distance<.5*s.velocity?'再跳！':'滑行 ')+'+'+(s.score-b.railStart);
-  else if (b.diving) label='糟了！';
+  if (b.down) label=b.headplant?'谁关的灯？':b.faceplant?'这段别发！':'哎哟，我的屁股！';
+  else if (onEdge(s)) label='跳！';
+  else if (b.railEnd) label=b.railEnd-s.distance<.5*s.velocity?'准备跳！':'稳住！';
+  else if (b.diving) label='完了！';
   else if (cue) label='松手！';
-  else if (b.glow>0 && b.turns===3) label='1080° +'+trickPoints;
+  else if (posed) label=boasts[b.trick-1];
   else if (b.turns>=1) label=b.turns>=2 && s.input!=null?'准备松手':Math.floor(b.turns)*360+'°';
-  else if (b.fade>0) label=b.label;
+  else if (b.edgeFlash>0) label='刚刚好！';
   else if (!s.jumps && t<3) label='轻点跳，长按转圈';
-  if (label) speech(label,x+u*.12,y-u*(b.down&&!b.headplant?.95:1.26),b.down||b.diving?'pain':b.railEnd||cue?'greeting':'note');
+  if (label) {
+    const top=y-u*(posed?1.43:b.down&&!b.headplant?.95:1.26);
+    const side=top<82 && !b.down;
+    speech(label,x+u*(side?1.26:.12),side?y-u:top,b.down||b.diving?'pain':b.railEnd||cue?'greeting':'note');
+  }
 }
 
 // This is a separate character, not the wave that unlocks Nezha's companion.

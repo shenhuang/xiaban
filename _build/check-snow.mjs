@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {startCourse} from '../race.js';
 import {ziwei} from '../runners.js';
-import {snowGoal,stepSnow,jumpSnow,releaseSnow,startSnow,turnSeconds,validSnow,railApproach} from '../snowboard.js';
+import {snowGoal,stepSnow,jumpSnow,releaseSnow,startSnow,turnSeconds,validSnow,railApproach,restoreSnow,goalKey} from '../snowboard.js';
 
 const dt=1/120, silent=()=>{}, kmh=4.5*3.6;
 const speedCap=65, maxRailKmh=speedCap-2.15*kmh;
@@ -121,7 +121,8 @@ function windowTest(streakTime,railKmh) {
       assert.ok(Math.abs(s.time-missed-.16)<=dt);
       assert.ok(b.headplant && b.faceplant);
       assert.equal(s.lives,3);
-      assert.equal(s.score,40);
+      assert.equal(s.score,60);
+      assert.equal(b.chain,0);
       assert.deepEqual(cues,[...prompt,'tumble','faceplant']);
     } else {
       if (offset<0) {
@@ -132,13 +133,13 @@ function windowTest(streakTime,railKmh) {
         tick(s,1,sound);
       }
       assert.deepEqual(cues,[...prompt,'fullSpin']);
-      assert.equal(s.score,100);
+      assert.equal(s.score,110);
       assert.equal(b.spins,3);
       assert.equal(b.freeze,15);
       assert.ok(b.glow>0 && !b.cue && !b.armed && b.wait===null);
       tick(s,15+90,sound);
       assert.equal(b.glow,0);
-      assert.equal(s.score,100);
+      assert.equal(s.score,110);
       assert.equal(s.lives,4);
       assert.deepEqual(cues,[...prompt,'fullSpin','powder']);
     }
@@ -192,7 +193,7 @@ for (const offset of [-12,0,30]) {
     release(s);
     const armed=checkpoint(s);
     tick(armed,12);
-    assert.equal(armed.score,40);
+    assert.equal(armed.score,50);
     assert.equal(armed.board.freeze,15);
   }
 }
@@ -216,7 +217,7 @@ for (const initial of [0,65]) {
   assert.equal(missed.score,held.score);
   assert.equal(held.lives,3);
   assert.ok(b.headplant && b.rails[0].hit && b.grinds===0);
-  assert.equal(held.score,Math.max(0,initial-20));
+  assert.equal(held.score,initial);
   release(held);
   const rest=recovery(held,1.5);
   tick(rest,36);
@@ -243,7 +244,9 @@ for (let seed=1;seed<=24;seed++) {
     poses.add(b.trick);
     assert.equal(s.layoutRng,rng);
     assert.ok(validSnow(s,s.course,ziwei,0));
-    assert.equal(s.score,(i+1)*40);
+    assert.equal(s.score,(i+1)*50);
+    assert.equal(b.chain,1);
+    assert.equal(b.grabs,i+1);
     const saved=structuredClone(s);
     tick(s,15);
     assert.equal(b.freeze,0);
@@ -264,7 +267,7 @@ hold(burst);
 tick(burst,regular);
 release(burst);
 tick(burst,375-regular);
-assert.equal(burst.score,20);
+assert.equal(burst.score,50);
 assert.equal(burst.lives,3);
 assert.ok(burst.board.down && !burst.board.faceplant && !burst.board.headplant);
 
@@ -281,7 +284,7 @@ for (const [lip,front,catchNose] of [[true,5.580264,true],[false,5.25,true],[fal
   tick(s,104);
   release(s);
   assert.equal(b.freeze,15);
-  const score=lip?65:40;
+  const score=lip?60:50;
   assert.equal(s.score,score);
   const open=checkpoint(s);
   open.board.rails=[];
@@ -352,10 +355,11 @@ for (const exit of [false,true]) {
     near(b.slid,metres);
     near(b.railKmh,metres*.1);
     near(s.velocity*kmh,expectedKmh(s.time,metres*.1));
-    assert.equal(s.score,Math.floor(b.slid*10));
+    assert.equal(s.score,0);
     if (exit && metres>5) break;
   }
-  assert.ok(s.score>40 && b.railKmh>0);
+  assert.ok(b.slid>4 && b.railKmh>0);
+  s.score=50;
   checkpoint(s);
   if (exit) {
     jumpSnow(s,silent);
@@ -372,7 +376,7 @@ for (const exit of [false,true]) {
     assert.ok(b.faceplant && !b.headplant);
     recovery(s,2.2);
   }
-  assert.equal(s.score,Math.floor(b.slid*10)-(exit?0:20));
+  assert.equal(s.score,50);
   checkpoint(s);
   tick(s,480);
   assert.ok(s.finished);
@@ -386,6 +390,7 @@ for (const edge of [false,true]) {
   until(s,()=>s.distance>=b.railFrom+(b.railEnd-b.railFrom)*(edge?.85:.55));
   const earned=b.slid*.1+(edge?2:0);
   jumpSnow(s,silent);
+  assert.equal(s.score,edge?10:0);
   near(b.railKmh,earned);
   near(s.velocity*kmh,expectedKmh(s.time,earned));
   const resumed=checkpoint(s);
@@ -450,7 +455,7 @@ for (const progress of [.799,.8,.99,1,1.01]) {
   jumpSnow(s,e=>events.push(e));
   jumpSnow(s,e=>events.push(e));
   const edge=progress>=.8 && progress<=1;
-  assert.equal(s.score,score+(edge?25:0));
+  assert.equal(s.score,score+(edge?10:0));
   assert.equal(b.perfects,edge?1:0);
   near(b.railKmh,pace+(edge?2:0));
   assert.deepEqual(events,[edge?'perfect':'jump']);
@@ -480,5 +485,58 @@ for(let seed=0;seed<64;seed++) {
   assert.ok(b.grinds>20);
   near(s.velocity*kmh,speedCap);
   near(b.railKmh,maxRailKmh);
-  assert.equal(s.score,Math.floor(b.slid*10)+25*b.perfects);
+  assert.equal(s.score,10*b.perfects);
+}
+
+// A normal jump across boxes does not break a grab chain. Repeat, land
+// on snow, then start again. Check the score and chain after every save.
+for (const [seed,inputs,expected] of [
+  [519,[[108,276],[510,666],[894,1038],[1230,1368],[1560,1692]],[50,135,245,355,465]],
+  [1,[[288,296],[493,501],[727,735],[908,916],[1169,1177],[1328,1336],[1530,1538],[1692,1700],
+    [1799,1807],[1954,2077],[2248,2344],[2483,2596]],null]
+]) {
+  let s=newRide(undefined,seed),now=0;
+  for (const [i,[start,end]] of inputs.entries()) {
+    tick(s,start-now);
+    hold(s);
+    tick(s,end-start);
+    release(s);
+    tick(s,13);
+    now=end+13;
+    const b=s.board;
+    if (expected) {
+      assert.equal(b.chain,i+1);
+      assert.equal(s.score,expected[i]);
+    } else if (i>=9) {
+      assert.equal(b.chain,i===11?2:1);
+      assert.equal(b.grabScore,i===11?125:50);
+    }
+    assert.equal(s.score,b.perfects*10+b.grabScore);
+    s=checkpoint(s);
+  }
+  assert.equal(s.board.bestChain,expected?5:2);
+  until(s,()=>s.board.chain===0);
+  assert.equal(s.board.bestChain,expected?5:2);
+  assert.equal(s.score,s.board.perfects*10+s.board.grabScore);
+}
+
+// Old distance scores are retained, never paid again, and never become
+// the record to beat for new runs. Old labels cannot flash a new award.
+{
+  const s=firstRail(),b=s.board;
+  s.score=275;
+  for (const key of ['grabs','grabScore','chain','bestChain','edgeFlash']) delete b[key];
+  Object.assign(b,{perfects:2,railStart:275,fade:0,label:'滑行 +0'});
+  restoreSnow(s);
+  assert.equal(goalKey(s.course,b),'snow-best-t90');
+  assert.equal(goalKey(s.course,newRide().board),'snow-best-v2-t90');
+  assert.equal(goalKey({target:500},newRide().board),'snow-best-v2-m500');
+  until(s,()=>s.distance>=b.railEnd-.2);
+  assert.equal(s.score,275);
+  jumpSnow(s,silent);
+  assert.equal(s.score,285);
+  const saved=checkpoint(s);
+  restoreSnow(saved);
+  assert.deepEqual(saved.board.legacy,{score:275,perfects:2});
+  assert.equal(saved.score,285);
 }

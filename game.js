@@ -1,9 +1,9 @@
-import {createBoardAudio} from './board-audio.js?v=night75';
+import {createBoardAudio} from './board-audio.js?v=night86';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night85';
-import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night85';
-import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds} from './snowboard.js?v=night85';
-import {createSnowPicker} from './snow-picker.js?v=night85';
+import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night86';
+import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds,trickTier} from './snowboard.js?v=night86';
+import {createSnowPicker} from './snow-picker.js?v=night86';
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {drawCouple} from './couple.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
@@ -30,7 +30,7 @@ import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,creat
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night85';
+import {createPersistence} from './persistence.js?v=night86';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night74';
@@ -47,7 +47,7 @@ import {defaultMap,createSelections,mapNames} from './selections.js?v=night83';
 import {createMapPicker} from './map-picker.js?v=night85';
 import {createModePicker} from './modes.js?v=night83';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night85';
+import {renderRun} from './summary.js?v=night86';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night75';
 import {drawStadium} from './stadium.js?v=night74';
@@ -145,6 +145,7 @@ function syncMusic(newRun=false) {
   const active=soundOn && (menu || newRun || mode==='running' || previewMusic) && !document.hidden;
   if (!active || menu || levels.effects===0) {waves.stop();snowSteps.stop();}
   if (!active || mode!=='running' || !levels.effects) boardAudio.stop();
+  if (state?.board && synth && soundOn && levels.effects && (newRun || mode==='running' || mode==='countdown')) boardAudio.prepare(synth);
   const beach=!menu && state?.scene==='beach';
   const night=beach && newRun ? Number(opensAtNight(state.course.tide,selectedRunner)) : beach ? beachLight(state).night : 0;
   // The seal's home preview is ashore. Start filtering the opening stream
@@ -386,7 +387,11 @@ function play(kind) {
   } else if (kind==='fullSpin') {
     // Resolve the two rising notes into a sustained chord. The lip jump
     // uses three short, separated tones so the two rewards stay distinct.
-    [659,831,988,1319].forEach((f,i)=>tone(f,f,.39,i*.016,'triangle',.088));
+    const tier=trickTier(state.board.chain);
+    boardAudio.announce(synth,startCue,tier);
+    [659,831,988,1319].forEach((f,i)=>tone(f,f,.39,i*.016,'triangle',.065));
+    if (tier>1) tone(1661,1661,.24,.27,'sine',.055);
+    if (tier>2) tone(2217,2217,.3,.35,'sine',.055);
     tone(1976,1976,.2,.13,'sine',.067);
     tone(2637,2637,.26,.205,'sine',.04);
   } else if (kind==='powder') {
@@ -1214,7 +1219,7 @@ function modeTo(value,initialRunner=selectedRunner) {
     $('reportAvatar').src=state.board?avatar.toDataURL():avatarUrl(state.runner,state.scene);
     $('reportAvatar').alt=state.runner.name;
     renderRun({
-      board:state.board,personalScore:state.board?readPreference(goalKey(state.course),0):null,
+      board:state.board,personalScore:state.board?readPreference(goalKey(state.course,state.board),0):null,
       chase:state.chase,challengeUrl:state.chase || state.board?null:makeChallengeUrl(state),duelResult:resultAgainst(state,rival),
       district: state.board?'室内雪场':state.scene==='stadium'?'江湾体育场':state.scene==='playland'?'淘气堡':state.scene==='beach'?'海岛':districtAt(meters(),state.course.target===null,state.scene==='tokyo',state.scene==='festival',state.scene==='christmas',state.scene==='romance'), distance:meters(), best,
       lightShow:state.loveShow, runner:state.runner, scene:state.scene, culprit:state.culprit, lives:state.lives, thoughtHeals:state.thoughtHeals,
@@ -1310,7 +1315,7 @@ function updateProgress() {
   const streak = s.board ? (s.velocity*metresPerStep*3.6).toFixed(1)+' km/h'
     : s.streak ? s.streak+' 连击' : '';
   if ($('streak').textContent !== streak) $('streak').textContent=streak;
-  const combo = s.streak ? s.multiplier+'×' : '';
+  const combo = s.board?.chain ? s.board.chain+' 连招' : s.streak ? s.multiplier+'×' : '';
   if ($('combo').textContent !== combo) $('combo').textContent=combo;
   const score = s.coins ? '¥'+s.score : s.score+' 分';
   if (s.runner.duo) {
@@ -2100,17 +2105,15 @@ function updateSnow(s,dt) {
   if (lives!==s.lives) {
     releaseInput();
     updateHud();
-    if (!s.lives) {
-      storePreference(goalKey(s.course),Math.max(s.score,Number(readPreference(goalKey(s.course),0))));
-      return modeTo('dying');
-    }
   }
-  if (limit && s.time+1e-7>=limit) {
+  if (s.lives && limit && s.time+1e-7>=limit) {
     s.time=limit;
     s.finished=true;
   }
-  if (s.finished) {
-    storePreference(goalKey(s.course),Math.max(s.score,Number(readPreference(goalKey(s.course),0))));
+  if (!s.lives || s.finished) {
+    const key=goalKey(s.course,b);
+    storePreference(key,Math.max(s.score,Number(readPreference(key,0))));
+    if (!s.lives) return modeTo('dying');
     releaseInput();
     modeTo('over');
     play('finish');

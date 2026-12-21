@@ -1,4 +1,4 @@
-import {goalName} from './snowboard.js?v=night85';
+import {goalName,edgePoints} from './snowboard.js?v=night86';
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
 import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night74';
@@ -335,13 +335,16 @@ export function renderRun(run) {
     write('resultScore','滑了 '+Math.floor(distance)+' 米');
     write('comboBest','摔倒 '+falls+' 次');
     document.getElementById('pitCount').hidden=true;
-    write('comment',!snow.grinds?'试着跳上障碍，滑到斜纹再跳！':
-      !finished?'下次稳住，滑到箭头再起跳！':falls?'摔完接着滑，雪里也能翻盘！':'全程没摔，收板回家！');
+    write('comment',snow.bestChain>=2?'一口气连了 '+snow.bestChain+' 招，拍到了吧？':
+      snow.grabs?falls?'抓板那段发我，摔的那段别发！':'刚才那一跳，够帅吧？':
+      falls?'雪有点凉，再滑一趟！':snow.perfects?'刚好踩着斜纹，起飞！':'下一趟，给你看个绝招！');
     write('durationLabel','滑雪时长');
     write('paceLabel','空中转体');
     write('pace',snow.spins);
     write('calories',Math.floor(snow.slid*10)/10);
-    write('energyDetails','压线起跳 '+(snow.perfects||0)+' 次 · 每次加 25 分 · 摔倒扣 20 分');
+    const edges=(snow.perfects||0)-(snow.legacy?.perfects||0);
+    const carried=snow.legacy?'原有 '+snow.legacy.score+' 分 · ':'';
+    write('energyDetails',carried+'压线 '+edges+' 次 +'+edges*edgePoints+' · 抓板 '+snow.grabs+' 次 +'+snow.grabScore);
     write('actionType','跳跃次数');
     write('jumps',jumps);
     write('liftLabel','滑上障碍');
