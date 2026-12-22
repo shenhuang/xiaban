@@ -71,7 +71,7 @@ export function drawSnowStage(ctx,w,h,floorY,unit,t,scroll,stepX,reduced,kind,b,
     else rooftop(scene,now,drift);
     repeat(c,scene.track,offset,top);
     snow(c,width,now,ice);
-    if(ice) lights(scene,x,y,u,now,drift,b.chain,age,reduced);
+    if(ice) lights(scene,x,y,u,now,drift,b,age,reduced);
     else if(!reduced && b.chain>=10 && age<1) {
       if(b.chain>=15) airStrike(c,b,age);
       else twinGuns(c,x,y-u*.55,u,b,age);
@@ -495,7 +495,12 @@ function glowSticks(c,t,d,chain,age,reduced) {
       const group=floor(i/3)+row,side=wrap(i,2)?1:-1;
       const x=i*11+row*5-offset+side*4,y=196+row*13-round(6*rise)-wrap(i,3);
       const wave=sin(t*(5.7+wrap(group,3)*.57)+group*1.85+i*.26);
-      const ax=x+round(wave*(4+rise)),ay=y-round(9+rise*2-abs(wave)*2);
+      const ripple=rise*max(0,1-abs(x/w-(age-.19)*2.1)*5);
+      const ax=x+round(wave*(4+rise)),ay=y-round(9+rise*2-abs(wave)*2+8*ripple);
+      if(ripple>.1) {
+        glow(c,ax,ay,round(14*ripple),'#cff5ff');
+        if(ripple>.65) glint(c,ax,ay,2);
+      }
       const blue=wrap(group,2)===0;
       glow(c,(x+ax)/2,(y+ay)/2,7,blue?'#1c9ffa':'#db54ed');
       line(c,blue?'#2889ec':'#b250d6',x,y,ax,ay,2);
@@ -511,74 +516,191 @@ function glowSticks(c,t,d,chain,age,reduced) {
   }
   c.restore();
 }
-function lights({c,house,shade,width:w,height:h},x,y,u,t,d,chain,age,reduced) {
+// The beam dissolves into a circular pool of light centred on the torso.
+// Both masks follow the current jump. The track never supplies an ellipse.
+function followSpot(c,shade,x,y,u,w,h,beam,t,on) {
+  const lamp=min(w*.52,x+u*.95),r=u*.79;
+  shade.clearRect(0,0,w,h);
+  box(shade,'#03031cce',0,0,w,top);
+  box(shade,'#07092987',0,top,w,base-top);
+  box(shade,'#05051f9e',0,base,w,h-base);
+  const beamEnd=y-r*.17;
+  function ray(ctx,col,width) {
+    poly(ctx,col,lamp-2,0,lamp+2,0,x+width,beamEnd,x-width,beamEnd);
+  }
+  function pool(ctx,stops) {
+    const g=ctx.createRadialGradient(x,y,0,x,y,r*1.28);
+    for(const [at,col] of stops) g.addColorStop(at,col);
+    box(ctx,g,x-r*1.3,y-r*1.3,r*2.6,r*2.6);
+  }
+  if(on) {
+    shade.save();
+    shade.globalCompositeOperation='destination-out';
+    for(const a of [.84,.75,.64]) ray(shade,'#00000020',r*a);
+    pool(shade,[[0,'#fff'],[.70,'#fff'],[.78,'#ffffffb8'],[.81,'#ffffff35'],[1,'#ffffff00']]);
+    shade.restore();
+  }
+  c.save();
+  c.globalAlpha=beam;c.drawImage(shade.canvas,0,0);
+  if(on) {
+    const g=c.createLinearGradient(0,0,0,beamEnd);
+    g.addColorStop(0,'#c3cdff9e');g.addColorStop(.56,'#c0b6ff70');g.addColorStop(1,'#d3eeff00');
+    ray(c,g,r*.78);ray(c,g,r*.56);
+    pool(c,[[0,'#fffaffeb'],[.46,'#e1f5ffcf'],[.70,'#c2d5ff9c'],[.765,'#e3f9ffb9'],[.79,'#a789fd32'],[1,'#7abfff00']]);
+    for(let i=0;i<15;i++) {
+      const p=wrap(i*.372+t*.12,1);
+      const px=lamp+(x-lamp+sin(i*37+t)*r*.58)*p;
+      box(c,'#e7fbffcc',px,beamEnd*p);
+      if(i%5===0) glint(c,px,beamEnd*p,1,'#dfefff95');
+    }
+  }
+  c.restore();
+}
+
+// Two fans of curved flight feathers, each with its own hinge and a row
+// of short coverts. The tips open last, then dissolve into falling stars.
+function wings(c,x,y,u,age) {
+  if(age>=.74) return;
+  const open=ease(age/.23),fade=1-ease((age-.37)/.33);
+  c.save();
+  c.translate(round(x),round(y+.1*u));
+  // Allow room for the lifted tips and their glints on portrait phones.
+  const span=min(u,(x-3)/1.22);
+  for(const side of [-1,1]) {
+    const blue=side<0;
+    const wing=blue?['#4250ae','#5e9ae2','#85e7ff','#e6ffff']:['#6040a6','#926aea','#e3a4ff','#fff1ff'];
+    c.save();
+    c.scale(side*(blue?span:min(u,span*1.11))/70,u/70);
+    c.rotate(.36*(1-open)-.13*ease((age-.32)/.29));
+    c.globalAlpha=fade;
+    for(let j=0;j<10;j++) {
+      const a=ease((age-j*.006)/.215),f=j/9;
+      const dx=(22+49*a)*(1+.19*sin(f*PI)-.4*f*f);
+      const dy=(-16-52*a)+f*(37+44*a);
+      const root=5+f*8,elbow=12+14*a-6*f;
+      // Serrated, overlapping primaries with a bright folded edge.
+      c.beginPath();
+      c.moveTo(root,2);
+      c.bezierCurveTo(elbow,-15,dx*.77,dy*.45,dx,dy);
+      c.quadraticCurveTo(dx,dy+13,dx*.76,dy*.67+7);
+      c.quadraticCurveTo(elbow+7,19-j*.7,root,2);
+      c.strokeStyle=wing[0];c.lineWidth=2.2;c.stroke();
+      c.fillStyle=wing[1+j%2];c.fill();
+      c.beginPath();c.moveTo(root+2,0);
+      c.quadraticCurveTo(dx*.72,dy*.32,dx,dy);
+      c.quadraticCurveTo(dx*.88,dy*.44,root+2,0);
+      c.fillStyle=wing[3];c.fill();
+      if(j%3===0) {
+        glow(c,dx,dy,8,wing[2]);glint(c,dx,dy,2);
+      }
+    }
+    for(let i=0;i<6;i++) {
+      const dx=21+open*(22-i*1.7),dy=-30+8*i;
+      poly(c,wing[0],4,3,dx-5,dy+1,dx,dy,dx-5,dy+8,19,10);
+      poly(c,wing[2],5,1,dx-6,dy+1,dx,dy,dx-8,dy+7,16,6);
+      line(c,wing[3],12,0,dx-1,dy);
+    }
+    c.restore();
+  }
+  c.restore();
+}
+
+function silverStars(c,w,x,y,u,age) {
+  const p=ease((age-.12)/.43),fade=1-ease((age-.54)/.32);
+  if(!p || !fade) return;
+  c.save();
+  const span=w-x,sy=min(87,y-u*.56);
+  let prev;
+  // A chain of silver stars runs from the wing to the far curtain.
+  for(let i=0;i<11;i++) {
+    const k=i/10,px=x+k*span*.98,py=sy-23*sin(PI*k)+10*cos(i*2.1);
+    const lit=ease((p-k*.87)/.13);
+    if(!lit) break;
+    c.globalAlpha=fade*lit;
+    if(prev) line(c,'#c6eaff9c',...prev,px,py);
+    glow(c,px,py,i%3?8:16,i%2?'#81dfff':'#d69bff');
+    glint(c,px,py,i%3?2:5,i%2?'#f6e4ff':'#b8faff');
+    prev=[px,py];
+  }
+  const r=rand(821);
+  for(let i=0;i<ceil(w/6);i++) {
+    const f=r(),a=(age-.18-f*.25-r()*.14)/.38;
+    const sx=f*w,fall=82+82*r();
+    if(a<=0 || a>=1) continue;
+    const px=sx-26*a,py=sy-22+fall*a*a;
+    c.globalAlpha=fade*sin(PI*a);
+    const tint=i%2?'#f8caff':'#a5fcff';
+    line(c,tint+'7a',px,py,px+2,py-12*a);
+    if(i%3) box(c,tint,px,py,2,2);
+    else {glow(c,px,py,9,tint);glint(c,px,py,3,tint);}
+  }
+  c.restore();
+}
+
+// A cut-glass blossom on the ice. Anchor it to the rink, independently of
+// the circle following the dancer; a softer reflection spills below the lip.
+function iceBloom(c,x,u,age) {
+  const p=(age-.20)/.65;
+  if(p<=0 || p>=1) return;
+  const grow=ease(p*2.48),rad=u*1.79*grow;
+  c.save();
+  c.translate(round(x+.32*u),center);c.scale(1,.42);
+  c.globalAlpha=.90*grow*(1-ease((p-.47)/.53));
+  glow(c,0,0,rad*1.46,'#84faff');
+  for(let layer=0;layer<2;layer++) {
+    c.rotate(.19+.31*p);
+    for(let i=0;i<12;i++) {
+      c.rotate(PI/6);
+      const l=rad*(layer?.62:1)*(i%2?.82:1);
+      poly(c,layer?'#ffbcfcbe':'#8a72eca8',0,0,l*.61,-l*.154,l,0,l*.63,l*.158);
+      poly(c,layer?'#ecbaff':'#7ae9ffed',0,0,l*.64,-l*.103,l,0,l*.52,l*.05);
+      poly(c,'#f1feff',0,0,l*.6,-l*.034,l,0,l*.59,l*.036);
+      line(c,'#ffffff',l*.62,-l*.15,l,0);
+      line(c,'#d5fffa',l,0,l*.62,l*.15);
+      glint(c,l,0,i%2?2:4);
+    }
+  }
+  glow(c,0,0,rad*.4,'#efffff');
+  glint(c,0,0,round(rad*.15));
+  c.restore();
+}
+
+// Follow the chest as the legs rise in the jeté and the stag leap. The
+// pose blends back into the glide on the same clock as the dancer.
+const chestLift=[0,.06,.26,.13,0,.23];
+function lights({c,house,shade,width:w,height:h},x,y,u,t,d,b,age,reduced) {
+  const {chain}=b;
   const beam=chain<7?1:chain<10?0:chain===10&&!reduced?ease(age/.64):1;
   if(beam<1) {
     c.save();c.globalAlpha=1-beam;c.drawImage(house,0,0);c.restore();
   }
   if(!beam) return;
-  // The aperture lets through the actual scene, including snow and drifting
-  // feathers, and always leaves both boundaries of the track readable.
-  const lamp=min(w*.52,x+u*.95),r=u*.67;
-  shade.clearRect(0,0,w,h);
-  box(shade,'#03031cce',0,0,w,top);
-  box(shade,'#07092987',0,top,w,base-top);
-  box(shade,'#05051f9e',0,base,w,h-base);
-  if(chain>=10) {
-    shade.save();
-    shade.globalCompositeOperation='destination-out';
-    for(const a of [1.15,1.05,1,.95,.88])
-      poly(shade,'#00000044',lamp-2,0,lamp+2,0,x+r*a,y,x-r*a,y);
-    glow(shade,x,y-u*.38,u*.96,'#ffffff');
-    shade.restore();
-  }
-  c.save();
-  c.globalAlpha=beam;c.drawImage(shade.canvas,0,0);
-  if(chain<10) {c.restore();return;}
-  const g=c.createLinearGradient(lamp,0,x,y);
-  g.addColorStop(0,'#b0c4ff89');g.addColorStop(.6,'#e9dbff67');g.addColorStop(1,'#c3f1ffa6');
-  poly(c,g,lamp-2,0,lamp+2,0,x+r,y,x-r,y);
-  poly(c,'#ecf5ff29',lamp-1,0,lamp+1,0,x+r*.70,y,x-r*.70,y);
-  glow(c,x,y-u*.42,u*.93,'#adcbff');
-  c.beginPath();c.ellipse(x,y,r,r*.17,0,0,PI*2);c.fillStyle='#e9faffbd';c.fill();
-  c.beginPath();c.ellipse(x,y,r*.75,r*.10,0,0,PI*2);c.fillStyle='#f4fffbdb';c.fill();
-  for(let i=0;i<15;i++) {
-    const p=wrap(i*.372+t*.12,1);
-    const px=lamp+(x-lamp+sin(i*37+t)*r*.92)*p;
-    box(c,'#e7fbffcc',px,y*p);
-    if(i%5===0) glint(c,px,y*p,1,'#dfefff95');
-  }
-  c.restore();
-  if(chain>=15) glowSticks(c,t,d,chain,age,reduced);
+  const lift=reduced?0:(chestLift[b.trick]||0)*(1-ease((age-.17)/.25));
+  const cy=y-u*(.54+lift);
+  followSpot(c,shade,x,cy,u,w,h,beam,t,chain>=10);
   if(chain<15) return;
-  // Shimmer follows the skates without sampling/storing a replay of the rider.
+  const first=chain===15&&!reduced;
+  if(first) {
+    silverStars(c,w,x,cy,u,age);
+    iceBloom(c,x,u,age);
+  }
+  glowSticks(c,t,d,chain,age,reduced);
+  if(first) wings(c,x,cy,u,age);
   for(let i=0;i<8;i++) {
     const p=wrap(i/8+t*1.4,1),d=p*u*1.5;
     const h=sin(p*5+t*3+i)*u*.14;
     if(i%3) box(c,'#a8feff',x-d,y-h,2,2);
     else glint(c,x-d,y-h,2,'#e5ffff');
   }
-  const first=chain===15,duration=first?.8:.31;
-  if(reduced || age>=duration) return;
-  const p=age/duration,rad=u*(first?.73:.32)*(.16+.84*ease(p*2.2));
-  c.save();
-  c.globalAlpha=(first?.96:.6)*(1-ease((p-.45)/.55));
-  c.translate(round(x),round(y));
-  glow(c,0,0,rad,'#99efff');
-  const count=first?10:6;
-  for(let i=0;i<count;i++) {
-    const a=i*PI*2/count+.23*p,l=rad*(1-.21*(i%2));
-    c.save();c.rotate(a);c.scale(1,i%2?.56:.84);
-    poly(c,'#74cfffab',0,0,l*.63,-l*.18,l,0,l*.68,l*.17);
-    poly(c,'#ebffff',0,0,l*.64,-l*.09,l,0,l*.48,l*.05);
-    if(first) {
-      line(c,'#eaffff',l*.66,0,l*.84,l*.17);
-      line(c,'#eaffff',l*.66,0,l*.84,-l*.17);
-      glint(c,l*1.17,0,2);
+  if(chain>15 && !reduced && age<.31) {
+    const p=age/.31,rad=u*.36*ease(p*2.7);
+    c.save();c.globalAlpha=.75*(1-ease((p-.45)/.55));
+    for(let i=0;i<6;i++) {
+      const a=i*PI/3+p*.34;
+      glint(c,x+rad*cos(a),y+rad*sin(a),2,'#baeeff');
     }
     c.restore();
   }
-  c.restore();
 }
 
 // Two distinct bearings per grab. Use saved cosmetic values for deterministic

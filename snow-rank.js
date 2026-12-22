@@ -43,13 +43,25 @@ const rows={
   O:[14,17,17,17,17,17,14], R:[30,17,17,30,20,18,17],
   S:[15,16,16,14,1,1,30], T:[31,4,4,4,4,4,4],
   V:[17,17,17,17,17,10,4], Y:[17,17,10,4,4,4,4],
-  Z:[31,1,2,4,8,16,31], '!':[4,4,4,4,4,0,4]
+  Z:[31,1,2,4,8,16,31], '!':[16,16,16,16,16,0,16],
+  // Ballet titles keep the capitals at seven rows, with five-row
+  // lowercase bodies, two dots above ö and a descender below g.
+  a:[0,0,14,1,15,17,15], b:[16,16,30,17,17,17,30],
+  d:[1,1,15,17,17,17,15], e:[0,0,14,17,31,16,15],
+  f:[6,8,30,8,8,8,8], g:[0,0,15,17,17,17,15,1,14],
+  h:[16,16,30,17,17,17,17], i:[16,0,16,16,16,16,16],
+  l:[16,16,16,16,16,16,8], m:[0,0,26,21,21,21,21],
+  n:[0,0,30,17,17,17,17], o:[0,0,14,17,17,17,14],
+  ö:[10,0,14,17,17,17,14], r:[0,0,22,24,16,16,16],
+  s:[0,0,15,16,14,1,30], t:[8,8,30,8,8,8,6],
+  u:[0,0,17,17,17,17,15], v:[0,0,17,17,17,10,4]
 };
+const widths={'!':1,f:4,i:1,l:2,r:4,t:4};
 const basic=['','BRAVO!','AMAZING!','STYLISH!','SMOKING STYLE!',"SMOKIN' SICK STYLE!"];
 const calls={
   female:[...basic.slice(0,5),"SMOKIN' SEXY STYLE!"],
   heli:['','BADASS!','AWESOME!','STEEL!','STEEL STRIKE!','SAVAGE STEEL STORM!'],
-  bag:['','BALLETIC!','ASSONANT!','SERAPHIC!','SERAPHIC SYMPHONY!','SPLENDID SERAPHIC SYMPHONY!']
+  bag:['','Bravourös!','Anmutig!','Strahlend!','Sanfte Serenade!','Sinfonie Silberner Sterne!']
 };
 const titles=new Map();
 // Keep each word and its initial on the same arcade palette.
@@ -71,20 +83,22 @@ function titleArt(tier,kind) {
   c.translate(160,110);
   c.rotate(-.065);
   for (let line=0;line<words.length;line++) {
-    const word=words[line],end=word.endsWith('!');
+    const word=words[line];
     const row=line-(words.length-1)/2;
     const letters=new Path2D();
-    for(let i=0;i<word.length;i++) {
-      rows[word[i]].forEach((bits,y)=>{
+    let advance=0;
+    for(const char of word) {
+      rows[char].forEach((bits,y)=>{
         for(let x=0;x<5;x++) if(bits & (16>>x))
-          letters.rect(i*6+x-(word[i]==='!'?2:0),y,1.08,1.08);
+          letters.rect(advance+x,y,1.08,1.08);
       });
+      advance+=(widths[char]||5)+1;
     }
-    const k=Math.min(7.2,(words.length===1?252:222)/(word.length*6-(end?5:1)));
+    const width=advance-1,k=Math.min(7.2,(words.length===1?252:222)/width);
     c.save();
     c.translate(row*10,row*56);
-    c.scale(k,k);
-    c.transform(1,0,-.21,1,-(word.length*6-(end?5:1))/2+.73,-3.5);
+    c.scale(k,kind==='bag'?Math.min(6.6,k*1.19):k);
+    c.transform(1,0,-.21,1,-width/2+.73,-3.5);
     c.lineJoin='miter';
     const face=c.createLinearGradient(0,0,0,7);
     face.addColorStop(0,'#fff');

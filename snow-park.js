@@ -1,6 +1,6 @@
 import {selfKind} from './self-runner.js?v=night92';
 import {signature,spinHalo,grabElapsed,impact} from './snow-effects.js?v=night92';
-import {drawBoarder} from './boarder-art.js?v=night92';
+import {drawBoarder} from './boarder-art.js?v=night94';
 import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,atTopSpeed,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night92';
 import {runningLine} from './lane.js?v=night71';
 import {courseRandom} from './race.js?v=night92';
@@ -181,12 +181,13 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,mode,reduced,speech,profile
     c.restore();
   }
   const encore=b.chain>15;
-  if (b.glow>0 && !encore) {
+  if (b.glow>0 && !encore && !(ice && tier===5)) {
     if (ice || steel) signature(c,x,y,u,kind,tier,elapsed,reduced);
     else spinHalo(c,x,y,u,b.glow/glowDuration,tier,reduced,elapsed);
   }
   const trail=mode==='running' && fast && !reduced && !b.diving && !b.down;
-  const options={...motion,...profile,stage:b.stage||0,chain:b.chain,trail,gold:fast?1:gold,air:s.air,turns:b.turns,diving:b.diving,boost:s.velocity>2.63,reduced};
+  const spot=ice && b.chain>=10?(b.chain===10&&!reduced?Math.min(1,elapsed/.64):1):0;
+  const options={...motion,...profile,spot,stage:b.stage||0,chain:b.chain,trail,gold:fast?1:gold,air:s.air,turns:b.turns,diving:b.diving,boost:s.velocity>2.63,reduced};
   // Float into the extension or recoil once, without changing collisions.
   const accent=trick && !reduced && !encore;
   const lift=accent && ice?Math.sin(Math.PI*Math.min(1,elapsed/.42)):0;

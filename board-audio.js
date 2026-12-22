@@ -76,7 +76,8 @@ export function createBoardAudio() {
     if (cast?.role===role) return cast.ready;
     const stage=role==='heli' || role==='bag';
     const current=cast={role,stage};
-    const file=role==='male'?'snow-calls.mp3?v=night91':'snow-calls-'+role+'.mp3?v='+(role==='heli'?'night93':'night92');
+    const revision={male:91,female:92,heli:93,bag:94}[role];
+    const file='snow-calls'+(role==='male'?'':'-'+role)+'.mp3?v=night'+revision;
     current.ready=fetch(new URL('./assets/'+file,import.meta.url))
       .then(response=>{
         if (!response.ok) throw Error('Snow calls unavailable');

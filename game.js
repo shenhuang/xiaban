@@ -1,13 +1,13 @@
 import {snowOpponent} from './snow-replay.js?v=night92';
-import {drawSnowStage} from './snow-stage.js?v=night93';
+import {drawSnowStage} from './snow-stage.js?v=night94';
 import {selfKind} from './self-runner.js?v=night92';
 import {updateSnowSpeed} from './snow-speed.js?v=night92';
-import {updateSnowRank} from './snow-rank.js?v=night92';
+import {updateSnowRank} from './snow-rank.js?v=night94';
 import {drawTrail} from './afterimages.js?v=night88';
-import {createBoardAudio} from './board-audio.js?v=night93';
+import {createBoardAudio} from './board-audio.js?v=night94';
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night92';
-import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night92';
+import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night94';
+import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night94';
 import {snowName,snowGoal,goalName,goalKey,snowTip,startSnow,advanceStage,stepSnow,jumpSnow,releaseSnow,cancelSnow,metresPerStep,turnSeconds,trickTier,isRankUp} from './snowboard.js?v=night92';
 import {createSnowPicker} from './snow-picker.js?v=night92';
 import {runningLine,trackTop} from './lane.js?v=night71';
@@ -50,7 +50,7 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,reserve
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {canSnow, isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night92';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night92';
-import {createMapPicker} from './map-picker.js?v=night92';
+import {createMapPicker} from './map-picker.js?v=night94';
 import {createModePicker} from './modes.js?v=night83';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
 import {renderRun} from './summary.js?v=night92';

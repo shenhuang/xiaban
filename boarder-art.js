@@ -733,7 +733,7 @@ function sprite(head,pose,t,age,turns,boost,air,trick,slide,gold,kind,photo,stag
   return art.canvas;
 }
 // y is the board contact line, already adjusted for a jump or rail.
-export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,boost=false,reduced=false,trick=0,diving=false,slide=pose==='rail'?1:0,gold=0,trail=false,kind='',photo=null,stage=0,chain=0,ghost=false}={},fire=false,elapsed=0) {
+export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,boost=false,reduced=false,trick=0,diving=false,slide=pose==='rail'?1:0,gold=0,trail=false,kind='',photo=null,stage=0,chain=0,ghost=false,spot=0}={},fire=false,elapsed=0) {
   if (ghost) {
     photo=null;stage=chain=gold=0;fire=trail=false;
   }
@@ -755,6 +755,13 @@ export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,b
   const echo=!ghost && !reduced && trick && elapsed<.16 && chain<=15;
   if (fire || echo) poseLight(c,sheet,left,top,w*u,h*u,echo?elapsed:null,fire?t:null,kind);
   c.drawImage(sheet,left,top,w*u,h*u);
+  if (spot && !ghost) {
+    // Catch the follow spot on the dancer herself, without washing out
+    // transparent pixels, the ink outlines or the speed echoes behind her.
+    c.globalCompositeOperation='screen';
+    c.globalAlpha*=.28*spot;
+    c.drawImage(sheet,left,top,w*u,h*u);
+  }
   c.restore();
 }
 
