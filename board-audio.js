@@ -76,7 +76,7 @@ export function createBoardAudio() {
     if (cast?.role===role) return cast.ready;
     const stage=role==='heli' || role==='bag';
     const current=cast={role,stage};
-    const file=role==='male'?'snow-calls.mp3?v=night91':'snow-calls-'+role+'.mp3?v=night92';
+    const file=role==='male'?'snow-calls.mp3?v=night91':'snow-calls-'+role+'.mp3?v='+(role==='heli'?'night93':'night92');
     current.ready=fetch(new URL('./assets/'+file,import.meta.url))
       .then(response=>{
         if (!response.ok) throw Error('Snow calls unavailable');
@@ -120,7 +120,7 @@ export function createBoardAudio() {
     if (tier===3 && promoted) cue(5,.24);
     if (tier===4 && (heli || promoted)) cue(6,promoted?.19:.29);
     if (tier===5) {
-      // A full salvo / standing ovation only on entering SSS. Subsequent
+      // A full air strike / standing ovation only on entering SSS. Subsequent
       // poses get a short, quiet response, never another full announcement.
       if (promoted) cue(7,heli?.24:.29,heli?0:.27);
       else cue(8,.115);

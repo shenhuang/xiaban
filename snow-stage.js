@@ -72,7 +72,10 @@ export function drawSnowStage(ctx,w,h,floorY,unit,t,scroll,stepX,reduced,kind,b,
     repeat(c,scene.track,offset,top);
     snow(c,width,now,ice);
     if(ice) lights(scene,x,y,u,now,drift,b.chain,age,reduced);
-    else if(b.chain>=10 && !reduced && age<1) salute(c,x,y-u*.55,u,b,age);
+    else if(!reduced && b.chain>=10 && age<1) {
+      if(b.chain>=15) airStrike(c,b,age);
+      else twinGuns(c,x,y-u*.55,u,b,age);
+    }
     if(scale>1 || ice) {
       const edge=ceil(scale);
       box(c,'#779dd8',0,top,width,edge);box(c,'#779dd8',0,base-edge,width,edge);
@@ -580,34 +583,17 @@ function lights({c,house,shade,width:w,height:h},x,y,u,t,d,chain,age,reduced) {
 
 // Two distinct bearings per grab. Use saved cosmetic values for deterministic
 // variation: don't consume the race PRNG or look up a target on the course.
-function salute(c,x,y,u,b,age) {
-  const full=b.chain===15,repeat=b.chain>15,duration=full?.84:repeat?.29:.55;
-  if(age>=duration) return;
-  const w=c.canvas.width,r=rand((b.grabs*23+b.trick)*947),p=age/duration;
+function twinGuns(c,x,y,u,b,age) {
+  if(age>=.55) return;
+  const w=c.canvas.width,r=rand((b.grabs*23+b.trick)*947),p=age/.55;
   c.save();
-  c.globalAlpha=(repeat?.63:1)*(1-ease((p-.76)/.24));
-  if(full) {
-    const wave=ease(p*1.55);
-    glow(c,x,y,min(w*.52,150),'#ffd379');
-    for(let i=0;i<2;i++) {
-      const v=x+(w-x)*(wave-i*.06);
-      line(c,'#ffffceac',v,0,v-63,top,2);
-      poly(c,'#f8804a40',v,0,v-63,top,v-86,top,v-25,0);
-    }
-  }
-  const n=full?max(6,min(10,ceil(w/72))):2;
-  for(let i=0;i<n;i++) {
-    const t=(p-(full?.3:.16)*(i/(n-1)))/(full?.63:.8);
-    // Each expired trail must still advance the local seed by two draws,
-    // or the next impact would jump to its neighbour's position.
-    const dx=full?w*(i+.25+r()*.5)/n-x:
-      i===0?(w-x)*(.6+r()*.35):x*(r()*.58-.90);
-    const dy=full?62+r()*101-y:
-      i===0?90+r()*95-y:44+r()*48-y;
+  c.globalAlpha=1-ease((p-.76)/.24);
+  for(let i=0;i<2;i++) {
+    const t=(p-.16*i)/.8;
+    const dx=i===0?(w-x)*(.6+r()*.35):x*(r()*.58-.90);
+    const dy=i===0?90+r()*95-y:44+r()*48-y;
     if(t<0 || t>1) continue;
-    const reach=repeat?.68:1;
-    const bend=full?33:10;
-    const px=k=>x+dx*k*reach,py=k=>y+dy*k*reach-bend*4*k*(1-k);
+    const px=k=>x+dx*k,py=k=>y+dy*k-40*k*(1-k);
     const q=t/.58;
     if(q<1.28) {
       for(let j=0;j<5;j++) {
@@ -622,7 +608,7 @@ function salute(c,x,y,u,b,age) {
     }
     if(q>=1) {
       const v=(t-.58)/.42;
-      const rad=min(full?26:repeat?8:15,u*.34)*(.3+.7*ease(v*1.8));
+      const rad=min(15,u*.34)*(.3+.7*ease(v*1.8));
       const tx=px(1),ty=py(1);
       c.save();c.globalAlpha*=1-ease((v-.45)/.55);
       glow(c,tx,ty,rad*1.5,'#ff6736');
@@ -634,6 +620,121 @@ function salute(c,x,y,u,b,age) {
       glint(c,tx,ty,round(5*(1-v)),'#fff8b7');
       c.restore();
     }
+  }
+  c.restore();
+}
+
+// One small pixel flipbook shared by all the impacts. Animate the hot core
+// first, then vent smoke through the gaps as the rim breaks into embers.
+const detonation=[];
+function blastFrame(frame) {
+  if(detonation[frame]) return detonation[frame];
+  const c=sheet(96,96),t=frame/22,r=rand(193);
+  const swell=1-(1-min(1,t*3))**3,spread=5+16*swell+6*t;
+  const disc=(color,x,y,d)=>{
+    const rad=round(d);
+    if(rad<1) return;
+    for(let j=-rad;j<=rad;j++) {
+      const half=round(sqrt(rad*rad-j*j));
+      box(c,color,x-half,y+j,2*half+1);
+    }
+  };
+  const cloud=[];
+  for(let i=0;i<9;i++) {
+    const a=(i+r()*.4)*PI*2/9,dist=spread*(.62+r()*.28);
+    cloud.push([48+dist*cos(a),50+dist*sin(a)-13*t*t,(.6+r()*.4)*(5+14*swell-8*t*t)]);
+  }
+  // Paint each contour across all lobes before the next colour.
+  for(const [color,inset,dy] of [['#292039',0,1],['#57283d',2,-1],['#a84037',4+12*t*t,-2],
+      ['#ff6123',5+8*t,-1],['#ffb52e',7+9*t,1],['#fff58c',9+11*t,2]]) {
+    for(const [x,y,d] of cloud) disc(color,x,y,d-inset);
+  }
+  const heat=1-ease((t-.18)/.58);
+  const radius=(10+16*swell)*heat;
+  disc('#ff7922',48,50,radius);
+  disc('#ffda40',48,50,radius*.89);
+  disc('#ffffbc',48,50,radius*.7);
+  if(t<.32) {
+    const reach=round(44-55*t);
+    box(c,'#fffde0',48-reach,49,reach*2,3);
+    box(c,'white',48,50-reach,2,reach*2);
+  }
+  for(let i=0;i<17;i++) {
+    const a=i*2.4,d=(26+17*r())*(.2+.8*swell)+t*3;
+    const x=47+d*cos(a),y=47+d*sin(a)*.88-24*t*(1-t);
+    line(c,i%3?'#ff7528':'#ffe470',x,y,x-8*heat*cos(a),y-8*heat*sin(a),i%2+1);
+    box(c,'#fff7a4',x,y,2,2);
+  }
+  return detonation[frame]=c.canvas;
+}
+
+function bomb(c,x,y,rad,elapsed,full) {
+  const flight=full?.17:.09,life=full?.35:.18;
+  if(elapsed < -flight || elapsed>=life) return;
+  if(elapsed<0) {
+    const k=-elapsed/flight,dy=k*(full?y+24:51);
+    const px=x+dy*.32,py=y-dy,tail=full?57:22;
+    // White nose, orange exhaust, tapering smoke. No whole-screen flash.
+    for(let j=0;j<4;j++) {
+      const d=tail*j*.25;
+      line(c,['#fffacf','#ffad3c','#ff5e2cba','#ffc79659'][j],
+        px+d*.32,py-d,px+(d+tail*.25)*.32,py-d-tail*.25,j===0&&full?3:j<2?2:1);
+    }
+    glow(c,px,py,full?9:5,'#ff692f');
+    box(c,'#ffffe4',px,py,full?4:2,full?6:3);
+    return;
+  }
+  const t=elapsed/life;
+  c.save();
+  c.globalAlpha*=1-ease((t-.48)/.52);
+  if(t<.55) glow(c,x,y,rad*1.7*(1-t),'#ff7c29');
+  const side=round(rad*2.4),half=round(side/2);
+  c.translate(round(x),round(y));
+  if(round(x+y)%2) c.scale(-1,1);
+  c.drawImage(blastFrame(floor(t*22)),-half,-half,side,side);
+  // Fragments fan up from the impact, then arc back down under gravity.
+  if(full) for(let i=0;i<6;i++) {
+    const speed=rad*(1.4+.23*(i%3)),a=(i+.5)*PI/6;
+    const vx=speed*cos(a),vy=-speed*(sin(a)+.54);
+    const dx=vx*t,dy=vy*t+1.9*rad*t*t;
+    line(c,'#ad3e21',dx,dy,dx-.12*vx,dy-.12*(vy+3.8*rad*t),2);
+    box(c,'#ffb039',dx,dy,3,2);box(c,'#fff0a4',dx,dy);
+  }
+  c.restore();
+}
+
+// Staggered salvos sweep the skyline at three depths. Coordinates are in
+// stage pixels, not world metres. No gameplay RNG, hitboxes or camera shake.
+function airStrike(c,b,age) {
+  const full=b.chain===15;
+  if(age>=(full?.85:.36)) return;
+  const w=c.canvas.width,h=c.canvas.height,r=rand((b.grabs*23+b.trick)*947);
+  c.save();
+  c.imageSmoothingEnabled=false;
+  if(full) {
+    const heat=ease(age/.22)*(1-ease((age-.45)/.34));
+    c.globalAlpha=heat;
+    wash(c,0,top,'#3116315c','#bf34261c','#ff652579');
+    wash(c,top,40,'#ff853994','#ffd1763b','#ff7c3a65');
+    c.globalAlpha=1;
+    for(let row=0;row<3;row++) {
+      const count=max(3,ceil(w/(54+15*row)));
+      for(let i=0;i<count;i++) {
+        const f=(i+.22+.56*r())/count,depth=(row%2?1-f:f);
+        const y=52+row*69+r()*(row===2?24:48);
+        const radius=(24+row*11)*(.8+r()*.32);
+        bomb(c,f*w,y,radius,age-(.11+.114*row+.135*depth+.02*r()),true);
+      }
+    }
+    // The near parapet catches the final wave, leaving the lane clear.
+    const n=max(2,ceil(w/132));
+    for(let i=0;i<n;i++) {
+      bomb(c,(i+.21+r()*.58)*w/n,h+4,43+r()*12,age-(.44+.055*r()),true);
+    }
+  } else {
+    c.globalAlpha=.74;
+    bomb(c,w*(.12+.24*r()),75+60*r(),11,age-.09,false);
+    bomb(c,w*(.67+.23*r()),113+63*r(),13,age-.17,false);
   }
   c.restore();
 }
