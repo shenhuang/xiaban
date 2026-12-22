@@ -1,3 +1,4 @@
+import {drawWing} from './swan-wing.js?v=night95';
 import {freezeTicks,glowDuration} from './snowboard.js?v=night92';
 
 // The clock keeps ticking through the 15-step freeze without advancing
@@ -139,7 +140,7 @@ export function poseLight(c,sheet,x,y,w,h,elapsed,fireTime,kind) {
 
 // An unfolding fan of pixel feathers and a pair of breech blocks give
 // the two special riders distinct rhythms inside the same release window.
-export function signature(c,x,y,u,kind,tier,elapsed,still) {
+export function signature(c,x,y,u,kind,tier,elapsed,still,chain) {
   const ice=kind==='bag',t=still?.18:elapsed;
   const life=ice?.62:.42;
   if (t>=life) return;
@@ -152,36 +153,24 @@ export function signature(c,x,y,u,kind,tier,elapsed,still) {
     c.fillRect(Math.round(a),Math.round(b),w,h);
   };
   if (ice) {
-    const p=Math.min(1,t/.32);
-    const lift=p*p*(3-2*p);
-    // The outer quills trace a wing. The shorter ones open slightly later.
-    const fan=[1,2,3,4,5,6][tier];
+    // The short fans match the current costume. Save the tall,
+    // two-colour spread and the flying pair for SSS.
+    const dark=chain>=8 && chain%2===0,open=Math.min(1,t/.21);
+    const span=.55+.069*tier;
     for (const side of [-1,1]) {
-      c.save();c.scale(side,1);
-      for(let j=fan-1;j>=0;j--) {
-        const w=50+11*lift-j*3,tip=2-33*lift+j*8;
-        const alpha=fade*(.48+.07*tier)*(1-j*.07);
-        c.globalAlpha=alpha;
-        for(let i=0;i<=w;i+=2) {
-          const q=i/w;
-          const dy=18+(tip-18)*q+Math.sin(q*Math.PI)*(6+j);
-          const h=1+Math.round(6*Math.sin(Math.PI*q));
-          box('#7464cb',i,dy+1,2,h+1);
-          box(j%2?'#adccff':'#98edff',i,dy,2,h);
-          box('#ffffff',i,dy-1,2,2);
-        }
-        const sx=w+3,sy=tip-4;
-        box('#eeffff',sx-2,sy,5,1);box('#fff',sx,sy-3,1,7);
-      }
+      c.save();c.translate(0,10);c.scale(side*span,span*.85);
+      c.rotate(.46-.056*tier);
+      c.globalAlpha=fade*(.54+.091*tier);
+      drawWing(c,dark,open,t,true);
       c.restore();
     }
     // Tiny feathers drift up after the pose, without another flash.
     for (let i=0;i<2+tier;i++) {
       const a=i*2.4,xx=Math.cos(a)*57+5*Math.sin(a+6*t),yy=34*Math.sin(a)+18-88*t;
       c.globalAlpha=fade*.9;
-      box('#97c2ff',xx-2,yy,4,2);
+      box(dark?'#ab85fe':'#97c2ff',xx-2,yy,4,2);
       box('#fff',xx,yy-2,2,3);
-      box('#eadaff',xx-3,yy+2,2,1);
+      box(dark?'#ffda96':'#eadaff',xx-3,yy+2,2,1);
     }
   } else {
     const close=Math.max(0,1-t/.082)**2;

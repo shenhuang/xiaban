@@ -13,7 +13,7 @@ import {drawDiver} from './diver-art.js?v=night56';
 import {drawSeal} from './seal-art.js?v=night55';
 
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder} from './boarder-art.js?v=night94';
+import {drawBoarder} from './boarder-art.js?v=night95';
 
 const descriptions={
   snow:'长按转圈，落上障碍滑行，末端再跳',

@@ -1,6 +1,8 @@
+import {drawWing} from './swan-wing.js?v=night95';
+import {swanFlight} from './swan-flight.js?v=night95';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {runningLine} from './lane.js?v=night71';
-import {grabElapsed} from './snow-effects.js?v=night92';
+import {grabElapsed} from './snow-effects.js?v=night95';
 
 // One background layer below the player, ghosts, rails and all play cues.
 // Match the hall's virtual pixels and the two edges around the running line.
@@ -350,10 +352,10 @@ function proscenium(c,w) {
 // the bills. Mirror just the pose; each bird has its own rim and plumage.
 function swanPair() {
   const c=sheet(100,44);
-  for(const black of [false,true]) {
-    c.save();c.translate(50,43);if(black)c.scale(-1,1);
-    const rim=black?'#d8dcff':'#a8adf4',deep=black?'#101431':'#c2d8ff';
-    const mid=black?'#282657':'#e5f2ff',light=black?'#6458af':'#ffffff';
+  for(const black of [true,false]) {
+    c.save();c.translate(50,43);if(!black)c.scale(-1,1);
+    const rim=black?'#d8bcff':'#8cc6fc',deep=black?'#191136':'#b1d9ff';
+    const mid=black?'#67469e':'#faffff';
     function plume(shape,col,border,weight) {
       const path=new Path2D(shape);
       c.strokeStyle=border;c.lineWidth=weight;c.stroke(path);
@@ -361,10 +363,11 @@ function swanPair() {
     }
     plume('M-42 -8 Q-20 -16 -16 -9 C-4 -18 -23 -22 -13 -32 Q-7 -37 -4 -31 L-3 -28 C-8 -31 -16 -29 -10 -20 Q1 -7 -14 -2 Q-27 3 -39 -3 Z',deep,rim,1.6);
     plume('M-16 -5 C-5 -15 -20 -21 -12 -31 Q-8 -34 -5 -30 C-12 -34 -17 -28 -11 -19 Q-2 -9 -16 -5',mid,mid,.9);
-    plume('M-16 -6 C-21 -19 -37 -13 -44 -26 Q-45 -13 -37 -9 L-46 -12 Q-42 -5 -31 -4 L-42 -3 Q-28 0 -16 -6Z',mid,rim,1.4);
-    plume('M-15 -6 Q-27 -15 -40 -19 Q-36 -12 -15 -6',light,light,.7);
-    plume('M-14 -5 Q-29 -11 -38 -11 Q-34 -7 -14 -5',light,light,.8);
-    line(c,light,-33,-5,-18,-5);box(c,light,-27,-3,10);
+    c.save();c.translate(-15,-7);c.scale(-.39,.35);c.rotate(.19);
+    drawWing(c,black,1,0,true);
+    c.restore();
+    line(c,black?'#ffdf8c':'#ffffff',-15,-9,-10,-6);
+    glint(c,-13,-7,1,black?'#ffdfa9':'#ffffff');
     box(c,black?'#e2f4ff':'#333565',-8,-31,2,2);
     line(c,black?'#ff8fa9':'#edb776',-4,-30,-1,-27,1.6);
     line(c,'#ffefcb',-4,-30,-2,-28);
@@ -416,7 +419,7 @@ function audience(up) {
 function theatre({c,width:w,sky,crowd,swans},t,d,b,age,reduced) {
   c.drawImage(sky,0,0);
   const x=lakeX(w)-50+round(sin(t*.71)*2),y=round(158+sin(t*1.63));
-  c.save();c.globalAlpha=.82;
+  c.save();c.globalAlpha=.95;
   c.drawImage(swans,x,y-44);
   c.restore();
   // Slight horizontal ripples in the inverted, foreshortened reflections.
@@ -557,54 +560,6 @@ function followSpot(c,shade,x,y,u,w,h,beam,t,on) {
   c.restore();
 }
 
-// Two fans of curved flight feathers, each with its own hinge and a row
-// of short coverts. The tips open last, then dissolve into falling stars.
-function wings(c,x,y,u,age) {
-  if(age>=.74) return;
-  const open=ease(age/.23),fade=1-ease((age-.37)/.33);
-  c.save();
-  c.translate(round(x),round(y+.1*u));
-  // Allow room for the lifted tips and their glints on portrait phones.
-  const span=min(u,(x-3)/1.22);
-  for(const side of [-1,1]) {
-    const blue=side<0;
-    const wing=blue?['#4250ae','#5e9ae2','#85e7ff','#e6ffff']:['#6040a6','#926aea','#e3a4ff','#fff1ff'];
-    c.save();
-    c.scale(side*(blue?span:min(u,span*1.11))/70,u/70);
-    c.rotate(.36*(1-open)-.13*ease((age-.32)/.29));
-    c.globalAlpha=fade;
-    for(let j=0;j<10;j++) {
-      const a=ease((age-j*.006)/.215),f=j/9;
-      const dx=(22+49*a)*(1+.19*sin(f*PI)-.4*f*f);
-      const dy=(-16-52*a)+f*(37+44*a);
-      const root=5+f*8,elbow=12+14*a-6*f;
-      // Serrated, overlapping primaries with a bright folded edge.
-      c.beginPath();
-      c.moveTo(root,2);
-      c.bezierCurveTo(elbow,-15,dx*.77,dy*.45,dx,dy);
-      c.quadraticCurveTo(dx,dy+13,dx*.76,dy*.67+7);
-      c.quadraticCurveTo(elbow+7,19-j*.7,root,2);
-      c.strokeStyle=wing[0];c.lineWidth=2.2;c.stroke();
-      c.fillStyle=wing[1+j%2];c.fill();
-      c.beginPath();c.moveTo(root+2,0);
-      c.quadraticCurveTo(dx*.72,dy*.32,dx,dy);
-      c.quadraticCurveTo(dx*.88,dy*.44,root+2,0);
-      c.fillStyle=wing[3];c.fill();
-      if(j%3===0) {
-        glow(c,dx,dy,8,wing[2]);glint(c,dx,dy,2);
-      }
-    }
-    for(let i=0;i<6;i++) {
-      const dx=21+open*(22-i*1.7),dy=-30+8*i;
-      poly(c,wing[0],4,3,dx-5,dy+1,dx,dy,dx-5,dy+8,19,10);
-      poly(c,wing[2],5,1,dx-6,dy+1,dx,dy,dx-8,dy+7,16,6);
-      line(c,wing[3],12,0,dx-1,dy);
-    }
-    c.restore();
-  }
-  c.restore();
-}
-
 function silverStars(c,w,x,y,u,age) {
   const p=ease((age-.12)/.43),fade=1-ease((age-.54)/.32);
   if(!p || !fade) return;
@@ -637,34 +592,6 @@ function silverStars(c,w,x,y,u,age) {
   c.restore();
 }
 
-// A cut-glass blossom on the ice. Anchor it to the rink, independently of
-// the circle following the dancer; a softer reflection spills below the lip.
-function iceBloom(c,x,u,age) {
-  const p=(age-.20)/.65;
-  if(p<=0 || p>=1) return;
-  const grow=ease(p*2.48),rad=u*1.79*grow;
-  c.save();
-  c.translate(round(x+.32*u),center);c.scale(1,.42);
-  c.globalAlpha=.90*grow*(1-ease((p-.47)/.53));
-  glow(c,0,0,rad*1.46,'#84faff');
-  for(let layer=0;layer<2;layer++) {
-    c.rotate(.19+.31*p);
-    for(let i=0;i<12;i++) {
-      c.rotate(PI/6);
-      const l=rad*(layer?.62:1)*(i%2?.82:1);
-      poly(c,layer?'#ffbcfcbe':'#8a72eca8',0,0,l*.61,-l*.154,l,0,l*.63,l*.158);
-      poly(c,layer?'#ecbaff':'#7ae9ffed',0,0,l*.64,-l*.103,l,0,l*.52,l*.05);
-      poly(c,'#f1feff',0,0,l*.6,-l*.034,l,0,l*.59,l*.036);
-      line(c,'#ffffff',l*.62,-l*.15,l,0);
-      line(c,'#d5fffa',l,0,l*.62,l*.15);
-      glint(c,l,0,i%2?2:4);
-    }
-  }
-  glow(c,0,0,rad*.4,'#efffff');
-  glint(c,0,0,round(rad*.15));
-  c.restore();
-}
-
 // Follow the chest as the legs rise in the jeté and the stag leap. The
 // pose blends back into the glide on the same clock as the dancer.
 const chestLift=[0,.06,.26,.13,0,.23];
@@ -680,12 +607,9 @@ function lights({c,house,shade,width:w,height:h},x,y,u,t,d,b,age,reduced) {
   followSpot(c,shade,x,cy,u,w,h,beam,t,chain>=10);
   if(chain<15) return;
   const first=chain===15&&!reduced;
-  if(first) {
-    silverStars(c,w,x,cy,u,age);
-    iceBloom(c,x,u,age);
-  }
+  if(first) silverStars(c,w,x,cy,u,age);
   glowSticks(c,t,d,chain,age,reduced);
-  if(first) wings(c,x,cy,u,age);
+  if(!reduced) swanFlight(c,x,cy,u,b,age);
   for(let i=0;i<8;i++) {
     const p=wrap(i/8+t*1.4,1),d=p*u*1.5;
     const h=sin(p*5+t*3+i)*u*.14;

@@ -1,5 +1,5 @@
 import {trickTier,isRankUp,grades} from './snowboard.js?v=night92';
-import {grabElapsed,impact,focusLight} from './snow-effects.js?v=night92';
+import {grabElapsed,impact,focusLight} from './snow-effects.js?v=night95';
 
 // Slanted arcade letters drawn on a ten-by-fourteen grid. Layer the
 // outlines before filling the faces so adjacent S's share one shadow.

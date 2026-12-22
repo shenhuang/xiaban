@@ -1,8 +1,8 @@
 import {drawTrail} from './afterimages.js?v=night88';
 // The board and the two feet share one yaw transform. The torso, arms and
 // helmet turn separately so the rider can spot the landing before the board.
-import {poseLight} from './snow-effects.js?v=night92';
-import {skiKit,skiHead,skiJacket,skiSleeve,fallenPair,twinRide} from './freestyle-art.js?v=night92';
+import {poseLight} from './snow-effects.js?v=night95';
+import {skiKit,skiHead,skiJacket,skiSleeve,fallenPair,twinRide} from './freestyle-art.js?v=night95';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {runningLine} from './lane.js?v=night71';
 
@@ -701,7 +701,7 @@ function sprite(head,pose,t,age,turns,boost,air,trick,slide,gold,kind,photo,stag
   // A challenge can show a local portrait and the same anonymous template
   // in one frame. Never reuse their faces or evict the whole pool on a swap.
   if (kind)head=skiKit(kind,photo,stage,chain,trick?0:beat);
-  const source=kind?kind+':'+portraitID(photo)+':'+Number(stage>=.5)+':'+Number(head.stars):'ziwei:'+portraitID(head);
+  const source=kind?head.costume+':'+portraitID(photo):'ziwei:'+portraitID(head);
   if (kind && pose==='air')boost=false;
   const motion=trick?'freeze:'+trick+':'+unwind+':'+flash:pose+':'+beat+':'+tilt+':'+Number((pose==='ride'||pose==='rail')&&boost)+':'+cross+':'+flash;
   const key=source+':'+motion;
