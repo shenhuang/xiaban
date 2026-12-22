@@ -1,7 +1,7 @@
 import {drawTrail} from './afterimages.js?v=night88';
 // The board and the two feet share one yaw transform. The torso, arms and
 // helmet turn separately so the rider can spot the landing before the board.
-import {poseLight} from './snow-effects.js?v=night89';
+import {poseLight} from './snow-effects.js?v=night91';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {runningLine} from './lane.js?v=night71';
 
@@ -698,7 +698,7 @@ function sprite(head,pose,t,age,turns,boost,air,trick,slide,gold) {
   return art.canvas;
 }
 // y is the board contact line, already adjusted for a jump or rail.
-export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,boost=false,reduced=false,trick=0,diving=false,slide=pose==='rail'?1:0,gold=0,trail=false}={},fire=0,elapsed=0) {
+export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,boost=false,reduced=false,trick=0,diving=false,slide=pose==='rail'?1:0,gold=0,trail=false}={},fire=false,elapsed=0) {
   if (diving && !reduced) pose='tumble';
   if (pose!=='air') trick=0;
   if (reduced) {t=turns=0;age=trick?0:pose==='headplant'?.45:pose==='faceplant'?.85:.9;}
@@ -713,7 +713,7 @@ export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,b
   const left=Math.round(x-ox*u),top=Math.round(y)-oy*u;
   if (trail) drawTrail(c,unit,sheet,0,0,sheet.width,sheet.height,left,top,w*u,h*u);
   const echo=!reduced && trick && elapsed<.16;
-  if (fire>0 || echo) poseLight(c,sheet,left,top,w*u,h*u,reduced?0:elapsed,fire,echo);
+  if (fire || echo) poseLight(c,sheet,left,top,w*u,h*u,echo?elapsed:null,fire?t:null);
   c.drawImage(sheet,left,top,w*u,h*u);
   c.restore();
 }

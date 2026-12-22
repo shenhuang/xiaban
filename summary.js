@@ -1,4 +1,4 @@
-import {goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night89';
+import {goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night91';
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
 import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night74';

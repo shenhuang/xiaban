@@ -72,7 +72,7 @@ export function createBoardAudio() {
   // Load during countdown. Never queue a late call for the next jump.
   function prepare(ctx) {
     if (calls || loading) return;
-    loading=fetch(new URL('./assets/snow-calls.mp3?v=night90',import.meta.url))
+    loading=fetch(new URL('./assets/snow-calls.mp3?v=night91',import.meta.url))
       .then(response=>{
         if (!response.ok) throw Error('Snow calls unavailable');
         return response.arrayBuffer();
@@ -99,7 +99,7 @@ export function createBoardAudio() {
     const source=ctx.createBufferSource(),level=ctx.createGain();
     const {clip,spoken}=calls[tier-1],start=ctx.currentTime+.035;
     source.buffer=clip;
-    level.gain.value=[.30,.30,.31,.33,.35][tier-1];
+    level.gain.value=[.44,.44,.45,.48,.51][tier-1];
     source.connect(level);
     announcement={ctx,tier,until:start+spoken};
     startCue(source,level,start,clip.duration);

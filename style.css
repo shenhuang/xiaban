@@ -498,6 +498,9 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 /* The rank flies home to this slot. Never intercept a jump or a tap
    on the controls, including while a long title is on screen. */
 .snow #points {min-width:0;}
+.snow .chainLine {display:flex; align-items:center; height:1em; line-height:1; font-size:1.28em;}
+.snow #combo {height:1em; font-size:inherit;}
+#snowSpeed {display:block; flex:none; height:1em; width:auto; image-rendering:pixelated;}
 #snowScore {
   --rank-size:clamp(144px,32vmin,260px);
   position:absolute; top:calc(var(--control) + 3px); right:calc(var(--rank-size) * -.115);
@@ -507,6 +510,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #streak {color:#ffeeba;}
 #combo {color:#ffdc54; font-size:1.28em;}
 #combo:not(:empty) {margin-left:.48em;}
+.snow #combo:not(:empty) {margin:0 .48em 0 0;}
 #comboSteps {
   display:grid; grid-template-columns:repeat(5,1fr); gap:2px;
   padding:3px; color:#fff8e2; background:#19234e; margin:0 -9px 14px;

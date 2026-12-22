@@ -1,6 +1,6 @@
-import {spinHalo,grabElapsed,impact} from './snow-effects.js?v=night89';
-import {drawBoarder} from './boarder-art.js?v=night89';
-import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,atTopSpeed,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night89';
+import {spinHalo,grabElapsed,impact} from './snow-effects.js?v=night91';
+import {drawBoarder} from './boarder-art.js?v=night91';
+import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,atTopSpeed,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night91';
 import {runningLine} from './lane.js?v=night71';
 import {courseRandom} from './race.js?v=night74';
 
@@ -147,7 +147,7 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,mode,reduced,speech) {
   const slide=cross*cross*(3-2*cross);
   const trail=mode==='running' && fast && !reduced && !b.diving && !b.down;
   const options={pose,trick,slide,trail,gold:fast?1:gold,air:s.air,turns:b.turns,age,diving:b.diving,boost:s.velocity>2.63,reduced};
-  const fire=tier===5?Math.min(1,b.glow*4):0;
+  const fire=tier===5;
   // The pose dips once at the accent. Nothing moves the collision line.
   const dip=trick && !reduced?Math.round(u*.023*impact(elapsed)):0;
   drawBoarder(c,head,x,y+dip,u,t,options,fire,elapsed);

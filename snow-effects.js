@@ -1,4 +1,4 @@
-import {freezeTicks,glowDuration} from './snowboard.js?v=night89';
+import {freezeTicks,glowDuration} from './snowboard.js?v=night91';
 
 // The clock keeps ticking through the 15-step freeze without advancing
 // physics. Saving and resuming a grab therefore preserves its entire beat.
@@ -78,7 +78,7 @@ export function spinHalo(c,x,y,u,left,tier,still,elapsed) {
 // Draw short tongues from the actual moving silhouette in a small pixel
 // mask behind the suit. No screen-space flash or tint over the rider's face.
 let mask;
-export function poseLight(c,sheet,x,y,w,h,elapsed,strength,echo) {
+export function poseLight(c,sheet,x,y,w,h,elapsed,fireTime) {
   if (!mask) {
     const buffer=document.createElement('canvas');
     buffer.width=76;buffer.height=72;
@@ -88,8 +88,7 @@ export function poseLight(c,sheet,x,y,w,h,elapsed,strength,echo) {
   mask.clearRect(0,0,76,72);
   mask.drawImage(sheet,0,0,76,72);
   mask.globalCompositeOperation='source-in';
-  c.save();
-  if (echo) {
+  if (elapsed!=null) {
     // Scale the gold silhouette about the rider's chest, never the sprite.
     const spread=.18*Math.max(0,1-elapsed/.11)**2;
     mask.fillStyle=elapsed<.065?'#ffbf22':'#fff399';mask.fillRect(0,0,76,72);
@@ -101,22 +100,26 @@ export function poseLight(c,sheet,x,y,w,h,elapsed,strength,echo) {
       c.drawImage(mask.canvas,-w*.5+dx,-h*.49+dy,w,h);
     c.restore();
   }
-  c.globalAlpha*=strength;
-  if (strength) for(const [height,color] of [[1,'#ffac09'],[.66,'#ffe239'],[.36,'#fffba5']]) {
-    mask.fillStyle=color;mask.fillRect(0,0,76,72);
-    // Wrap both shoulders with a thin edge. Stagger the tips and let
-    // them trail slightly uphill as they rise.
-    for (const side of [-1,1]) {
-      c.drawImage(mask.canvas,17,4,42,49,x+(17+side*height*2)*w/76,y+(4-2*height)*h/72,w*42/76,h*49/72);
-    }
-    for(let i=17;i<59;i++) {
-      const t=elapsed*19+i*.55;
-      const tip=Math.max(0,Math.cos(1.41*i+.6*Math.sin(t)));
-      const length=(3+tip*(5+3*Math.sin(t))+1.4*Math.cos(t*1.7))*height;
-      const dx=Math.round(-length*.24);
-      c.drawImage(mask.canvas,i,0,1,54,x+(i+dx)*w/76,y-Math.round(length)*h/72,w/76+.35,h*54/72);
+  // The rank outlasts the grab. Follow the course clock for the flames
+  // and keep a fixed frame when reduced motion is requested.
+  if (fireTime!=null) {
+    const phase=Math.floor(fireTime*18),px=w/76,py=h/72;
+    for (const [scale,color] of [[1,'#ff920b'],[.7,'#ffda18'],[.38,'#fff697']]) {
+      mask.fillStyle=color;mask.fillRect(0,0,76,72);
+      // Offset the whole silhouette so the rim follows gloves, knees and
+      // boots through a turn, including when the rider is upside down.
+      for (const dx of [-1,1]) {
+        c.drawImage(mask.canvas,x+dx*2.3*px*scale,y-1.7*py*scale,w,h);
+        c.drawImage(mask.canvas,x+dx*1.6*px*scale,y+1.4*py*scale,w,h);
+      }
+      const drift=Math.round(scale*2);
+      for (let i=5;i<71;i+=2) {
+        const t=phase*.44+i*.55;
+        const tip=Math.max(0,Math.cos(.87*i+.7*Math.sin(t)));
+        const length=Math.round((3+tip*(4+2*Math.sin(t))+Math.cos(t*1.7))*scale);
+        c.drawImage(mask.canvas,i,0,2,72,x+(i-drift)*px,y-length*py,2*px+.25,h);
+      }
     }
   }
-  c.restore();
   mask.globalCompositeOperation='source-over';
 }

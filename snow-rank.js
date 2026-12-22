@@ -1,5 +1,5 @@
-import {trickTier,isRankUp,grades} from './snowboard.js?v=night89';
-import {grabElapsed,impact,focusLight} from './snow-effects.js?v=night89';
+import {trickTier,isRankUp,grades} from './snowboard.js?v=night91';
+import {grabElapsed,impact,focusLight} from './snow-effects.js?v=night91';
 
 // Slanted arcade letters drawn on a ten-by-fourteen grid. Layer the
 // outlines before filling the faces so adjacent S's share one shadow.
@@ -33,7 +33,8 @@ function flames(c,width,elapsed,fierce) {
 const rows={
   A:[14,17,17,31,17,17,17], B:[30,17,17,30,17,17,30],
   C:[15,16,16,16,16,16,15], E:[31,16,16,30,16,16,31],
-  G:[15,16,16,23,17,17,15], I:[31,4,4,4,4,4,31],
+  G:[15,16,16,23,17,17,15], H:[17,17,17,31,17,17,17],
+  I:[31,4,4,4,4,4,31],
   K:[17,18,20,24,20,18,17], L:[16,16,16,16,16,16,31],
   M:[17,27,21,21,17,17,17], N:[17,25,25,21,19,19,17],
   O:[14,17,17,17,17,17,14], R:[30,17,17,30,20,18,17],
@@ -41,7 +42,7 @@ const rows={
   V:[17,17,17,17,17,10,4], Y:[17,17,10,4,4,4,4],
   Z:[31,1,2,4,8,16,31], '!':[4,4,4,4,4,0,4]
 };
-const calls=['','BRAVO!','AMAZING!','SMOKING!','SMOKING SICK!','SMOKING SICK STYLE!'];
+const calls=['','BRAVO!','AMAZING!','STYLISH!','SMOKING STYLE!','SMOKING SICK STYLE!'];
 const titles=[];
 // Keep each word and its initial on the same arcade palette.
 function palette(tier) {

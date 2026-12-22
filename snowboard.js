@@ -43,7 +43,7 @@ const airTime=.86, peak=1.05, turnDistance=.35*initialSpeed;
 export const metresPerStep=4.5,glowDuration=.74;
 export const turnSeconds=s=>turnDistance/s.velocity;
 export const freezeTicks=15;
-const kmhPerUnit=metresPerStep*3.6,topKmh=65;
+export const kmhPerUnit=metresPerStep*3.6,topKmh=65;
 export const atTopSpeed=s=>s.velocity>=topKmh/kmhPerUnit;
 const railGain=.1,edgeGain=2;
 const nose=.12,lip=.24,boardNose=.62;

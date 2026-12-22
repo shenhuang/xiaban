@@ -1,11 +1,12 @@
-import {updateSnowRank} from './snow-rank.js?v=night90';
+import {updateSnowSpeed} from './snow-speed.js?v=night91';
+import {updateSnowRank} from './snow-rank.js?v=night91';
 import {drawTrail} from './afterimages.js?v=night88';
-import {createBoardAudio} from './board-audio.js?v=night90';
+import {createBoardAudio} from './board-audio.js?v=night91';
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night89';
-import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night90';
-import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds,trickTier,isRankUp} from './snowboard.js?v=night89';
-import {createSnowPicker} from './snow-picker.js?v=night89';
+import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night91';
+import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night91';
+import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds,trickTier,isRankUp} from './snowboard.js?v=night91';
+import {createSnowPicker} from './snow-picker.js?v=night91';
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {drawCouple} from './couple.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
@@ -32,7 +33,7 @@ import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,creat
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night89';
+import {createPersistence} from './persistence.js?v=night91';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night74';
@@ -46,10 +47,10 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,reserve
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night74';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night83';
-import {createMapPicker} from './map-picker.js?v=night89';
+import {createMapPicker} from './map-picker.js?v=night91';
 import {createModePicker} from './modes.js?v=night83';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night89';
+import {renderRun} from './summary.js?v=night91';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night75';
 import {drawStadium} from './stadium.js?v=night74';
@@ -372,8 +373,8 @@ function play(kind) {
     boardAudio.fall(synth,startCue,kind);
     if (!state.lives) [330,247,165].forEach((f,i)=>tone(f,f*.89,.17,.42+i*.115,'triangle',.082));
   } else if (kind==='perfect') {
-    // At full speed the next takeoff lands on the final word of the SSS call.
-    const underCall=boardAudio.speaking(synth)===5;
+    // At full speed the next takeoff lands on “Style” in the SS and SSS calls.
+    const underCall=boardAudio.speaking(synth)>=4;
     [784,1175,1568].forEach((f,i)=>tone(f,f*1.006,.18,.06*i,'triangle',underCall?.044:.145));
     tone(330,760,.16,0,'sine',underCall?.075:.11);
   } else if (kind==='turn') {
@@ -382,7 +383,7 @@ function play(kind) {
     sweep(3200,530,span*.63,span*.31,span*.11,.11);
   } else if (kind==='spin') {
     const f=state.board.turns<2?587:880;
-    tone(f,f*1.18,.11,0,'sine',boardAudio.speaking(synth)===5?.05:.112);
+    tone(f,f*1.18,.11,0,'sine',boardAudio.speaking(synth)>=4?.05:.112);
   } else if (kind==='release') {
     tone(1397,1760,.085,0,'sine',.125);
   } else if (kind==='tumble') {
@@ -876,6 +877,7 @@ function syncRoundHud() {
   game.classList.toggle('coastal',!!state.board || isWaterScene(state.scene));
   game.classList.toggle('snow',!!state.board);
   $('scoreValue').hidden=!!state.board;
+  $('snowSpeed').hidden=!state.board;
   $('score').querySelector('.unit').textContent=state.board?'米':'km';
   $('record').hidden=Boolean(state.course.timeLimit);
   $('raceClock').hidden=!state.course.timeLimit;
@@ -1320,8 +1322,8 @@ function updateProgress() {
   const display=$('points');
   if (tier && display.dataset.tier!==tier) display.dataset.tier=tier;
   if (!tier && display.dataset.tier) delete display.dataset.tier;
-  const streak = s.board ? (s.velocity*metresPerStep*3.6).toFixed(1)+' km/h'
-    : s.streak ? s.streak+' 连击' : '';
+  if (s.board) updateSnowSpeed($('snowSpeed'),s);
+  const streak = !s.board && s.streak ? s.streak+' 连击' : '';
   if ($('streak').textContent !== streak) $('streak').textContent=streak;
   const combo = s.board?.chain ? s.board.chain+' 连招' : s.streak ? s.multiplier+'×' : '';
   if ($('combo').textContent !== combo) $('combo').textContent=combo;
