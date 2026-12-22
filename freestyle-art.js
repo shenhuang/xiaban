@@ -10,7 +10,8 @@ const kits={
   bag:['#ffac3b','#c65237','#ffe584','#ff3434'],
   steel:['#40617b','#182944','#99deed','#ff5625'],
   swan:['#b9e5ff','#417ac1','#ffffff','#4ecbff'],
-  noir:['#251c48','#100e27','#9073de','#dbadff']
+  noir:['#251c48','#100e27','#9073de','#dbadff'],
+  duet:['#302051','#130f2e','#bde9ff','#ffcf67']
 };
 const {sin,cos,PI}=Math;
 function line(c,color,width,...points) {
@@ -45,22 +46,8 @@ export function skiKit(kind,photo,stage,chain,beat) {
   const stars=ballet && chain>=15;
   let costume=steel?'steel':kind;
   if(ballet)costume=stars?'duet':chain>=8 && chain%2===0?'noir':'swan';
-  return {kind,photo,steel,ballet,stars,beat,costume,palette:kits[stars?'swan':costume]};
+  return {kind,photo,steel,ballet,stars,beat,costume,palette:kits[costume]};
 }
-// Keep the black swan to the viewer's left. Split the tiara, bodice and
-// skirt along their own axes, so the seam follows the pose, never the face.
-function sideKit(r,side) {
-  return r.stars && side<0?kits.noir:r.palette;
-}
-function splitKit(c,r,flip=false) {
-  if (!r.stars) return r.palette;
-  return kits.swan.map((p,i)=>{
-    const g=c.createLinearGradient(flip?1:-1,0,flip?-1:1,0);
-    g.addColorStop(.5,kits.noir[i]);g.addColorStop(.5,p);
-    return g;
-  });
-}
-
 export function skiHead(c,r,x,y,yaw,lean) {
   const {kind,photo,beat,steel,ballet}=r;
   const [paint,shadow,light,accent]=r.palette;
@@ -105,12 +92,21 @@ export function skiHead(c,r,x,y,yaw,lean) {
       line(c,light,3,d*22,-6,d*21,2);
       line(c,accent,3,d*22,6,d*23,8);
     }
+  } else if (r.stars) {
+    // Two white plumes curve around a single night-sky jewel.
+    panel(c,shadow,-17,-21,-21,-33,-7,-28,0,-38,7,-28,21,-33,17,-21);
+    for(const d of [-1,1]) {
+      line(c,white,4,d*18,-31,d*14,-27,d*8,-26);
+      line(c,light,2,d*15,-25,d*12,-24,d*6,-24);
+    }
+    line(c,accent,2,-16,-23,0,-21,16,-23);
+    panel(c,accent,0,-37,6,-29,0,-22,-6,-29);
+    crystal(c,0,-29,5);
   } else if (ballet) {
     // Broken paper corners remain visible below the tiara.
-    const [satin,,sheen,gem]=splitKit(c,r,front<0);
-    panel(c,satin,-16,-21,-20,-33,-7,-27,0,-36,7,-27,20,-33,16,-21);
-    line(c,sheen,2,-17,-30,-7,-25,0,-33,7,-25,17,-30);
-    line(c,gem,3,-15,-23,0,-21,15,-23);
+    panel(c,paint,-16,-21,-20,-33,-7,-27,0,-36,7,-27,20,-33,16,-21);
+    line(c,light,2,-17,-30,-7,-25,0,-33,7,-25,17,-30);
+    line(c,accent,3,-15,-23,0,-21,15,-23);
     if(r.costume==='swan')crystal(c,0,-28,6);
     else star(c,0,-28,4,gold);
   }
@@ -120,15 +116,21 @@ export function skiHead(c,r,x,y,yaw,lean) {
 export function skiJacket(c,r,x,y,yaw,lean) {
   c.save();c.translate(x,y);c.rotate(lean);
   c.scale(.83+.17*Math.abs(cos(yaw)),1);
-  const [paint,shadow,light,accent]=splitKit(c,r);
+  const [paint,shadow,light,accent]=r.palette;
   panel(c,shadow,-19,-25,-11,-30,13,-30,19,-23,15,-8,18,-1,11,3,-15,3,-18,-2,-15,-11);
   panel(c,paint,-15,-24,16,-22,13,-9,16,-4,-1,0,-15,-3,-12,-11);
-  line(c,light,3,-13,-18,1,-12,13,-17);
-  line(c,accent,3,-14,-7,-6,-4,14,-8);
+  if(!r.stars) {
+    line(c,light,3,-13,-18,1,-12,13,-17);
+    line(c,accent,3,-14,-7,-6,-4,14,-8);
+  }
   if (r.kind==='heli') {
     panel(c,shadow,-10,-18,11,-18,11,-8,5,-3,-6,-3,-11,-9);
     line(c,light,2,-7,-14,7,-14);
     for(let j=-1;j<=1;j++)line(c,accent,3,j*5,-10,j*5,-7);
+  } else if (r.stars) {
+    line(c,white,3,-14,-21,-7,-16,12,-10);
+    line(c,light,3,14,-21,7,-16,-12,-10);
+    star(c,0,-15,3,accent);
   } else if (r.ballet) {
     line(c,light,4,-14,-21,-8,-18,0,-12,8,-18,14,-21);
     line(c,accent,2,-13,-16,0,-10,13,-16);
@@ -141,8 +143,8 @@ export function skiJacket(c,r,x,y,yaw,lean) {
   c.restore();
 }
 
-export function skiSleeve(c,r,x,y,ex,ey,hx,hy,side) {
-  const [paint,shadow,light,accent]=sideKit(r,side), heli=r.kind==='heli';
+export function skiSleeve(c,r,x,y,ex,ey,hx,hy) {
+  const [paint,shadow,light,accent]=r.palette, heli=r.kind==='heli';
   const w=heli?19:r.ballet?11:15;
   if (r.kind==='bag') {
     // Let the wrist finish the curve through the elbow, including on skis.
@@ -170,7 +172,10 @@ export function skiSleeve(c,r,x,y,ex,ey,hx,hy,side) {
   } else if (r.ballet) {
     line(c,ink,6,-2,-1,5,-3,9,-6);
     line(c,light,3,-3,0,4,-3,9,-6);
-    line(c,accent,2,-4,-3,-4,3);
+    if(r.stars) {
+      line(c,white,5,-10,-2,-3,-1);
+      line(c,accent,3,-10,-5,-10,2);
+    } else line(c,accent,2,-4,-3,-4,3);
   } else {
     panel(c,'#323259',-5,-5,1,-6,6,-3,6,3,1,6,-5,5);
     line(c,ice,2,-2,-3,2,-3);line(c,accent,3,-7,-5,-7,5);
@@ -185,9 +190,9 @@ const edgeLight={
   heli:['#ff240f61','#ff3009ce','#ff7626','#fd330f','#ffc566'],
   bag:['#37a6ff59','#4dd5ffc9','#aef7ff','#40d7ff','#f5ffff']
 };
-function equipment(c,r,edge,side) {
+function equipment(c,r,edge) {
   const glow=edgeLight[r.kind];
-  const kit=sideKit(r,side),[paint,shadow,light,accent]=kit;
+  const kit=r.palette,[paint,shadow,light,accent]=kit;
   const heli=r.kind==='heli',skate=r.ballet;
   const n=skate?13:heli?39:r.kind==='bag'?41:55;
   const tip=skate?3:heli?6:9;
@@ -206,7 +211,10 @@ function equipment(c,r,edge,side) {
   } else {
     panel(c,skate?paint:shadow,-8,-15,3,-15,5,-9,11,-6,11,-3,-8,-3);
     line(c,light,3,-5,-12,3,-12);
-    line(c,accent,3,-5,-8,5,-8);
+    if(r.stars) {
+      line(c,white,3,-6,-12,-3,-8,7,-6);
+      line(c,accent,2,-6,-6,0,-6);
+    } else line(c,accent,3,-5,-8,5,-8);
     if(kit===kits.noir)star(c,1,-9,2.3,'#ffe29d');
   }
   line(c,ink,skate?5:8,-n,-3,-n+6,0,n-8,0,n,-tip);
@@ -283,17 +291,50 @@ const dance=[
   [[-5,-54,-.50,-.37,.23],[-50,-58,-73,-72,38,-96,30,-124],
     [-23,-41,-42,-60,1.07,17,-66,23,-38,-.81]]
 ];
+// Ice plumes overlap the velvet skirt in tiers. The gold sash ties the
+// two swans together and the falling lights stay attached to the hem.
+function duetSkirt(c,r) {
+  const [velvet,shade,blue,trim]=r.palette;
+  panel(c,blue,-12,-9,-30,-2,-35,7,-27,8,-26,12,-18,11,-13,16,-7,14,0,17,
+    7,14,13,16,18,11,26,12,27,8,35,7,30,-2,12,-9);
+  for(const d of [-1,1]) {
+    c.save();c.scale(d,1);
+    panel(c,velvet,0,-8,16,-9,35,-14,32,-6,39,-8,34,0,26,5,13,8,0,10);
+    line(c,'#9771f1',3,7,-3,20,-1,33,-6);
+    line(c,white,3,8,7,22,7,31,3);
+    c.restore();
+  }
+  for(let i=-3;i<=3;i++) {
+    const h=12-Math.abs(i)*2;
+    line(c,shade,7,i*3,-6,i*8,h-4);
+    line(c,'#8363d9',2,i*3,-5,i*8,h-5);
+    star(c,i*9,h+3+sin(r.beat+i)*2,3.5+1.7*cos(i*2+r.beat),i%2?trim:white);
+  }
+  for(const d of [-1,1]) {
+    c.save();c.scale(d,1);
+    panel(c,white,2,-5,14,-7,31,-13,27,-7,21,-4,27,-3,18,1,12,1,16,6,10,5,3,1);
+    line(c,blue,2,5,1,15,-2,23,-7);
+    line(c,trim,2,0,-6,8,-7,13,-10);
+    c.restore();
+  }
+  panel(c,velvet,-9,-6,0,-4,9,-6,5,3,0,8,-5,3);
+  line(c,trim,2,-8,-5,0,-2,8,-5);
+  crystal(c,0,1,5);
+}
 function tutu(c,r,px,py,lean) {
   c.save();c.translate(px,py);c.rotate(lean*.76);
-  const [paint,shadow,light,accent]=splitKit(c,r);
+  if(r.stars) {
+    duetSkirt(c,r);
+    c.restore();return;
+  }
+  const [paint,shadow,light,accent]=r.palette;
   panel(c,shadow,-11,-11,12,-11,31,3,26,7,28,11,17,10,12,15,2,12,-4,16,-12,12,-19,13,-22,9,-30,9,-28,5,-33,2);
   // Long upper plumes frame a shorter scalloped fan of pleats.
   for(const side of [-1,1]) {
-    const [satin,,sheen,trim]=sideKit(r,side);
     c.save();c.scale(side,1);
-    panel(c,satin,9,-6,27,-10,36,-15,33,-7,29,-4,36,-5,30,1,23,4,15,2);
-    line(c,sheen,3,12,-5,26,-7,33,-12);
-    line(c,trim,2,16,-3,28,-2,31,-3);
+    panel(c,paint,9,-6,27,-10,36,-15,33,-7,29,-4,36,-5,30,1,23,4,15,2);
+    line(c,light,3,12,-5,26,-7,33,-12);
+    line(c,accent,2,16,-3,28,-2,31,-3);
     c.restore();
   }
   for(let i=-3;i<=3;i++) {
@@ -301,9 +342,8 @@ function tutu(c,r,px,py,lean) {
     line(c,paint,7,i*3,-6,i*8,h-3);
     line(c,light,2,i*3-2,-6,i*8-2,h-5);
     line(c,accent,2,i*8-2,h-3,i*8+2,h-2);
-    if(i && sideKit(r,i)===kits.swan)crystal(c,i*7,h-5,3.7);
+    if(i && r.palette===kits.swan)crystal(c,i*7,h-5,3.7);
     else if(i)star(c,i*7,h-(i%2?5:9),i%2?1.6:3.2,i%2?ice:'#ffeb94');
-    if(r.stars)star(c,i*9,h+2+sin(r.beat+i)*2,3.7+1.8*cos(i*2+r.beat),i%2?'#fff995':white);
   }
   line(c,shadow,5,-11,-9,1,-7,12,-10);
   line(c,accent,2,-11,-9,1,-7,12,-10);star(c,0,-7,4,gold);
@@ -360,22 +400,22 @@ export function twinRide(c,r,pose,t,turns,boost,lift,slide,edge,trick,amount,hea
   const near=s<0?-1:1;
   function arm(d) {
     const offset=d<0?0:4;
-    skiSleeve(c,r,x+19*sa+d*13*ca*f,y-19*ca+d*13*sa*f,...hands.slice(offset,offset+4),d*f);
+    skiSleeve(c,r,x+19*sa+d*13*ca*f,y-19*ca+d*13*sa*f,...hands.slice(offset,offset+4));
   }
   function leg(d) {
     const i=d<0?0:5;
     const [kx,ky,fx,fy,angle]=feet.slice(i,i+5);
     const ax=fx+sin(angle)*(heli?13:8),ay=fy-cos(angle)*(heli?13:8);
     const limb=[x+d*7*f,y,kx,ky,ax,ay];
-    const [paint,shadow,light]=sideKit(r,d*f);
-    const fill=ballet?paint:heli?shadow:kind==='female'?'#653361':'#3d4271';
+    const [paint,shadow,light]=r.palette;
+    const fill=r.stars?'#e3d9ff':ballet?paint:heli?shadow:kind==='female'?'#653361':'#3d4271';
     line(c,ink,ballet?12:17,...limb);line(c,fill,ballet?8:13,...limb);
     line(c,light,3,x+d*7*f-2,y,kx-2,ky,ax-2,ay);
     if(heli)line(c,r.palette[3],4,kx-4,ky,kx+4,ky);
     c.save();c.translate(fx,fy);c.rotate(angle);
     const angleScale=(ballet?1:1-.57*slide)*(1-.57*s*s);
     c.scale((f<0?-1:1)*angleScale,1);
-    equipment(c,r,edge,d*f);
+    equipment(c,r,edge);
     c.restore();
   }
   c.save();c.translate(0,-53);c.rotate(roll);c.translate(0,53);

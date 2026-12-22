@@ -59,29 +59,33 @@ export function startBeach(ctx,bus,audio,offset,night,interrupt,handoff=false,fa
   output.gain.setValueAtTime(0,when);
   output.gain.linearRampToValueAtTime(1,when+.018);
   output.connect(bus);
-  const voices=tracks.map(track=>{
+  function voice(track) {
     const node=ctx.createBufferSource(),level=ctx.createGain();
     node.buffer=track;
     node.loop=true;
     node.loopStart=start;
     node.loopEnd=end;
     node.connect(level).connect(output);
-    if (interrupt) node.onended=interrupt;
     return {node,level};
-  });
+  }
+  const voices=tracks.map(voice);
   function mix(t,initial=false) {
     // The shared tune is slightly correlated. Ease the equal-power pair
     // down a little at the midpoint so a sunset never gets louder.
     const trim=1-.09*Math.sin(Math.PI*t);
-    voices.forEach(({level},i)=>{
-      const gain=voices.length===1 ? 1 : trim*(i ? Math.sin(t*Math.PI/2) : Math.cos(t*Math.PI/2));
+    tracks.forEach((_,i)=>{
+      const {level}=voices[i];
+      const gain=tracks.length===1 ? 1 : trim*(i ? Math.sin(t*Math.PI/2) : Math.cos(t*Math.PI/2));
       if (initial) level.gain.value=gain;
       else level.gain.setTargetAtTime(gain,ctx.currentTime,fade);
     });
   }
   mix(night,true);
   try {
-    for (const {node} of voices) node.start(when,start+position);
+    for (const {node} of voices) {
+      if (interrupt) node.onended=interrupt;
+      node.start(when,start+position);
+    }
   } catch (error) {
     output.disconnect();
     for (const {node} of voices) {
@@ -90,8 +94,32 @@ export function startBeach(ctx,bus,audio,offset,night,interrupt,handoff=false,fa
     }
     throw error;
   }
+  // A separately downloaded solo can join mid-bar. Share the loop points,
+  // clock and output with the pair, but leave its gain out of the crossfade.
+  let solo,volume=0;
+  function addSolo(track) {
+    if (solo || track.duration<end || track.duration-end>.05) return;
+    const part=voice(track);
+    part.level.gain.value=0;
+    const at=Math.max(when,ctx.currentTime+.008);
+    try {part.node.start(at,start+(position+at-when)%(end-start));}
+    catch {part.node.disconnect();part.level.disconnect();return;}
+    voices.push(part);
+    solo=part.level.gain;
+  }
+  function setSolo(target) {
+    if (!solo) return false;
+    if (target!==volume) {
+      const t=ctx.currentTime,value=solo.value;
+      solo.cancelScheduledValues(t);
+      solo.setValueAtTime(value,t);
+      solo.linearRampToValueAtTime(target,t+(target?.018:.012));
+      volume=target;
+    }
+    return target>0;
+  }
   return {
-    context:ctx, duration:end-start, started:when-position, mix,
+    context:ctx, duration:end-start, started:when-position, mix, addSolo,setSolo,
     stop(){for(const {node} of voices){node.onended=null;node.stop();}},
     disconnect(){
       output.disconnect();

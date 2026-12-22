@@ -124,7 +124,10 @@ export function createBoardAudio() {
       // A full air strike / standing ovation only on entering SSS. Subsequent
       // poses get a short, quiet response, never another full announcement.
       if (promoted) cue(7,heli?.24:.29,heli?0:.27);
-      else cue(8,.115);
+      else if (heli) {
+        cue(8,.105);
+        cue(8,.095,.20);
+      } else cue(8,.115);
     }
   }
   function speaking(ctx) {
@@ -158,21 +161,27 @@ export function createBoardAudio() {
     level.gain.linearRampToValueAtTime(0,t+.012);
     source.stop(t+.012);
   }
-  function grind(ctx,output,velocity) {
+  function grind(ctx,output,velocity,violin=false) {
     if (!active || context!==ctx) {
       const source=ctx.createBufferSource(),level=ctx.createGain();
       source.buffer=sample(ctx,'grind');
       source.loop=true;
       // Only the first contact has a sharp onset.
       source.loopStart=.17;
-      if (speaking(ctx)) {
-        level.gain.setValueAtTime(.33,ctx.currentTime);
-        level.gain.setTargetAtTime(1,announcement.until,.045);
-      }
       source.connect(level).connect(output);
       source.onended=()=>{source.disconnect();level.disconnect();};
       active={source,level};
       source.start();
+    }
+    const volume=violin?.18:1;
+    if (active.volume!==volume) {
+      const gain=active.level.gain,now=ctx.currentTime;
+      const talking=speaking(ctx),target=talking?.33*volume:volume;
+      gain.cancelScheduledValues(now);
+      if (active.volume) gain.setTargetAtTime(target,now,.006);
+      else gain.setValueAtTime(target,now);
+      if (talking) gain.setTargetAtTime(volume,announcement.until,.045);
+      active.volume=volume;
     }
     active.source.playbackRate.value=min(1.12,max(.92,velocity/3.1));
   }

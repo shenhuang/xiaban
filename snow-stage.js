@@ -1,5 +1,5 @@
 import {drawWing} from './swan-wing.js?v=night95';
-import {swanFlight} from './swan-flight.js?v=night95';
+import {swanFlight} from './swan-flight.js?v=night96';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {runningLine} from './lane.js?v=night71';
 import {grabElapsed} from './snow-effects.js?v=night95';
@@ -753,7 +753,7 @@ function bomb(c,x,y,rad,elapsed,full) {
 // stage pixels, not world metres. No gameplay RNG, hitboxes or camera shake.
 function airStrike(c,b,age) {
   const full=b.chain===15;
-  if(age>=(full?.85:.36)) return;
+  if(age>=(full?.85:.48)) return;
   const w=c.canvas.width,h=c.canvas.height,r=rand((b.grabs*23+b.trick)*947);
   c.save();
   c.imageSmoothingEnabled=false;
@@ -779,8 +779,18 @@ function airStrike(c,b,age) {
     }
   } else {
     c.globalAlpha=.74;
-    bomb(c,w*(.12+.24*r()),75+60*r(),11,age-.09,false);
-    bomb(c,w*(.67+.23*r()),113+63*r(),13,age-.17,false);
+    // Two simultaneous hits per volley. Re-seed at the top of the
+    // function so the second pair also has fixed positions after resume.
+    for(let volley=0;volley<2;volley++) {
+      const elapsed=age-(.10+.20*volley);
+      const near=volley===1;
+      // Leave the pilot, the speech bubble and the rank readable.
+      const wide=w>350;
+      const left=wide?(near?.49:.42):(near?.24:.085);
+      const right=near?.78:.57;
+      bomb(c,w*(left+.08*r()),(wide?(near?128:79):(near?65:79))+21*r(),near?13:11,elapsed,false);
+      bomb(c,w*(right+.10*r()),(near&&!wide?99:152)+24*r(),near?12:13,elapsed,false);
+    }
   }
   c.restore();
 }

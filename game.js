@@ -1,13 +1,13 @@
 import {snowOpponent} from './snow-replay.js?v=night92';
-import {drawSnowStage} from './snow-stage.js?v=night95';
+import {drawSnowStage} from './snow-stage.js?v=night96';
 import {selfKind} from './self-runner.js?v=night92';
 import {updateSnowSpeed} from './snow-speed.js?v=night92';
 import {updateSnowRank} from './snow-rank.js?v=night95';
 import {drawTrail} from './afterimages.js?v=night88';
-import {createBoardAudio} from './board-audio.js?v=night94';
+import {createBoardAudio} from './board-audio.js?v=night96';
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night95';
-import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night95';
+import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night96';
+import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night96';
 import {snowName,snowGoal,goalName,goalKey,snowTip,startSnow,advanceStage,stepSnow,jumpSnow,releaseSnow,cancelSnow,metresPerStep,turnSeconds,trickTier,isRankUp} from './snowboard.js?v=night92';
 import {createSnowPicker} from './snow-picker.js?v=night92';
 import {runningLine,trackTop} from './lane.js?v=night71';
@@ -41,7 +41,7 @@ import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night74';
 import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night83';
-import {createMusic,playSealJump,playBeachCue} from './music.js?v=night92';
+import {createMusic,playSealJump,playBeachCue} from './music.js?v=night96';
 import {tideNames,tides,beachLight,opensAtNight,diveEvents,startSpray} from './tide.js?v=night74';
 import {drawFlyingFish,drawOctopus,nightMenu,nightWater,nightLand} from './nocturne-art.js?v=night83';
 import {drawDive,inkScreen} from './deep-sea.js?v=night83';
@@ -50,7 +50,7 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,reserve
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {canSnow, isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night92';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night92';
-import {createMapPicker} from './map-picker.js?v=night95';
+import {createMapPicker} from './map-picker.js?v=night96';
 import {createModePicker} from './modes.js?v=night83';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
 import {renderRun} from './summary.js?v=night92';
@@ -1355,7 +1355,7 @@ function updateProgress() {
   if (s.board) updateSnowSpeed($('snowSpeed'),s);
   const streak = !s.board && s.streak ? s.streak+' 连击' : '';
   if ($('streak').textContent !== streak) $('streak').textContent=streak;
-  const combo = s.board?.chain ? s.board.chain+' 连招' : s.streak ? s.multiplier+'×' : '';
+  const combo = s.board?.chain ? s.board.chain+' 连' : s.streak ? s.multiplier+'×' : '';
   if ($('combo').textContent !== combo) $('combo').textContent=combo;
   const score = s.coins ? '¥'+s.score : s.score+' 分';
   if (s.runner.duo) {
@@ -1443,7 +1443,10 @@ function tap() {
   if (mode !== 'running' || state.finished || state.pit>0 || state.sea?.transition || state.sea?.wet || (state.crush && state.crush.phase!=='waiting')) return;
   if (state.board) {
     jumpSnow(state,play);
-    if (!state.board.railEnd) boardAudio.stop();
+    if (!state.board.railEnd) {
+      boardAudio.stop();
+      selectMusic.setSnowChain(state.board.chain);
+    }
     return;
   }
   if (state.seal) return;
@@ -2180,8 +2183,8 @@ function updateSnow(s,dt) {
   if (limit) dt=Math.min(dt,limit-s.time);
   const lives=s.lives;
   stepSnow(s,dt,snowCue);
-  selectMusic.setSnowChain(b.chain);
-  if (b.railEnd && canPlayCue()) boardAudio.grind(synth,effectsBus,s.velocity);
+  const violin=selectMusic.setSnowChain(b.chain,b.railEnd,synth && b.railEnd && boardAudio.speaking(synth));
+  if (b.railEnd && canPlayCue()) boardAudio.grind(synth,effectsBus,s.velocity,violin);
   else boardAudio.stop();
   if (lives!==s.lives) {
     releaseInput();

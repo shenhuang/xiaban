@@ -1,7 +1,7 @@
-import {decodeBeach,decodeTracks,startBeach} from './beach-audio.js?v=night92';
+import {decodeBeach,decodeTracks,startBeach} from './beach-audio.js?v=night96';
 import {trickTier} from './snowboard.js?v=night92';
 import {waterMusic} from './underwater.js?v=night79';
-export {playBeachCue} from './beach-audio.js?v=night92';
+export {playBeachCue} from './beach-audio.js?v=night96';
 
 // Remote tracks 0–2 form the festival playlist. Bao's vocal is track 3.
 // A new run only requests the selected soundtrack, never the whole library.
@@ -371,11 +371,30 @@ export function createMusic(player,read,store,getContext) {
       }
     },delay);
   }
+  // Never hold up the orchestral pair for the optional violin. A timeout
+  // or a bad solo leaves the score and the original rail sound in place.
+  function addViolin(pair) {
+    if (theme!=='waltz' || !source?.addSolo) return;
+    if (pair.audio.violin) {
+      source.addSolo(pair.audio.violin);
+      return;
+    }
+    if (pair.violinRequest) return;
+    pair.violinRequest=new AbortController();
+    const url=new URL('./assets/silver-violin.mp3',import.meta.url).href;
+    decodeBeach(source.context,[url],pair.violinRequest,38.35)
+      .then(({tracks})=>{
+        if (pair!==arrangement) return;
+        pair.audio.violin=tracks[0];
+        source?.addSolo?.(tracks[0]);
+      })
+      .catch(()=>{pair.violinRequest=null;});
+  }
   function pairedLoop(ctx) {
     const pair=arrangement;
     if (!pair || pair.failed || !ctx?.decodeAudioData || ctx===stale) return false;
     if (pair.loading) return false;
-    // Keep only the most recent arrangement (two long stereo buffers).
+    // Keep only the most recent arrangement.
     // Replaying a course should not decode the same music over and over.
     const key=theme+'-'+pair.rotate+'-'+ctx.sampleRate;
     if (lastPair?.key!==key) lastPair=null;
@@ -412,6 +431,7 @@ export function createMusic(player,read,store,getContext) {
     catch {pair.failed=true;return false;}
     source=loop;
     started=source.started;
+    addViolin(pair);
     if (streaming) {
       // The element continues until the synchronised nodes are audible.
       // On iOS its dedicated gain fades out over their short entrance.
@@ -427,8 +447,12 @@ export function createMusic(player,read,store,getContext) {
   function setNight(night) {
     if (arrangement && !arrangement.snow) setMix(night);
   }
-  function setSnowChain(chain) {
-    if (arrangement?.snow) setMix(Number(trickTier(chain)>=3));
+  function setSnowChain(chain,onRail=false,speaking=false) {
+    if (!arrangement?.snow) return false;
+    const main=trickTier(chain)>=3;
+    setMix(Number(main));
+    if (theme!=='waltz' || !source) return false;
+    return source.setSolo(main && onRail && audible() ? .91*(speaking?.7:1) : 0);
   }
   function setMix(amount) {
     if (arrangement.mix===amount) return;
@@ -593,7 +617,11 @@ export function createMusic(player,read,store,getContext) {
   document.addEventListener('visibilitychange',()=>document.hidden?interrupt():foreground());
   window.addEventListener('pagehide',interrupt);
   for(const event of ['pageshow','focus'])window.addEventListener(event,foreground);
-  window.addEventListener('online',()=>interruptedSong ? retrySong() : foreground());
+  window.addEventListener('online',()=>{
+    if (interruptedSong) retrySong();
+    else foreground();
+    if (audible() && arrangement) addViolin(arrangement);
+  });
 
   function bindMedia() {
     const bound=player;
@@ -669,6 +697,7 @@ export function createMusic(player,read,store,getContext) {
         if (!needsGain && mediaNode && !swimmer) replacePlayer();
         swimming=swimmer;
         arrangement?.controller.abort();
+        arrangement?.violinRequest?.abort();
         arrangement=paired ? {snow,rotate,alternate:next+(snow?'Main':'Night'),controller:new AbortController()} : null;
         current=-1;offset=0;attempts=0;reloadOnReturn=resumeOnTap=false;
         holiday=[];interruptedSong=null;

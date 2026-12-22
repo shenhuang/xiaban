@@ -2,7 +2,7 @@ import {drawTrail} from './afterimages.js?v=night88';
 // The board and the two feet share one yaw transform. The torso, arms and
 // helmet turn separately so the rider can spot the landing before the board.
 import {poseLight} from './snow-effects.js?v=night95';
-import {skiKit,skiHead,skiJacket,skiSleeve,fallenPair,twinRide} from './freestyle-art.js?v=night95';
+import {skiKit,skiHead,skiJacket,skiSleeve,fallenPair,twinRide} from './freestyle-art.js?v=night96';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {runningLine} from './lane.js?v=night71';
 
