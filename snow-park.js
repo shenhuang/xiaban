@@ -78,8 +78,10 @@ function bonus(c,x,y,u,points,age,still) {
   c.translate(Math.round(x+1.01*u),Math.round(y-u*(.53+(still?0:.19*age))));
   c.globalAlpha=Math.min(1,(1-age)*4);
   c.lineWidth=Math.max(4,size*.23);c.lineJoin='round';
-  c.strokeStyle='#21183c';c.strokeText('+'+points,0,0);
-  c.fillStyle=points===edgePoints?'#adfff5':'#fff16b';c.fillText('+'+points,0,0);
+  const edge=points===edgePoints;
+  const label='+'+points+(edge?' 分':'');
+  c.strokeStyle='#21183c';c.strokeText(label,0,0);
+  c.fillStyle=edge?'#adfff5':'#fff16b';c.fillText(label,0,0);
   c.restore();
 }
 

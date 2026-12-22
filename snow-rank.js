@@ -149,7 +149,8 @@ export function updateSnowRank(canvas,b,time,w,h,still) {
     const travel=1-ramp(t,.555,.775);
     const dx=(w*.708-slot.x-slot.width/2)*travel;
     const dy=(Math.max(h*.31,Math.min(h*.40,slot.bottom-10))-slot.y-slot.height/2)*travel;
-    const full=Math.min(w*.50,h*.55,slot.width*2.05);
+    // Keep the introductory title at its original size as the HUD grows.
+    const full=Math.min(w*.50,h*.55,slot.width*1.45);
     const scale=1+(full/slot.width-1)*travel;
     canvas.style.transform='translate('+dx+'px,'+dy+'px) scale('+scale+')';
   } else if (canvas.style.transform) canvas.style.transform='';
@@ -173,7 +174,12 @@ export function updateSnowRank(canvas,b,time,w,h,still) {
   c.translate(160,126);
   if (!still) {
     const age=promoted?t-.70:t;
-    if (age>=0 && age<.17) focusLight(c,0,0,116,age,8);
+    if (age>=0 && age<.17) {
+      // Keep the outer glints inside the wide badge, including on narrow screens.
+      c.save();c.scale(1,.75);
+      focusLight(c,0,0,94,age,8);
+      c.restore();
+    }
     const size=(entering?.28+.87*ramp(t,.395,.545)-.15*ramp(t,.545,.65):1)*(1+.11*pulse);
     if (entering) c.globalAlpha=ramp(t,.395,.485);
     c.scale(size,size);

@@ -499,8 +499,9 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
    on the controls, including while a long title is on screen. */
 .snow #points {min-width:0;}
 #snowScore {
-  position:absolute; top:calc(var(--control) + 6px); right:-4px;
-  width:clamp(102px,22vmin,178px); pointer-events:none;
+  --rank-size:clamp(144px,32vmin,260px);
+  position:absolute; top:calc(var(--control) + 3px); right:calc(var(--rank-size) * -.115);
+  width:var(--rank-size); pointer-events:none;
 }
 #snowGrade {display:block; width:100%; height:auto;}
 #streak {color:#ffeeba;}

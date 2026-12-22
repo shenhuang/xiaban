@@ -1,9 +1,9 @@
-import {updateSnowRank} from './snow-rank.js?v=night89';
+import {updateSnowRank} from './snow-rank.js?v=night90';
 import {drawTrail} from './afterimages.js?v=night88';
-import {createBoardAudio} from './board-audio.js?v=night89';
+import {createBoardAudio} from './board-audio.js?v=night90';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night89';
-import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night89';
+import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night90';
 import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds,trickTier,isRankUp} from './snowboard.js?v=night89';
 import {createSnowPicker} from './snow-picker.js?v=night89';
 import {runningLine,trackTop} from './lane.js?v=night71';
@@ -300,7 +300,7 @@ function startCue(source,level,t,duration) {
   source.stop(t+duration);
 }
 function stopCues() {
-  boardAudio.stop();
+  boardAudio.reset();
   // Cancel delayed notes too, so a backgrounded tab never replays the chord.
   for (const voice of voices) {
     voice.disconnect();
@@ -372,15 +372,17 @@ function play(kind) {
     boardAudio.fall(synth,startCue,kind);
     if (!state.lives) [330,247,165].forEach((f,i)=>tone(f,f*.89,.17,.42+i*.115,'triangle',.082));
   } else if (kind==='perfect') {
-    [784,1175,1568].forEach((f,i)=>tone(f,f*1.006,.18,.06*i,'triangle',.145));
-    tone(330,760,.16,0,'sine',.11);
+    // At full speed the next takeoff lands on the final word of the SSS call.
+    const underCall=boardAudio.speaking(synth)===5;
+    [784,1175,1568].forEach((f,i)=>tone(f,f*1.006,.18,.06*i,'triangle',underCall?.044:.145));
+    tone(330,760,.16,0,'sine',underCall?.075:.11);
   } else if (kind==='turn') {
     const span=turnSeconds(state);
     sweep(680,4200,span*.72,0,span*.29,.17);
     sweep(3200,530,span*.63,span*.31,span*.11,.11);
   } else if (kind==='spin') {
     const f=state.board.turns<2?587:880;
-    tone(f,f*1.18,.11,0,'sine',.112);
+    tone(f,f*1.18,.11,0,'sine',boardAudio.speaking(synth)===5?.05:.112);
   } else if (kind==='release') {
     tone(1397,1760,.085,0,'sine',.125);
   } else if (kind==='tumble') {

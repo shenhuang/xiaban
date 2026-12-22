@@ -72,7 +72,7 @@ export function createBoardAudio() {
   // Load during countdown. Never queue a late call for the next jump.
   function prepare(ctx) {
     if (calls || loading) return;
-    loading=fetch(new URL('./assets/snow-calls.mp3?v=night89',import.meta.url))
+    loading=fetch(new URL('./assets/snow-calls.mp3?v=night90',import.meta.url))
       .then(response=>{
         if (!response.ok) throw Error('Snow calls unavailable');
         return response.arrayBuffer();
@@ -101,8 +101,15 @@ export function createBoardAudio() {
     source.buffer=clip;
     level.gain.value=[.30,.30,.31,.33,.35][tier-1];
     source.connect(level);
-    announcement={ctx,until:start+spoken};
+    announcement={ctx,tier,until:start+spoken};
     startCue(source,level,start,clip.duration);
+  }
+  function speaking(ctx) {
+    return announcement?.ctx===ctx && ctx.currentTime<announcement.until ? announcement.tier : 0;
+  }
+  function reset() {
+    announcement=null;
+    stop();
   }
   function sample(ctx,kind) {
     if (ctx!==context) {
@@ -135,7 +142,7 @@ export function createBoardAudio() {
       source.loop=true;
       // Only the first contact has a sharp onset.
       source.loopStart=.17;
-      if (announcement?.ctx===ctx && ctx.currentTime<announcement.until) {
+      if (speaking(ctx)) {
         level.gain.setValueAtTime(.33,ctx.currentTime);
         level.gain.setTargetAtTime(1,announcement.until,.045);
       }
@@ -153,5 +160,5 @@ export function createBoardAudio() {
     source.connect(level);
     startCue(source,level,ctx.currentTime,source.buffer.duration);
   }
-  return {grind,fall,stop,prepare,announce};
+  return {grind,fall,stop,reset,prepare,announce,speaking};
 }
