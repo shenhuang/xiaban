@@ -1,6 +1,6 @@
-import {spinHalo,grabElapsed} from './snow-effects.js?v=night88';
-import {drawBoarder} from './boarder-art.js?v=night88';
-import {edgeFraction,railApproach,crossBoard,onEdge,atTopSpeed,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night87';
+import {spinHalo,grabElapsed,impact} from './snow-effects.js?v=night89';
+import {drawBoarder} from './boarder-art.js?v=night89';
+import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,atTopSpeed,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night89';
 import {runningLine} from './lane.js?v=night71';
 import {courseRandom} from './race.js?v=night74';
 
@@ -71,6 +71,18 @@ function lipLight(c,y,span,u,light,still) {
   c.restore();
 }
 
+function bonus(c,x,y,u,points,age,still) {
+  c.save();
+  const size=Math.round(Math.max(19,Math.min(39,u*.265)));
+  c.textAlign='left';c.textBaseline='middle';c.font=size+'px Arcade, sans-serif';
+  c.translate(Math.round(x+1.01*u),Math.round(y-u*(.53+(still?0:.19*age))));
+  c.globalAlpha=Math.min(1,(1-age)*4);
+  c.lineWidth=Math.max(4,size*.23);c.lineJoin='round';
+  c.strokeStyle='#21183c';c.strokeText('+'+points,0,0);
+  c.fillStyle=points===edgePoints?'#adfff5':'#fff16b';c.fillText('+'+points,0,0);
+  c.restore();
+}
+
 const boasts=['这招帅吧？','拍到了吗？','这张发我！','看我这腰！','倒着也帅！'];
 
 export function drawPark(c,head,s,w,floor,u,x,step,t,mode,reduced,speech) {
@@ -126,7 +138,7 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,mode,reduced,speech) {
     c.arc(0,0,u*.62,-Math.PI/2,Math.PI*(1.5-2*(b.wait||0)/lateWindow));c.stroke();
     c.restore();
   }
-  if (b.glow>0) spinHalo(c,x,y,u,b.glow/glowDuration,tier||3,reduced);
+  if (b.glow>0) spinHalo(c,x,y,u,b.glow/glowDuration,tier,reduced,elapsed);
   const trick=b.turns===3 && b.glow>glowDuration-.32?b.trick:0;
   const age=b.diving?Math.min(1,(s.leap-.38)/.37):trick?glowDuration-b.glow:fallTime(b)-b.down;
   const cross=b.railEnd?crossBoard(s.distance-b.railFrom):pose!=='air'?0:b.launch && s.leap<.18?1-s.leap/.18:railApproach(s);
@@ -134,9 +146,14 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,mode,reduced,speech) {
   const trail=mode==='running' && fast && !reduced && !b.diving && !b.down;
   const options={pose,trick,slide,trail,gold:fast?1:gold,air:s.air,turns:b.turns,age,diving:b.diving,boost:s.velocity>2.63,reduced};
   const fire=tier===5?Math.min(1,b.glow*4):0;
-  drawBoarder(c,head,x,y,u,t,options,fire,elapsed);
+  // The pose dips once at the accent. Nothing moves the collision line.
+  const dip=trick && !reduced?Math.round(u*.023*impact(elapsed)):0;
+  drawBoarder(c,head,x,y+dip,u,t,options,fire,elapsed);
   if (home) return;
   const posed=b.glow>0 && b.turns===3 && !b.diving;
+  if (b.glow>0 && b.lastAward && elapsed<.60) bonus(c,x,y,u,b.lastAward,elapsed/.60,reduced);
+  else if (b.edgeFlash>.40 && b.perfects>(b.legacy?.perfects||0))
+    bonus(c,x,y,u,edgePoints,(.9-b.edgeFlash)/.50,reduced);
   let label='';
   if (b.down) label=b.headplant?'谁关的灯？':b.faceplant?'这段别发！':'哎哟，我的屁股！';
   else if (onEdge(s)) label='跳！';

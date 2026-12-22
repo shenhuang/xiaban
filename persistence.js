@@ -1,4 +1,4 @@
-import {validSnow,restoreSnow} from './snowboard.js?v=night87';
+import {validSnow,restoreSnow} from './snowboard.js?v=night89';
 import {validChase,validEncounter} from './chase.js?v=night74';
 import {canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night74';
 import {gum,milk} from './toys.js?v=night71';

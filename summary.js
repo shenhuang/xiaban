@@ -1,4 +1,4 @@
-import {goalName,edgePoints} from './snowboard.js?v=night87';
+import {goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night89';
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
 import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night74';
@@ -335,7 +335,9 @@ export function renderRun(run) {
     write('resultScore','滑了 '+Math.floor(distance)+' 米');
     write('comboBest','摔倒 '+falls+' 次');
     document.getElementById('pitCount').hidden=true;
-    write('comment',snow.bestChain>=2?'一口气连了 '+snow.bestChain+' 招，拍到了吧？':
+    const rank=grades[trickTier(snow.bestChain)];
+    write('comment',rank?'一口气连了 '+snow.bestChain+' 招，拿了个 '+rank+'！':
+      snow.bestChain===2?'一口气连了 2 招，拍到了吧？':
       snow.grabs?falls?'抓板那段发我，摔的那段别发！':'刚才那一跳，够帅吧？':
       falls?'雪有点凉，再滑一趟！':snow.perfects?'刚好踩着斜纹，起飞！':'下一趟，给你看个绝招！');
     write('durationLabel','滑雪时长');

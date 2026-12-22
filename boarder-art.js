@@ -1,7 +1,7 @@
 import {drawTrail} from './afterimages.js?v=night88';
 // The board and the two feet share one yaw transform. The torso, arms and
 // helmet turn separately so the rider can spot the landing before the board.
-import {bodyFire} from './snow-effects.js?v=night88';
+import {poseLight} from './snow-effects.js?v=night89';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {runningLine} from './lane.js?v=night71';
 
@@ -712,7 +712,8 @@ export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,b
   c.imageSmoothingEnabled=false;
   const left=Math.round(x-ox*u),top=Math.round(y)-oy*u;
   if (trail) drawTrail(c,unit,sheet,0,0,sheet.width,sheet.height,left,top,w*u,h*u);
-  if (fire>0) bodyFire(c,sheet,left,top,w*u,h*u,reduced?0:elapsed,fire);
+  const echo=!reduced && trick && elapsed<.16;
+  if (fire>0 || echo) poseLight(c,sheet,left,top,w*u,h*u,reduced?0:elapsed,fire,echo);
   c.drawImage(sheet,left,top,w*u,h*u);
   c.restore();
 }

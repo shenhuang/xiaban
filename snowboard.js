@@ -5,10 +5,18 @@ import {courseRandom} from './race.js?v=night74';
 export const snowCourse={id:'snowboard',name:'单板滑雪',scene:'snow',target:null,timeLimit:90,
   pace:'medium',food:'none',weights:'none',coffee:false,wells:false,sport:false,energy:false};
 export const edgePoints=10, edgeFraction=.20;
-const awards=[0,50,75,100,150,200];
-export const trickTier=chain=>Math.min(chain,awards.length-1);
-export const trickPoints=chain=>awards[trickTier(chain)];
-export const snowTip='轻点跳，长按转圈，亮圈松手抓板。没落雪就能连招，依次加 50、75、100、150、200 分，五连起每次 200 分。滑上障碍提速，斜纹起跳加 10 分。摔倒扣心不扣分。';
+// A grab earns points immediately. Only reaching a new threshold calls
+// the announcer. B recognises the third grab without changing its value.
+const thresholds=[3,5,7,10,15];
+export const grades=['','B','A','S','SS','SSS'];
+const awards=[50,50,75,100,150,250];
+export function trickTier(chain) {
+  for (let i=thresholds.length-1;i>=0;i--) if (chain>=thresholds[i]) return i+1;
+  return 0;
+}
+export const isRankUp=chain=>thresholds.includes(chain);
+export const trickPoints=chain=>chain>0?awards[trickTier(chain)]:0;
+export const snowTip='轻点跳，长按转圈，亮圈松手抓板 +50。连招依次为 3 连 B、5 连 A +75、7 连 S +100、10 连 SS +150、15 连起 SSS +250。落雪断连。滑上障碍提速，斜纹起跳 +10。摔倒扣心不扣分。';
 export const lateWindow=.25;
 export const fallTime=b=>b.headplant?1.5:b.faceplant?2.2:.9;
 const earlyWindow=.10, trickCount=5;
@@ -25,8 +33,9 @@ export function snowGoal({target,timeLimit}={}) {
   if (target==null && Number.isSafeInteger(timeLimit) && timeLimit>0) return {...snowCourse,timeLimit};
   return snowCourse;
 }
-// Distance used to pay points. Keep those records separate from trick scores.
-export const goalKey=(c,b)=>'snow-best-'+(b?.legacy?'':'v2-')+(c.timeLimit?'t'+c.timeLimit:'m'+c.target);
+// A resumed run still competes with records from the rules it started
+// under. Distance runs predate versioned keys.
+export const goalKey=(c,b)=>'snow-best-'+(b?.legacy?'':b?.scoreVersion===2?'v2-':'v3-')+(c.timeLimit?'t'+c.timeLimit:'m'+c.target);
 export const goalName=c=>c.timeLimit?c.timeLimit+' 秒':c.target+' 米';
 
 const initialSpeed=2.15,acceleration=.009,speedGain=.48;
@@ -104,18 +113,20 @@ const trickStats=()=>({grabs:0,grabScore:0,chain:0,bestChain:0,edgeFlash:0,lastA
 export function restoreSnow(s) {
   const b=s.board;
   if (b.grabs!==undefined) {
-    // night86 could be saved mid-pose with a lower score on grabs 4+.
-    b.lastAward??=Math.min(100,trickPoints(b.chain));
+    b.scoreVersion??=b.legacy?1:2;
+    // Only night86 lacks lastAward. Recover the value it actually paid
+    // without recalculating past grabs under today's thresholds.
+    b.lastAward??=[0,50,75,100][Math.min(b.chain,3)];
     return;
   }
-  Object.assign(b,trickStats(),{legacy:{score:s.score,perfects:b.perfects??0}});
+  Object.assign(b,trickStats(),{scoreVersion:1,legacy:{score:s.score,perfects:b.perfects??0}});
   if (b.label?.startsWith('压线 ')) b.edgeFlash=b.fade;
   delete b.railStart;
   delete b.label;
   delete b.fade;
 }
 export function startSnow(s) {
-  s.board={rails:[],next:6.3,index:0,down:0,turns:0,spins:0,grinds:0,railKmh:0,perfects:0,streakTime:0,glow:0,
+  s.board={scoreVersion:3,rails:[],next:6.3,index:0,down:0,turns:0,spins:0,grinds:0,railKmh:0,perfects:0,streakTime:0,glow:0,
     ...trickStats(),railEnd:0,slid:0,faceplant:false,launch:0,hang:0,freeze:0,trick:0};
   fillRails(s);
 }
@@ -358,7 +369,9 @@ export function validSnow(s,c,runner,day) {
     (!b.armed || (b.cue && b.turns>2 && b.turns<3)) && (!b.diving || (b.turns===3 && s.leap>=0)) &&
     Number.isFinite(s.leap) && s.leap>=-1 && s.leap<=airTime && b.down<=fallTime(b) && b.turns<=3 &&
     (b.railKmh??0)<=topKmh-initialSpeed*kmhPerUnit && nonnegative(b.next) && b.next>=s.distance && b.next<s.distance+20 &&
-    awards.includes(b.lastAward) && b.chain<=b.bestChain && b.bestChain<=b.grabs && b.grabs<=s.jumps && b.edgeFlash<=.9 &&
+    (b.legacy?b.scoreVersion===1:b.scoreVersion===2 || b.scoreVersion===3) &&
+    (b.lastAward===0 || awards.includes(b.lastAward) || (b.scoreVersion<3 && b.lastAward===200)) &&
+    b.chain<=b.bestChain && b.bestChain<=b.grabs && b.grabs<=s.jumps && b.edgeFlash<=.9 &&
     (!b.legacy || (Number.isSafeInteger(b.legacy.score) && nonnegative(b.legacy.score) &&
       Number.isSafeInteger(b.legacy.perfects) && nonnegative(b.legacy.perfects) && b.legacy.perfects<=(b.perfects??0))) &&
     Array.isArray(b.rails) && b.rails.length<=4 &&

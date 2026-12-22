@@ -1,11 +1,11 @@
-import {updateSnowScore} from './snow-effects.js?v=night88';
+import {updateSnowRank} from './snow-rank.js?v=night89';
 import {drawTrail} from './afterimages.js?v=night88';
-import {createBoardAudio} from './board-audio.js?v=night88';
+import {createBoardAudio} from './board-audio.js?v=night89';
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night88';
-import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night88';
-import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds,trickTier} from './snowboard.js?v=night87';
-import {createSnowPicker} from './snow-picker.js?v=night87';
+import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night89';
+import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night89';
+import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds,trickTier,isRankUp} from './snowboard.js?v=night89';
+import {createSnowPicker} from './snow-picker.js?v=night89';
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {drawCouple} from './couple.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
@@ -32,7 +32,7 @@ import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,creat
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night87';
+import {createPersistence} from './persistence.js?v=night89';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night74';
@@ -46,10 +46,10 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,reserve
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night74';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night83';
-import {createMapPicker} from './map-picker.js?v=night88';
+import {createMapPicker} from './map-picker.js?v=night89';
 import {createModePicker} from './modes.js?v=night83';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night87';
+import {renderRun} from './summary.js?v=night89';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night75';
 import {drawStadium} from './stadium.js?v=night74';
@@ -390,7 +390,9 @@ function play(kind) {
     // Resolve the two rising notes into a sustained chord. The lip jump
     // uses three short, separated tones so the two rewards stay distinct.
     const tier=trickTier(state.board.chain);
-    if (tier>=2) boardAudio.announce(synth,startCue,tier);
+    if (isRankUp(state.board.chain)) boardAudio.announce(synth,startCue,tier);
+    // A short low accent lands as the outline meets the frozen pose.
+    tone(166,64,.115,.064,'sine',.13);
     [659,831,988,1319].forEach((f,i)=>tone(f,f,.39,i*.016,'triangle',.065));
     if (tier>1) tone(1661,1661,.24,.27,'sine',.055);
     if (tier>2) tone(2217,2217,.3,.35,'sine',.055);
@@ -871,9 +873,7 @@ function syncRoundHud() {
   game.classList.toggle('fortune',state.coins);
   game.classList.toggle('coastal',!!state.board || isWaterScene(state.scene));
   game.classList.toggle('snow',!!state.board);
-  // Move the single total back to the ordinary HUD when leaving the park.
-  if (state.board) $('snowScore').append($('scoreValue'));
-  else $('points').insertBefore($('scoreValue'),$('timeBar'));
+  $('scoreValue').hidden=!!state.board;
   $('score').querySelector('.unit').textContent=state.board?'米':'km';
   $('record').hidden=Boolean(state.course.timeLimit);
   $('raceClock').hidden=!state.course.timeLimit;
@@ -1345,7 +1345,7 @@ function updateProgress() {
     $('hunger').lastElementChild.style.transform='scaleX('+s.hungerRemaining/s.mealCapacity+')';
   }
   if ($('scoreValue').textContent !== score) $('scoreValue').textContent=score;
-  if (s.board) updateSnowScore($('snowGrade'),s.board,reduceMotion);
+  if (s.board) updateSnowRank($('snowGrade'),s.board,s.time,width,height,reduceMotion);
   $('timeBar').hidden=!s.streak;
   if (s.streak) $('timeBar').firstElementChild.style.transform='scaleX('+s.comboRemaining/s.comboDuration+')';
 }
