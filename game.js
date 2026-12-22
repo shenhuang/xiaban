@@ -1,7 +1,9 @@
-import {createBoardAudio} from './board-audio.js?v=night87';
+import {updateSnowScore} from './snow-effects.js?v=night88';
+import {drawTrail} from './afterimages.js?v=night88';
+import {createBoardAudio} from './board-audio.js?v=night88';
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night87';
-import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night87';
+import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night88';
+import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night88';
 import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds,trickTier} from './snowboard.js?v=night87';
 import {createSnowPicker} from './snow-picker.js?v=night87';
 import {runningLine,trackTop} from './lane.js?v=night71';
@@ -44,7 +46,7 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,reserve
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night74';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night83';
-import {createMapPicker} from './map-picker.js?v=night87';
+import {createMapPicker} from './map-picker.js?v=night88';
 import {createModePicker} from './modes.js?v=night83';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
 import {renderRun} from './summary.js?v=night87';
@@ -869,6 +871,9 @@ function syncRoundHud() {
   game.classList.toggle('fortune',state.coins);
   game.classList.toggle('coastal',!!state.board || isWaterScene(state.scene));
   game.classList.toggle('snow',!!state.board);
+  // Move the single total back to the ordinary HUD when leaving the park.
+  if (state.board) $('snowScore').append($('scoreValue'));
+  else $('points').insertBefore($('scoreValue'),$('timeBar'));
   $('score').querySelector('.unit').textContent=state.board?'米':'km';
   $('record').hidden=Boolean(state.course.timeLimit);
   $('raceClock').hidden=!state.course.timeLimit;
@@ -1124,6 +1129,7 @@ function modeTo(value,initialRunner=selectedRunner) {
   pause.hidden = value !== 'running';
   $('hud').hidden = modal || value === 'over' || value === 'modes';
   $('gameInfo').hidden = !onTrack;
+  $('snowScore').hidden = !onTrack || !state.board;
   ghostPace.hidden=!onTrack || !rival;
   $('pauseHome').hidden = value !== 'paused';
   dialog.hidden = !modal;
@@ -1339,6 +1345,7 @@ function updateProgress() {
     $('hunger').lastElementChild.style.transform='scaleX('+s.hungerRemaining/s.mealCapacity+')';
   }
   if ($('scoreValue').textContent !== score) $('scoreValue').textContent=score;
+  if (s.board) updateSnowScore($('snowGrade'),s.board,reduceMotion);
   $('timeBar').hidden=!s.streak;
   if (s.streak) $('timeBar').firstElementChild.style.transform='scaleX('+s.comboRemaining/s.comboDuration+')';
 }
@@ -3120,16 +3127,9 @@ function drawDizzy(x,y,body,remaining) {
   }
   ctx.restore();
 }
-// Snapshot only the current sprite, so afterimages follow the actual jump,
-// punch or swim pose and never duplicate foreground items or the whole canvas.
 function drawPose(image,sx,sy,sw,sh,x,y,w,h) {
   if (state.boost?.kind==='energy' && !reduceMotion && mode==='running') {
-    const opacity=ctx.globalAlpha;
-    ctx.globalAlpha=opacity*.18;
-    ctx.drawImage(image,sx,sy,sw,sh,x-Math.round(.38*unit),y,w,h);
-    ctx.globalAlpha=opacity*.33;
-    ctx.drawImage(image,sx,sy,sw,sh,x-Math.round(.19*unit),y,w,h);
-    ctx.globalAlpha=opacity;
+    drawTrail(ctx,unit,image,sx,sy,sw,sh,x,y,w,h);
   }
   ctx.drawImage(image,sx,sy,sw,sh,x,y,w,h);
 }
@@ -3353,7 +3353,7 @@ function paint() {
   if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,scroll,false,reduceMotion);
   drawFinish();
   if (s.board) {
-    drawPark(ctx,art.ziwei,s,width,floorY,unit,heroX,stepX,t,mode==='ready',reduceMotion,speech);
+    drawPark(ctx,art.ziwei,s,width,floorY,unit,heroX,stepX,t,mode,reduceMotion,speech);
     ctx.restore();
     return;
   }

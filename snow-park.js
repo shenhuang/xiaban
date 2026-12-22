@@ -1,6 +1,6 @@
-import {spinHalo,drawGrade} from './snow-effects.js?v=night87';
-import {drawBoarder} from './boarder-art.js?v=night87';
-import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,atTopSpeed,freezeTicks,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night87';
+import {spinHalo,grabElapsed} from './snow-effects.js?v=night88';
+import {drawBoarder} from './boarder-art.js?v=night88';
+import {edgeFraction,railApproach,crossBoard,onEdge,atTopSpeed,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night87';
 import {runningLine} from './lane.js?v=night71';
 import {courseRandom} from './race.js?v=night74';
 
@@ -71,59 +71,15 @@ function lipLight(c,y,span,u,light,still) {
   c.restore();
 }
 
-// The rider's line stays conversational. Put points beside him so the
-// timing cues, speech and pose never compete for the same bubble.
 const boasts=['这招帅吧？','拍到了吗？','这张发我！','看我这腰！','倒着也帅！'];
-function award(c,x,y,u,points,tier,age,still,elapsed=0,width=0) {
-  const font=Math.round(Math.max(19,Math.min(38,u*.26)));
-  c.save();
-  const left=Math.round(x+u*(tier?.96:.81));
-  c.translate(left,Math.round(y-u*(.59+(still?0:age*.22))));
-  c.globalAlpha=Math.min(1,(1-age)*5);
-  c.textAlign='left';c.textBaseline='middle';
-  c.font=font+'px Arcade, sans-serif';
-  c.lineWidth=Math.max(4,font*.22);c.lineJoin='round';
-  const text='+'+points;
-  c.strokeStyle='#221437';
-  c.strokeText(text,0,0);
-  c.fillStyle=tier===2?'#a9f9ff':'#fff16e';
-  c.fillText(text,0,0);
-  if (tier>1) {
-    const start=c.measureText(text).width+u*.08;
-    drawGrade(c,start,0,u,tier,elapsed,still,width-left-start-5);
-  }
-  c.restore();
-}
 
-// Keep only recent, already-displayed air poses. Sampling by distance
-// makes the two trailing images stop with the rider during a freeze.
-const trails=new WeakMap();
-function afterimages(c,head,s,x,line,u,t,options) {
-  const b=s.board;
-  const past=trails.get(b) || [];
-  while (past.length && s.distance-past[past.length-1].distance>.48) past.pop();
-  let previous;
-  for (const [gap,opacity] of [[.32,.13],[.16,.24]]) {
-    const frame=past.find(f=>s.distance-f.distance>=gap-.03);
-    if (!frame || frame===previous) continue;
-    c.save();
-    c.globalAlpha=opacity;
-    drawBoarder(c,head,x-(s.distance-frame.distance)*u,line-frame.air*u,u,frame.time,frame.options);
-    c.restore();
-    previous=frame;
-  }
-  if (!past.length || s.distance-past[0].distance>=.05) {
-    past.unshift({distance:s.distance,air:s.air,time:t,options});
-    trails.set(b,past);
-  }
-}
-
-export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
+export function drawPark(c,head,s,w,floor,u,x,step,t,mode,reduced,speech) {
+  const home=mode==='ready';
   const line=runningLine(floor,u), b=s.board;
   const gold=Math.min(1,Math.max(0,(b.edgeFlash-.38)/.34));
   const fast=atTopSpeed(s);
   const tier=trickTier(b.chain);
-  const elapsed=(freezeTicks-(b.freeze||0))/120+glowDuration-b.glow;
+  const elapsed=grabElapsed(b);
   if (home) feature(c,.48*w,line-.34*u,.43*w,.34*u,u,0,false);
   else for (const rail of b.rails) {
     const left=x+(rail.x-s.distance)*step, span=rail.width*step;
@@ -175,16 +131,12 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,home,reduced,speech) {
   const age=b.diving?Math.min(1,(s.leap-.38)/.37):trick?glowDuration-b.glow:fallTime(b)-b.down;
   const cross=b.railEnd?crossBoard(s.distance-b.railFrom):pose!=='air'?0:b.launch && s.leap<.18?1-s.leap/.18:railApproach(s);
   const slide=cross*cross*(3-2*cross);
-  const options={pose,trick,slide,gold:fast?1:gold,air:s.air,turns:b.turns,age,diving:b.diving,boost:s.velocity>2.63,reduced};
-  if (fast && pose==='air' && !reduced && !b.diving) afterimages(c,head,s,x,line,u,t,options);
-  else trails.delete(b);
+  const trail=mode==='running' && fast && !reduced && !b.diving && !b.down;
+  const options={pose,trick,slide,trail,gold:fast?1:gold,air:s.air,turns:b.turns,age,diving:b.diving,boost:s.velocity>2.63,reduced};
   const fire=tier===5?Math.min(1,b.glow*4):0;
   drawBoarder(c,head,x,y,u,t,options,fire,elapsed);
   if (home) return;
   const posed=b.glow>0 && b.turns===3 && !b.diving;
-  if (posed && b.chain) award(c,x,y,u,b.lastAward,tier,1-b.glow/glowDuration,reduced,elapsed,w);
-  else if (b.edgeFlash>0 && b.perfects>(b.legacy?.perfects||0))
-    award(c,x,y,u,edgePoints,0,1-b.edgeFlash/.9,reduced);
   let label='';
   if (b.down) label=b.headplant?'谁关的灯？':b.faceplant?'这段别发！':'哎哟，我的屁股！';
   else if (onEdge(s)) label='跳！';

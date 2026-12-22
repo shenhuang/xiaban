@@ -1,3 +1,5 @@
+import {freezeTicks,glowDuration,trickTier} from './snowboard.js?v=night87';
+
 // Keep the snowboard and the rider legible. The first two rewards are
 // glints, the third a broken ring and the last two the same narrow gold rim.
 const tau=2*Math.PI;
@@ -70,18 +72,39 @@ function flames(c,width,elapsed,fierce) {
     }
   }
 }
-export function drawGrade(c,x,y,u,tier,elapsed,still,room) {
-  const name=['','','B','A','S','SSS'][tier];
-  if (!name) return;
+// Keep the grade and the rider in sync through the brief pose freeze,
+// including the remaining ticks when resuming a saved run.
+export const grabElapsed=b=>(freezeTicks-(b.freeze||0))/120+glowDuration-b.glow;
+const grades=['','','B','A','S','SSS'];
+export function updateSnowScore(canvas,b,still) {
+  const tier=b.glow>0 ? trickTier(b.chain) : 0;
+  const elapsed=grabElapsed(b);
+  const hud=canvas.parentElement;
+  const pulse=Math.max(0,1-Math.min(elapsed,.9-(b.edgeFlash||0))/.30);
+  hud.classList.toggle('scoring',pulse>0);
+  // Pulse the number alone. The grade has its own entrance, with room
+  // for the widest outline even on narrow phones.
+  if (!still && pulse) hud.style.setProperty('--score-pop',1+.10*pulse*pulse);
+  else if (hud.style.length) hud.style.removeProperty('--score-pop');
+  const name=grades[tier];
+  if (!name) {
+    if (!canvas.hidden) canvas.hidden=true;
+    return;
+  }
+  if (canvas.hidden) canvas.hidden=false;
+  if (canvas.getAttribute('aria-label')!==name) canvas.setAttribute('aria-label',name);
+  const c=canvas.getContext('2d');
+  c.clearRect(0,0,canvas.width,canvas.height);
   const glyph=glyphs[name[0]] ||= new Path2D(letters[name[0]]);
   const width=name.length*11-1;
-  const k=Math.min(u*(tier>=4?.021:.018),room/((width+5)*1.45));
+  const k=tier>=4?3.85:4;
   const t=still?.25:elapsed;
   const punch=tier>=4 && !still?Math.max(0,1-t/.20):0;
   const scale=1+.43*punch*punch;
   const cool=tier===2;
   c.save();
-  c.translate(x+(width+5)*k*scale*.5,y+(tier>=4?.05*u:0));
+  c.translate(canvas.width/2,110);
+  c.globalAlpha=Math.min(1,b.glow/.12);
   // The large faint copies arrive just behind the shrinking letter.
   const stamp=(size,alpha,echo)=>{
     c.save();c.scale(k*size,k*size);c.globalAlpha*=alpha;
@@ -110,13 +133,11 @@ export function drawGrade(c,x,y,u,tier,elapsed,still,room) {
     }
     c.restore();
   };
-  // Reserve enough space even on a 320 px wide phone.
-  const fit=room*2/(k*(width+5))-scale;
   if(punch>0) {
-    stamp(Math.min(fit,scale+.53),.17*punch,true);
-    stamp(Math.min(fit,scale+.26),.35*punch,true);
+    stamp(scale+.53,.17*punch,true);
+    stamp(scale+.26,.35*punch,true);
   }
-  stamp(Math.min(fit,scale),1,false);
+  stamp(scale,1,false);
   c.restore();
 }
 

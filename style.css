@@ -66,7 +66,7 @@ button:focus-visible, a.action:focus-visible { outline: 3px solid white; outline
   position: absolute; top: -3px; left: 50%; transform: translateX(-50%);
   flex-direction: column; gap: 5px; white-space: nowrap;
 }
-#score, #weights, #lives span {
+#score, #snowScore, #weights, #lives span {
   text-shadow: -2px -2px 0 var(--ink), 0 -2px 0 var(--ink), 2px -2px 0 var(--ink),
     2px 0 0 var(--ink), 2px 3px 0 var(--ink), 0 3px 0 var(--ink), -2px 3px 0 var(--ink), -2px 0 0 var(--ink);
 }
@@ -495,6 +495,25 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 }
 #points {text-align:right; min-width:30%; white-space:nowrap;}
 #scoreValue {color:#fff8df; font-size:1.25em;}
+/* Keep the score in the same corner for every jump. Only the snow
+   total moves out of #points, leaving the normal running HUD intact. */
+.snow #points {min-width:0;}
+#snowScore {
+  position:absolute; top:calc(var(--control) + 14px); right:0;
+  display:flex; flex-direction:column; align-items:center;
+  width:clamp(108px,22vmin,172px); line-height:1; white-space:nowrap;
+  pointer-events:none;
+}
+#snowGrade {display:block; width:100%; height:auto; margin:-6px 0 1px;}
+#snowScore #scoreValue {
+  align-self:flex-end; min-width:100%; text-align:center;
+  font-size:clamp(24px,5.2vmin,38px); transform:scale(var(--score-pop,1));
+}
+#snowGrade:not([hidden]) + #scoreValue {font-size:clamp(18px,3.6vmin,26px);}
+#snowScore.scoring #scoreValue {color:#ffe459;}
+@media (max-width:400px) {
+  #snowScore {top:calc(var(--control) + 21px);}
+}
 #streak {color:#ffeeba;}
 #combo {color:#ffdc54; font-size:1.28em;}
 #combo:not(:empty) {margin-left:.48em;}

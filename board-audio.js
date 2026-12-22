@@ -72,7 +72,7 @@ export function createBoardAudio() {
   // Load during countdown. Never queue a late call for the next jump.
   function prepare(ctx) {
     if (calls || loading) return;
-    loading=fetch(new URL('./assets/snow-calls.mp3?v=night87',import.meta.url))
+    loading=fetch(new URL('./assets/snow-calls.mp3?v=night88',import.meta.url))
       .then(response=>{
         if (!response.ok) throw Error('Snow calls unavailable');
         return response.arrayBuffer();
@@ -82,8 +82,13 @@ export function createBoardAudio() {
         const samples=buffer.getChannelData(0),size=buffer.sampleRate*2;
         calls=[0,1,2,3].map(index=>{
           const clip=ctx.createBuffer(1,size,buffer.sampleRate);
-          clip.getChannelData(0).set(samples.subarray(index*size,(index+1)*size));
-          return clip;
+          const data=clip.getChannelData(0);
+          data.set(samples.subarray(index*size,(index+1)*size));
+          // The voices occupy different parts of the two-second slots.
+          // Ignore the quiet reverb and silence when ducking the rail.
+          let end=size;
+          while (end && Math.abs(data[end-1])<.05) end--;
+          return {clip,spoken:end/buffer.sampleRate};
         });
       })
       .catch(()=>{}) // The original chord still plays offline.
@@ -92,12 +97,12 @@ export function createBoardAudio() {
   function announce(ctx,startCue,tier) {
     if (!calls) return;
     const source=ctx.createBufferSource(),level=ctx.createGain();
-    source.buffer=calls[tier-2];
-    level.gain.value=.30;
+    const {clip,spoken}=calls[tier-2],start=ctx.currentTime+.035;
+    source.buffer=clip;
+    level.gain.value=[.30,.30,.32,.35][tier-2];
     source.connect(level);
-    // Keep the first bite of the rail behind the last syllable of the call.
-    announcement={ctx,until:ctx.currentTime+[.71,.81,.87,1.61][tier-2]};
-    startCue(source,level,ctx.currentTime+.035,source.buffer.duration);
+    announcement={ctx,until:start+spoken};
+    startCue(source,level,start,clip.duration);
   }
   function sample(ctx,kind) {
     if (ctx!==context) {
