@@ -1,9 +1,37 @@
-// The board vibrates against metal until it leaves the box. Render the
-// three materials once per audio context, independently of the route RNG.
+// Render each surface once per audio context, independently of the route RNG.
 const rate=24000;
 const {sin,cos,PI,exp,min,max}=Math;
 const tau=PI*2;
+// Two blades settle a little apart. A thin, softly filtered cut through
+// powder trails off even on a long box, without the steel box's chatter.
+function skateCut(ctx) {
+  const clip=ctx.createBuffer(1,Math.round(rate*.42),rate);
+  const pcm=clip.getChannelData(0);
+  let seed=2749,peak=0;
+  for (const delay of [0,.048]) {
+    let low=0,mid=0,high=0,ring=0,last=0;
+    const start=Math.round(delay*rate);
+    for (let i=start;i<pcm.length;i++) {
+      const t=(i-start)/rate;
+      const noise=(seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1;
+      high+=.68*(noise-high);
+      mid+=.29*(high-mid);
+      low+=.084*(mid-low);
+      const hz=(delay?2140:1820)-950*t+180*sin(14*t);
+      const edge=.08*(high-mid)+1.93*cos(tau*hz/rate)*ring-.933*last;
+      last=ring;ring=edge;
+      const pressure=(1-exp(-65*t))*exp(-10*t)*(delay?.67:1);
+      const sample=1.15*(mid-low)+.76*(high-mid)+.52*edge;
+      pcm[i]+=sample*pressure*min(1,(pcm.length-i)/(.045*rate));
+      peak=max(peak,Math.abs(pcm[i]));
+    }
+  }
+  const scale=.115/peak;
+  for(let i=0;i<pcm.length;i++) pcm[i]*=scale;
+  return clip;
+}
 function sound(ctx,kind) {
+  if (kind==='skate') return skateCut(ctx);
   const rail=kind==='grind',hit=kind==='impact';
   const length=rail?1.45:hit?.46:.73;
   const buffer=ctx.createBuffer(1,Math.round(rate*length),rate);
@@ -161,27 +189,23 @@ export function createBoardAudio() {
     level.gain.linearRampToValueAtTime(0,t+.012);
     source.stop(t+.012);
   }
-  function grind(ctx,output,velocity,violin=false) {
+  function grind(ctx,output,velocity,skating=false) {
     if (!active || context!==ctx) {
       const source=ctx.createBufferSource(),level=ctx.createGain();
-      source.buffer=sample(ctx,'grind');
-      source.loop=true;
+      source.buffer=sample(ctx,skating?'skate':'grind');
+      source.loop=!skating;
       // Only the first contact has a sharp onset.
-      source.loopStart=.17;
+      if (!skating) source.loopStart=.17;
+      if (speaking(ctx)) {
+        level.gain.setValueAtTime(.33,ctx.currentTime);
+        level.gain.setTargetAtTime(1,announcement.until,.045);
+      }
       source.connect(level).connect(output);
+      // The blade cut can end before the box does. Keep the contact latched
+      // until stop() on departure so a long glide cannot retrigger it.
       source.onended=()=>{source.disconnect();level.disconnect();};
       active={source,level};
       source.start();
-    }
-    const volume=violin?.18:1;
-    if (active.volume!==volume) {
-      const gain=active.level.gain,now=ctx.currentTime;
-      const talking=speaking(ctx),target=talking?.33*volume:volume;
-      gain.cancelScheduledValues(now);
-      if (active.volume) gain.setTargetAtTime(target,now,.006);
-      else gain.setValueAtTime(target,now);
-      if (talking) gain.setTargetAtTime(volume,announcement.until,.045);
-      active.volume=volume;
     }
     active.source.playbackRate.value=min(1.12,max(.92,velocity/3.1));
   }

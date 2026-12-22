@@ -177,7 +177,139 @@ function wake(c,p,u,travel,t) {
   }
 }
 
-function bird(c,p,x,y,u,t,encore) {
+// A distant silhouette banks above the lake once during an eight-second
+// passage. The light is muted by the same haze as the rest of the backdrop.
+export function distantSwan(c,w,time,random) {
+  const start=1.98+random()*1.35,duration=3.4+random()*1.1;
+  const p=(time-start)/duration;
+  if(p<=0||p>=1)return;
+  const direction=random()>.5?1:-1;
+  const x=(direction>0?p:1-p)*(w+78)-39;
+  const angle=p*PI,beat=angle*8+random()*PI;
+  const h=67+random()*62-15*sin(angle)+2*sin(beat);
+  const scale=.26+.13*random();
+  c.save();c.translate(x,h);c.scale(direction*scale,scale);
+  c.globalAlpha=ease(p*6)*ease((1-p)*6);
+  c.rotate(-.13*cos(angle));
+  const farWing=cos(beat+.6),nearWing=cos(beat);
+  for(let i=0;i<2;i++) {
+    const k=i?nearWing:farWing;
+    const reach=(i?-63:-46)+8*k,tip=(i?-17:-26)-43*k;
+    c.beginPath();c.moveTo(3,-8);
+    c.bezierCurveTo(-10,-23-16*k,-27,-12-22*k,reach,tip);
+    c.quadraticCurveTo(reach+4,tip+8,reach+19,tip+14);
+    c.lineTo(reach+9,tip+13);c.quadraticCurveTo(-32,tip+32,-5,0);
+    fill(c,i?'#bdd1ff':'#8495d7');
+    if(!i)paint(c,body,'#c9d9ff','#9ab6ef',2);
+  }
+  paint(c,bill,'#a6c4ff');
+  c.restore();
+}
+
+// Store only the control points of the past blade path. The ribbon tapers
+// away in the wake while alternating ice crystals and starlight travel out.
+export function iceRibbon(c,x,y,u,b,age) {
+  const frost=b.chain%2===1,t=b.ticks/120;
+  if(!Number.isFinite(t))return;
+  const samples=b.iceTrace;
+  const pulse=1-ease((age-.14)/.6);
+  const reach=min(x+.08*u,u*1.75);
+  const at=f=>{
+    const last=Array.isArray(samples)?samples.length-1:-1;
+    const q=min(15*f,last),i=Math.floor(q);
+    let back=y;
+    if(i>=0) {
+      const h=samples[i]+(samples[min(i+1,last)]-samples[i])*(q-i);
+      if(h>=0 && h<4)back=248-u*h;
+    }
+    return y+(back-y)*ease(f*3)-u*(.10+.54*f*f+.14*sin(5*f+5*t)*f+.14*pulse);
+  };
+  const color=frost?'#26e5ff':'#bb68ff';
+  const tip=frost?'#e9ffff':'#ffce5e';
+  c.save();c.translate(x,0);
+  // Sample once per frame and reuse the centre line for all four strands.
+  const values=Array.from({length:25},(_,i)=>at(i/24));
+  for(let j=0;j<4;j++) {
+    const line=c.createLinearGradient(0,0,-reach,0);
+    line.addColorStop(0,tip+'00');
+    line.addColorStop(.25,j===0?color+'88':j===1?tip:color);
+    line.addColorStop(.60,j===0?color+'7d':j===1?tip:color);
+    line.addColorStop(1,color+'00');
+    c.beginPath();
+    for(let i=0;i<=24;i++){
+      const f=i/24;
+      const wing=(j>=2?(j===2?-1:1)*sin(f*5+t*7)*f*.2:0);
+      c.lineTo(-reach*f,values[i]+wing*u);
+    }
+    stroke(c,line,u*(j===0?.169:j===1?.059:.025));
+  }
+  for(let i=0;i<38;i++) {
+    const f=(t*(1.02+(i%4)*.13)+i*.38196)%1;
+    const dx=-f*reach,dy=at(f)-u*(.09+sin(i*13+f*5.2)*(.07+.38*f+.16*pulse));
+    c.globalAlpha=sin(PI*f)*(.75+.23*cos(9*t+i));
+    dot(c,i%3?tip:color,dx,dy,i%4===0?2:1.25);
+  }
+  for(let i=0;i<5;i++) {
+    const p=(.73*t+i/5)%1,f=.31+.69*p;
+    const a=sin(t*4+i*4.9),dx=-f*reach;
+    const dy=at(f)-u*(.21+.16*a+.3*p*p);
+    const size=u*(.070+.017*cos(t*8+i));
+    c.globalAlpha=.93*ease(p*5)*ease((1-p)*4);
+    const halo=c.createRadialGradient(dx,dy,0,dx,dy,size*2.45);
+    halo.addColorStop(0,frost?'#38ecffff':'#ff9221ff');
+    halo.addColorStop(1,frost?'#028dff00':'#e3448800');
+    c.fillStyle=halo;c.fillRect(dx-size*2.5,dy-size*2.5,size*5,size*5);
+    if(frost) {
+      c.save();c.translate(dx,dy);c.rotate(t*1.7+i);c.scale(size/3,size/3);
+      flake(c,0,0);c.restore();
+    } else star(c,night,dx,dy,size*1.13);
+  }
+  c.restore();
+}
+
+// Longer outer plumes catch the light along their edges. A fine chain of
+// jewels drapes across the lower feathers and swings as the wings open.
+function gala(c,dark,open,t) {
+  if(open<=0)return;
+  const trim=dark?'#ffe39d':'#c1feff',base=dark?'#7138b6':'#3c8fec';
+  c.save();
+  c.rotate(.25*(1-open));
+  c.scale(.26+.74*open,.30+.70*open);
+  for(let j=0;j<4;j++) {
+    const x=40+j*13,y=-94+j*15+2*sin(t*7+j);
+    const g=c.createLinearGradient(20,-12,x,y);
+    g.addColorStop(0,base);g.addColorStop(.66,dark?'#542479':'#afe9ff');
+    g.addColorStop(.86,dark?'#c28bff':'#f8ffff');g.addColorStop(1,trim);
+    c.beginPath();c.moveTo(13,4);
+    c.bezierCurveTo(48,-29,x-22,y+43,x,y);
+    c.quadraticCurveTo(x+4,y+30,x-13,y+40);
+    c.quadraticCurveTo(48,-4,13,4);
+    stroke(c,dark?'#cdadff':'#aeecff',2);
+    fill(c,g);
+    c.beginPath();c.moveTo(x-2,y+8);
+    c.quadraticCurveTo(x-5,y+28,x-18,y+40);
+    stroke(c,trim,1.35);
+    star(c,dark?night:ice,x,y,2.4+sin(j+t*9));
+  }
+  c.restore();
+  drawWing(c,dark,open,t);
+  if(open<.6)return;
+  c.save();c.globalAlpha*=ease((open-.6)/.4);
+  for(let i=0;i<2;i++) {
+    const end=71-i*12,tip=-16+26*i;
+    const h=43+i*4+3*sin(8*t+i);
+    c.beginPath();c.moveTo(8,1);c.quadraticCurveTo(40,h,end,tip);stroke(c,trim,.8);
+    for(let j=1;j<6;j++) {
+      const f=j/6,a=1-f;
+      const x=8*a*a+80*a*f+end*f*f,y=a*a+2*h*a*f+tip*f*f;
+      if(j%2)dot(c,trim,x,y,1.8);
+      else star(c,dark?night:ice,x,y,3+.8*cos(j+t*11));
+    }
+  }
+  c.restore();
+}
+
+function bird(c,p,x,y,u,t,encore,grand) {
   const left=p===night,side=left?-1:1,w=c.canvas.width;
   const morph=encore?0:ease((t-.35)/.28);
   const lift=encore?0:ease((t-.34)/.37);
@@ -197,7 +329,7 @@ function bird(c,p,x,y,u,t,encore) {
   const flySize=min(u*(.0123-(left?.00155:.0006)*wideView),x/87);
   const span=min(u,(x-3)/1.22);
   const wide=(left?span:min(u,span*1.1))/70;
-  const scale=encore?.89:1;
+  const scale=encore?.95:1;
   const opacity=encore?.91*(1-ease((t-.26)/.29)):1;
   c.save();
   c.globalAlpha=opacity;
@@ -214,14 +346,16 @@ function bird(c,p,x,y,u,t,encore) {
   if(morph<1) {
     c.translate(round(bx),round(by));
     const k=scale*(1-.55*morph);
-    c.scale(side*k*wide,k*u/70);
+    const spanX=grand?min(u*1.29,(left?x-2:.47*(w-x))*.84)/70:wide;
+    c.scale(side*k*spanX,k*u/(grand?59:70));
     c.rotate(-1.1*morph);
     c.globalAlpha*=(1-morph);
-    drawWing(c,left,ease(t/.20),t);
+    if(grand)gala(c,left,ease(t/.20),t);
+    else drawWing(c,left,ease(t/.20),t);
   }
   c.restore();
 }
-export function swanFlight(c,x,y,u,b,age) {
+export function swanFlight(c,x,y,u,b,age,grand=true) {
   const encore=b.chain>15;
   // Old saves have no entry tick. Use the active pose, never replay a
   // completed entrance. Later moves only reopen the feathers.
@@ -231,6 +365,6 @@ export function swanFlight(c,x,y,u,b,age) {
     else if(!b.glow) return;
   }
   if(elapsed>=(encore?.55:1.62)) return;
-  bird(c,night,x,y,u,elapsed,encore);
-  bird(c,ice,x,y,u,elapsed,encore);
+  bird(c,night,x,y,u,elapsed,encore,grand);
+  bird(c,ice,x,y,u,elapsed,encore,grand);
 }

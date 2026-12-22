@@ -93,15 +93,7 @@ export function skiHead(c,r,x,y,yaw,lean) {
       line(c,accent,3,d*22,6,d*23,8);
     }
   } else if (r.stars) {
-    // Two white plumes curve around a single night-sky jewel.
-    panel(c,shadow,-17,-21,-21,-33,-7,-28,0,-38,7,-28,21,-33,17,-21);
-    for(const d of [-1,1]) {
-      line(c,white,4,d*18,-31,d*14,-27,d*8,-26);
-      line(c,light,2,d*15,-25,d*12,-24,d*6,-24);
-    }
-    line(c,accent,2,-16,-23,0,-21,16,-23);
-    panel(c,accent,0,-37,6,-29,0,-22,-6,-29);
-    crystal(c,0,-29,5);
+    diadem(c,r);
   } else if (ballet) {
     // Broken paper corners remain visible below the tiara.
     panel(c,paint,-16,-21,-20,-33,-7,-27,0,-36,7,-27,20,-33,16,-21);
@@ -117,20 +109,18 @@ export function skiJacket(c,r,x,y,yaw,lean) {
   c.save();c.translate(x,y);c.rotate(lean);
   c.scale(.83+.17*Math.abs(cos(yaw)),1);
   const [paint,shadow,light,accent]=r.palette;
+  if(r.stars) {
+    corset(c);
+    c.restore();return;
+  }
   panel(c,shadow,-19,-25,-11,-30,13,-30,19,-23,15,-8,18,-1,11,3,-15,3,-18,-2,-15,-11);
   panel(c,paint,-15,-24,16,-22,13,-9,16,-4,-1,0,-15,-3,-12,-11);
-  if(!r.stars) {
-    line(c,light,3,-13,-18,1,-12,13,-17);
-    line(c,accent,3,-14,-7,-6,-4,14,-8);
-  }
+  line(c,light,3,-13,-18,1,-12,13,-17);
+  line(c,accent,3,-14,-7,-6,-4,14,-8);
   if (r.kind==='heli') {
     panel(c,shadow,-10,-18,11,-18,11,-8,5,-3,-6,-3,-11,-9);
     line(c,light,2,-7,-14,7,-14);
     for(let j=-1;j<=1;j++)line(c,accent,3,j*5,-10,j*5,-7);
-  } else if (r.stars) {
-    line(c,white,3,-14,-21,-7,-16,12,-10);
-    line(c,light,3,14,-21,7,-16,-12,-10);
-    star(c,0,-15,3,accent);
   } else if (r.ballet) {
     line(c,light,4,-14,-21,-8,-18,0,-12,8,-18,14,-21);
     line(c,accent,2,-13,-16,0,-10,13,-16);
@@ -291,35 +281,55 @@ const dance=[
   [[-5,-54,-.50,-.37,.23],[-50,-58,-73,-72,38,-96,30,-124],
     [-23,-41,-42,-60,1.07,17,-66,23,-38,-.81]]
 ];
-// Ice plumes overlap the velvet skirt in tiers. The gold sash ties the
-// two swans together and the falling lights stay attached to the hem.
+// The waist, crown and the centre fold all reflect the paired wings.
+const folds=new Map();
+function silk(c,color,d,width=0) {
+  if(!folds.has(d))folds.set(d,new Path2D(d));
+  const path=folds.get(d);
+  if(width){c.strokeStyle=ink;c.lineWidth=width;c.stroke(path);}
+  c.fillStyle=color;c.fill(path);
+}
+function diadem(c,r) {
+  const rim=r.palette[3];
+  silk(c,ink,'M-17 -21 Q-22 -28 -20 -34 Q-12 -27 -6 -28 L0 -39 L6 -28 Q12 -27 20 -34 Q22 -28 17 -21Z',3);
+  for(const side of [-1,1]) {
+    c.save();c.scale(side,1);
+    silk(c,white,'M3 -24 Q11 -24 19 -33 Q20 -22 3 -24Z');
+    c.restore();
+  }
+  line(c,rim,2,-16,-22,0,-20,16,-22);
+  panel(c,rim,0,-38,6,-29,0,-21,-6,-29);
+  crystal(c,0,-29,5.5);
+}
+function corset(c) {
+  silk(c,'#180e39','M-15 -22 Q0 -13 15 -22 Q8 -8 10 0 L-10 0 Q-8 -8 -15 -22Z',3);
+  silk(c,'#8664dc','M-13 -21 L0 -15 L13 -21 L8 -15 L0 -11 L-8 -15Z');
+  line(c,white,3,-13,-20,0,-14,13,-20);
+}
+function gems(c,r,x,y) {
+  for(const d of [-1,1]) {
+    star(c,d*x,y+sin(r.beat)*1.5,3.5+cos(r.beat),r.palette[3]);
+  }
+  star(c,0,y+7,3.5-sin(r.beat),white);
+}
+// Snow orchid. A dark central petal and floating, silver-edged pleats.
 function duetSkirt(c,r) {
-  const [velvet,shade,blue,trim]=r.palette;
-  panel(c,blue,-12,-9,-30,-2,-35,7,-27,8,-26,12,-18,11,-13,16,-7,14,0,17,
-    7,14,13,16,18,11,26,12,27,8,35,7,30,-2,12,-9);
+  silk(c,'#7762cb','M-10 -6 Q-19 0 -41 -1 Q-41 8 -29 12 Q-24 20 -14 17 Q0 24 14 17 Q24 20 29 12 Q41 8 41 -1 Q19 0 10 -6Z',4);
   for(const d of [-1,1]) {
     c.save();c.scale(d,1);
-    panel(c,velvet,0,-8,16,-9,35,-14,32,-6,39,-8,34,0,26,5,13,8,0,10);
-    line(c,'#9771f1',3,7,-3,20,-1,33,-6);
-    line(c,white,3,8,7,22,7,31,3);
+    silk(c,'#202045','M7 -5 Q34 -3 42 -11 Q41 6 25 8 Q20 17 7 14Z',3);
+    silk(c,'#beb9ff','M8 -5 Q32 0 39 -8 Q33 6 15 4Z');
+    silk(c,white,'M6 -6 Q27 -2 40 -10 Q34 1 12 2Z');
+    silk(c,'#a1d9ff','M4 -5 Q20 7 35 4 Q30 13 9 15Z');
+    silk(c,white,'M5 -5 Q18 3 35 4 Q26 11 14 10 Q20 14 24 13 Q13 21 4 15Z');
     c.restore();
   }
-  for(let i=-3;i<=3;i++) {
-    const h=12-Math.abs(i)*2;
-    line(c,shade,7,i*3,-6,i*8,h-4);
-    line(c,'#8363d9',2,i*3,-5,i*8,h-5);
-    star(c,i*9,h+3+sin(r.beat+i)*2,3.5+1.7*cos(i*2+r.beat),i%2?trim:white);
-  }
-  for(const d of [-1,1]) {
-    c.save();c.scale(d,1);
-    panel(c,white,2,-5,14,-7,31,-13,27,-7,21,-4,27,-3,18,1,12,1,16,6,10,5,3,1);
-    line(c,blue,2,5,1,15,-2,23,-7);
-    line(c,trim,2,0,-6,8,-7,13,-10);
-    c.restore();
-  }
-  panel(c,velvet,-9,-6,0,-4,9,-6,5,3,0,8,-5,3);
-  line(c,trim,2,-8,-5,0,-2,8,-5);
-  crystal(c,0,1,5);
+  silk(c,'#2f1d5b','M-9 -6 Q-6 1 -14 9 Q-7 10 0 18 Q7 10 14 9 Q6 1 9 -6Z',3);
+  silk(c,'#8e7be9','M-5 -4 L0 14 L5 -4Z');
+  line(c,r.palette[3],3,-10,-7,0,-4,10,-7);
+  silk(c,r.palette[3],'M0 -10 L6 -3 L0 5 L-6 -3Z',2);
+  crystal(c,0,-3,6);
+  gems(c,r,24,12);
 }
 function tutu(c,r,px,py,lean) {
   c.save();c.translate(px,py);c.rotate(lean*.76);

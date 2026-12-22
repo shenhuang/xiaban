@@ -1,5 +1,5 @@
-import {decodeBeach,startBeach} from './beach-audio.js?v=night96';
-import {swanFlight} from './swan-flight.js?v=night96';
+import {decodeBeach} from './beach-audio.js?v=night97';
+import {swanFlight} from './swan-flight.js?v=night97';
 import {drawWing} from './swan-wing.js?v=night95';
 
 // Rail contact from ten consecutive successful tricks, starting
@@ -16,6 +16,28 @@ let ac,bus,decoded,loop,held=false,automatic=false,pending=false,offset=0;
 let bow=0,open=0,depart=-2,request=0,last=0;
 function caption(text) {
   if(label.textContent!==text)label.textContent=text;
+}
+// The interactive arrangement lives on this page only. Both stems have
+// identical loop points and start on the same audio clock.
+function duet({tracks,start,end},offset) {
+  const when=ac.currentTime+.018;
+  const levels=tracks.map((track,i)=>{
+    const src=ac.createBufferSource(),level=ac.createGain();
+    src.buffer=track;src.loop=true;src.loopStart=start;src.loopEnd=end;
+    level.gain.value=i?0:1;
+    src.connect(level).connect(bus);
+    src.start(when,start+offset);
+    return {src,level};
+  });
+  return {
+    started:when-offset,duration:end-start,
+    setSolo(target) {
+      const g=levels[1].level.gain,t=ac.currentTime,from=g.value;
+      g.cancelScheduledValues(t);g.setValueAtTime(from,t);
+      g.linearRampToValueAtTime(target,t+(target?.018:.012));
+    },
+    stop(){for(const {src,level} of levels){src.stop();src.disconnect();level.disconnect();}}
+  };
 }
 function gate(gain) {
   if(gain===bow) return;
@@ -35,7 +57,7 @@ function stop() {
   gate(0);
   if(loop){
     offset=automatic?0:(ac.currentTime-loop.started)%loop.duration;
-    loop.stop();loop.disconnect();loop=null;
+    loop.stop();loop=null;
   }
   demoMode(false);
   depart=-2;
@@ -57,9 +79,7 @@ async function start() {
     const [,audio]=await Promise.all([resume,decoded]);
     if(id!==request)return;
     pending=false;
-    const [main,solo]=audio.tracks;
-    loop=startBeach(ac,bus,{...audio,tracks:[main]},automatic||!offset?13.233:offset,0);
-    loop.addSolo(solo);
+    loop=duet(audio,automatic||!offset?13.233:offset);
     update();
   } catch {
     decoded=null;
@@ -125,7 +145,7 @@ function frame(ms){
   ctx.clearRect(0,0,464,254);
   if(age<1.62){
     const opening=Math.max(0,1-(age-.31)/.28);
-    swanFlight(ctx,232,153,106+30*opening,{chain:15,glow:1},age);
+    swanFlight(ctx,232,153,106+30*opening,{chain:15,glow:1},age,false);
   }
   if(age>1.22){
     for(const side of [-1,1]){

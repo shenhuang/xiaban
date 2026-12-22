@@ -1,5 +1,5 @@
 import {drawWing} from './swan-wing.js?v=night95';
-import {swanFlight} from './swan-flight.js?v=night96';
+import {swanFlight,iceRibbon,distantSwan} from './swan-flight.js?v=night97';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {runningLine} from './lane.js?v=night71';
 import {grabElapsed} from './snow-effects.js?v=night95';
@@ -51,7 +51,7 @@ function glint(c,x,y,r=2,col='#f2ffff') {
 }
 
 const screens=new WeakMap();
-export function drawSnowStage(ctx,w,h,floorY,unit,t,scroll,stepX,reduced,kind,b,heroX,air) {
+export function drawSnowStage(ctx,w,h,floorY,unit,t,scroll,stepX,reduced,kind,b,heroX,air,seed=0) {
   const ice=kind==='bag',stage=(ice||kind==='heli')?b.stage||0:0;
   const fade=reduced?+(stage>=.5):ease((stage-.24)/.36);
   if(fade<1) drawSnowHall(ctx,w,h,floorY,unit,t,scroll,stepX,reduced);
@@ -69,7 +69,7 @@ export function drawSnowStage(ctx,w,h,floorY,unit,t,scroll,stepX,reduced,kind,b,
     const x=heroX*scale,u=unit*scale,y=center-air*u;
     const age=b.glow>0?grabElapsed(b):1;
     const {c}=scene;
-    if(ice) theatre(scene,now,drift,b,age,reduced);
+    if(ice) theatre(scene,now,drift,b,age,reduced,seed);
     else rooftop(scene,now,drift);
     repeat(c,scene.track,offset,top);
     snow(c,width,now,ice);
@@ -416,8 +416,16 @@ function audience(up) {
   }
   return c.canvas;
 }
-function theatre({c,width:w,sky,crowd,swans},t,d,b,age,reduced) {
+function theatre({c,width:w,sky,crowd,swans},t,d,b,age,reduced,seed) {
   c.drawImage(sky,0,0);
+  // Keep passing birds behind the lake, snow, audience and follow spot.
+  // The timing is cosmetic only and replayable, even across a page reload.
+  if(!reduced && b.chain>=15 && Number.isSafeInteger(b.swanTick)) {
+    const elapsed=(b.ticks-b.swanTick)/120;
+    const passage=Math.floor(elapsed/8);
+    const random=rand(seed^b.swanTick^Math.imul(passage+1,1782929));
+    distantSwan(c,w,elapsed-passage*8,random);
+  }
   const x=lakeX(w)-50+round(sin(t*.71)*2),y=round(158+sin(t*1.63));
   c.save();c.globalAlpha=.95;
   c.drawImage(swans,x,y-44);
@@ -609,12 +617,9 @@ function lights({c,house,shade,width:w,height:h},x,y,u,t,d,b,age,reduced) {
   const first=chain===15&&!reduced;
   if(first) silverStars(c,w,x,cy,u,age);
   glowSticks(c,t,d,chain,age,reduced);
-  if(!reduced) swanFlight(c,x,cy,u,b,age);
-  for(let i=0;i<8;i++) {
-    const p=wrap(i/8+t*1.4,1),d=p*u*1.5;
-    const h=sin(p*5+t*3+i)*u*.14;
-    if(i%3) box(c,'#a8feff',x-d,y-h,2,2);
-    else glint(c,x-d,y-h,2,'#e5ffff');
+  if(!reduced) {
+    iceRibbon(c,x,y,u,b,age);
+    swanFlight(c,x,cy,u,b,age);
   }
   if(chain>15 && !reduced && age<.31) {
     const p=age/.31,rad=u*.36*ease(p*2.7);
