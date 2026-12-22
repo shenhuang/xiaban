@@ -65,8 +65,9 @@ export function isDrinkTrack(c) {
   return c.id==='chase' || isSprint(c) || ((c.duel?.scene ?? c.scene)==='stadium' &&
     c.food==='none' && c.weights==='none' && !c.wells && !c.coffee);
 }
+export const canSnow=runner=>runner?.id==='ziwei' || !!runner?.self;
 export function sceneFor(runner,course) {
-  if (course.id==='snowboard' && runner?.id==='ziwei') return 'snow';
+  if (course.id==='snowboard' && canSnow(runner)) return 'snow';
   if (course.duel && scenes.includes(course.duel.scene)) return course.duel.scene;
   if (course.id==='sprint') return 'stadium';
   if (scenes.includes(course.scene)) return course.scene;

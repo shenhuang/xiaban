@@ -1,7 +1,7 @@
-import {goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night91';
+import {snowName,goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night92';
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night74';
+import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night92';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;
@@ -228,7 +228,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 function loadRecap() {
-  const suffix='?v=night74'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night92'+(exportAttempt ? '&retry='+exportAttempt : '');
   // Keep the export tools lazy. A concatenation inside import() creates a bundle glob.
   const recap='./recap.js'+suffix, qr='./vendor/qrcode-generator.js'+suffix;
   return Promise.all([import(recap),import(qr)]).catch(error=>{
@@ -329,24 +329,24 @@ export function renderRun(run) {
   document.querySelector('#retry span').textContent=snow?'再滑一次':'再跑一次';
   write('duration',[Math.floor(total/3600), Math.floor(total/60)%60, total%60].map(pad).join(':'));
   if (snow) {
-    write('runTitle','单板滑雪');
-    write('finishState',goalName(course)+' · '+(finished?timed?'时间到':'完赛':'心用完了'));
+    write('runTitle',snowName(run.runner));
+    write('finishState',run.duelResult?.title ?? (goalName(course)+' · '+(finished?timed?'时间到':'完赛':'心用完了')));
     write('finalKm',score);
     write('resultScore','滑了 '+Math.floor(distance)+' 米');
     write('comboBest','摔倒 '+falls+' 次');
     document.getElementById('pitCount').hidden=true;
     const rank=grades[trickTier(snow.bestChain)];
-    write('comment',rank?'一口气连了 '+snow.bestChain+' 招，拿了个 '+rank+'！':
+    write('comment',run.duelResult?.detail ?? (rank?'一口气连了 '+snow.bestChain+' 招，拿了个 '+rank+'！':
       snow.bestChain===2?'一口气连了 2 招，拍到了吧？':
-      snow.grabs?falls?'抓板那段发我，摔的那段别发！':'刚才那一跳，够帅吧？':
-      falls?'雪有点凉，再滑一趟！':snow.perfects?'刚好踩着斜纹，起飞！':'下一趟，给你看个绝招！');
+      snow.grabs?falls?'耍帅那段发我，摔的那段别发！':'刚才那一跳，够帅吧？':
+      falls?'雪有点凉，再滑一趟！':snow.perfects?'刚好踩着斜纹，起飞！':'下一趟，给你看个绝招！'));
     write('durationLabel','滑雪时长');
     write('paceLabel','空中转体');
     write('pace',snow.spins);
     write('calories',Math.floor(snow.slid*10)/10);
     const edges=(snow.perfects||0)-(snow.legacy?.perfects||0);
     const carried=snow.legacy?'原有 '+snow.legacy.score+' 分 · ':'';
-    write('energyDetails',carried+'压线 '+edges+' 次 +'+edges*edgePoints+' · 抓板 '+snow.grabs+' 次 +'+snow.grabScore);
+    write('energyDetails',carried+'压线 '+edges+' 次 +'+edges*edgePoints+' · 动作 '+snow.grabs+' 次 +'+snow.grabScore);
     write('actionType','跳跃次数');
     write('jumps',jumps);
     write('liftLabel','滑上障碍');

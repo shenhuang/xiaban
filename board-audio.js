@@ -67,42 +67,64 @@ function sound(ctx,kind) {
 }
 
 export function createBoardAudio() {
-  let context,bank,active,calls,loading,announcement;
-  // Five rank promotions share a mono recording in two-second slots.
-  // Load during countdown. Never queue a late call for the next jump.
-  function prepare(ctx) {
-    if (calls || loading) return;
-    loading=fetch(new URL('./assets/snow-calls.mp3?v=night91',import.meta.url))
+  let context,bank,active,announcement,cast;
+  // One small mono file per cast, loaded on demand. Slots 0–4 hold spoken
+  // promotions. The two stage casts add entrance, SS, SSS and repeat cues.
+  // The sung finale needs more room than the two-second arcade shouts.
+  function prepare(ctx,runner) {
+    const role=runner?.id==='self-female'?'female':runner?.id==='self-heli'?'heli':runner?.id==='self-bag'?'bag':'male';
+    if (cast?.role===role) return cast.ready;
+    const stage=role==='heli' || role==='bag';
+    const current=cast={role,stage};
+    const file=role==='male'?'snow-calls.mp3?v=night91':'snow-calls-'+role+'.mp3?v=night92';
+    current.ready=fetch(new URL('./assets/'+file,import.meta.url))
       .then(response=>{
         if (!response.ok) throw Error('Snow calls unavailable');
         return response.arrayBuffer();
       })
       .then(bytes=>ctx.decodeAudioData(bytes))
       .then(buffer=>{
-        const samples=buffer.getChannelData(0),size=buffer.sampleRate*2;
-        calls=[0,1,2,3,4].map(index=>{
+        if (cast!==current) return;
+        const size=Math.round(buffer.sampleRate*(role==='bag'?2.5:2));
+        const samples=buffer.getChannelData(0);
+        current.clips=Array.from({length:stage?9:5},(_,index)=>{
           const clip=ctx.createBuffer(1,size,buffer.sampleRate);
           const data=clip.getChannelData(0);
           data.set(samples.subarray(index*size,(index+1)*size));
-          // The voices occupy different parts of the two-second slots.
           // Ignore the quiet reverb and silence when ducking the rail.
           let end=size;
           while (end && Math.abs(data[end-1])<.05) end--;
           return {clip,spoken:end/buffer.sampleRate};
         });
       })
-      .catch(()=>{}) // The original chord still plays offline.
-      .finally(()=>{loading=null;});
+      .catch(()=>{if (cast===current) cast=null;}); // The chord still plays offline.
+    return current.ready;
   }
-  function announce(ctx,startCue,tier) {
-    if (!calls) return;
-    const source=ctx.createBufferSource(),level=ctx.createGain();
-    const {clip,spoken}=calls[tier-1],start=ctx.currentTime+.035;
-    source.buffer=clip;
-    level.gain.value=[.44,.44,.45,.48,.51][tier-1];
-    source.connect(level);
-    announcement={ctx,tier,until:start+spoken};
-    startCue(source,level,start,clip.duration);
+  function trick(ctx,startCue,tier,promoted) {
+    if (!cast?.clips || !tier) return; // Never queue a late call for the next jump.
+    function cue(index,gain,delay=0) {
+      const source=ctx.createBufferSource(),level=ctx.createGain();
+      const {clip,spoken}=cast.clips[index],start=ctx.currentTime+delay;
+      source.buffer=clip;
+      level.gain.value=gain;
+      source.connect(level);
+      startCue(source,level,start,clip.duration);
+      return start+spoken;
+    }
+    if (promoted) {
+      const until=cue(tier-1,[.44,.44,.45,.48,.51][tier-1],.035);
+      announcement={ctx,tier,until};
+    }
+    if (!cast.stage) return;
+    const heli=cast.role==='heli';
+    if (tier===3 && promoted) cue(5,.24);
+    if (tier===4 && (heli || promoted)) cue(6,promoted?.19:.29);
+    if (tier===5) {
+      // A full salvo / standing ovation only on entering SSS. Subsequent
+      // poses get a short, quiet response, never another full announcement.
+      if (promoted) cue(7,heli?.24:.29,heli?0:.27);
+      else cue(8,.115);
+    }
   }
   function speaking(ctx) {
     return announcement?.ctx===ctx && ctx.currentTime<announcement.until ? announcement.tier : 0;
@@ -160,5 +182,5 @@ export function createBoardAudio() {
     source.connect(level);
     startCue(source,level,ctx.currentTime,source.buffer.duration);
   }
-  return {grind,fall,stop,reset,prepare,announce,speaking};
+  return {grind,fall,stop,reset,prepare,trick,speaking};
 }

@@ -1,9 +1,11 @@
 // Board physics runs on the same 120 Hz clock as the runners. Horizontal
 // positions use course units, heights use body lengths. Neither depends on DPR.
-import {courseRandom} from './race.js?v=night74';
+import {isSelf} from './self-runner.js?v=night92';
+import {courseRandom,canSnow} from './race.js?v=night92';
 
 export const snowCourse={id:'snowboard',name:'单板滑雪',scene:'snow',target:null,timeLimit:90,
   pace:'medium',food:'none',weights:'none',coffee:false,wells:false,sport:false,energy:false};
+export const snowName=runner=>runner.self && runner.id!=='self-male'?'双板滑雪':'单板滑雪';
 export const edgePoints=10, edgeFraction=.20;
 // A grab earns points immediately. Only reaching a new threshold calls
 // the announcer. B recognises the third grab without changing its value.
@@ -16,7 +18,7 @@ export function trickTier(chain) {
 }
 export const isRankUp=chain=>thresholds.includes(chain);
 export const trickPoints=chain=>chain>0?awards[trickTier(chain)]:0;
-export const snowTip='轻点跳，长按转圈，亮圈松手抓板 +50。连招依次为 3 连 B、5 连 A +75、7 连 S +100、10 连 SS +150、15 连起 SSS +250。落雪断连。滑上障碍提速，斜纹起跳 +10。摔倒扣心不扣分。';
+export const snowTip='轻点跳，长按转圈，亮圈松手做动作 +50。连招依次为 3 连 B、5 连 A +75、7 连 S +100、10 连 SS +150、15 连起 SSS +250。落雪断连。滑上障碍提速，斜纹起跳 +10。摔倒扣心不扣分。';
 export const lateWindow=.25;
 export const fallTime=b=>b.headplant?1.5:b.faceplant?2.2:.9;
 const earlyWindow=.10, trickCount=5;
@@ -112,6 +114,12 @@ const trickStats=()=>({grabs:0,grabScore:0,chain:0,bestChain:0,edgeFlash:0,lastA
 // grabs. Carry the total forward once, without replaying a bonus or a voice.
 export function restoreSnow(s) {
   const b=s.board;
+  if (b.ticks===undefined) {
+    // Old checkpoints lack the first part of the input stream.
+    b.ticks=Math.round(s.time*120);
+    b.samples=[];
+    b.stride=Math.max(120,b.ticks+1);
+  } else if (Array.isArray(b.inputs)) cancelSnow(s);
   if (b.grabs!==undefined) {
     b.scoreVersion??=b.legacy?1:2;
     // Only night86 lacks lastAward. Recover the value it actually paid
@@ -125,8 +133,9 @@ export function restoreSnow(s) {
   delete b.label;
   delete b.fade;
 }
-export function startSnow(s) {
-  s.board={scoreVersion:3,rails:[],next:6.3,index:0,down:0,turns:0,spins:0,grinds:0,railKmh:0,perfects:0,streakTime:0,glow:0,
+export function startSnow(s,record=true) {
+  s.lives=4;
+  s.board={ticks:0,...(record?{inputs:[],samples:[],stride:120}:{}),scoreVersion:3,rails:[],next:6.3,index:0,down:0,turns:0,spins:0,grinds:0,railKmh:0,perfects:0,streakTime:0,glow:0,
     ...trickStats(),railEnd:0,slid:0,faceplant:false,launch:0,hang:0,freeze:0,trick:0};
   fillRails(s);
 }
@@ -153,6 +162,10 @@ export function jumpSnow(s,play) {
   if (s.leap>=0) {
     if (s.leap>airTime-.135) s.queued=.15;
     return;
+  }
+  if (b.inputs) {
+    if (b.inputs.length>=150) b.inputs=null;
+    else b.inputs.push([b.ticks,s.input==null?0:null]);
   }
   b.launch=s.air;
   const perfect=onEdge(s);
@@ -232,19 +245,51 @@ function readyToRelease(s) {
 }
 // Only a real pointer/key release can bank the trick. A pause, cancelled
 // touch or restored checkpoint without an input must not award it.
+function stopHold(b,sign) {
+  const jump=b.inputs?.[b.inputs.length-1];
+  if (Array.isArray(jump) && jump[1]===null) jump[1]=sign*(b.ticks-jump[0]+1);
+}
+export function cancelSnow(s) {stopHold(s.board,-1);}
 export function releaseSnow(s,play) {
+  stopHold(s.board,1);
   const b=s.board;
   if (!b.cue || s.input==null || b.diving || b.down || b.freeze) return;
   if (b.wait!=null) celebrate(s,play);
   else b.armed=true;
 }
-export function stepSnow(s,dt,play) {
+// Keep a bounded second track for very long custom games. Uniformly thin
+// samples as the run grows so even an oversized trace covers the finish.
+function sampleSnow(s) {
   const b=s.board;
+  if (!b.samples || b.ticks%b.stride) return;
+  const pose=b.down?(b.headplant?3:b.faceplant?2:1):b.railEnd?4:s.leap<0?0:
+    b.turns===3 && b.glow>.42?5+b.trick:5;
+  b.samples.push([s.meters,Math.min(15,Math.round(s.air*10))*16+pose]);
+  if (b.samples.length===100) {
+    b.samples=b.samples.filter((_,i)=>i%2);
+    b.stride*=2;
+  }
+}
+
+export function advanceStage(s,dt) {
+  if (s.runner?.id!=='self-bag' && s.runner?.id!=='self-heli') return;
+  const b=s.board;
+  b.stage=Math.min(1,Math.max(0,(b.stage||0)+(trickTier(b.chain)>=3?dt/.85:-dt/.55)));
+}
+
+export function stepSnow(s,dt,play) {
+  advanceSnow(s,dt,play);
+  sampleSnow(s);
+}
+function advanceSnow(s,dt,play) {
+  const b=s.board;
+  b.ticks++;
   if (b.freeze>0) {
     b.freeze--;
     return;
   }
   s.time+=dt;
+  advanceStage(s,dt);
   b.edgeFlash=Math.max(0,b.edgeFlash-dt);
   b.glow=Math.max(0,(b.glow||0)-dt);
   if (b.down) {
@@ -352,11 +397,17 @@ export function stepSnow(s,dt,play) {
 const nonnegative=n=>Number.isFinite(n) && n>=0;
 export function validSnow(s,c,runner,day) {
   const b=s.board,goal=snowGoal(c);
-  if (!b) return false;
+  if (!b || !Number.isSafeInteger(b.ticks) || b.ticks<0 || b.ticks>Math.ceil(s.time*120)+(b.grabs||0)*freezeTicks+1 ||
+      !Number.isSafeInteger(b.stride) || b.stride<120 || !Array.isArray(b.samples) || b.samples.length>=100 ||
+      b.samples.length!==Math.floor(b.ticks/b.stride) || b.samples.some(r=>!Array.isArray(r)||!nonnegative(r[0])||!Number.isInteger(r[1])) ||
+      (b.inputs!=null && (!Array.isArray(b.inputs) || b.inputs.length>150 || b.inputs.some(r=>!Array.isArray(r) ||
+        !Number.isSafeInteger(r[0]) || r[0]<0 || r[0]>b.ticks || (r[1]!==null && !Number.isSafeInteger(r[1])))))) return false;
   const valid=v=>v && ['id','scene','name','timeLimit','target','sport','energy','coffee','food','weights','wells','pace']
-    .every(k=>v[k]===goal[k]) && v.duel?.ownerId==='ziwei' && !v.duel.locked &&
-      v.duel.scene==='snow' && v.duel.day===day && v.duel.seed===c.duel?.seed;
-  return runner.id==='ziwei' && s.scene==='snow' && valid(c) && valid(s.course) &&
+    .every(k=>v[k]===goal[k]) && v.duel && v.duel.scene==='snow' && v.duel.day===day &&
+    ['seed','ownerId','locked','code'].every(k=>v.duel[k]===c.duel?.[k]) &&
+    (v.duel.locked===true ? typeof v.duel.code==='string' && (v.duel.ownerId==='ziwei'||isSelf(v.duel.ownerId))
+      : v.duel.locked===undefined && v.duel.code===undefined && v.duel.ownerId===runner.id);
+  return canSnow(runner) && s.scene==='snow' && nonnegative(b.stage??0) && (b.stage??0)<=1 && valid(c) && valid(s.course) &&
     Number.isSafeInteger(c.duel.seed) && Number.isSafeInteger(s.layoutRng) && !s.sea && !s.chase && !s.boost &&
     Number.isInteger(s.lives) && s.lives>=1 && s.lives<=4 && Number.isFinite(Date.parse(s.startedAt)) &&
     [s.time,s.meters,s.distance,s.air,s.queued,s.velocity,b.down,b.turns,b.railKmh??0,b.slid,b.railFrom??0,b.railEnd,b.hang,b.launch,b.edgeFlash,b.streakTime??0,b.glow??0].every(nonnegative) &&

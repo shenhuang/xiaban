@@ -1,4 +1,4 @@
-// Used for both beach arrangements and Bao's vocal loop.
+// Used for beach and snow arrangements, and Bao's vocal loop.
 export async function decodeTracks(ctx,urls,controller,timeout) {
   // Aborting a fetch cannot interrupt Safari's decodeAudioData. Let callers
   // fall back even when a decoder never settles.
@@ -23,19 +23,19 @@ export async function decodeTracks(ctx,urls,controller,timeout) {
   }
 }
 
-// The three arrangements share 32 bars with their respective daytime scores.
+// Each arrangement shares the tempo, bar count and loop length of its partner.
 // Play both on the same hardware clock. A frame drop can delay a mix update,
 // but cannot shift either arrangement out of phase.
-export async function decodeBeach(ctx,urls,controller) {
+export async function decodeBeach(ctx,urls,controller,minSeconds=72) {
   const tracks=await decodeTracks(ctx,urls,controller,15000);
   const rate=tracks[0].sampleRate;
   let end=Math.min(...tracks.map(track=>track.length));
-  if (end<rate*72 || tracks.some(track=>track.length-end>rate*.05)) throw Error('Incomplete beach score');
-  // WebKit may leave half a silent MP3 frame at the end of an exact 80 s
+  if (end<rate*minSeconds || tracks.some(track=>track.length-end>rate*.05)) throw Error('Incomplete score');
+  // WebKit may leave half a silent MP3 frame at the end of an exact-length
   // loop. Trim both parts identically and splice the first 4 ms into the tail.
   for (const track of tracks) {
     const pcm=track.getChannelData(0);
-    if (!pcm.subarray(0,rate).some(sample=>Math.abs(sample)>.0001)) throw Error('Silent beach score');
+    if (!pcm.subarray(0,rate).some(sample=>Math.abs(sample)>.0001)) throw Error('Silent score');
     let i=pcm.length;
     while (i>pcm.length-rate*.025 && Math.abs(pcm[i-1])<.0001) i--;
     if (pcm.length-i>rate*.002) end=Math.min(i,end);
@@ -51,7 +51,7 @@ export async function decodeBeach(ctx,urls,controller) {
   return {tracks,start:blend/rate,end:end/rate};
 }
 
-export function startBeach(ctx,bus,audio,offset,night,interrupt,handoff=false) {
+export function startBeach(ctx,bus,audio,offset,night,interrupt,handoff=false,fade=.055) {
   const {tracks,start,end}=audio;
   const lead=handoff?.008:.018,when=ctx.currentTime+lead;
   const position=(offset+(handoff?lead:0))%(end-start);
@@ -76,7 +76,7 @@ export function startBeach(ctx,bus,audio,offset,night,interrupt,handoff=false) {
     voices.forEach(({level},i)=>{
       const gain=voices.length===1 ? 1 : trim*(i ? Math.sin(t*Math.PI/2) : Math.cos(t*Math.PI/2));
       if (initial) level.gain.value=gain;
-      else level.gain.setTargetAtTime(gain,ctx.currentTime,.055);
+      else level.gain.setTargetAtTime(gain,ctx.currentTime,fade);
     });
   }
   mix(night,true);

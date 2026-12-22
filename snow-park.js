@@ -1,8 +1,9 @@
-import {spinHalo,grabElapsed,impact} from './snow-effects.js?v=night91';
-import {drawBoarder} from './boarder-art.js?v=night91';
-import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,atTopSpeed,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night91';
+import {selfKind} from './self-runner.js?v=night92';
+import {signature,spinHalo,grabElapsed,impact} from './snow-effects.js?v=night92';
+import {drawBoarder} from './boarder-art.js?v=night92';
+import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,atTopSpeed,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night92';
 import {runningLine} from './lane.js?v=night71';
-import {courseRandom} from './race.js?v=night74';
+import {courseRandom} from './race.js?v=night92';
 
 // Snow boxes and two types of rail. The dark top edge is the contact line.
 const trims=[['#ed4864','#982f60'],['#ed772b','#993343'],['#7957dc','#473793'],['#179dad','#21518b']];
@@ -85,9 +86,38 @@ function bonus(c,x,y,u,points,age,still) {
   c.restore();
 }
 
+const lines={
+  bag:['轻一点…','飞起来啦！','跟上拍子！','别眨眼！','谢幕！'],
+  heli:['两翼展开！','拉升！','俯冲！','稳住机身！','好，收！']
+};
 const boasts=['这招帅吧？','拍到了吗？','这张发我！','看我这腰！','倒着也帅！'];
 
-export function drawPark(c,head,s,w,floor,u,x,step,t,mode,reduced,speech) {
+function riderMotion(s,line,u,x,reduced) {
+  const b=s.board;
+  const pose=b.down?b.headplant?'headplant':b.faceplant?'faceplant':'sit':s.leap>=0?'air':b.railEnd?'rail':'ride';
+  let y=line-s.air*u;
+  // Follow the forward flop just far enough to keep the tail on narrow screens.
+  // Only move the artwork, shadow and caption. The rail stays where he left it.
+  if (pose==='faceplant') {
+    const age=fallTime(b)-b.down;
+    const drop=Math.min(1,age/.31);
+    const skid=Math.max(0,Math.min(1,(age-.30)/.19)),rise=Math.min(1,b.down/.78);
+    if (!reduced && drop<1) {
+      const rail=b.rails.find(r=>r.x===b.railFrom);
+      y-=(rail?.height||0)*u*(1-drop*drop);
+    }
+    // Keep the helmet planted as the hips and tail carry forward.
+    const slide=.12*drop+.30*skid*skid*(3-2*skid);
+    x+=u*(reduced?.42:slide*rise*rise*(3-2*rise));
+  }
+  const trick=b.turns===3 && b.glow>glowDuration-.32?b.trick:0;
+  const age=b.diving?Math.min(1,(s.leap-.38)/.37):trick?glowDuration-b.glow:fallTime(b)-b.down;
+  const cross=b.railEnd?crossBoard(s.distance-b.railFrom):pose!=='air'?0:b.launch && s.leap<.18?1-s.leap/.18:railApproach(s);
+  const slide=cross*cross*(3-2*cross);
+  return {pose,x,y,trick,age,slide};
+}
+
+export function drawPark(c,head,s,w,floor,u,x,step,t,mode,reduced,speech,profile,ghost) {
   const home=mode==='ready';
   const line=runningLine(floor,u), b=s.board;
   const gold=Math.min(1,Math.max(0,(b.edgeFlash-.38)/.34));
@@ -111,46 +141,58 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,mode,reduced,speech) {
     if (gold && rail.x===b.railFrom) lipLight(c,-h,span,u,gold,reduced);
     c.restore();
   }
-  const pose=b.down?b.headplant?'headplant':b.faceplant?'faceplant':'sit':s.leap>=0?'air':b.railEnd?'rail':'ride';
-  let y=line-s.air*u;
-  // Follow the forward flop just far enough to keep the tail on narrow screens.
-  // Only move the artwork, shadow and caption. The rail stays where he left it.
-  if (pose==='faceplant') {
-    const age=fallTime(b)-b.down;
-    const drop=Math.min(1,age/.31);
-    const skid=Math.max(0,Math.min(1,(age-.30)/.19)),rise=Math.min(1,b.down/.78);
-    if (!reduced && drop<1) {
-      const rail=b.rails.find(r=>r.x===b.railFrom);
-      y-=(rail?.height||0)*u*(1-drop*drop);
+  if (!home && ghost) {
+    const delta=(ghost.distance-s.distance)*step;
+    // Stagger matching lines smoothly. A half-tick lead must never swap sides.
+    const gx=x+delta+.46*u*Math.max(0,1-Math.abs(delta)/u);
+    if (gx>-u && gx<w+u) {
+      const g=riderMotion(ghost,line,u,gx,reduced);
+      c.save();
+      // Gaps respond to each rider's own speed. Give a separated rail
+      // a faint contact edge, never another playable obstacle or trail.
+      if (ghost.board.railEnd && !b.rails.some(r=>!r.hit && Math.abs(r.height-ghost.air)<.01 &&
+        gx>=x+(r.x-s.distance)*step && gx<=x+(r.x+r.width-s.distance)*step)) {
+        c.fillStyle='#26397775';
+        c.fillRect(gx-.4*u,g.y,.8*u,3);
+        c.fillStyle='#abfcffac';
+        c.fillRect(gx-.4*u,g.y,.8*u,1);
+      }
+      c.globalAlpha=.48;
+      drawBoarder(c,head,g.x,g.y,u,ghost.time,{...g,air:ghost.air,turns:ghost.board.turns,
+        diving:ghost.board.diving,kind:selfKind(ghost.runner.id),ghost:true,reduced});
+      c.restore();
     }
-    // Keep the helmet planted as the hips and tail carry forward.
-    const slide=.12*drop+.30*skid*skid*(3-2*skid);
-    x+=u*(reduced?.42:slide*rise*rise*(3-2*rise));
   }
+  const motion=riderMotion(s,line,u,x,reduced);
+  const {pose,trick,slide,y}=motion;
+  x=motion.x;
   c.save();
   c.fillStyle='#2c418655';c.beginPath();
   c.ellipse(x,b.railEnd?y:line,u*(.5-.14*s.air),u*.045,0,0,Math.PI*2);c.fill();c.restore();
+  const kind=profile?.kind,ice=kind==='bag',steel=kind==='heli';
   const cue=b.cue && s.input!=null && !b.armed;
   if (cue) {
     c.save();
     c.translate(x,y-u*.53);
     c.lineWidth=Math.max(3,u*.052);
-    c.strokeStyle='#683411';c.beginPath();c.arc(0,0,u*.62,0,Math.PI*2);c.stroke();
-    c.strokeStyle='#ffe644';c.beginPath();
+    c.strokeStyle=ice?'#373377':steel?'#201e35':'#683411';c.beginPath();c.arc(0,0,u*.62,0,Math.PI*2);c.stroke();
+    c.strokeStyle=ice?'#baffff':steel?'#ff8e42':'#ffe644';c.beginPath();
     c.arc(0,0,u*.62,-Math.PI/2,Math.PI*(1.5-2*(b.wait||0)/lateWindow));c.stroke();
     c.restore();
   }
-  if (b.glow>0) spinHalo(c,x,y,u,b.glow/glowDuration,tier,reduced,elapsed);
-  const trick=b.turns===3 && b.glow>glowDuration-.32?b.trick:0;
-  const age=b.diving?Math.min(1,(s.leap-.38)/.37):trick?glowDuration-b.glow:fallTime(b)-b.down;
-  const cross=b.railEnd?crossBoard(s.distance-b.railFrom):pose!=='air'?0:b.launch && s.leap<.18?1-s.leap/.18:railApproach(s);
-  const slide=cross*cross*(3-2*cross);
+  const encore=b.chain>15;
+  if (b.glow>0 && !encore) {
+    if (ice || steel) signature(c,x,y,u,kind,tier,elapsed,reduced);
+    else spinHalo(c,x,y,u,b.glow/glowDuration,tier,reduced,elapsed);
+  }
   const trail=mode==='running' && fast && !reduced && !b.diving && !b.down;
-  const options={pose,trick,slide,trail,gold:fast?1:gold,air:s.air,turns:b.turns,age,diving:b.diving,boost:s.velocity>2.63,reduced};
-  const fire=tier===5;
-  // The pose dips once at the accent. Nothing moves the collision line.
-  const dip=trick && !reduced?Math.round(u*.023*impact(elapsed)):0;
-  drawBoarder(c,head,x,y+dip,u,t,options,fire,elapsed);
+  const options={...motion,...profile,stage:b.stage||0,chain:b.chain,trail,gold:fast?1:gold,air:s.air,turns:b.turns,diving:b.diving,boost:s.velocity>2.63,reduced};
+  // Float into the extension or recoil once, without changing collisions.
+  const accent=trick && !reduced && !encore;
+  const lift=accent && ice?Math.sin(Math.PI*Math.min(1,elapsed/.42)):0;
+  const kick=accent && !ice?impact(elapsed):0;
+  const dip=ice?-.043*lift:steel?.042*kick:.023*kick;
+  drawBoarder(c,head,x-(steel?.052*u*kick:0),y+Math.round(u*dip),u,t,options,tier===5 && !ice,elapsed);
   if (home) return;
   const posed=b.glow>0 && b.turns===3 && !b.diving;
   if (b.glow>0 && b.lastAward && elapsed<.60) bonus(c,x,y,u,b.lastAward,elapsed/.60,reduced);
@@ -162,7 +204,7 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,mode,reduced,speech) {
   else if (b.railEnd) label=b.railEnd-s.distance<.5*s.velocity?'准备跳！':'稳住！';
   else if (b.diving) label='完了！';
   else if (cue) label='松手！';
-  else if (posed) label=boasts[b.trick-1];
+  else if (posed) label=(lines[kind]||boasts)[b.trick-1];
   else if (b.turns>=1) label=b.turns>=2 && s.input!=null?'准备松手':Math.floor(b.turns)*360+'°';
   else if (b.edgeFlash>0) label='刚刚好！';
   else if (!s.jumps && t<3) label='轻点跳，长按转圈';

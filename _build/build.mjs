@@ -7,6 +7,7 @@ import {gzipSync} from 'node:zlib';
 import './check-debug.mjs';
 import './check-lanes.mjs';
 import './check-snow.mjs';
+import './check-snow-duel.mjs';
 
 const root=new URL('../',import.meta.url);
 const check=process.argv.includes('--check');

@@ -2,7 +2,7 @@ import {unlockKey,rosterIds} from './runners.js?v=night82';
 import {roleCard,fillRoleCard,nameRoleCard} from './role-card.js?v=night59';
 
 // One card per runner. Secret forms replace the artwork on that same card.
-export function createRoster({roster,runners,variants,art,available,warmPreview,portraitKey,preview,heartRow,read,store,sound,progress,slot,editSelf,lockedCourse}) {
+export function createRoster({roster,runners,variants,art,available,warmPreview,portraitKey,preview,heartRow,read,store,sound,progress,slot,editSelf,lockedCourse,snowOnly}) {
   let standardOnly=false, preferred;
   let chosen;
   function portraitCanvas() {
@@ -70,10 +70,11 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
   function display(card,runner) {
     if (!runner.self && !(runner.id==='chen' && lockedCourse() && faces.has('chen')) && (!standardOnly || !faces.has(baseId(runner)))) faces.set(baseId(runner),runner);
     card.classList.toggle('awakened',Boolean(runner.base));
-    card.setAttribute('aria-label','选择'+runner.name+(standardOnly?'':'，'+runner.maxLives+'颗心，'+runner.trait));
+    const lives=snowOnly()?4:runner.maxLives;
+    card.setAttribute('aria-label','选择'+runner.name+(standardOnly?'':'，'+lives+'颗心，'+runner.trait));
     portrait(card,runner);
     nameRoleCard(card,runner.name);
-    heartRow(card.querySelector('.lifePreview'),runner.maxLives);
+    heartRow(card.querySelector('.lifePreview'),lives);
   }
   function select(runner) {
     chosen=runner;
@@ -152,7 +153,12 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
       roster.classList.toggle('standard',standardOnly);
       sort();
       for (const [id,card] of options) {
-        if (id==='self') continue;
+        card.hidden=snowOnly() && id!=='ziwei' && id!=='self';
+        if (id==='self') {
+          if (slot.runner) display(card,slot.runner);
+          continue;
+        }
+        if (card.hidden) continue;
         const runner=standardOnly || (variants[id]?.chase && lockedCourse()) ? runners.find(r=>r.id===id) : id===baseId(current) ? current : faces.get(id);
         display(card,runner);
       }

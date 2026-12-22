@@ -1,12 +1,15 @@
-import {updateSnowSpeed} from './snow-speed.js?v=night91';
-import {updateSnowRank} from './snow-rank.js?v=night91';
+import {snowOpponent} from './snow-replay.js?v=night92';
+import {drawSnowStage} from './snow-stage.js?v=night92';
+import {selfKind} from './self-runner.js?v=night92';
+import {updateSnowSpeed} from './snow-speed.js?v=night92';
+import {updateSnowRank} from './snow-rank.js?v=night92';
 import {drawTrail} from './afterimages.js?v=night88';
-import {createBoardAudio} from './board-audio.js?v=night91';
+import {createBoardAudio} from './board-audio.js?v=night92';
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night91';
-import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night91';
-import {snowGoal,goalName,goalKey,snowTip,startSnow,stepSnow,jumpSnow,releaseSnow,metresPerStep,turnSeconds,trickTier,isRankUp} from './snowboard.js?v=night91';
-import {createSnowPicker} from './snow-picker.js?v=night91';
+import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night92';
+import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night92';
+import {snowName,snowGoal,goalName,goalKey,snowTip,startSnow,advanceStage,stepSnow,jumpSnow,releaseSnow,cancelSnow,metresPerStep,turnSeconds,trickTier,isRankUp} from './snowboard.js?v=night92';
+import {createSnowPicker} from './snow-picker.js?v=night92';
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {drawCouple} from './couple.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
@@ -23,7 +26,7 @@ import {drawChaseCard} from './chase-card.js?v=night54';
 import {chaseCourse,chaseTip,newChase,medkitSprite,chaseScale,pursue,dashOffset,drawHound,drawBarrier,drawEncounter,encounterLead,scheduleHound,advanceHound,wakeHound} from './chase.js?v=night74';
 import {createChasePicker} from './chase-picker.js?v=night74';
 import {playDog,prepareDog} from './dog-sound.js?v=night52';
-import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night83';
+import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night92';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
 import {createJoin} from './invites.js?v=night26';
 import {recordGhost} from './ghost.js?v=night83';
@@ -33,35 +36,35 @@ import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,creat
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night91';
+import {createPersistence} from './persistence.js?v=night92';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night74';
 import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night83';
-import {createMusic,playSealJump,playBeachCue} from './music.js?v=night79';
+import {createMusic,playSealJump,playBeachCue} from './music.js?v=night92';
 import {tideNames,tides,beachLight,opensAtNight,diveEvents,startSpray} from './tide.js?v=night74';
 import {drawFlyingFish,drawOctopus,nightMenu,nightWater,nightLand} from './nocturne-art.js?v=night83';
 import {drawDive,inkScreen} from './deep-sea.js?v=night83';
 import {drawCoast,drawBreaker} from './coast.js?v=night72';
 import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,reserveEelLane,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night83';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
-import {isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night74';
-import {defaultMap,createSelections,mapNames} from './selections.js?v=night83';
-import {createMapPicker} from './map-picker.js?v=night91';
+import {canSnow, isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, liftPoints, comboSteps, comboLimit, mealInterval, mealSeconds, foodFor, pickupKind, foodSprite, punchInterval, punchCapacity} from './race.js?v=night92';
+import {defaultMap,createSelections,mapNames} from './selections.js?v=night92';
+import {createMapPicker} from './map-picker.js?v=night92';
 import {createModePicker} from './modes.js?v=night83';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night91';
+import {renderRun} from './summary.js?v=night92';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night75';
 import {drawStadium} from './stadium.js?v=night74';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night75';
-import {createRoster} from './secrets.js?v=night82';
+import {createRoster} from './secrets.js?v=night92';
 import {encounterRound,scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night83';
 
-import {createSelfSlot} from './self-slot.js?v=night44';
-import {openStudio} from './self-page.js?v=night59';
+import {createSelfSlot} from './self-slot.js?v=night92';
+import {openStudio} from './self-page.js?v=night92';
 
 if (window.nightStyles) await window.nightStyles;
 
@@ -148,13 +151,13 @@ function syncMusic(newRun=false) {
   const active=soundOn && (menu || newRun || mode==='running' || previewMusic) && !document.hidden;
   if (!active || menu || levels.effects===0) {waves.stop();snowSteps.stop();}
   if (!active || mode!=='running' || !levels.effects) boardAudio.stop();
-  if (state?.board && synth && soundOn && levels.effects && (newRun || mode==='running' || mode==='countdown')) boardAudio.prepare(synth);
+  if (state?.board && synth && soundOn && levels.effects && (newRun || mode==='running' || mode==='countdown')) boardAudio.prepare(synth,selectedRunner);
   const beach=!menu && state?.scene==='beach';
   const night=beach && newRun ? Number(opensAtNight(state.course.tide,selectedRunner)) : beach ? beachLight(state).night : 0;
   // The seal's home preview is ashore. Start filtering the opening stream
   // on the Start gesture instead of waiting for the course art to load.
   const under=beach && (newRun ? selectedRunner.seal || selectedRunner.mermaid : state.sea?.wet);
-  selectMusic(selectedRunner,active && levels.music>0,newRun,menu?'home':state?.scene,night,beach && state.course.tide==='cycle',under);
+  selectMusic(selectedRunner,active && levels.music>0,newRun,menu?'home':state?.scene,night,beach && state.course.tide==='cycle',under,newRun?0:state?.board?.chain || 0);
 }
 function beachCue(kind) {
   if (canPlayCue()) playBeachCue(tone,sweep,kind);
@@ -175,7 +178,7 @@ if (debugMode && scenes.includes(debugParams.get('scene'))) {
 }
 let regularMode=selectedMode, rival=null, runChoice;
 const invite=$('challengeInvite'), ghostPace=$('ghostPace');
-const mapPicker=createMapPicker(art,prefetchImage,runner=>slot.preview(runner));
+const mapPicker=createMapPicker(art,prefetchImage,runner=>slot.preview(runner),()=>slot.profile);
 const modePicker=createModePicker(course=>{
   selectedMode=selections.select(course);
   returnHome();
@@ -393,7 +396,25 @@ function play(kind) {
     // Resolve the two rising notes into a sustained chord. The lip jump
     // uses three short, separated tones so the two rewards stay distinct.
     const tier=trickTier(state.board.chain);
-    if (isRankUp(state.board.chain)) boardAudio.announce(synth,startCue,tier);
+    boardAudio.trick(synth,startCue,tier,isRankUp(state.board.chain));
+    const encore=state.board.chain>15;
+    if (state.runner.id==='self-bag') {
+      // A soft, rolled chord to carry the upward reach.
+      const notes=encore?[1175]:[740,880,1175,1480,1760];
+      notes.forEach((f,i)=>tone(f,f,.52,i*.048,'sine',encore?.035:.076-i*.008));
+      return;
+    }
+    if (state.runner.id==='self-heli') {
+      // The heavy latch lands when the two metal stops meet.
+      tone(164,53,.16,.064,'triangle',encore?.054:.17);
+      if (!encore) {
+        sweep(1150,390,.074,0,.006,.078);
+        sweep(4500,1550,.055,.078,.002,.135);
+        tone(980,704,.076,.085,'square',.034);
+      }
+      return;
+    }
+    if (encore) return tone(831,988,.18,0,'triangle',.048);
     // A short low accent lands as the outline meets the frozen pose.
     tone(166,64,.115,.064,'sine',.13);
     [659,831,988,1319].forEach((f,i)=>tone(f,f,.39,i*.016,'triangle',.065));
@@ -548,10 +569,11 @@ const savedRunner=readPreference('runner','lufei');
 let selectedRunner = allRunners.find(r=>r.id===savedRunner && available(r)) || runners[0];
 let preferredRunner=selectedRunner;
 function menuCourse(runner) {
-  if (!rival && runner===ziwei && selections.map(runner)==='snow') return snowMode;
+  if (!rival && canSnow(runner) && selections.map(runner)==='snow') return snowMode;
   return runner.chase && !rival ? chaseMode : selections.resolve(runner,selectedMode);
 }
 function courseRunner(course) {
+  if (course.id==='snowboard' && !canSnow(preferredRunner)) return available(ziwei)?ziwei:slot.runner;
   if (preferredRunner.chase && course.duel?.locked) return chen;
   if (isSprint(course) && !sprintAllowed(preferredRunner.id))
     return runners.find(r=>r.id===preferredRunner.base);
@@ -609,6 +631,12 @@ function previewProps(scene,course,runner) {
 function previewRunner(runner) {
   $('editSelf').hidden=!runner.self;
   again.disabled=false;
+  if (rival?.course.scene==='snow') {
+    $('trait').textContent=snowName(runner);
+    $('trait').dataset.icon='heart';
+    $('quip').textContent='四颗心，' + goalName(rival.course)+'。超过对手的 '+rival.score+' 分就赢！';
+    return;
+  }
   if (isSprint(menuCourse(runner)) && !runner.chase) {
     $('trait').textContent=selectedMode.hurdles?'跨栏 · 全员同速':'竞速 · 全员同速';
     $('trait').dataset.icon='speed';
@@ -627,17 +655,21 @@ function previewRunner(runner) {
   }
   $('quip').textContent=text;
 }
-const rosterControl=createRoster({roster,runners,variants,art,available,progress,slot,editSelf,lockedCourse:()=>!!rival,warmPreview,portraitKey,preview:previewRunner,
+const rosterControl=createRoster({roster,runners,variants,art,available,progress,slot,editSelf,lockedCourse:()=>!!rival,snowOnly:()=>rival?.course.scene==='snow',warmPreview,portraitKey,preview:previewRunner,
   heartRow,read:readPreference,store:storePreference,sound:play});
 // Refresh every UI copy together. A different template has a different
 // replay ID, while changing the photo alone must replace the same atlas.
 function updateSelf(select=false) {
   if (slot.runner) progress.acquired('self');
   rosterControl.updateSelf();
-  const fallback=slot.runner || runners[0];
+  if (rival?.course.scene==='snow' && !slot.runner && !available(ziwei)) {
+    preferredRunner=runners[0];
+    return leaveDuel();
+  }
+  const fallback=slot.runner || (rival?.course.scene==='snow'?ziwei:runners[0]);
   if (preferredRunner.self) {
     preferredRunner=fallback;
-    selections.selectRunner(preferredRunner);
+    if (!rival) selections.selectRunner(preferredRunner);
   }
   if (selectedRunner.self && mode==='choosing') {
     selectedRunner=fallback;
@@ -822,6 +854,8 @@ function setTrackScale() {
   homeX=chase ? Math.min(.415*width,Math.max(2*unit,.25*width)) : width*(width<height*.82 ? .21 : .19);
   pixel=Math.max(1,Math.round(unit/63));
   hudSize=clamp(Math.round(unit*.147),15,28);
+  // Keep a fully extended ski and the recoil inside a narrow viewport.
+  if (state?.board) homeX=Math.max(homeX,.95*unit);
   heroX=homeX;
   stepX=width*(chase ? .12 : state?.runner.seal ? .17 : width<height*.82 ? .289 : .27);
   if (state?.board) stepX=Math.min(width*.22,unit*1.5);
@@ -1029,7 +1063,7 @@ function showModePicker() {
   unlockSound();
   if (rival) return inviteToRace(rival);
   modeTo('modes');
-  if (state.board) return snowPicker.open(snowMode);
+  if (state.board) return snowPicker.open(snowMode,snowName(state.runner));
   if (state.chase) return chasePicker.open(chaseMode,selections.tide());
   const current=menuCourse(preferredRunner);
   const initial=selectedMode.id==='custom' ? selectedMode : current;
@@ -1118,12 +1152,12 @@ function modeTo(value,initialRunner=selectedRunner) {
     const mapLabel=mapNames[state.scene]+(state.course.tide?'·'+tideNames[state.course.tide]:'');
     mapButton.querySelector('small').textContent=mapLabel;
     mapButton.setAttribute('aria-label','地图选择，当前为'+mapLabel+(sprint?'，切换地图将退出竞速':''));
-    $('homeLevel').querySelector('span').textContent = rival ? '退出挑战' : sprint && selectedMode.hurdles ? '跨栏' : state.course.name;
+    $('homeLevel').querySelector('span').textContent = rival ? '退出挑战' : sprint && selectedMode.hurdles ? '跨栏' : state.board?snowName(state.runner):state.course.name;
     $('launch').classList.toggle('duel',!!rival);
-    start.querySelector('span').textContent=state.board?'开始滑雪':rival?'开始挑战':state.chase?'快跑！':'现在出发';
+    start.querySelector('span').textContent=rival?'开始挑战':state.board?'开始滑雪':state.chase?'快跑！':'现在出发';
     difficulty.querySelector('span').textContent=rival?'挑战详情':state.chase || state.board?'自定义':'模式选择';
     const target=state.course.timeLimit ? durationLabel(state.course.timeLimit) : state.course.target===null ? '无限' : state.course.target/1000+' 公里';
-    const label=state.board?'自定义单板滑雪，当前为'+goalName(state.course):(rival?'挑战详情，':state.chase?'自定义，当前为':'模式选择，当前为')+state.course.name+(state.course.hurdles?'跨栏':'')+'，'+target;
+    const label=state.board?(rival?'挑战详情，':'自定义')+snowName(state.runner)+'，当前为'+goalName(state.course):(rival?'挑战详情，':state.chase?'自定义，当前为':'模式选择，当前为')+state.course.name+(state.course.hurdles?'跨栏':'')+'，'+target;
     canvas.setAttribute('aria-label',state.board?snowTip:state.runner.mermaid ? 'Sophia。'+magicTip(state.scene) : sprint ? state.runner.name+'。江湾体育场，点击屏幕或按空格跳跃，'+(state.course.hurdles?'跳过栏架，':'')+'拾取饮料加速。' : state.runner.name+'。'+state.runner.description+
       (state.runner.seal ? '长按屏幕或空格蓄力。' : state.runner.power ? (state.sea?state.scene==='playland'?'出拳打飞小丑盒，吃糖果补体力。':'出拳打飞海胆，直接吃美食能填饱肚子。':'井盖已封好，点击打飞地面和空中食物。') : '点击屏幕或按空格跳跃。'));
     difficulty.setAttribute('aria-label',label);
@@ -1220,17 +1254,13 @@ function modeTo(value,initialRunner=selectedRunner) {
       notice.textContent=(notice.hidden?'':notice.textContent+' ')+'已解锁子葳！去选角页找他滑雪。';
       notice.hidden=false;
     }
-    let avatar=art[spritePrefix(state.runner,state.scene)+'avatar'];
-    if (state.board) {
-      avatar=document.createElement('canvas');
-      avatar.width=192;avatar.height=176;
-      drawBoarder(avatar.getContext('2d'),art.ziwei,96,158,142,state.time,{reduced:true});
-    }
+    const avatar=state.board?snowPortrait(state.runner,slot.profile?.photo):
+      art[spritePrefix(state.runner,state.scene)+'avatar'];
     $('reportAvatar').src=state.board?avatar.toDataURL():avatarUrl(state.runner,state.scene);
     $('reportAvatar').alt=state.runner.name;
     renderRun({
       board:state.board,personalScore:state.board?readPreference(goalKey(state.course,state.board),0):null,
-      chase:state.chase,challengeUrl:state.chase || state.board?null:makeChallengeUrl(state),duelResult:resultAgainst(state,rival),
+      chase:state.chase,challengeUrl:state.chase?null:makeChallengeUrl(state),duelResult:resultAgainst(state,rival),
       district: state.board?'室内雪场':state.scene==='stadium'?'江湾体育场':state.scene==='playland'?'淘气堡':state.scene==='beach'?'海岛':districtAt(meters(),state.course.target===null,state.scene==='tokyo',state.scene==='festival',state.scene==='christmas',state.scene==='romance'), distance:meters(), best,
       lightShow:state.loveShow, runner:state.runner, scene:state.scene, culprit:state.culprit, lives:state.lives, thoughtHeals:state.thoughtHeals,
       avatar,
@@ -1349,7 +1379,7 @@ function updateProgress() {
     $('hunger').lastElementChild.style.transform='scaleX('+s.hungerRemaining/s.mealCapacity+')';
   }
   if ($('scoreValue').textContent !== score) $('scoreValue').textContent=score;
-  if (s.board) updateSnowRank($('snowGrade'),s.board,s.time,width,height,reduceMotion);
+  if (s.board) updateSnowRank($('snowGrade'),s.board,s.time,width,height,reduceMotion,selfKind(s.runner.id));
   $('timeBar').hidden=!s.streak;
   if (s.streak) $('timeBar').firstElementChild.style.transform='scaleX('+s.comboRemaining/s.comboDuration+')';
 }
@@ -1362,7 +1392,7 @@ function updateHud() {
   $('recordTotal').textContent = state.board?goalName(state.course):km(best)+' km';
   updateProgress();
   if (isSprint(state.course)) return;
-  heartRow(hearts,state.lives,state.runner.maxLives);
+  heartRow(hearts,state.lives,state.board?4:state.runner.maxLives);
   hearts.setAttribute('aria-label',state.lives+' / '+state.runner.maxLives+' 颗心');
 }
 function updateSoundButton() {
@@ -1504,13 +1534,28 @@ function opponent(code) {
   return race?.runner ? race : null;
 }
 let invitation=null;
+function snowPortrait(runner,photo) {
+  const canvas=document.createElement('canvas');
+  canvas.width=192;canvas.height=176;
+  drawBoarder(canvas.getContext('2d'),art.ziwei,96,153,116,0,{reduced:true,kind:selfKind(runner.id),photo});
+  return canvas;
+}
 function inviteToRace(race) {
   invitation=race;
   const details=race===rival;
-  $('duelTitle').textContent=details?'夜跑挑战':'收到夜跑挑战！';
+  const title=race.course.scene==='snow'?'滑雪挑战':'夜跑挑战';
+  $('duelTitle').textContent=details?title:'收到'+title+'！';
   $('acceptDuel').querySelector('span').textContent=details?'返回挑战':'接受挑战';
   $('leaveDuel').textContent=details?'退出挑战':'自由夜跑';
-  showInvitation(race,avatarUrl(race.runner,race.course.duel.scene),km(race.meters));
+  let avatar=avatarUrl(race.runner,race.course.duel.scene);
+  if (race.course.scene==='snow') {
+    if (race.runner.self) avatar=snowPortrait(race.runner,null).toDataURL();
+    else if (art.ziwei) avatar=snowPortrait(ziwei,null).toDataURL();
+    else prefetchImage('ziwei').then(head=>{
+      if (head && invitation===race) $('rivalAvatar').src=snowPortrait(ziwei,null).toDataURL();
+    });
+  }
+  showInvitation(race,avatar,km(race.meters));
 }
 function setRival(next) {
   if (rival?.runner.id!==next?.runner.id) slot.forgetPeer(rival?.runner);
@@ -1542,10 +1587,25 @@ function leaveDuel() {
 $('acceptDuel').addEventListener('click',()=>{
   if (!invitation) return;
   invite.close();
-  setRival(invitation);
-  invitation=null;
-  openingScene(selectedMode.scene)?.prefetch();
-  returnHome();
+  const race=invitation;
+  const enter=()=>{
+    setRival(race);
+    invitation=null;
+    openingScene(selectedMode.scene)?.prefetch();
+    returnHome();
+  };
+  if (race.course.scene==='snow' && !available(ziwei) && !slot.runner) {
+    // Keep the invitation pending until the player chooses their template.
+    openStudio({
+      async onSave(kind,photo) {
+        await slot.save(kind,photo);
+        progress.acquired('self');
+        rosterControl.updateSelf();
+        preferredRunner=slot.runner;
+      },
+      onClose(){if (slot.runner) enter();else inviteToRace(race);}
+    });
+  } else enter();
 });
 $('leaveDuel').addEventListener('click',leaveDuel);
 invite.addEventListener('cancel',e=>{
@@ -1574,12 +1634,13 @@ function offerRun(scan=false,resolved=null) {
   if (!offer) return;
   const {runner,state:s,course}=offer;
   const map=mapNames;
-  $('resumeAvatar').src=avatarUrl(runner,s.scene);
+  $('resumeAvatar').src=s.board && (runner.self || art.ziwei)
+    ?snowPortrait(runner,slot.profile?.photo).toDataURL():avatarUrl(runner,s.scene);
   $('resumeWho').textContent=runner.name+' · '+map[s.scene];
   $('resumeTitle').textContent=s.board?'上次滑雪还没结束':'上次夜跑还没结束';
   $('continueRun').querySelector('span').textContent=s.board?'继续滑雪':'继续夜跑';
   $('resumeKm').textContent=s.board?s.score+' 分':km(s.meters)+' km';
-  const title=s.board?'单板滑雪 · '+goalName(course):course.duel?.locked?'幽灵挑战':course.id==='sprint'?'竞速':course.timeLimit?'限时':course.name;
+  const title=s.board?(course.duel?.locked?'滑雪挑战':snowName(runner))+' · '+goalName(course):course.duel?.locked?'幽灵挑战':course.id==='sprint'?'竞速':course.timeLimit?'限时':course.name;
   $('resumeMeta').textContent=title+(course.hurdles?'跨栏':'')+' · '+(course.timeLimit ? '还剩 '+remainingTime(s) : '剩余 '+s.lives+' 颗心');
   restoreDialog.showModal();
 }
@@ -1595,9 +1656,9 @@ function restoreReady(snapshot) {
   selectedRunner=snapshot.runner;
   if (!isSprint(snapshot.course) || courseRunner(snapshot.course).id!==selectedRunner.id) preferredRunner=selectedRunner;
   setRival(snapshot.course.duel?.locked?opponent(snapshot.course.duel.code):null);
-  if (snapshot.state.board) {
+  if (snapshot.state.board && !rival) {
     snowMode=snowGoal(snapshot.course);
-    selectedMode=selections.choose(ziwei,null,selectedMode);
+    selectedMode=selections.choose(selectedRunner,'snow',selectedMode);
   } else if (selectedRunner.chase) {
     const {scene,coffee,target}=snapshot.course;
     chaseMode={...chaseCourse,scene,coffee,target};
@@ -2104,6 +2165,7 @@ function visitors(s) {
 function updateSnow(s,dt) {
   const b=s.board,limit=s.course.timeLimit;
   if (!s.lives) {
+    advanceStage(s,dt);
     b.down-=dt;
     if (b.down<=0) modeTo('over');
     return;
@@ -2111,6 +2173,7 @@ function updateSnow(s,dt) {
   if (limit) dt=Math.min(dt,limit-s.time);
   const lives=s.lives;
   stepSnow(s,dt,play);
+  selectMusic.setSnowChain(b.chain);
   if (b.railEnd && canPlayCue()) boardAudio.grind(synth,effectsBus,s.velocity);
   else boardAudio.stop();
   if (lives!==s.lives) {
@@ -2513,7 +2576,7 @@ function sparkle(x,y,size,color) {
 }
 function landscape(t,scroll) {
   const line=runningLine(floorY,unit);
-  if (state.board) return drawSnowHall(ctx,width,height,floorY,unit,t,scroll,stepX,reduceMotion);
+  if (state.board) return drawSnowStage(ctx,width,height,floorY,unit,t,scroll,stepX,reduceMotion,selfKind(state.runner.id),state.board,heroX,state.air);
   if (state.scene==='stadium') {
     drawStadium(ctx,width,height,line,state.reverse?-scroll:scroll,stepX,reduceMotion?0:t,state.course.duel?.seed ?? stadiumSeed);
     if (state.reverse) {ctx.translate(width,0);ctx.scale(-1,1);}
@@ -3357,7 +3420,12 @@ function paint() {
   if (s.scene==='christmas') drawSnow(ctx,width,height,unit,t,scroll,false,reduceMotion);
   drawFinish();
   if (s.board) {
-    drawPark(ctx,art.ziwei,s,width,floorY,unit,heroX,stepX,t,mode,reduceMotion,speech);
+    const ghost=rival && !ghostPace.hidden?snowOpponent(rival,s):null;
+    if (ghost) {
+      const label='对手 '+rival.score+' 分';
+      if (ghostPace.textContent!==label) ghostPace.textContent=label;
+    }
+    drawPark(ctx,art.ziwei,s,width,floorY,unit,heroX,stepX,t,mode,reduceMotion,speech,s.runner.self?slot.profile:null,ghost);
     ctx.restore();
     return;
   }
@@ -3538,6 +3606,10 @@ function frame(now) {
       portraitAt=now;
       if (art['home-duo'] && art['duo-buddy']) paintPortrait('duo',now,duoPortrait,flightSkyline);
       if (art.ziwei) paintPortrait('ziwei',now,boardPortrait);
+      if (rival?.course.scene==='snow' && slot.runner)
+        paintPortrait(slot.runner.id,now,(canvas,t)=>{
+          if (sizePortrait(canvas)) drawBoarderCard(canvas,art,t,slot.profile);
+        });
       if (art['mermaid-sit']) paintPortrait('mermaid',now,mermaidPortrait);
       if (art['gym-power']) paintPortrait('power',now,powerPortrait);
       if (art['flight-flight']) paintPortrait('flight',now,flightPortrait,flightSkyline);
@@ -3589,6 +3661,9 @@ function returnHome(prepared) {
   // Entering a map from the course picker or an invitation can change the
   // costume without changing runners. Wait for its first frame before painting.
   const runner=courseRunner(selectedMode);
+  if (runner===ziwei && !art.ziwei) {
+    return prepare({label:'准备滑雪',images:homeImages(runner),begin:beginLoading,complete:show,back:leaveDuel});
+  }
   if (runner.power && portraitKey(runner)==='teddy-avatar' && !art['teddy-jogger']) {
     return prepare({label:runner.name+' · 准备角色',images:['teddy-jogger','teddy-avatar'],
       begin:beginLoading,complete:show,back:show});
@@ -3607,7 +3682,7 @@ function openRoster(preferSelf=false) {
   // Load only the portraits and the sheets used by unlocked animated cards.
   const images=runners.filter(available).map(r=>r.prefix+'avatar');
   if (available(ziwei)) images.push('ziwei');
-  const pendingPower=powerPreview || progress.powerReady();
+  const pendingPower=rival?.course.scene!=='snow' && (powerPreview || progress.powerReady());
   if (pendingPower) images.push('dumbbell-lift','home-lufei','gym-power');
   if (pendingPower || (available(variants.lufei) && !isSprint(selectedMode))) {
     const key=portraitKey(variants.lufei);
@@ -3737,7 +3812,10 @@ function canHold() {
 }
 function releaseInput(source,launch=false) {
   if (state && (source===undefined || state.input===source)) {
-    if (state.board && launch && mode==='running') releaseSnow(state,play);
+    if (state.board && state.input!=null) {
+      if (launch && mode==='running') releaseSnow(state,play);
+      else cancelSnow(state);
+    }
     if (state.seal && !state.sea?.wet) {
       if (launch && mode==='running' && state.input!=null && !state.pit && !state.sea?.transition && state.leap<0)
         launchSeal(state,loseHeart,sealBounce);
@@ -3821,7 +3899,8 @@ function prepareRun(snapshot=null) {
   const images=[...homeImages(runner),...snowTiles(source.scene)];
   if (source.board) {
     if (!snapshot) syncMusic(true);
-    return prepare({label:'子葳 · 准备滑雪',images:[...images,'heart-empty'],begin:beginLoading,
+    if ((snapshot?course.duel?.locked && readChallenge(course.duel.code)?.id:rival?.id)==='ziwei') images.push('ziwei');
+    return prepare({label:runner.name+' · 准备滑雪',images:[...images,'heart-empty'],begin:beginLoading,
       complete:()=>snapshot ? restoreReady(snapshot) : startRun(planned),
       back:snapshot ? cancelRestore : returnHome});
   }

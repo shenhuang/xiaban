@@ -1,4 +1,4 @@
-import {isWaterScene,advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night74';
+import {isWaterScene,advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night92';
 import {drawSeal,drawPenguin,drawToyPenguin,swimPenguin,sealCarry} from './seal-art.js?v=night55';
 
 const chickHeight=.21, chickGap=1.38;

@@ -250,7 +250,9 @@ for (let seed=1;seed<=24;seed++) {
     const saved=structuredClone(s);
     tick(s,15);
     assert.equal(b.freeze,0);
-    assert.deepEqual(s,{...saved,board:{...saved.board,freeze:0}});
+    // The replay clock advances through a pose. Game time and physics do not.
+    assert.equal(b.ticks,saved.board.ticks+15);
+    assert.deepEqual(s,{...saved,board:{...saved.board,freeze:0,ticks:b.ticks,samples:b.samples}});
     const resume=checkpoint(saved);
     tick(resume,16);tick(s);
     assert.equal(JSON.stringify(s),JSON.stringify(resume));

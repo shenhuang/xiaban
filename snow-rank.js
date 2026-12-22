@@ -1,5 +1,5 @@
-import {trickTier,isRankUp,grades} from './snowboard.js?v=night91';
-import {grabElapsed,impact,focusLight} from './snow-effects.js?v=night91';
+import {trickTier,isRankUp,grades} from './snowboard.js?v=night92';
+import {grabElapsed,impact,focusLight} from './snow-effects.js?v=night92';
 
 // Slanted arcade letters drawn on a ten-by-fourteen grid. Layer the
 // outlines before filling the faces so adjacent S's share one shadow.
@@ -31,6 +31,9 @@ function flames(c,width,elapsed,fierce) {
 // The words and the small badge use the same frost, gold and deep purple
 // outlines as the track. Each five-bit row is one line of a pixel glyph.
 const rows={
+  D:[30,17,17,17,17,17,30], P:[30,17,17,30,16,16,16],
+  W:[17,17,17,21,21,21,10], X:[17,17,10,4,10,17,17],
+  "'":[4,4,8,0,0,0,0],
   A:[14,17,17,31,17,17,17], B:[30,17,17,30,17,17,30],
   C:[15,16,16,16,16,16,15], E:[31,16,16,30,16,16,31],
   G:[15,16,16,23,17,17,15], H:[17,17,17,31,17,17,17],
@@ -42,21 +45,29 @@ const rows={
   V:[17,17,17,17,17,10,4], Y:[17,17,10,4,4,4,4],
   Z:[31,1,2,4,8,16,31], '!':[4,4,4,4,4,0,4]
 };
-const calls=['','BRAVO!','AMAZING!','STYLISH!','SMOKING STYLE!','SMOKING SICK STYLE!'];
-const titles=[];
+const basic=['','BRAVO!','AMAZING!','STYLISH!','SMOKING STYLE!',"SMOKIN' SICK STYLE!"];
+const calls={
+  female:[...basic.slice(0,5),"SMOKIN' SEXY STYLE!"],
+  heli:['','BADASS!','AWESOME!','STEEL!','STEEL STRIKE!','SAVAGE STEEL STORM!'],
+  bag:['','BALLETIC!','ASSONANT!','SERAPHIC!','SERAPHIC SYMPHONY!','SPLENDID SERAPHIC SYMPHONY!']
+};
+const titles=new Map();
 // Keep each word and its initial on the same arcade palette.
-function palette(tier) {
+function palette(tier,kind) {
+  if (kind==='heli' && tier>=3) return ['#fff4db','#ff7034','#772934'];
+  if (kind==='bag' && tier>=3) return ['#fff8ff','#8cbbff','#6b45ba'];
   if (tier===1) return ['#b8ffff','#239ae9','#2362a1'];
   if (tier===2) return ['#ff9188','#ec1237','#99192d'];
   return ['#fff389','#ff9820','#a54915'];
 }
-function titleArt(tier) {
-  if (titles[tier]) return titles[tier];
+function titleArt(tier,kind) {
+  const call=(calls[kind]||basic)[tier];
+  if (titles.has(call)) return titles.get(call);
   const art=document.createElement('canvas');
   art.width=320;art.height=232;
   const c=art.getContext('2d');
-  const words=calls[tier].split(' ');
-  const [light,dark,rim]=palette(tier);
+  const words=call.split(' ');
+  const [light,dark,rim]=palette(tier,kind);
   c.translate(160,110);
   c.rotate(-.065);
   for (let line=0;line<words.length;line++) {
@@ -88,14 +99,14 @@ function titleArt(tier) {
     c.strokeStyle=face;c.lineWidth=.32;c.stroke(letters);c.fillStyle=face;c.fill(letters);
     c.restore();
   }
-  titles[tier]=art;
+  titles.set(call,art);
   return art;
 }
 
-function badge(c,tier,t) {
+function badge(c,tier,t,kind) {
   const name=grades[tier],width=name.length*11-1;
   const glyph=glyphs[name[0]] ||= new Path2D(letters[name[0]]);
-  const [light,dark,rim]=palette(tier);
+  const [light,dark,rim]=palette(tier,kind);
   c.save();
   c.scale(5.1,5.1);
   c.transform(1,0,-.19,1,-width/2+1.33,-7);
@@ -107,7 +118,7 @@ function badge(c,tier,t) {
       c.restore();
     }
   };
-  if (tier>=3) flames(c,width,t,tier===5);
+  if (tier>=3 && kind!=='bag') flames(c,width,t,tier===5);
   const face=c.createLinearGradient(0,0,0,14);
   face.addColorStop(0,'#fff');
   face.addColorStop(.4,tier===2?'#ff4435':light);
@@ -116,6 +127,15 @@ function badge(c,tier,t) {
   c.save();c.translate(0,1);print('#40214a','#281936',3);c.restore();
   print(rim,'#281936',2.5);
   print(face,light,.6);
+  if (kind==='bag' && tier>=3) {
+    for(let i=0;i<=tier;i++){
+      const x=(i+.5)*width/(tier+1),y=i%2?15:-1;
+      const size=1.5+Math.cos(t*5+i*1.8);
+      c.fillStyle='#d8ffff';
+      c.fillRect(x-size,y-.35,size*2,.7);
+      c.fillRect(x-.35,y-size,.7,size*2);
+    }
+  }
   c.restore();
 }
 
@@ -126,7 +146,7 @@ function ramp(t,start,end) {
 
 // On promotion the entire badge travels from beside the action to its
 // permanent HUD slot. A later trick in the same rank only strikes it once.
-export function updateSnowRank(canvas,b,time,w,h,still) {
+export function updateSnowRank(canvas,b,time,w,h,still,kind) {
   const tier=trickTier(b.chain);
   if (!tier) {
     if (!canvas.hidden) {
@@ -167,7 +187,7 @@ export function updateSnowRank(canvas,b,time,w,h,still) {
     c.save();
     c.globalAlpha=still?1:1-ramp(t,.36,.47);
     c.translate(160,116);c.scale(size,size);
-    c.drawImage(titleArt(tier),-160,-116);
+    c.drawImage(titleArt(tier,kind),-160,-116);
     c.restore();
     if (t<.395 || still) return;
   }
@@ -186,6 +206,6 @@ export function updateSnowRank(canvas,b,time,w,h,still) {
     c.scale(size,size);
     c.translate(0,4*pulse);
   }
-  badge(c,tier,still?.25:time);
+  badge(c,tier,still?.25:time,kind);
   c.restore();
 }

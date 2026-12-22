@@ -1,5 +1,5 @@
 import {pickerBack} from './picker-header.js?v=night71';
-import {snowGoal,snowCourse} from './snowboard.js?v=night91';
+import {snowGoal,snowCourse} from './snowboard.js?v=night92';
 
 const defaultMetres=1000;
 export function createSnowPicker(done) {
@@ -8,7 +8,7 @@ export function createSnowPicker(done) {
   modal.setAttribute('aria-labelledby','snowTitle');
   modal.innerHTML=`
     <div class="chase-panel choicePanel">
-      <header><h2 id="snowTitle">单板滑雪</h2></header>
+      <header><h2 id="snowTitle"><span>单板滑雪</span></h2></header>
       <div class="choiceGroup" id="snowOptions">
         <div class="snowInputs">
           <div class="chase-row" role="group" aria-label="滑雪目标">
@@ -26,7 +26,7 @@ export function createSnowPicker(done) {
         </div>
         <div class="snowTips">
           <p><b>轻点跳跃</b>　长按转圈，滑得快转得快</p>
-          <p><b>三圈抓板</b>　亮圈松手，每招 +50 起</p>
+          <p><b>三圈定格</b>　亮圈松手，每招 +50 起</p>
           <p><b>3 连 B</b> +50　<b>5 连 A</b> +75</p>
           <p><b>7 连 S</b> +100　<b>10 连 SS</b> +150</p>
           <p><b>15 连起 SSS</b>　每招 +250</p>
@@ -84,7 +84,8 @@ export function createSnowPicker(done) {
     if (e.target===input && e.key==='Enter') {e.preventDefault();save.click();}
   };
   save.onclick=()=>close(snowGoal(timed?{timeLimit:seconds}:{target:metres}));
-  return {open(course){
+  return {open(course,label=snowCourse.name){
+    get('Title').querySelector('span').textContent=label;
     seconds=course.timeLimit || snowCourse.timeLimit;
     metres=course.target || defaultMetres;
     setGoal(!!course.timeLimit);

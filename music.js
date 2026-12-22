@@ -1,6 +1,7 @@
-import {decodeBeach,decodeTracks,startBeach} from './beach-audio.js?v=night73';
+import {decodeBeach,decodeTracks,startBeach} from './beach-audio.js?v=night92';
+import {trickTier} from './snowboard.js?v=night92';
 import {waterMusic} from './underwater.js?v=night79';
-export {playBeachCue} from './beach-audio.js?v=night73';
+export {playBeachCue} from './beach-audio.js?v=night92';
 
 // Remote tracks 0–2 form the festival playlist. Bao's vocal is track 3.
 // A new run only requests the selected soundtrack, never the whole library.
@@ -53,6 +54,10 @@ export function chooseFestival(previous,random=Math.random,fortune=true) {
 
 const local = {
   snow:     ['雪道飞驰','snow-ride'],
+  skyline:  ['雪城突围 · 前奏','skyline-intro'],
+  skylineMain: ['雪城突围 · 主段','skyline-main'],
+  waltz:    ['星雪圆舞曲 · 前奏','ice-waltz-intro'],
+  waltzMain: ['星雪圆舞曲 · 主段','ice-waltz-main'],
   bells:    ['铃儿响叮当','jingle-bells'],
   merry:    ['祝你圣诞快乐','merry-christmas'],
   chimes:   ['圣诞铃声','christmas'],
@@ -79,7 +84,7 @@ function themeFor(runner,scene) {
   if (runner?.mermaid) return 'mermaid';
   if (scene==='romance') return scene;
   if (runner?.seal) return 'seal';
-  if (scene==='snow') return scene;
+  if (scene==='snow') return runner?.id==='self-heli'?'skyline':runner?.id==='self-bag'?'waltz':scene;
   if (scene==='stadium') return scene;
   if (scene==='christmas') return 'christmas';
   if (scene==='festival' || runner?.fortune) return 'festival';
@@ -148,7 +153,7 @@ export function createMusic(player,read,store,getContext) {
   const remote=()=>typeof current==='number' && current>=0;
   const selected=()=>current!==-1;
   let clip, decoding, source, started=0, offset=0, decodeAfter=0;
-  let coast, lastBeach, handoff;
+  let arrangement, lastPair, handoff;
   let generation=0, retryTimer, loopTimer, decodeTimer, watchdog, attempts=0;
   let watched, resuming, stale, clock=0, clockAt=0, mediaTime=0, movedAt=0;
   let wantSeek=false, reloadOnReturn=false, resumeOnTap=false, blocked=false;
@@ -366,30 +371,30 @@ export function createMusic(player,read,store,getContext) {
       }
     },delay);
   }
-  function beachLoop(ctx) {
-    const pair=coast;
+  function pairedLoop(ctx) {
+    const pair=arrangement;
     if (!pair || pair.failed || !ctx?.decodeAudioData || ctx===stale) return false;
     if (pair.loading) return false;
     // Keep only the most recent arrangement (two long stereo buffers).
     // Replaying a course should not decode the same music over and over.
     const key=theme+'-'+pair.rotate+'-'+ctx.sampleRate;
-    if (lastBeach?.key!==key) lastBeach=null;
-    pair.audio??=lastBeach?.audio;
+    if (lastPair?.key!==key) lastPair=null;
+    pair.audio??=lastPair?.audio;
     if (!pair.audio) {
       pair.loading=true;
-      const tracks=pair.rotate ? [theme,theme+'Night'] : [theme+'Night'];
+      const tracks=pair.rotate ? [theme,pair.alternate] : [pair.alternate];
       // Start the audible track in the original tap, before waiting for
       // either full download. Decode the synchronised pair in the background.
-      Promise.resolve().then(()=>decodeBeach(ctx,tracks.map(localUrl),pair.controller))
+      Promise.resolve().then(()=>decodeBeach(ctx,tracks.map(localUrl),pair.controller,pair.snow?38.35:undefined))
         .then(audio=>{
-          if (pair!==coast) return;
+          if (pair!==arrangement) return;
           pair.audio=audio;
-          lastBeach={key,audio};
+          lastPair={key,audio};
         })
         .catch(()=>{pair.failed=true;})
         .finally(()=>{
           pair.loading=false;
-          if (pair===coast && audible() && !source && (pair.audio || player.paused)) play();
+          if (pair===arrangement && audible() && !source && (pair.audio || player.paused)) play();
         });
       return false;
     }
@@ -397,13 +402,13 @@ export function createMusic(player,read,store,getContext) {
     const streaming=!player.paused && player.src===streamUrl() && player.readyState>=2;
     if (streaming) remember();
     const interrupted=()=>{
-      if (pair!==coast || source!==loop) return;
+      if (pair!==arrangement || source!==loop) return;
       remember();stopNode();wantSeek=true;
       pair.failed=true;
       if (audible()) play(true);
     };
     let loop;
-    try {loop=startBeach(ctx,bus(ctx),pair.audio,offset,pair.night,interrupted,streaming);}
+    try {loop=startBeach(ctx,bus(ctx),pair.audio,offset,pair.mix,interrupted,streaming,pair.snow?.23:undefined);}
     catch {pair.failed=true;return false;}
     source=loop;
     started=source.started;
@@ -420,13 +425,19 @@ export function createMusic(player,read,store,getContext) {
     return true;
   }
   function setNight(night) {
-    if (!coast || coast.night===night) return;
-    coast.night=night;
-    source?.mix?.(night);
-    const next=night>=.5 ? theme+'Night' : theme;
+    if (arrangement && !arrangement.snow) setMix(night);
+  }
+  function setSnowChain(chain) {
+    if (arrangement?.snow) setMix(Number(trickTier(chain)>=3));
+  }
+  function setMix(amount) {
+    if (arrangement.mix===amount) return;
+    arrangement.mix=amount;
+    source?.mix?.(amount);
+    const next=amount>=.5 ? arrangement.alternate : theme;
     if (current===next) return;
     // With no Web Audio or a failed download, retain a playable single
-    // stream and carry the current bar to the other track at twilight.
+    // stream and carry the current bar to the other track on a change of scene.
     const streaming=!source && !player.paused && selected();
     if (streaming) remember();
     current=next;
@@ -437,7 +448,7 @@ export function createMusic(player,read,store,getContext) {
     if (!audible() || !selected() || source) return;
     clearTimeout(retryTimer);retryTimer=null;
     const ctx=getContext?.();
-    if (beachLoop(ctx)) return;
+    if (pairedLoop(ctx)) return;
     if (current===3 && (reload || player.paused) && runLoop(ctx)) return;
     if(reload || player.error || player.src!==streamUrl()) load(streamUrl());
     seek();
@@ -517,7 +528,7 @@ export function createMusic(player,read,store,getContext) {
       remember();stopNode();wantSeek=true;
     }
     renewContext();
-    if(!source && ((player.paused && !player.ended) || (coast?.audio && !coast.failed))) play();
+    if(!source && ((player.paused && !player.ended) || (arrangement?.audio && !arrangement.failed))) play();
   }
   // A WebKit session can remain "running" with a frozen clock. Monitor the
   // context and element separately: a frozen stream must not restart a
@@ -530,7 +541,7 @@ export function createMusic(player,read,store,getContext) {
       clock=ctx.currentTime;clockAt=t;
       if(ctx===stale) {
         stale=null;
-        if (!source && coast?.audio && !coast.failed) play();
+        if (!source && arrangement?.audio && !arrangement.failed) play();
       }
     } else if(ctx && t-clockAt>2200 && ctx!==stale) {
       stale=ctx;
@@ -638,12 +649,17 @@ export function createMusic(player,read,store,getContext) {
     });
   }
   bindMedia();
-  function select(runner,enabled,newRun=false,scene,night=0,rotate=false,underwater=false) {
+  function select(runner,enabled,newRun=false,scene,night=0,rotate=false,underwater=false,chain=0) {
     const tidal=scene==='beach' && (rotate || night>0);
     const swimmer=scene==='beach' && !!(runner?.seal || runner?.mermaid || runner?.surf || runner?.diver);
     const next=tidal ? (runner?.mermaid?'mermaid':runner?.seal?'seal':'beach') : themeFor(runner,scene);
+    // The theatre and city share the beach's phase-locked music bus. Both
+    // parts follow one clock, so losing a combo never restarts the score.
+    const snow=next==='skyline' || next==='waltz';
+    const paired=tidal || snow;
+    if (snow) rotate=true;
     const cy=next==='festival'&&Boolean(runner?.fortune);
-    const reset=newRun || next!==theme || cy!==fortune || Boolean(coast)!==tidal || (tidal && coast.rotate!==rotate) || swimming!==swimmer;
+    const reset=newRun || next!==theme || cy!==fortune || Boolean(arrangement)!==paired || (paired && arrangement.rotate!==rotate) || swimming!==swimmer;
     active=Boolean(next && enabled && volume>0);
     if(reset || !active) {
       stop();
@@ -652,8 +668,8 @@ export function createMusic(player,read,store,getContext) {
         // song. Native playback outside the beach keeps its original volume.
         if (!needsGain && mediaNode && !swimmer) replacePlayer();
         swimming=swimmer;
-        coast?.controller.abort();
-        coast=tidal ? {rotate,controller:new AbortController()} : null;
+        arrangement?.controller.abort();
+        arrangement=paired ? {snow,rotate,alternate:next+(snow?'Main':'Night'),controller:new AbortController()} : null;
         current=-1;offset=0;attempts=0;reloadOnReturn=resumeOnTap=false;
         holiday=[];interruptedSong=null;
         theme=next;fortune=cy;pendingBeat=false;wantSeek=true;
@@ -661,6 +677,7 @@ export function createMusic(player,read,store,getContext) {
     }
     setUnderwater(active && underwater,true);
     if (tidal) setNight(night);
+    if (snow) setSnowChain(chain);
     if(!active){session('auto');return;}
     if(!selected()) {
       if(playlist()){
@@ -676,6 +693,7 @@ export function createMusic(player,read,store,getContext) {
   select.prime=prime;
   select.setVolume=setVolume;
   select.setNight=setNight;
+  select.setSnowChain=setSnowChain;
   select.setUnderwater=setUnderwater;
   return select;
 }

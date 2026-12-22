@@ -6,7 +6,7 @@ const suffix=n=>n?'&retry='+n:'';
 function loadEditor() {
   // Importing the same URL would wait on the same stalled module. Keep
   // completed resources across opens and retire only outstanding requests.
-  const url='./self-editor.min.js?v=night59'+suffix(moduleAttempt);
+  const url='./self-editor.min.js?v=night92'+suffix(moduleAttempt);
   let pending=true, link;
   const script=import(url).then(editor=>{pending=false;return editor;});
   const styles=styled || new Promise((resolve,reject)=>{

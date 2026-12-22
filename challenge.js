@@ -1,8 +1,10 @@
+import {packSnow,unpackSnow} from './snow-replay.js?v=night92';
+import {goalName,snowName} from './snowboard.js?v=night92';
 import {spritePrefix,shoreSheet} from './assets.js?v=night75';
 import {drawDiver} from './diver-art.js?v=night56';
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night74';
+import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night92';
 import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night83';
 import {breakerTime} from './surf.js?v=night83';
 import {tides,tideNames} from './tide.js?v=night74';
@@ -79,8 +81,15 @@ function checksum(bytes) {
 // replay samples. A preset already defines its goal and a finish its distance.
 export function makeChallengeUrl(s) {
   const c=s.course, d=c.duel;
-  if (!d || s.traceUnavailable || !s.trace || !(s.time>0 && s.meters>0) || s.time>4294967) return null;
+  if (!d || !(s.time>0 && s.meters>0) || s.time>4294967) return null;
   try {
+    if (s.board) {
+      const data=packSnow(s,roles);
+      new DataView(data.buffer).setUint32(data.length-4,checksum(data));
+      const code=base64(data);
+      return readChallenge(code)?base+code:null;
+    }
+    if (s.traceUnavailable || !s.trace) return null;
     const role=roles.indexOf(s.runner.id), owner=roles.indexOf(d.ownerId);
     const map=d.scene==='romance'?romanceSlot:d.scene==='playland'?poolSlot:c.hurdles?hurdleSlot:maps.indexOf(d.scene);
     if (role<0 || owner<0 || map<0 || !modes.includes(c.id)) return null;
@@ -184,6 +193,7 @@ export function readChallenge(code) {
     if (data.length<20 || base64(data)!==code) return null;
     const view=new DataView(data.buffer);
     if (view.getUint32(data.length-4)!==checksum(data)) return null;
+    if (data[0]===10) return unpackSnow(data,view,roles,code);
     const fields=unpack(data,view);
     if (!fields) return null;
     const {id,ownerId,scene,mode,day,settings,flags,seed,goal,seconds,meters,total,score,offset}=fields;
@@ -231,6 +241,11 @@ export function readChallenge(code) {
 
 export function resultAgainst(s,rival) {
   if (!rival) return null;
+  if (s.board) {
+    const gap=s.score-rival.score;
+    return {title:gap>0?'挑战成功':gap<0?'挑战惜败':'挑战平局',
+      detail:'对手 '+rival.score+' 分，'+(gap===0?'同分！':(gap>0?'赢了 ':'差了 ')+Math.abs(gap)+' 分！')};
+  }
   const distance=Math.round(s.meters*10)-Math.round(rival.meters*10);
   const drinksOnly=isDrinkTrack(s.course);
   const time=s.course.timeLimit ? 0 : rival.total-duration(s), score=drinksOnly ? 0 : s.score-rival.score;
@@ -247,6 +262,18 @@ export function resultAgainst(s,rival) {
 export function showInvitation(rival,avatar,km) {
   const el=id=>document.getElementById(id);
   const c=rival.course;
+  const snow=c.scene==='snow';
+  el('duelIntro').innerHTML=snow?'同一目标，障碍顺序相同。<br>间距随各自滑速变化。':'同一条赛道，角色自由选。<br>追上蓝色幽灵，跑得更远就赢！';
+  if (snow) {
+    el('rivalAvatar').src=avatar;
+    el('rivalName').textContent=rival.runner.name+' · '+snowName(rival.runner);
+    el('rivalKm').textContent=rival.score+' 分';
+    el('rivalStats').textContent='滑了 '+Math.floor(rival.meters)+' 米';
+    el('duelCourse').textContent='室内雪场 · '+goalName(c);
+    el('duelTiebreak').textContent='只比总分，同分平局。';
+    el('challengeInvite').showModal();
+    return;
+  }
   const scene={shanghai:'上海',tokyo:'东京',festival:'新年上海',christmas:'圣诞上海',romance:'浪漫上海',beach:'海滩',playland:'淘气堡',stadium:'江湾体育场'}[c.scene];
   const pace=c.id==='endless'?'逐级提速':{slow:'慢速',medium:'中速',fast:'快速'}[c.pace];
   const target=c.timeLimit ? durationLabel(c.timeLimit) : c.target===null?'无限':

@@ -1,7 +1,8 @@
 import {drawTrail} from './afterimages.js?v=night88';
 // The board and the two feet share one yaw transform. The torso, arms and
 // helmet turn separately so the rider can spot the landing before the board.
-import {poseLight} from './snow-effects.js?v=night91';
+import {poseLight} from './snow-effects.js?v=night92';
+import {skiKit,skiHead,skiJacket,skiSleeve,fallenPair,twinRide} from './freestyle-art.js?v=night92';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {runningLine} from './lane.js?v=night71';
 
@@ -30,7 +31,8 @@ function disc(c,color,x,y,r) {
 // The carried board faces out base-first. Wrap the red base over the raised
 // nose so the same arrowhead is legible when the deck is nearly edge-on.
 const deck='M-64 -7Q-64 -12.5 -58 -12.5Q0 -7.5 58 -12.5Q64 -12.5 64 -7V7Q64 12.5 58 12.5Q0 7.5 -58 12.5Q-64 12.5 -64 7Z';
-function snowboard(c,base,gold=0) {
+function snowboard(c,head,base,gold=0) {
+  if(head?.palette && head.kind!=='male')return fallenPair(c,head,gold);
   const black='#090913';
   fill(c,black,deck,4.5);
   c.save();c.clip(path(deck));
@@ -74,7 +76,14 @@ function snowboard(c,base,gold=0) {
 // Draw the sticker between the back and front clothing layers at full size.
 const w=152,h=144,ox=76,oy=112;
 const frames=new Map();
-let art,grid,layer,cachedHead;
+let art,grid,layer;
+const portraits=new WeakMap();
+let serial=0;
+function portraitID(source) {
+  if (!source)return 0;
+  if (!portraits.has(source))portraits.set(source,++serial);
+  return portraits.get(source);
+}
 function surface(width,height) {
   const canvas=document.createElement('canvas');
   canvas.width=width;canvas.height=height;
@@ -99,6 +108,17 @@ function face(c,head) {
 }
 
 function helmet(c,head,x,y,angle,lean) {
+  if (head?.palette) {
+    // Keep the visor at the same resolution as the original rider's face.
+    // The rear view stays on the clipped layer when buried in powder.
+    if (Math.cos(angle)<=0)return skiHead(c,head,x,y,angle,lean);
+    stamp(c);
+    const m=c.getTransform(),u=2/3;
+    art.save();art.setTransform(m.a*u,m.b*u,m.c*u,m.d*u,m.e*u,m.f*u);
+    art.lineJoin='bevel';art.lineCap='round';
+    skiHead(art,head,x,y,angle,lean);art.restore();
+    return;
+  }
   const front=Math.cos(angle),side=Math.sin(angle);
   c.save();c.translate(x,y);c.rotate(lean);
   fill(c,shell,'M-25 -6L-21 -16L-9 -25H8L20 -16L25 -6V10L19 16H-19L-25 10Z',5);
@@ -156,7 +176,8 @@ function leaves(c,x,y,turn) {
   line(c,'#788799',1.3,-2,4,1,1,5,1);
   c.restore();
 }
-function jacket(c,x,y,turn,lean) {
+function jacket(c,head,x,y,turn,lean) {
+  if(head?.palette)return skiJacket(c,head,x,y,turn,lean);
   c.save();c.translate(x,y);c.rotate(lean);
   c.scale(.84+.16*Math.abs(Math.cos(turn)),1);
   fill(c,shadow,'M-18 -23L-10 -30H12L18 -24L16 -12L19 -2L13 2H-14L-20 0L-16 -9Z',5);
@@ -193,7 +214,8 @@ function boot(c,x,y,side,board=true) {
   line(c,'#fff9da',2.4,-5,-1,9,-1);
   line(c,'#619bd0',2,-4,-2,0,-2);c.restore();
 }
-function sleeve(c,x,y,ex,ey,hx,hy) {
+function sleeve(c,head,x,y,ex,ey,hx,hy) {
+  if(head?.palette)return skiSleeve(c,head,x,y,ex,ey,hx,hy);
   line(c,ink,17,x,y,ex,ey,hx,hy);
   line(c,shadow,12,x,y,ex,ey,hx,hy);
   line(c,cloth,9,x,y-1,ex,ey-1,hx,hy-1);
@@ -223,11 +245,11 @@ function carry(c,head,t) {
   }
   // Keep the board behind his right hand; the other glove waves hello.
   c.save();c.translate(35,hip-29);c.rotate(-1.45+.03*walk);c.scale(.81,.94);
-  snowboard(c,true);c.restore();
-  sleeve(c,-13,hip-21,-27,hip-14,-39+6*Math.sin(t*8),hip-32);
-  jacket(c,0,hip,.24,.03*walk);
+  snowboard(c,head,true);c.restore();
+  sleeve(c,head,-13,hip-21,-27,hip-14,-39+6*Math.sin(t*8),hip-32);
+  jacket(c,head,0,hip,.24,.03*walk);
   helmet(c,head,0,hip-46,-.1,-.07*walk);
-  sleeve(c,14,hip-19,17,hip-6,26,hip-15);
+  sleeve(c,head,14,hip-19,17,hip-6,26,hip-15);
 }
 // Time, hips and lean, board centre and two projected axes, head tilt,
 // near and far elbows and gloves. The upper body leads, the board trails
@@ -274,8 +296,8 @@ function faceplant(c,head,age) {
   function arm(d) {
     const offset=d*13*(1-1.46*stuck);
     const x=px+19*sin+offset*cos, y=py-19*cos+offset*sin;
-    if (d>0) sleeve(c,x,y,fx,fy,mx,my);
-    else sleeve(c,x,y,ex,ey,gx,gy);
+    if (d>0) sleeve(c,head,x,y,fx,fy,mx,my);
+    else sleeve(c,head,x,y,ex,ey,gx,gy);
   }
   arm(1);
   const f=Math.cos(a),s=Math.sin(a);
@@ -285,7 +307,7 @@ function faceplant(c,head,age) {
   function deckView() {
     c.save();
     c.transform(span*f,span*s,-crossed-s*.27*(1-stuck)*(1-crossed),.27*f*(1-crossed)+.72*Math.sin(roll),bx,by);
-    snowboard(c,stuck>.5);
+    snowboard(c,head,stuck>.5);
     c.restore();
   }
   if (stuck<=.5) deckView();
@@ -326,11 +348,11 @@ function faceplant(c,head,age) {
     fill(c,'#faffff','M-33 -3L-25 -7L-17 -4L-10 -5L-2 -2L5 -2L13 2L-10 0L-26 -1Z');
     c.restore();
   }
-  jacket(c,px,py,.2+Math.PI*stuck,tilt);
+  jacket(c,head,px,py,.2+Math.PI*stuck,tilt);
   c.save();
   // The powder conceals the face only while he is buried.
   c.beginPath();c.rect(-95,-140,190,144);c.clip();
-  if (age>=.36 && age<1.56) helmet(c,null,hx,hy,Math.PI,lean);
+  if (age>=.36 && age<1.56) helmet(c,head,hx,hy,Math.PI,lean);
   else helmet(c,head,hx,hy,.31+.51*crossed+.56*stuck,lean);
   c.restore();
   if (age>=.31 && age<1.93) {
@@ -450,22 +472,22 @@ function headplant(c,head,age) {
     if (i<17) {
       const flex=i>=4 && i<14?Math.max(0,d*Math.sin((i-3)*1.18)):0;
       const push=Math.min(1,i/2);
-      sleeve(c,sx,sy,-d*(32+7*sunk),-46+push*29-16*flex,
+      sleeve(c,head,sx,sy,-d*(32+7*sunk),-46+push*29-16*flex,
         -d*(37+13*push+5*flex),-31+push*23-21*flex);
     } else if (i<21) {
       const [ex,ey,mx,my]=(d<0?
         [[-16,-29,-37,-14],[-19,-37,-11,-13],[-30,-26,-49,-28],[-37,-33,-59,-43]]:
         [[24,-42,47,-22],[7,-60,14,-83],[3,-71,6,-94],[15,-54,26,-80]])[i-17];
-      sleeve(c,sx,sy,ex,ey,mx,my);
+      sleeve(c,head,sx,sy,ex,ey,mx,my);
     } else {
       const p=Math.min(1,Math.max(0,(i-25)/5)),wobble=i<24?(24-i)*5:0;
-      if (d<0) sleeve(c,sx,sy,-33+6*p,-14-17*p,-40+2*p,-8-34*p-wobble);
-      else sleeve(c,sx,sy,20+3*p,-24-15*p,35,-29-26*p-wobble);
+      if (d<0) sleeve(c,head,sx,sy,-33+6*p,-14-17*p,-40+2*p,-8-34*p-wobble);
+      else sleeve(c,head,sx,sy,20+3*p,-24-15*p,35,-29-26*p-wobble);
     }
   }
   arm(1);
   c.save();c.translate(bx,by);c.rotate(a);
-  c.scale(width,.31+.29*sunk+.43*seated);snowboard(c,false);c.restore();
+  c.scale(width,.31+.29*sunk+.43*seated);snowboard(c,head,false);c.restore();
   for (const d of [-1,1]) {
     const foot=d*(18+5*sunk+4*seated)*width;
     const x=bx+foot*f,y=by+foot*s,ax=x+8*s,ay=y-8*f;
@@ -474,13 +496,13 @@ function headplant(c,head,age) {
     trousers(c,px+7*d*g,py+6*d*Math.sin(tilt),kx,ky,ax,ay,d>0);
     c.save();c.translate(x,y);c.rotate(a);boot(c,0,0,d);c.restore();
   }
-  jacket(c,px,py,.2,tilt);
+  jacket(c,head,px,py,.2,tilt);
   arm(-1);
   // Clip the submerged part of the helmet at ground level. Only expose
   // the face sticker again when it clears the drift.
   if (i>=2 && i<=15) {
     c.save();c.beginPath();c.rect(-54,-86,108,90);c.clip();
-    helmet(c,null,hx,hy,Math.PI,lean);
+    helmet(c,head,hx,hy,Math.PI,lean);
     c.restore();
   } else {
     helmet(c,head,hx,hy,i<17?.2:-.09,lean);
@@ -513,12 +535,12 @@ function headplant(c,head,age) {
 }
 function seated(c,head,t) {
   const hip=-11;
-  sleeve(c,-18,hip-17,-33,-14,-37,-8);
-  jacket(c,-9,hip,-.15,-.19);
+  sleeve(c,head,-18,hip-17,-33,-14,-37,-8);
+  jacket(c,head,-9,hip,-.15,-.19);
   helmet(c,head,-17,hip-45,-.1,-.14+.04*Math.sin(18*t));
-  sleeve(c,4,hip-17,20,hip-17,32,hip-25);
+  sleeve(c,head,4,hip-17,20,hip-17,32,hip-25);
   for (const side of [-1,1]) trousers(c,-9+8*side,hip,4+16*side,-23,9+18*side,-12,true);
-  c.save();c.translate(8,-10);c.scale(.81,.76);snowboard(c,false);c.restore();
+  c.save();c.translate(8,-10);c.scale(.81,.76);snowboard(c,head,false);c.restore();
   for (const i of [-1,1,0]) {
     const a=t*7+i*tau/3, x=-15+Math.cos(a)*28, y=-92+Math.sin(a)*5;
     c.save();c.translate(x,y);c.rotate(a*.5);
@@ -527,12 +549,12 @@ function seated(c,head,t) {
 }
 // A backside boardslide. The axis across the slope recedes diagonally
 // into the scene, so both bindings and the near red tip stay visible.
-function slideDeck(c,amount,gold) {
+function slideDeck(c,head,amount,gold) {
   const angle=Math.PI*.5*amount,side=Math.sin(angle),front=Math.cos(angle);
   const x=front+.38*side*(1-front), y=.42*side;
   c.save();
   c.transform(x,y,-side,.28*front,0,-4);
-  snowboard(c,false,gold);
+  snowboard(c,head,false,gold);
   c.restore();
   return [x,y];
 }
@@ -547,7 +569,7 @@ function ride(c,head,t,pose,turns,boost,clearance,slide=0,gold=0) {
     const reach=air?36+lift*(side<0?16:-5):36;
     const handY=air?hip-20+lift*(side<0?-29:25):hip-(side<0?14:27)-4*pump;
     const back=side<0;
-    sleeve(c,mix(px+15*side*f+lean*18,side*12),hip-19+s*side*2,
+    sleeve(c,head,mix(px+15*side*f+lean*18,side*12),hip-19+s*side*2,
       mix(px+(25+lift*7)*side*f-6*s,back?-29:27),
       mix(hip-(air?13+lift*(back?20:-1):back?4:11)+s*side*5,hip-(back?24:17)),
       mix(px+reach*side*f-9*s,back?-47:44),mix(handY+s*side*7,hip-(back?34:22)+pump*2));
@@ -560,10 +582,10 @@ function ride(c,head,t,pose,turns,boost,clearance,slide=0,gold=0) {
   arm(-near);
   // Hips and feet turn across the rail, shoulders stay open to the exit.
   let dx=f,dy=.28*s;
-  if (slide) [dx,dy]=slideDeck(c,slide,gold);
+  if (slide) [dx,dy]=slideDeck(c,head,slide,gold);
   else {
     c.save();c.translate(0,-4);
-    c.transform(f,dy,-s,.28*f*(1+lift),0,0);snowboard(c,air,gold);c.restore();
+    c.transform(f,dy,-s,.28*f*(1+lift),0,0);snowboard(c,head,air,gold);c.restore();
   }
   for (const side of [-near,near]) {
     const ax=(17+4*lift)*side*dx,ay=-4+20*side*dy;
@@ -571,7 +593,7 @@ function ride(c,head,t,pose,turns,boost,clearance,slide=0,gold=0) {
     trousers(c,px+side*8*dx,hip,kx,hip+7-8*lift+s*side*3,ax,ay-7,side===near);
     boot(c,ax,ay,slide>.5?1:side*f<0?-1:1);
   }
-  jacket(c,px,hip,mix(yaw+.31,.66),lean);
+  jacket(c,head,px,hip,mix(yaw+.31,.66),lean);
   arm(near);
   helmet(c,head,px+lean*39-2*s,hip-46,mix(yaw+.31,.82),lean*.48-.05);
   c.restore();
@@ -614,8 +636,8 @@ function aerial(c,head,trick,amount,gold) {
     c.translate(0,-52+(trick===4?12*amount:0));c.rotate(roll);c.translate(0,52);
   }
   const free=tween([-d*27,-53,-d*43,-62],g.free);
-  sleeve(c,...shoulder(-d),...free);
-  jacket(c,px,py,yaw,lean);
+  sleeve(c,head,...shoulder(-d),...free);
+  jacket(c,head,px,py,yaw,lean);
   for (const k of [-1,1]) {
     const [fx,fy]=along(k*mix(22,trick===2?31:22),-depth*10);
     const [kx,ky]=k<0?knees.slice(0,2):knees.slice(2);
@@ -624,12 +646,12 @@ function aerial(c,head,trick,amount,gold) {
   }
   helmet(c,head,px+45*r,py-45*f,yaw,look);
   c.save();c.translate(x,y);c.rotate(a);c.scale(length,depth);
-  snowboard(c,true,gold);
+  snowboard(c,head,true,gold);
   line(c,'#89a4ca',1.8,-60,10,-46,11,-15,10,16,10,43,11);
   line(c,'#ccefff',1.8,-52,10,-28,10);
   c.restore();
   const hand=along(g.grip,Math.abs(g.grip)>50?-7:-depth*7);
-  sleeve(c,...shoulder(d),...tween([d*29,-42],g.elbow),...tween([d*38,-35],hand));
+  sleeve(c,head,...shoulder(d),...tween([d*29,-42],g.elbow),...tween([d*38,-35],hand));
   c.restore();
 }
 // Open the arms as the rider loses control. Throw the boots overhead
@@ -639,40 +661,50 @@ function tumble(c,head,p,gold) {
   c.save();c.translate(0,-54);c.rotate(angle);c.translate(0,54);
   const hip=-24-4*p;
   for(const d of [-1,1]) {
-    sleeve(c,d*13,hip-19,d*(25+13*kick),-54+kick*d*8,
+    sleeve(c,head,d*13,hip-19,d*(25+13*kick),-54+kick*d*8,
       d*(37+18*kick),-77+kick*(23+d*28));
     trousers(c,d*7,hip,d*(16+9*kick),hip+8,d*18,-11,d===1);
     boot(c,d*18,-4,d);
   }
-  c.save();c.translate(0,-4);c.scale(1,.31);snowboard(c,false,gold);c.restore();
-  jacket(c,0,hip,.2,0);
+  c.save();c.translate(0,-4);c.scale(1,.31);snowboard(c,head,false,gold);c.restore();
+  jacket(c,head,0,hip,.2,0);
   helmet(c,head,0,hip-45,.2,-.16*kick);
   c.restore();
 }
-function spray(c,t,boost,rail) {
+function spray(c,t,boost,rail,kind) {
+  const sparks=kind==='bag'?['#8deaff','#f6ffff']:kind==='heli'?['#ff4f19','#ffbd71']:['#ffb321','#fff7b2'];
   for (let i=0;i<16;i++) {
     const age=(t*2.4+i*.618)%1;
     const x=-33-age*((boost?68:37)+i%6*4);
     const y=-4-age*(1-age)*(24+i%5*18);
-    c.fillStyle=rail?(i%2?'#ffb321':'#fff7b2'):(i%4?'#fff':'#8dcaf9');
+    c.fillStyle=rail?sparks[1-i%2]:(i%4?'#fff':'#8dcaf9');
     c.fillRect(x,y,(i%3+2)*(boost?2.5:1),i%4+1);
   }
 }
 
 // Quantize motion like the other action sheets. Reuse the small frame buffers
 // on long runs; only the snow spray follows the display refresh rate.
-function sprite(head,pose,t,age,turns,boost,air,trick,slide,gold) {
+function sprite(head,pose,t,age,turns,boost,air,trick,slide,gold,kind,photo,stage,chain) {
   const rate=pose==='carry'?10:pose==='sit'?7:6;
   // Cache the still pause between the snow settling and the push up.
   const spillAge=age>=.82 && age<1.27?.82:age;
   const beat=pose==='air'?Math.round(turns*24)%24:pose==='tumble'?Math.round(age*18)
     :pose==='faceplant'?Math.round(spillAge*60):pose==='headplant'?Math.round(age*20):Math.floor(t*rate*8/tau)%8;
   const tilt=pose==='air'?Math.round(Math.min(1,air/.66)*4):0;
-  const unwind=trick?Math.min(8,Math.max(0,Math.round((age-.08)*48))):0;
-  if (unwind===8) trick=0;
+  // The real freeze and release window stay identical. Only the illustrated
+  // follow-through differs within the remaining 320 ms of the trick.
+  const steps=kind==='bag'?12:8;
+  const hold=kind==='bag'?.045:kind==='heli'?.115:.08;
+  const unwind=trick?Math.min(steps,Math.max(0,Math.round((age-hold)*48))):0;
+  if (unwind===steps) trick=0;
   const cross=Math.round(slide*10),flash=Math.round(gold*4);
-  const key=trick?'freeze:'+trick+':'+unwind+':'+flash:pose+':'+beat+':'+tilt+':'+Number((pose==='ride'||pose==='rail')&&boost)+':'+cross+':'+flash;
-  if (head!==cachedHead) {frames.clear();cachedHead=head;}
+  // A challenge can show a local portrait and the same anonymous template
+  // in one frame. Never reuse their faces or evict the whole pool on a swap.
+  if (kind)head=skiKit(kind,photo,stage,chain,trick?0:beat);
+  const source=kind?kind+':'+portraitID(photo)+':'+Number(stage>=.5)+':'+Number(head.stars):'ziwei:'+portraitID(head);
+  if (kind && pose==='air')boost=false;
+  const motion=trick?'freeze:'+trick+':'+unwind+':'+flash:pose+':'+beat+':'+tilt+':'+Number((pose==='ride'||pose==='rail')&&boost)+':'+cross+':'+flash;
+  const key=source+':'+motion;
   const last=frames.get(key);
   if (last) return last.canvas;
   if (frames.size<48) art=surface(w*2,h*2);
@@ -687,7 +719,10 @@ function sprite(head,pose,t,age,turns,boost,air,trick,slide,gold) {
   c.setTransform(2.4,0,0,2.4,ox*3,oy*3);
   c.lineCap='round';c.lineJoin='bevel';
   const seconds=beat*tau/(rate*8);
-  if (trick) aerial(c,head,trick,1-unwind/8,flash/4);
+  if (kind && kind!=='male' && (pose==='ride' || pose==='rail' || pose==='air')) {
+    const phase=pose==='air' && !trick?beat/24:0;
+    twinRide(c,head,pose,trick?0:seconds,phase,boost,trick?1:tilt/4,trick?0:cross/10,flash/4,trick,1-unwind/steps,helmet);
+  } else if (trick) aerial(c,head,trick,1-unwind/8,flash/4);
   else if (pose==='tumble') tumble(c,head,beat/18,flash/4);
   else if (pose==='headplant') headplant(c,head,beat/20);
   else if (pose==='carry') carry(c,head,seconds);
@@ -698,27 +733,32 @@ function sprite(head,pose,t,age,turns,boost,air,trick,slide,gold) {
   return art.canvas;
 }
 // y is the board contact line, already adjusted for a jump or rail.
-export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,boost=false,reduced=false,trick=0,diving=false,slide=pose==='rail'?1:0,gold=0,trail=false}={},fire=false,elapsed=0) {
+export function drawBoarder(c,head,x,y,unit,t,{pose='ride',turns=0,age=0,air=1,boost=false,reduced=false,trick=0,diving=false,slide=pose==='rail'?1:0,gold=0,trail=false,kind='',photo=null,stage=0,chain=0,ghost=false}={},fire=false,elapsed=0) {
+  if (ghost) {
+    photo=null;stage=chain=gold=0;fire=trail=false;
+  }
+  if (kind==='bag')fire=false;
+  if (pose==='sit' || pose==='headplant' || pose==='faceplant')stage=0;
   if (diving && !reduced) pose='tumble';
   if (pose!=='air') trick=0;
   if (reduced) {t=turns=0;age=trick?0:pose==='headplant'?.45:pose==='faceplant'?.85:.9;}
   c.save();
-  if (!reduced && (pose==='ride'||pose==='rail')) {
+  if (!ghost && !reduced && (pose==='ride'||pose==='rail')) {
     c.save();c.translate(x,y);c.scale(unit/100,unit/100);
-    spray(c,t,boost,pose==='rail');c.restore();
+    spray(c,t,boost,pose==='rail',kind);c.restore();
   }
-  const sheet=sprite(head,pose,t,age,turns,boost,air,trick,reduced && pose!=='rail'?0:slide,gold);
+  const sheet=sprite(head,pose,t,age,turns,boost,air,trick,reduced && pose!=='rail'?0:slide,gold,kind,photo,stage,chain);
   const u=unit/80;
   c.imageSmoothingEnabled=false;
   const left=Math.round(x-ox*u),top=Math.round(y)-oy*u;
   if (trail) drawTrail(c,unit,sheet,0,0,sheet.width,sheet.height,left,top,w*u,h*u);
-  const echo=!reduced && trick && elapsed<.16;
-  if (fire || echo) poseLight(c,sheet,left,top,w*u,h*u,echo?elapsed:null,fire?t:null);
+  const echo=!ghost && !reduced && trick && elapsed<.16 && chain<=15;
+  if (fire || echo) poseLight(c,sheet,left,top,w*u,h*u,echo?elapsed:null,fire?t:null,kind);
   c.drawImage(sheet,left,top,w*u,h*u);
   c.restore();
 }
 
-export function drawBoarderCard(canvas,art,t) {
+export function drawBoarderCard(canvas,art,t,{kind,photo}={}) {
   const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
   const unit=Math.min(w*.64,h*.67),x=w/2,floor=Math.round(h*.83);
   const base=runningLine(floor,unit);
@@ -729,7 +769,7 @@ export function drawBoarderCard(canvas,art,t) {
   c.fillStyle='#3654896b';c.beginPath();
   c.ellipse(x,base,unit*(.5-height*.15),unit*.045,0,0,tau);c.fill();
   const air=height*Math.min(.35,base/unit-1.07);
-  drawBoarder(c,art.ziwei,x,base-air*unit,unit,t,
-    {pose:height>0?'air':'ride',turns:jump*jump*(3-2*jump),air});
+  drawBoarder(c,art?.ziwei,x,base-air*unit,unit,t,
+    {pose:height>0?'air':'ride',turns:jump*jump*(3-2*jump),air,kind,photo});
   c.restore();
 }

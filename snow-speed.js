@@ -1,4 +1,4 @@
-import {kmhPerUnit,topKmh,atTopSpeed} from './snowboard.js?v=night91';
+import {kmhPerUnit,topKmh,atTopSpeed} from './snowboard.js?v=night92';
 
 // Pixel rectangles for the left half and centre of the 44 × 24 dial.
 const ticks=[

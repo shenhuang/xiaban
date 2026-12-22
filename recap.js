@@ -1,4 +1,4 @@
-import {durationLabel} from './race.js?v=night74';
+import {durationLabel} from './race.js?v=night92';
 
 // Loaded on the first tap of 晒战报. Draw from the same scene, portrait and
 // formatted results as the game. Only the replay is shared, never the PNG.
@@ -117,9 +117,9 @@ function poster(run,qrcode,link,code) {
     text(n,x,y+20,19,i===3?mint:paper,100,'center');
   });
   for (let i=20;i<338;i+=8) rect(i,546,4,2,'#475394');
-  const action=run.board?'扫码玩游戏':link?'扫码挑战我':'扫码一起跑';
+  const action=link?'扫码挑战我':run.board?'扫码玩游戏':'扫码一起跑';
   const event=run.course.hurdles?'跨栏':run.course.id==='sprint'?'竞速':'限时';
-  const note=run.course.timeLimit ? event+' '+durationLabel(run.course.timeLimit)+' · 比距离' :
+  const note=run.board ? (run.course.timeLimit?durationLabel(run.course.timeLimit):run.course.target+' 米')+' · 比总分' : run.course.timeLimit ? event+' '+durationLabel(run.course.timeLimit)+' · 比距离' :
     run.course.hurdles?'同场跨栏 · 自由选角':'同款赛道 · 自由选角';
   if (code || centered) {
     if (code) {

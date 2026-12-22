@@ -136,14 +136,16 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
     el('Stop').hidden=el('Capture').hidden=!live && !pending;
     el('Capture').disabled=pending;
     el('Pick').hidden=el('Camera').hidden=!!live || pending;
-    el('Save').hidden=!!live || pending || !draft;
-    el('Camera').classList.toggle('action',!draft);
+    el('Save').hidden=!!live || pending;
+    el('Save').textContent=draft || kind?'保存角色':'跳过拍照';
+    el('Save').classList.toggle('action',!!draft || !!kind);
+    el('Camera').classList.toggle('action',!draft && !kind);
     el('Camera').querySelector('span').textContent=native?'拍照':draft?'重拍':'自拍';
-    el('Delete').hidden=!photo||!!live||pending;
+    el('Delete').hidden=!kind||!!live||pending;
     zoom.value=state?.scale||1;
     const align=selected==='bag'?'拖动或缩放，让双眼对准两个圈。':'拖动或缩放，让双眼对准虚线。';
     message(pending?'正在准备相机…':adjusting?align:
-      selected==='bag'?'套上牛皮纸袋，只从两个小洞里露出眼睛。':selected==='heli'?'螺旋桨会转，还是得靠双腿跑。':'选好造型，再自拍或从相册选照片。');
+      kind?'正在使用默认头像，可以随时补拍。':'选好造型拍张照，跳过就用默认头像。');
     paint();
   }
   for (const [id,name] of Object.entries(looks)) {
@@ -318,7 +320,7 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
     dialog.querySelector('section').inert=true;
     try {
       if (remove) await onDelete();
-      else await onSave(selected,square);
+      else await onSave(selected,draft?square:null);
       dialog.close();
     } catch (err) {
       committing=false;

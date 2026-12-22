@@ -1,6 +1,7 @@
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
-import {mapNames} from './selections.js?v=night83';
+import {canSnow} from './race.js?v=night92';
+import {mapNames} from './selections.js?v=night92';
 import {romanceDay} from './calendar.js?v=night74';
 import {drawRiver,openingScene,roseRail} from './scenery.js?v=night75';
 import {drawCoast} from './coast.js?v=night72';
@@ -12,7 +13,7 @@ import {drawDiver} from './diver-art.js?v=night56';
 import {drawSeal} from './seal-art.js?v=night55';
 
 import {drawSnowHall} from './snow-hall.js?v=night74';
-import {drawBoarder} from './boarder-art.js?v=night91';
+import {drawBoarder} from './boarder-art.js?v=night92';
 
 const descriptions={
   snow:'长按转圈，落上障碍滑行，末端再跳',
@@ -32,7 +33,7 @@ const previewTime=3;
 
 // Use the track renderers and the home stride. No new rounds, RNG or saved
 // selections are created when a finger passes over the next landscape.
-function picture(canvas,scene,art,t,runner,preview,seed,qixi,light,showRunner) {
+function picture(canvas,scene,art,t,runner,preview,seed,qixi,light,showRunner,profile) {
   const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
   const y=Math.round(h*.84),u=Math.min(w*.29,h*.265),x=w*.38;
   const line=runningLine(y,u);
@@ -64,7 +65,7 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi,light,showRunner) {
     if (snow) drawSnow(c,w,h,u,t,scroll,false,low.matches);
   }
   if (showRunner) {
-    if (scene==='snow') drawBoarder(c,art.ziwei,x,line,u,t,{reduced:low.matches});
+    if (scene==='snow') drawBoarder(c,art.ziwei,x,line,u,t,{reduced:low.matches,...profile});
     else if (runner.seal) drawSeal(c,art['seal-faces'],x,y,u,still?0:t,{wet:swimming});
     else if (swimming) c.drawImage(art['mermaid-swim'],Math.floor(t*8)%8*256,0,256,176,
       x-.8*u,y-1.3*u,1.6*u,1.1*u);
@@ -88,7 +89,7 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi,light,showRunner) {
   c.restore();
 }
 
-export function createMapPicker(art,prefetchImage,preview) {
+export function createMapPicker(art,prefetchImage,preview,profile) {
   let maps=allMaps;
   const at=i=>maps[(i+maps.length)%maps.length];
   const modal=document.createElement('dialog');
@@ -156,7 +157,7 @@ export function createMapPicker(art,prefetchImage,preview) {
     if (!w || !h) return;
     if (canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
     const t=low.matches ? previewTime : previewTime+(now-started)/1000;
-    picture(canvas,at(current+index-1),art,t,runner,preview,seed,qixi,lightAt(now),index===1);
+    picture(canvas,at(current+index-1),art,t,runner,preview,seed,qixi,lightAt(now),index===1,runner.self?profile():null);
   }
   function loop(now) {
     if (!modal.open) return;
@@ -235,8 +236,8 @@ export function createMapPicker(art,prefetchImage,preview) {
   };
   view.onpointercancel=e=>{if (drag?.id===e.pointerId) change(0);};
   function open(scene,defaultScene,role,stadiumSeed,callback,light='cycle') {
-    maps=role.id==='ziwei'?allMaps:allMaps.slice(1);
-    dots[0].hidden=role.id!=='ziwei';
+    maps=canSnow(role)?allMaps:allMaps.slice(1);
+    dots[0].hidden=!canSnow(role);
     current=maps.indexOf(scene);home=defaultScene;runner=role;seed=stadiumSeed??1;done=callback;
     showTide(light);
     qixi=romanceDay()==='qixi';

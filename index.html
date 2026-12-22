@@ -10,7 +10,7 @@
   <meta name="description" content="在上海和东京夜跑，去海滩游泳，在室内雪场滑单板。选好角色，和好友一起出发！">
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
-  <link rel="preload" href="./assets/game-ui.woff2?v=night87" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/game-ui.woff2?v=night92" as="font" type="font/woff2" crossorigin>
   <style>
     html,body {margin:0; background:#08104e}
     #game:not([data-booted]) {width:100vw; height:100vh; overflow:hidden}
@@ -32,7 +32,7 @@
     }
     .entryLoad img {max-width:86vw}
   </style>
-  <link rel="stylesheet" href="./style.css?v=night91" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./style.css?v=night92" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./modes.css?v=night72" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./choices.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
@@ -207,7 +207,7 @@
   </dialog>
   <dialog id="joinDialog" aria-labelledby="joinTitle" aria-describedby="joinInfo">
     <form class="resume-panel" id="joinForm">
-      <h2 id="joinTitle">加入夜跑挑战</h2>
+      <h2 id="joinTitle">加入挑战</h2>
       <input id="joinCode" maxlength="1024" type="text" autocapitalize="characters" spellcheck="false"
         autocomplete="off" autocorrect="off" enterkeyhint="go" aria-label="挑战码或挑战链接" placeholder="XXXX XXXX">
       <p id="joinInfo" role="status"></p>
@@ -229,7 +229,7 @@
         </div>
       </div>
       <p id="duelCourse"></p>
-      <p id="duelRules">同一条赛道，角色自由选。<br>追上蓝色幽灵，跑得更远就赢！<br><span id="duelTiebreak">距离相同先比用时，再比得分。</span></p>
+      <p id="duelRules"><span id="duelIntro">同一条赛道，角色自由选。<br>追上蓝色幽灵，跑得更远就赢！</span><br><span id="duelTiebreak">距离相同先比用时，再比得分。</span></p>
       <div class="resume-actions">
         <button type="button" id="leaveDuel">自由夜跑</button>
         <button type="button" class="action" id="acceptDuel" autofocus><img src="./assets/play.png" alt=""><span>接受挑战</span></button>
@@ -373,6 +373,6 @@
       }));
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.min.js?v=night91"></script>
+  <script id="gameModule" type="module" src="./game.min.js?v=night92"></script>
 </body>
 </html>
