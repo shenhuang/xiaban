@@ -32,7 +32,7 @@
     }
     .entryLoad img {max-width:86vw}
   </style>
-  <link rel="stylesheet" href="./style.css?v=night96" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./style.css?v=night99" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./modes.css?v=night72" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./choices.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
@@ -75,6 +75,10 @@
         <div id="record"><img src="./assets/trophy.png" alt="最佳"><span id="recordTotal">0.00 km</span></div>
       </div>
       <div id="boostGauge" hidden><img alt=""><span></span><i></i></div>
+      <div id="juiceGauge" hidden>
+        <span id="coconutCount" hidden><img alt=""><span></span></span>
+        <span id="mangoCount" hidden><img alt=""><span></span></span>
+      </div>
       <div id="snowScore" hidden>
         <canvas id="snowGrade" width="320" height="232" role="img" hidden></canvas>
       </div>
@@ -135,9 +139,22 @@
           </div>
         </div>
         <p id="quip"></p>
-        <div id="comboSteps" hidden></div>
-        <button id="pauseHome" type="button" hidden>返回首页</button>
+        <div id="pauseRules" role="region" aria-label="玩法说明" tabindex="0" hidden>
+          <ul id="pauseTips"></ul>
+          <div id="comboSteps" aria-label="连击加成" hidden></div>
+          <div id="trickSteps" aria-label="连招次数、评级和每招得分" hidden></div>
+        </div>
         <button class="action" id="again" type="button"><img src="./assets/play.png" alt=""><span>继续夜跑</span></button>
+        <div id="pauseActions" hidden>
+          <button id="pauseHelp" type="button" aria-controls="pauseRules" aria-expanded="false">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1 2h6v1h2V2h6v1h1v11h-6v1H6v-1H0V3h1zm1 2v8h4v1h1V5H6V4zm12 0h-4v1H9v8h1v-1h4z"/></svg>
+            <span>玩法说明</span>
+          </button>
+          <button id="pauseHome" type="button">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 1h2v2h2v2h2v2h2v2h-2v6H9v-5H7v5H3V9H1V7h2V5h2V3h2z"/></svg>
+            返回首页
+          </button>
+        </div>
       </div>
     </section>
     <div id="countdown" role="status" aria-live="assertive" hidden>
@@ -373,6 +390,6 @@
       }));
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.min.js?v=night98"></script>
+  <script id="gameModule" type="module" src="./game.min.js?v=night99"></script>
 </body>
 </html>

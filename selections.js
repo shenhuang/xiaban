@@ -2,8 +2,8 @@
 // A sprint temporarily owns the stadium. A love run belongs to Romance only.
 import {allPresets,presets,romancePresets,scenes,canSnow,isSprint,isWaterScene} from './race.js?v=night92';
 import {sceneForToday} from './calendar.js?v=night74';
-import {validGoal} from './challenge.js?v=night92';
-import {tides} from './tide.js?v=night74';
+import {validGoal} from './challenge.js?v=night99';
+import {tides,seaDanger,seaLevels,presetLevel} from './tide.js?v=night99';
 
 export const defaultMode=presets.find(p=>p.id==='medium');
 export const defaultMap=runner=>runner.id==='ziwei'?'snow':sceneForToday(runner,defaultMode);
@@ -25,6 +25,7 @@ function decode(raw) {
   for (const key of ['coffee','wells','fruit','sport','energy']) {
     if (value[key]!==undefined) course[key]=value[key]===true;
   }
+  if (seaLevels.includes(value.seaLevel)) course.seaLevel=value.seaLevel;
   return {...course,pace:value.pace,food:value.food,weights:value.weights};
 }
 export function createSelections(read,store) {
@@ -77,6 +78,8 @@ export function createSelections(read,store) {
     if (mode===defaultMode && runner.id==='sophia' && scene==='romance') mode=romancePresets[1];
     if (loveRun(mode) && scene!=='romance') mode=standard;
     const course={...mode,scene};
+    if (scene==='beach' && seaDanger(course)) course.seaLevel=presetLevel(course);
+    else delete course.seaLevel;
     if (scene==='beach') course.tide=tide();
     else delete course.tide;
     if (scene!=='stadium') delete course.hurdles;

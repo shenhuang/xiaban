@@ -1,6 +1,6 @@
 import {candies,toyFish,milk,toyMenu} from './toys.js?v=night71';
 import {nightLand,nightWater,nightMenu} from './nocturne-art.js?v=night83';
-import {beachLight,clearDive,pearlDive,octopusLane,pairedDive,seaDanger} from './tide.js?v=night74';
+import {beachLight,clearDive,pearlDive,octopusLane,pairedDive,seaDanger,jellySlot,jellyLane} from './tide.js?v=night99';
 import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night92';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
@@ -109,8 +109,13 @@ export function fillSea(s,metersPerUnit) {
     }
     const hazard=!safe && !fruit && (n===3 || (n>3 && n%4===3 && courseRandom(s)<.58+density*.18));
     // A custom run can explicitly turn off sea hazards.
-    const danger=!nearDrink && hazard && (course.id!=='custom' || course.wells);
-    const high=danger && a.wet && courseRandom(s)<.48;
+    // Keep the original layout draws so changing only underwater difficulty
+    // does not reroll future food, drinks, fruit or shore obstacles.
+    const original=!nearDrink && hazard && (course.id!=='custom' || course.wells);
+    const originalHigh=original && a.wet && courseRandom(s)<.48;
+    const graded=a.wet && !night && s.scene==='beach' && course.seaLevel;
+    const danger=graded ? jellySlot(s,n,x*metersPerUnit) && !nearDrink && !fruit && seaDanger(course) : original;
+    const high=graded ? jellyLane(s,n) : originalHigh;
     // Only an early slot leaves time to dodge a separate ink jet before
     // the warning. Otherwise the octopus waits for the eel to clear.
     const octopus=night && a.wet && !a.octopusPlaced && poolTime<=3.15 &&
@@ -118,8 +123,10 @@ export function fillSea(s,metersPerUnit) {
     if (octopus) {
       s.foes.push({x,kind:'octopus',air:octopusLane(s)});
       a.octopusPlaced=true;
-    } else if (danger && !(night && a.wet))
+    } else if (danger && !(night && a.wet)) {
+      if (graded) a.jellies++;
       s.foes.push({x,kind:a.wet?'jellyfish':night?'crab':'urchin',air:high});
+    }
     const elevated=!nearDrink && (octopus ? !octopusLane(s) : danger ? !high : s.rewardGroups%2===1);
     // A fruit replaces a bonus slot, keeping both lanes unobstructed.
     if (course.weights==='none') continue;
@@ -137,6 +144,16 @@ export function fillSea(s,metersPerUnit) {
     }
   }
   reserveEelLane(s);
+}
+
+// Walk towards a stationary seal too. Start at a fixed approach distance
+// (not the preload boundary, which changes with drinks and camera width).
+// Stop on contact so the hit remains anchored throughout the fall.
+export function crawlCrabs(s,dt) {
+  for (const f of s.foes) {
+    if (f.kind!=='crab' || f.passed || f.eaten || f.x-s.distance>5.6) continue;
+    f.x-=dt*(s.seal?1:.68);
+  }
 }
 
 // Move the actual pickups as well as the sprites, including objects that

@@ -1,5 +1,5 @@
 import {drawInk,drawEel,drawOctopus} from './nocturne-art.js?v=night83';
-import {inkSeconds,peekTime,contactTime,tailTime,sprayTravel} from './tide.js?v=night74';
+import {inkSeconds,peekTime,contactTime,tailTime,sprayTravel} from './tide.js?v=night99';
 
 export function drawDive(c,art,s,width,height,heroX,floorY,unit,t,reduce) {
   const a=s.sea;

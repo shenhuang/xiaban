@@ -1,6 +1,7 @@
+import {juice,juiceIcon} from './juice.js?v=night99';
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {milk} from './toys.js?v=night71';
-import {tideNames,tides} from './tide.js?v=night74';
+import {tideNames,tides} from './tide.js?v=night99';
 import {drinkIcon,drinks} from './drinks.js?v=night32';
 import {medkitIcon,chaseCourse} from './chase.js?v=night74';
 
@@ -93,10 +94,10 @@ export function createChasePicker(onConfirm,onCancel) {
     kit.setAttribute('aria-label',heal+'，补一颗心');
     modal.querySelectorAll('.chase-supplies img').forEach((image,i)=>{
       const kind=Object.keys(drinks)[i];
-      image.src=park?'./assets/'+pinwheelId(kind)+'.png':drinkIcon(kind);
-      image.nextElementSibling.firstChild.textContent=park?pinwheelName(kind):drinks[kind].name;
+      image.src=park?'./assets/'+pinwheelId(kind)+'.png':scene==='beach'?juiceIcon(kind):drinkIcon(kind);
+      image.nextElementSibling.firstChild.textContent=park?pinwheelName(kind):scene==='beach'?juice[kind].name:drinks[kind].name;
     });
-    modal.querySelector('.chase-supplies p').firstChild.textContent=park?'跳起拿风车，跳过路障。':'跳起拿饮料，跳过路障。';
+    modal.querySelector('.chase-supplies p').firstChild.textContent=park?'跳起拿风车，跳过路障。':scene==='beach'?'跳起喝果汁，跨过路障。':'跳起拿饮料，跳过路障。';
     for (const button of scenes) button.setAttribute('aria-pressed',String(button.dataset.scene===scene));
   }
   function showKit(enabled) {

@@ -8,6 +8,20 @@ const daylight={night:0,dawn:false,second:false};
 export const opensAtNight=(tide,runner)=>tide==='night' || (tide==='cycle' && !!runner.mermaid);
 export const seaDanger=c=>!['warmup','beginner'].includes(c.id) && (c.id!=='custom' || c.wells);
 
+// The order is also the v11 challenge encoding. Older courses omit
+// seaLevel and retain their original jellyfish and eel schedules.
+export const seaLevels=['easy','medium','hard'];
+export const seaNames={easy:'简单',medium:'中等',hard:'困难'};
+export function presetLevel(course) {
+  if (course.id==='custom') return course.seaLevel ?? 'medium';
+  if (course.id==='endless') return 'easy';
+  return seaLevels.includes(course.id) ? course.id : 'medium';
+}
+export function diveLevel(course,meters) {
+  if (!course.seaLevel || course.id!=='endless') return course.seaLevel;
+  return seaLevels[meters>=20000?2:meters>=10000?1:0];
+}
+
 // Independent of food, drinks and player input. One roll per dive, also
 // reproducible after a checkpoint, in a challenge or after rotating the phone.
 function roll(s,key) {
@@ -38,6 +52,16 @@ export function beachLight(s,ahead=0) {
 }
 
 export const deepWater=s=>s.scene==='beach' && s.sea?.wet && beachLight(s).night===1;
+// Each normal dive has one set of targets. Long mermaid dives repeat
+// every four bonus slots. A drink can defer a jelly to the next free slot.
+const jellyTargets={easy:[3],medium:[1,5],hard:[1,3,5]};
+export function jellySlot(s,n,meters) {
+  const a=s.sea, targets=jellyTargets[diveLevel(s.course,meters)];
+  const slot=s.magic?n%8:n;
+  if (slot===1) a.jellies=0;
+  return slot>=targets[a.jellies??0];
+}
+export const jellyLane=(s,n)=>roll(s,300+n)<.48;
 export const pearlDive=s=>roll(s,113)<.45;
 export const octopusLane=s=>roll(s,117)<.5;
 // Some dives hold the single octopus for the first eel's other lane.
@@ -47,6 +71,7 @@ export function clearDive(a) {
   delete a.inkAt;
   delete a.eel;
   delete a.eelCount;
+  delete a.jellies;
   delete a.pearlPlaced;
   delete a.octopusPlaced;
 }
@@ -85,10 +110,13 @@ export function diveEvents(s,cue,hit) {
     if (age>sprayTravel*1.4) delete a.spray;
   }
   if (clock-a.inkAt>=inkSeconds) delete a.inkAt;
-  // A single warning at the leading edge. A long dive can have a second
-  // pass. The warning and the tail run on game time, independently of speed.
-  const count=a.eelCount||0;
-  if (!eel && clock>=3.85+roll(s,74+count)*1.05+count*7.5 &&
+  // Only the interval changes. Even the third eel has room for its
+  // full warning and tail before a normal twelve-second dive ends.
+  const count=a.eelCount||0, level=diveLevel(s.course,s.meters);
+  const jitter=roll(s,74+count);
+  const at=level==='hard' ? 2.05+jitter*.35+count*3.6 :
+    level==='medium' ? 3.05+jitter*.65+count*5.55 : 3.85+jitter*1.05+count*7.5;
+  if (!eel && clock>=at &&
       (!s.magic || s.magic.value<88) && clock+tailTime<a.duration) {
     // Never redirect an ink jet already in flight.
     const air=a.spray ? !a.spray.air : roll(s,55+count)<.5;

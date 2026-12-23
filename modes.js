@@ -1,12 +1,14 @@
+import {juice,juiceIcon} from './juice.js?v=night99';
+import {seaDanger,seaLevels,seaNames,presetLevel} from './tide.js?v=night99';
 import {pickerBack} from './picker-header.js?v=night71';
 import {magicTip} from './mermaid.js?v=night74';
-import {penguinIcon,sealCost} from './seal.js?v=night74';
+import {penguinIcon,sealCost} from './seal.js?v=night99';
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {milk,candies} from './toys.js?v=night71';
 import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, pickupKind, foodSprite, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night92';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
 import {spriteUrl} from './assets.js?v=night75';
-import {defaultMode,loveRun} from './selections.js?v=night92';
+import {defaultMode,loveRun} from './selections.js?v=night99';
 import {romanceDay} from './calendar.js?v=night74';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';
@@ -16,8 +18,14 @@ const drinkAmounts={
   medium:{sport:'常见',energy:'稀少'},
   endless:{energy:'10 km 后'}
 };
-function drinkLabel(kind,amount='',park=false) {
+function drinkLabel(kind,amount='',scene,seal=false,noFood=false) {
+  const park=scene==='playland';
   const {name,seconds,extra}=drinks[kind];
+  if (scene==='beach') {
+    const {name,jumps}=juice[kind];
+    const detail=seal && noFood && kind==='sport' ? '飞鱼加速' : seal ? jumps+(kind==='sport'?' 跳省一半':' 跳更远') : '+'+Math.round(extra*100)+'% · '+seconds+' 秒';
+    return `<img src="${juiceIcon(kind)}" alt=""><span>${name}<small>${detail}</small></span>`;
+  }
   const icon=park ? spriteUrl(pinwheelId(kind)) : drinkIcon(kind);
   if (park) amount=amount.replace(/[瓶罐]/,'个');
   return `<img src="${icon}" alt=""><span>${park?pinwheelName(kind):name}${amount?' <b>'+amount+'</b>':''}
@@ -83,7 +91,7 @@ const parkDetails = {
 const icons = {love214:'heart',love520:'rose',love770:'snack-love-macarons',love1314:'snack-love-chocolate',beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
 // Show the sealed lid from above in both menus. Its track sprite is foreshortened.
 function hazardIcon(park,beach,runner,tide) {
-  if (park || beach) return spriteUrl(park?'spring-box':tide==='night'?'night-crab':'urchin');
+  if (park || beach) return spriteUrl(park?'spring-box':tide==='night'?'night-crab-walk':'urchin');
   return runner.power ? './assets/lid-icon.svg' : spriteUrl('well');
 }
 // Shoe, stopwatch and finish flag on the same 20px grid.
@@ -181,6 +189,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
           <button type="button" data-toggle="wells"><img alt="">井盖</button>
           <button type="button" data-toggle="coffee"><img alt="">冰美式</button>
         </div>
+        ${settingRow(['seaLevel','水下',seaLevels.map(id=>[id,seaNames[id]])])}
         <div class="mode-switches mode-drinks" role="group" aria-describedby="modeDrinkRule" aria-label="加速饮料">
           <button type="button" data-toggle="sport">${drinkLabel('sport')}</button>
           <button type="button" data-toggle="energy">${drinkLabel('energy')}</button>
@@ -230,6 +239,8 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
   const minus = get('modeMinus');
   const plus = get('modePlus');
   const eventRow=form.querySelector('.mode-event');
+  const waterRow=form.querySelector('.mode-seaLevel');
+  waterRow.setAttribute('aria-label','水下难度');
   function showDiscipline(id,hurdles) {
     get(id+'Run').setAttribute('aria-pressed',String(!hurdles));
     get(id+'Hurdles').setAttribute('aria-pressed',String(Boolean(hurdles)));
@@ -296,7 +307,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
     }
     if (runner.mermaid && !competitive && !start.disabled) note=magicTip(venue);
     if (venue==='beach' && !competitive && !start.disabled && tide()!=='day') {
-      const safe=['warmup','beginner'].includes(course.id) || (course.id==='custom' && !course.wells);
+      const safe=!seaDanger(course);
       if (safe) note=note.replace('海胆和水母','障碍');
       else if (canSwim(venue,runner)) {
         note=tide()==='cycle'?'白天躲海胆和水母。夜里跳过螃蟹，躲章鱼墨汁，换道等鳗鱼游过。':
@@ -305,17 +316,28 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
         if (runner.mermaid) note='魔法满了就上岸。'+note;
       } else note=note.replace('海胆',tide()==='night'?'螃蟹':'海胆和螃蟹').replace('肚子长刺','休息');
     }
+    if (venue==='beach' && !competitive && !start.disabled && canSwim(venue,runner)) {
+      if (!seaDanger(course)) note='本局没有障碍。按住上浮，松手下潜。';
+      else if (form.hidden) {
+        const level=course.id==='endless'?'水下难度逐渐提高':'水下'+seaNames[presetLevel(course)];
+        note=level+' · '+note;
+      } else {
+        const hazards=tide()==='night'?'鳗鱼':tide()==='day'?'水母':'白天的水母和夜里的鳗鱼';
+        const meal=runner.seal ? (custom.weights==='none'?'吃鱼':'吃鱼或企鹅')+'补满体力。' : '吃东西补体力。';
+        note=hazards+'随水下难度增加。'+(custom.food==='none'?'本局不消耗体力。':meal);
+      }
+    }
+    if (venue==='beach' && runner.seal && !competitive) note=note.replace('金罐','金飞鱼');
     get('modeNotes').textContent = note;
     get('modeNotes').scrollTop=0;
     if (form.hidden) {
-      const park=!competitive && venue==='playland';
+      const park=!competitive && venue==='playland', beach=!competitive && venue==='beach';
       const supplies=['sport','energy'].filter(kind=>course[kind]).map(kind=>
-        `<span class="mode-${kind}">${drinkLabel(kind,drinkAmounts[course.id]?.[kind],park)}</span>`);
-      const rule=competitive?'全员同配速 · 金罐优先 · 同款刷新':venue==='beach' && canSwim(venue,runner)?
-        '水下变成蓝、金飞鱼 · 加速不叠加':drinkRule;
+        `<span class="mode-${kind}">${drinkLabel(kind,drinkAmounts[course.id]?.[kind],competitive?'stadium':venue,runner.seal)}</span>`);
+      const rule=competitive?'全员同配速 · 金罐优先 · 同款刷新':beach?juiceRule(course):drinkRule;
       get('modeSupply').innerHTML=supplies.length
         ? supplies.join('')+'<p class="mode-rule">'+rule+'</p>'
-        : '<p class="mode-rule">'+(park?'本关没有加速风车':course.id==='custom'?'加速饮料未开启':'本模式没有加速饮料')+'</p>';
+        : '<p class="mode-rule">'+(park?'本关没有加速风车':beach?juiceRule(course):course.id==='custom'?'加速饮料未开启':'本模式没有加速饮料')+'</p>';
     }
   }
 
@@ -353,6 +375,15 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
     start.querySelector('span').textContent = '确认模式';
   }
 
+  function juiceRule(course) {
+    if (!course.sport && !course.energy) return canSwim('beach',runner)?'本局没有果汁和飞鱼':'本局没有果汁';
+    if (runner.seal) {
+      if (course.id==='custom' && course.food==='none') return '无需体力 · 水下吃飞鱼加速';
+      return '岸上喝果汁 · 水下吃飞鱼加速';
+    }
+    return canSwim('beach',runner)?'水下变成蓝、金飞鱼 · 加速不叠加':'喝果汁加速 · 加速不叠加';
+  }
+
   function syncScene() {
     const scene=sceneFor(runner,custom);
     const beach=isWaterScene(scene), park=scene==='playland';
@@ -363,6 +394,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
     rewardRow.setAttribute('aria-label',reward);
     modal.classList.toggle('beachSettings',beach);
     const swimming=canSwim(scene,runner);
+    waterRow.hidden=scene!=='beach' || !swimming;
     danger.lastChild.textContent=park ? (swimming?'小丑·水母':'小丑盒') : beach ? (swimming?'海胆水母':'海胆') : '井盖';
     if (scene==='beach' && tide()!=='day') danger.lastChild.textContent=swimming?'海陆障碍':tide()==='night'?'螃蟹':'海胆螃蟹';
     if (park) danger.setAttribute('aria-label',swimming?'弹簧小丑盒和充气水母':'弹簧小丑盒');
@@ -377,11 +409,15 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
       if (image.getAttribute('src')!==src) image.src=src;
     }
     const group=form.querySelector('.mode-drinks');
-    if (group.dataset.park!==String(park)) {
-      group.dataset.park=String(park);
-      group.setAttribute('aria-label',park?'加速风车':'加速饮料');
-      for (const button of group.querySelectorAll('[data-toggle]')) button.innerHTML=drinkLabel(button.dataset.toggle,'',park);
+    const noFood=custom.food==='none';
+    const type=scene==='beach' ? runner.seal?(noFood?'seal-free':'seal'):'beach' : park?'park':'drink';
+    if (group.dataset.type!==type) {
+      group.dataset.type=type;
+      group.setAttribute('aria-label',park?'加速风车':scene==='beach'?'海岛果汁':'加速饮料');
+      for (const button of group.querySelectorAll('[data-toggle]'))
+        button.innerHTML=drinkLabel(button.dataset.toggle,'',scene,runner.seal,noFood);
     }
+    get('modeDrinkRule').textContent=scene==='beach'?juiceRule(custom):drinkRule;
     if (beach) custom.fruit??=true;
     return {scene,beach,reward};
   }
@@ -481,7 +517,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
     plus.disabled = unlimited || (timed && value>=maxMinutes);
     for (const button of settings) {
       const key=button.dataset.setting;
-      const value=custom[key];
+      const value=key==='seaLevel' ? custom.wells && presetLevel(custom) : custom[key];
       button.setAttribute('aria-pressed',String(value===button.dataset.value));
     }
     for (const button of toggles) {
@@ -524,6 +560,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
         custom.coffee=false;
         custom.fruit=true;
         custom.wells=!safe;
+        if (scene==='beach') custom.seaLevel=presetLevel(selected);
         if (custom.food==='none') custom.food='few';
       } else if (safe && (runner.fortune || isHoliday(scene))) {
         custom.food='few';
@@ -640,6 +677,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
   }
   for (const button of settings) {
     button.addEventListener('click', () => {
+      if (button.dataset.setting==='seaLevel') custom.wells=true;
       custom[button.dataset.setting] = button.dataset.value;
       updateSettings();
     });

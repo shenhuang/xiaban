@@ -512,40 +512,70 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #streak {color:#ffeeba;}
 #combo {color:#ffdc54; font-size:1.28em;}
 #combo:not(:empty) {margin-left:.48em;}
-#comboSteps {
-  display:grid; grid-template-columns:repeat(5,1fr); gap:2px;
-  padding:3px; color:#fff8e2; background:#19234e; margin:0 -9px 14px;
-  font-size:clamp(12px,3.3vw,16px); white-space:nowrap;
-}
-#comboSteps div {padding:7px 0; background:#2d3d79;}
-#comboSteps strong {display:block; margin-top:4px; color:#ffdc54; font-size:1.25em; font-weight:400;}
-/* Grow the pause card with its instructions. On very short screens, only
-   the text scrolls so both actions stay within reach. */
+/* Pause opens on the clock and the primary action. Reference material
+   scrolls separately, so leaving it open can never hide the controls. */
 #game[data-mode="paused"] #dialog {
   padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
     max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
 }
 #game[data-mode="paused"] #card {
   display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;
-  width:min(100%,480px);max-height:100%;padding-inline:clamp(20px,6vw,28px);
+  width:min(100%,348px);max-height:100%;padding:24px 22px 14px;
   overflow-wrap:anywhere;
 }
-#game[data-mode="paused"] #quip {
-  font-size:clamp(16px,4vw,18px);line-height:1.5;text-align:left;text-wrap:pretty;
-  margin:12px 0;overflow-y:auto;
+#game[data-mode="paused"] #dialogTitle {font-size:clamp(28px,7.9vw,36px);}
+#game[data-mode="paused"] #dialogTitle.long {font-size:clamp(18px,4.4vw,23px);text-wrap:balance;}
+#game[data-mode="paused"] #again {
+  grid-row:3;margin:18px 0 9px;justify-self:center;width:88%;max-width:282px;
+  min-height:48px;font-size:clamp(20px,5.8vw,25px);
 }
-#game[data-mode="paused"] #again {justify-self:center;}
-#pauseHome {color:#344e7e;display:block;margin:0 auto 8px;min-height:36px;font-size:17px;text-decoration:underline;}
-@media (max-height:530px) and (orientation:landscape) {
-  #game[data-mode="paused"] #card {width:min(100%,560px);grid-template-columns:2fr 3fr;}
-  #game[data-mode="paused"] #card > :is(header,#quip,#comboSteps) {grid-column:1/-1;}
-  #game[data-mode="paused"] #quip {font-size:15px;margin:7px 0;}
-  #game[data-mode="paused"] #pauseHome {margin:auto;}
-  #game[data-mode="paused"] #again {justify-self:stretch;}
+#pauseActions {grid-row:4;display:grid;grid-template-columns:1fr 1fr;align-items:center;}
+#pauseActions button {min-height:44px;color:#3a477d;font-size:clamp(15px,4.3vw,18px);gap:.4em;}
+#pauseActions svg {width:1em;height:1em;shape-rendering:crispEdges;}
+#pauseActions button:active {transform:translateY(2px);}
+#pauseActions button:focus-visible,#pauseRules:focus-visible {outline:2px dashed #344e7e;outline-offset:-2px;}
+#game[data-mode="paused"] #again:focus-visible {outline-color:#344e7e;outline-offset:3px;}
+#game[data-mode="paused"] #card.withRules {width:min(100%,404px);}
+#pauseRules {
+  grid-row:2;min-height:0;margin-top:14px;overflow-y:auto;overscroll-behavior:contain;
+  color:#473962;line-height:1.35;font-size:clamp(15px,4.2vw,18px);
 }
-@media (max-height: 400px) {
-  #comboSteps {margin-bottom:7px; font-size:13px;}
-  #comboSteps div {padding:4px 0;}
+#pauseTips {list-style:none;text-align:left;padding:0;}
+#pauseTips li {display:flex;align-items:baseline;gap:.65em;padding:4px 0;}
+#pauseTips b {flex:none;color:#354986;font-weight:400;-webkit-text-stroke:.35px;}
+#comboSteps,#trickSteps {
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
+  padding:3px;color:var(--paper);background:#19234e;margin:9px 0 0;
+  font-size:clamp(12px,3.5vw,16px);white-space:nowrap;
+}
+#trickSteps {grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.3fr) minmax(0,1.55fr);}
+#comboSteps div,#trickSteps div {padding:5px 0;background:#2d3d79;}
+#pauseRules strong {display:block;color:#ffdc54;font-size:1.18em;font-weight:400;}
+@media (max-height:530px) {
+  #game[data-mode="paused"] #card {padding:17px 18px 11px;}
+  #game[data-mode="paused"] #again {margin:12px 0 7px;}
+  #pauseRules {margin-top:9px;font-size:15px;}
+  #pauseTips li {padding:3px 0;}
+}
+@media (max-width:469px) and (max-height:300px) {
+  #game[data-mode="paused"] #card.withRules #dialogTitle {font-size:19px;}
+  #game[data-mode="paused"] #card.withRules #again {margin:7px 0 3px;min-height:44px;}
+  #pauseRules {margin-top:5px;}
+}
+@media (orientation:landscape) and (min-width:470px) and (max-height:530px) {
+  #game[data-mode="paused"] #card.withRules {
+    width:min(100%,700px);grid-template-columns:minmax(0,1fr) minmax(174px,39%);
+    grid-template-rows:1fr auto 1fr;gap:0 16px;align-items:center;
+  }
+  #game[data-mode="paused"] #card.withRules header {grid-area:1/2;align-self:end;}
+  #game[data-mode="paused"] #card.withRules #dialogTitle {font-size:clamp(22px,4.5vw,31px);}
+  #game[data-mode="paused"] #card.withRules #dialogTitle.long {font-size:17px;}
+  #game[data-mode="paused"] #card.withRules #again {grid-area:2/2;width:100%;font-size:19px;}
+  #game[data-mode="paused"] #card.withRules #pauseActions {grid-area:3/2;align-self:start;}
+  #game[data-mode="paused"] #card.withRules #pauseActions button {font-size:15px;}
+  #game[data-mode="paused"] #card.withRules #pauseActions svg {display:none;}
+  #pauseRules {grid-area:1/1/4/2;max-height:100%;margin:0;align-self:center;}
+  #comboSteps,#trickSteps {font-size:clamp(12px,2.35vw,15px);}
 }
 #timeBar {background:#1d2449;border:2px solid #0f1536; height:9px; margin:3px 0;}
 #timeBar i {display:block; height:100%; background:#75f9de;transform-origin:left;}
@@ -969,7 +999,18 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   padding:3px 6px 7px 3px; box-shadow:0 3px #161338;
 }
 #boostGauge[data-kind="energy"] {--accent:#ffdc56;}
-#boostGauge img {width:1.38em; height:1.38em; image-rendering:pixelated;}
+#juiceGauge {
+  position:absolute;right:0;top:calc(var(--control) + 9px);
+  display:flex;flex-direction:column;align-items:flex-end;gap:3px;
+  font-size:clamp(14px,3.1vmin,22px);line-height:1;
+}
+#boostGauge:not([hidden]) + #juiceGauge {margin-top:calc(1.6em + 19px);}
+#juiceGauge > span {
+  display:flex;align-items:center;gap:.35em;color:#80f5ff;
+  background:#131546ee;border:2px solid;padding:2px 6px 2px 3px;box-shadow:0 3px #161338;
+}
+#juiceGauge #mangoCount {color:#ffdc56;}
+#juiceGauge img,#boostGauge img {width:1.38em; height:1.38em; image-rendering:pixelated;}
 #boostGauge i {position:absolute; left:0; bottom:0; width:100%; height:4px; background:var(--accent); transform-origin:left;}
 
 .traitLine {display:flex;align-items:center;justify-content:center;gap:12px;}

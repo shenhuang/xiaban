@@ -1,12 +1,20 @@
-import {isWaterScene,advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night92';
+import {mangoFactor} from './juice.js?v=night99';
+import {isWaterScene,foodFor,advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night92';
 import {drawSeal,drawPenguin,drawToyPenguin,swimPenguin,sealCarry} from './seal-art.js?v=night55';
 
 const chickHeight=.21, chickGap=1.38;
-// Percent of a full meter per full charge and per active second underwater.
-export const sealCost={charge:40,swim:7.5};
+// Percent per full charge and per active second underwater.
+export const sealCost={charge:25,swim:7.5};
 
 export function initSeal(s) {
   s.hungerRemaining=s.mealCapacity=100;
+  // Ordinary city routes reserve an empty first group for running. At
+  // medium/fast pace the first meal can then be over four full jumps
+  // away. Give CY one low snack without changing the shared layout RNG.
+  if (s.hungry && !s.holiday && !isWaterScene(s.scene) && s.nextX>12.5 &&
+      (s.course.food==='normal' || s.course.food==='many')) {
+    s.foes.push({x:9.8,kind:foodFor(s.runner,s.course)[0],air:false});
+  }
   // Give the opening leap a visible target without spending the layout RNG.
   if (isWaterScene(s.scene) && s.course.weights!=='none')
     s.weights.push({x:3.74,y:chickHeight,phase:0,penguin:true,toy:s.scene==='playland'});
@@ -16,46 +24,55 @@ export function initSeal(s) {
 export function spendEnergy(s,cost,damage) {
   if (!s.hungry) return;
   s.hungerRemaining-=cost;
-  if (s.hungerRemaining<=1e-7) {
+  // On land the last 25% buys the whole fourth jump. It can still
+  // reach a meal. Only an additional charge would overdraw the bar.
+  if (s.sea?.wet ? s.hungerRemaining<=1e-7 : s.hungerRemaining< -1e-7) {
     s.hungerRemaining=100;
     damage('hunger');
-  }
+  } else if (s.hungerRemaining<1e-7) s.hungerRemaining=0;
 }
 
 // The preview and the leap use the same world coordinates. A drink picked
 // up in midair changes the following leap, never the chosen landing point.
-function arc(charge) {
-  return {range:.38+3.77*charge,peak:.22+1.34*charge};
+function arc(charge,seal) {
+  const factor=seal.mango ? mangoFactor : 1;
+  return {range:(.38+3.77*charge)*factor,peak:(.22+1.34*charge)*factor};
 }
+export const chargeCost=s=>sealCost.charge*(s.seal.coconut && !s.sea?.wet ? .5 : 1);
 // A fixed camera for the entire arc. Only pan after contact, with the sand,
 // pickups and CY's shadow all measured from the same origin. Old checkpoints
 // without a camera anchor can reconstruct the current jump from its phase.
-export const frameSpan=4.35;
+// Reserve room before a cup is collected. Changing the camera scale
+// mid-flight would move the landing point on screen.
+export const frameSpan=s=>s.scene==='beach' && s.course.energy ? 4.15*mangoFactor+.20 : 4.35;
 export function sealLead(s) {
   if (!s.seal || s.sea?.wet) return 0;
   const a=s.seal, x=s.fall ? s.fall.start : s.distance;
   const delta=Number.isFinite(a.camera) ? x-a.camera : a.range*(s.leap<0 ? 1 : s.leap/a.duration);
   const age=s.fall ? (s.lives ? stopTime-s.pit : s.ko) : s.leap>=0 ? 0 : .65-a.land;
   const u=cap((age-.045)/.40);
-  return Math.min(frameSpan,Math.max(0,delta))*(1-u*u*(3-2*u));
+  return Math.min(frameSpan(s),Math.max(0,delta))*(1-u*u*(3-2*u));
 }
 export function launchSeal(s,damage,bounce) {
   const a=s.seal;
   const charge=a.pending ?? Math.max(.10,a.charge);
-  const shot=arc(charge), lead=sealLead(s);
+  const shot=arc(charge,a), lead=sealLead(s);
   s.input=null;
   // A very early tap is retained until its landing fits inside the frame.
-  if (lead+shot.range>frameSpan) {
+  if (lead+shot.range>frameSpan(s)) {
     a.pending=charge;
     return;
   }
   a.pending=null;
   a.camera=s.distance-lead;
   // A tap can begin and end between consecutive animation frames.
-  if (charge>a.charge) spendEnergy(s,(charge-a.charge)*sealCost.charge,damage);
+  if (charge>a.charge) spendEnergy(s,(charge-a.charge)*chargeCost(s),damage);
   a.charge=0;
   if (!s.lives) return;
   refreshPace(s);
+  // Queued taps and cancelled charges do not use a jump.
+  if (a.coconut) a.coconut--;
+  if (a.mango) a.mango--;
   Object.assign(a,shot);
   a.duration=(.32+.64*charge)*2.475/s.velocity;
   a.land=0;
@@ -71,7 +88,7 @@ export function advanceSeal(s,dt,damage,bounce,land) {
   else if (s.input!=null && s.leap<0) {
     const delta=Math.min(1-a.charge,dt);
     a.charge+=delta;
-    spendEnergy(s,sealCost.charge*delta,damage);
+    spendEnergy(s,chargeCost(s)*delta,damage);
     if (!s.lives) return;
     if (a.charge>=1-1e-7) launchSeal(s,damage,bounce);
   }
@@ -147,7 +164,7 @@ export function penguinIcon(toy=false) {
 }
 
 export function aimSeal(ctx,s,x,y,unit,stepX) {
-  const {range,peak}=arc(Math.max(.1,s.seal.charge));
+  const {range,peak}=arc(Math.max(.1,s.seal.charge),s.seal);
   const span=range*stepX;
   const dot=Math.max(3,Math.round(unit*.041));
   const n=Math.max(6,Math.round((span+peak*unit*1.5)/(dot*3.5)));

@@ -1,11 +1,12 @@
+import {validJuice} from './juice.js?v=night99';
 import {validSnow,restoreSnow} from './snowboard.js?v=night92';
 import {validChase,validEncounter} from './chase.js?v=night74';
 import {canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night92';
 import {gum,milk} from './toys.js?v=night71';
-import {supplies} from './surf.js?v=night83';
-import {tides} from './tide.js?v=night74';
+import {supplies} from './surf.js?v=night99';
+import {tides} from './tide.js?v=night99';
 import {validTrace} from './ghost.js?v=night83';
-import {validRoute} from './challenge.js?v=night92';
+import {validRoute} from './challenge.js?v=night99';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -122,7 +123,7 @@ function validState(s,runner,course,day,runners) {
       ![s.nextX,s.recovery].every(v=>nonnegative(v)||v===Infinity) ||
       (course.target!==null && s.meters>=course.target) || (course.timeLimit && s.time>=course.timeLimit) ||
       !finite(Date.parse(s.startedAt))) return false;
-  if (runner.seal && (!s.seal || ![s.seal.charge,s.seal.range,s.seal.peak,s.seal.land,s.seal.fish].every(nonnegative) ||
+  if (runner.seal && (!s.seal || !validJuice(s) || ![s.seal.charge,s.seal.range,s.seal.peak,s.seal.land,s.seal.fish].every(nonnegative) ||
       (s.seal.camera!=null && !finite(s.seal.camera)) ||
       (s.seal.pending!=null && !(finite(s.seal.pending) && s.seal.pending>=.1 && s.seal.pending<=1)) ||
       (s.seal.bite!=null && ![s.seal.bite.at,s.seal.bite.x,s.seal.bite.y].every(finite)) ||
@@ -131,7 +132,7 @@ function validState(s,runner,course,day,runners) {
   if (s.sealVisit && (!(runner.surf || runner.diver || runner.mermaid) || !s.sea?.wet || !nonnegative(s.sealVisit.at) ||
       (s.sealVisit.joinedAt!=null && !nonnegative(s.sealVisit.joinedAt)))) return false;
   const coast=isWaterScene(s.scene) && !runner.chase;
-  if (course.tide!==s.course.tide || (course.tide!==undefined &&
+  if (course.seaLevel!==s.course.seaLevel || course.tide!==s.course.tide || (course.tide!==undefined &&
       (s.scene!=='beach' || !tides.includes(course.tide)))) return false;
   const usesMagic=runner.mermaid && s.scene!=='playland';
   const island=usesMagic && s.scene==='beach';

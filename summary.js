@@ -387,7 +387,7 @@ export function renderRun(run) {
     pitCount.textContent = setbacks;
     write('actionType',punches===null ? '跳跃次数' : '出拳次数');
     write('jumps',punches ?? jumps);
-    write('liftLabel',sprint?(park?'加速风车':'加速饮料'):run.runner.seal?(park?'玩具企鹅':'捉到企鹅'):coins ? '捡到金币' : run.scene==='romance'?'收集爱心':park?'收集奖券':'举起哑铃');
+    write('liftLabel',sprint?(park?'加速风车':run.scene==='beach'?'海岛果汁':'加速饮料'):run.runner.seal?(park?'玩具企鹅':'捉到企鹅'):coins ? '捡到金币' : run.scene==='romance'?'收集爱心':park?'收集奖券':'举起哑铃');
     write('liftUnit',sprint?(park?'个':'份'):run.runner.seal?'只':coins ? '枚' : run.scene==='romance'?'颗':park?'张':'次');
     write('finalLifts',sprint?run.drinks:lifts);
     write('personalBest',formatKm(best));

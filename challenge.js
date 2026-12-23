@@ -6,8 +6,8 @@ import {drawDiver} from './diver-art.js?v=night56';
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
 import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night92';
 import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night83';
-import {breakerTime} from './surf.js?v=night83';
-import {tides,tideNames} from './tide.js?v=night74';
+import {breakerTime} from './surf.js?v=night99';
+import {tides,tideNames,seaNames,seaLevels,seaDanger,presetLevel} from './tide.js?v=night99';
 import {drawBoost,drinks} from './drinks.js?v=night32';
 import {hurdlePose} from './hurdles.js?v=night31';
 import {drawSeal} from './seal-art.js?v=night55';
@@ -39,6 +39,8 @@ const modes=['beginner','easy','medium','hard','endless','custom','warmup','time
 // v8 only for the new beach. Byte 9 bits 4–5 select its day cycle.
 // v9 keeps that layout and marks a seal who started underwater. A seal
 // resuming an older run keeps the shore start even after a later dive.
+// v10 is snow only. v11 beach challenges use the two remaining high
+// bits for underwater difficulty. All new beach seals start in the water.
 const mapSlots=version=>version>=7 ? 9 : version===4 || version===5 ? 7 : 8;
 const needsV7=(scene,mode)=>scene==='romance' || (scene==='stadium' && mode!=='custom' && mode!=='sprint');
 const needsV4=(scene,mode,{target,timeLimit})=>scene==='stadium' || mode==='sprint' ||
@@ -61,6 +63,8 @@ export function validRoute(course,preset,goal=course) {
   if (!validGoal(goal,preset)) return false;
   const scene=course.duel?.scene ?? course.scene;
   if (course.tide!==undefined && (scene!=='beach' || !tides.includes(course.tide))) return false;
+  if (course.seaLevel!==undefined && (scene!=='beach' || !course.tide || !seaDanger(course) ||
+      !seaLevels.includes(course.seaLevel) || course.seaLevel!==presetLevel(course))) return false;
   if (course.legacyDrinks!==undefined && typeof course.legacyDrinks!=='boolean') return false;
   if (course.hurdles!==undefined && typeof course.hurdles!=='boolean') return false;
   if (course.hurdles && (scene!=='stadium' || !(isSprint(preset) || preset.id==='custom'))) return false;
@@ -100,7 +104,8 @@ export function makeChallengeUrl(s) {
     const variableTime=isSprint(c) || (c.id==='custom' && !!c.timeLimit);
     const drinkFlags=(c.sport?64:0) | (c.energy?128:0);
     const wetSeal=s.runner.id==='seal' && d.scene==='beach' && s.sea?.startedWet===true;
-    const version=wetSeal ? 9 : d.scene==='beach' && c.tide ? 8 : needsV7(d.scene,c.id) ? 7 : role>=16 || owner>=16 || map===poolSlot ? 6 :
+    if (c.seaLevel && s.runner.id==='seal' && !wetSeal) return null;
+    const version=c.seaLevel ? 11 : wetSeal ? 9 : d.scene==='beach' && c.tide ? 8 : needsV7(d.scene,c.id) ? 7 : role>=16 || owner>=16 || map===poolSlot ? 6 :
       !c.legacyDrinks ? 5 : needsV4(d.scene,c.id,c) ? 4 : drinkFlags ? 3 : 2;
     if (c.hurdles && d.scene!=='stadium') return null;
     const route=modes.indexOf(c.id)*mapSlots(version)+map;
@@ -111,7 +116,7 @@ export function makeChallengeUrl(s) {
     view.setUint32(5,d.seed);
     let pos=9;
     if (version>=6) data[pos++]=(role>>4) | (owner>>4)<<1 | (route>>6)<<2 | (c.legacyDrinks?8:0) |
-      (version>=8 ? tides.indexOf(c.tide??'day')<<4 : 0);
+      (version>=8 ? tides.indexOf(c.tide??'day')<<4 : 0) | (version===11 ? (seaLevels.indexOf(c.seaLevel)+1)<<6 : 0);
     function write(n) {
       if (!Number.isSafeInteger(n) || n<0) throw Error('Invalid challenge number');
       while (n>=128) {data[pos++]=(n&127)|128;n=Math.floor(n/128);}
@@ -145,9 +150,9 @@ function unpack(data,view) {
       seconds:view.getUint32(20)/1000,meters:view.getFloat64(24),total:view.getUint32(32),
       score:view.getUint32(36),offset:header};
   }
-  if (data[0]<2 || data[0]>9) return null;
+  if (data[0]<2 || (data[0]>9 && data[0]!==11)) return null;
   const extended=data[0]>=6, high=extended?data[9]:0;
-  if (data[0]>=8 ? high>=48 : high>15) return null;
+  if (data[0]===11 ? high<64 || (high&48)===48 : data[0]>=8 ? high>=48 : high>15) return null;
   const route=(data[2]&63) | (high&4)<<4, slots=mapSlots(data[0]);
   const mode=modes[Math.floor(route/slots)], preset=allPresets.find(p=>p.id===mode);
   const variableTime=Boolean(data[2]&128);
@@ -226,13 +231,14 @@ export function readChallenge(code) {
     const duel={seed,ownerId,scene,day,code,locked:true};
     const course={...preset,...goal,duel,scene,pace,food,weights,sport,energy,legacyDrinks,hurdles:!!fields.hurdles,
       wells:Boolean(flags&1),coffee:Boolean(flags&2),fruit:Boolean(flags&4)};
-    if (data[0]>=8) course.tide=tides[data[9]>>4];
+    if (data[0]>=8) course.tide=tides[(data[9]>>4)&3];
+    if (data[0]===11) course.seaLevel=seaLevels[(data[9]>>6)-1];
     if (!validRoute(course,preset,goal)) return null;
     const trace=decodeGhost(data.subarray(offset,data.length-4),seconds,meters,legacyDrinks,id==='seal');
     // Only the recorded swimmer's start applies to this ghost. A seal may
     // finish before its first jump, leaving no arcs to identify the pose.
     if (id==='mermaid' && scene==='beach') trace.startsWet=true;
-    if (data[0]===9) trace.startsWet=trace.seal=true;
+    if (data[0]===9 || (data[0]===11 && id==='seal')) trace.startsWet=trace.seal=true;
     if (trace.boosts.some(([,,kind])=>!course[kind]) ||
         (!course.hurdles && trace.stops.some(stop=>stop[4]==='hurdle'))) return null;
     return {id,course,trace,seconds,meters,total,score,lastHit:outcomes[flags>>3]};
@@ -287,6 +293,7 @@ export function showInvitation(rival,avatar,km) {
   el('rivalStats').textContent=drinksOnly ? duration : duration+' · '+rival.score+' 分';
   const labels=[c.tide?scene+'（'+tideNames[c.tide]+'）':scene,c.hurdles?c.name+'跨栏':c.name,target];
   if (c.id!=='sprint') labels.push(pace);
+  if (c.id==='custom' && c.seaLevel) labels.push('水下'+seaNames[c.seaLevel]);
   el('duelCourse').textContent=labels.join(' · ');
   el('duelTiebreak').textContent=drinksOnly ? (c.timeLimit?'距离相同算平局。':'距离相同再比用时。') :
     c.timeLimit?'距离相同再比得分。':'距离相同先比用时，再比得分。';
