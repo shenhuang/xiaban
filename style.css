@@ -3,12 +3,12 @@
   src: url("./assets/pixel.woff2") format("woff2");
   /* Extra glyphs only. Exclude characters missing from the source font so
      falling back to the system font never fetches the entire file. */
-  unicode-range: U+100-1EFF,U+2010-2027,U+2030-2037,U+203B-209C,U+2103-21FF,U+230C-2709,U+2766-5235,U+523C-5372,U+5375-5955,U+5958-62D5,U+62D7-62F2,U+62F4-659B,U+659E-65C9,U+65CC-6A46,U+6A48-6C4F,U+6C51-6ED9,U+6EDC-70EC,U+70EE-7135,U+7137-8069,U+806D-836E,U+8370-8470,U+8472,U+8474-869C,U+869E-90CD,U+90CF-990F,U+9911-FAD9,U+FE10-30F91;
+  unicode-range: U+100-1EFF,U+2010-2027,U+2030-2037,U+203B-209C,U+2103-21FF,U+230C-2709,U+2766-5235,U+523C-5372,U+5375-5955,U+5958-62D5,U+62D7-62F2,U+62F4-659B,U+659E-65C9,U+65CC-6A46,U+6A48-6C4F,U+6C51-6ED9,U+6EDC-70EC,U+70EE-7135,U+7137-8069,U+806D-836E,U+8370-8472,U+8474-869C,U+869E-90CD,U+90CF-990F,U+9911-FAD9,U+FE10-30F91;
   font-display: swap;
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2?v=night92") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night100") format("woff2");
   font-display: swap;
 }
 :root {
@@ -189,7 +189,17 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 .choicePanel .pickerHeader {
   display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
 }
+.pickerHeader .pickerHint {justify-self:end;font-size:clamp(13px,3.7vmin,17px);color:var(--aqua);white-space:nowrap;}
+/* The roster reuses the resume button. Only show its play icon outside pickers. */
+.choicePanel #again img {display:none;}
+.choicePanel .action > span {display:inline-flex;align-items:center;gap:.44em;}
+.choicePanel .action > span::before {
+  content:'';width:.85em;height:.65em;background:var(--ink);
+  clip-path:polygon(0 33%,20% 33%,20% 55%,40% 55%,40% 33%,56% 33%,56% 15%,73% 15%,73% 0,100% 0,
+    100% 28%,84% 28%,84% 46%,68% 46%,68% 66%,52% 66%,52% 85%,37% 85%,37% 100%,22% 100%,22% 78%,9% 78%,9% 57%,0 57%);
+}
 .pickerBack {width:clamp(34px,8vmin,42px);height:clamp(34px,8vmin,42px);}
+.choicePanel .pickerBack:focus-visible {outline:2px solid #fff0a1;outline-offset:1px;}
 .pickerBack::before {background:#ffdd58;}
 .pickerBack::after {background:#354b88;}
 .pickerBack span {
@@ -278,6 +288,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   }
   .roster {--cols:8;}
   .roster:has(> :nth-child(9)) {--cols:9;}
+  .roster:has(> :nth-child(10)) {--cols:10;}
   .roster .roleCard {--name-size:clamp(12px,2.1vw,18px);}
   .lifePreview {height:clamp(14px,2.4vw,19px);padding-bottom:3px;}
   .lifePreview img {width:min(20cqw,1.9vw,15px);}
@@ -540,12 +551,45 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   grid-row:2;min-height:0;margin-top:14px;overflow-y:auto;overscroll-behavior:contain;
   color:#473962;line-height:1.35;font-size:clamp(15px,4.2vw,18px);
 }
+#lessonMenu {display:flex;gap:4px;margin-bottom:7px;}
+#lessonMenu button {flex:1;min-width:0;min-height:44px;}
+#lessonMenu button:focus-visible,#lessonMovie:focus-visible,#lessonRules:focus-visible {
+  outline:2px dashed #334a8e;outline-offset:1px;
+}
+#lessonBody {position:relative;}
+#lessonMovie {
+  position:relative;display:block;width:100%;background:#151941;border:3px solid var(--choice-ink);
+  color:#fff8df;overflow:hidden;
+}
+#lessonMovie canvas {display:block;width:100%;height:auto;image-rendering:pixelated;}
+#lessonMovie i,#lessonCue {
+  position:absolute;top:6px;display:grid;place-items:center;
+  min-height:26px;color:var(--paper);background:#15183ae8;box-shadow:0 2px #0e1234;
+}
+#lessonMovie i {left:6px;width:26px;}
+#lessonMovie i::after {
+  content:"";display:block;width:12px;height:14px;background:#fff3c7;
+  clip-path:polygon(0 0,100% 50%,0 100%);
+}
+#lessonMovie.playing i::after {clip-path:none;background:linear-gradient(to right,#fff3c7 33%,transparent 33% 67%,#fff3c7 67%);}
+#lessonCue {right:6px;padding:2px 8px;color:#ffde5c;white-space:nowrap;}
+#lessonCue:empty {display:none;}
+#lessonTip {display:grid;align-content:center;padding-top:7px;color:#354479;min-height:3.1em;text-wrap:balance;}
+#lessonTip small {display:block;margin-top:2px;color:#675479;font-size:.9em;}
+#lessonRules {
+  position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+  background:linear-gradient(var(--paper),var(--paper)) center bottom / 100% 14px no-repeat local,
+    linear-gradient(transparent,#50265233) center bottom / 100% 12px no-repeat scroll;
+}
+#lessonRules:focus-visible {outline-offset:-2px;}
+#lessonRules::-webkit-scrollbar {width:4px;}
+#lessonRules::-webkit-scrollbar-thumb {background:#655587;}
 #pauseTips {list-style:none;text-align:left;padding:0;}
 #pauseTips li {display:flex;align-items:baseline;gap:.65em;padding:4px 0;}
 #pauseTips b {flex:none;color:#354986;font-weight:400;-webkit-text-stroke:.35px;}
 #comboSteps,#trickSteps {
   display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
-  padding:3px;color:var(--paper);background:#19234e;margin:9px 0 0;
+  padding:3px;color:var(--paper);background:#19234e;margin:0 0 6px;
   font-size:clamp(12px,3.5vw,16px);white-space:nowrap;
 }
 #trickSteps {grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.3fr) minmax(0,1.55fr);}
@@ -556,16 +600,25 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   #game[data-mode="paused"] #again {margin:12px 0 7px;}
   #pauseRules {margin-top:9px;font-size:15px;}
   #pauseTips li {padding:3px 0;}
+  #lessonMenu {margin-bottom:4px;}
+  #lessonTip {padding-top:4px;min-height:2.98em;}
 }
-@media (max-width:469px) and (max-height:300px) {
+/* In a short one-column window, let tabs and content scroll together.
+   Nested scroll areas could leave the last rule out of reach. */
+@media (max-width:409px) and (max-height:459px) {
+  #lessonBody {display:grid;}
+  #lessonDemo,#lessonRules {grid-area:1/1;min-width:0;}
+  #lessonRules {position:static;overflow:visible;}
+}
+@media (max-width:409px) and (max-height:300px) {
   #game[data-mode="paused"] #card.withRules #dialogTitle {font-size:19px;}
   #game[data-mode="paused"] #card.withRules #again {margin:7px 0 3px;min-height:44px;}
   #pauseRules {margin-top:5px;}
 }
-@media (orientation:landscape) and (min-width:470px) and (max-height:530px) {
+@media (orientation:landscape) and (min-width:410px) and (max-height:530px) {
   #game[data-mode="paused"] #card.withRules {
     width:min(100%,700px);grid-template-columns:minmax(0,1fr) minmax(174px,39%);
-    grid-template-rows:1fr auto 1fr;gap:0 16px;align-items:center;
+    grid-template-rows:1fr auto 1fr;gap:0 16px;align-items:center;padding-block:16px 20px;
   }
   #game[data-mode="paused"] #card.withRules header {grid-area:1/2;align-self:end;}
   #game[data-mode="paused"] #card.withRules #dialogTitle {font-size:clamp(22px,4.5vw,31px);}
@@ -576,6 +629,15 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   #game[data-mode="paused"] #card.withRules #pauseActions svg {display:none;}
   #pauseRules {grid-area:1/1/4/2;max-height:100%;margin:0;align-self:center;}
   #comboSteps,#trickSteps {font-size:clamp(12px,2.35vw,15px);}
+}
+@media (orientation:landscape) and (min-width:410px) and (max-width:469px) {
+  #game[data-mode="paused"] #card.withRules {
+    grid-template-columns:minmax(0,1fr) 152px;column-gap:8px;padding-inline:13px;
+  }
+  #game[data-mode="paused"] #card.withRules #again {font-size:17px;}
+  #pauseRules {font-size:14px;}
+  #trickSteps {grid-template-columns:repeat(5,auto);gap:1px;padding-inline:1px;}
+  #pauseTips li {padding-block:2px;}
 }
 #timeBar {background:#1d2449;border:2px solid #0f1536; height:9px; margin:3px 0;}
 #timeBar i {display:block; height:100%; background:#75f9de;transform-origin:left;}
@@ -1047,10 +1109,6 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   grid-template-rows:auto minmax(0,1fr) auto;gap:var(--gap);max-height:inherit;
   padding:clamp(16px,4.9vmin,25px);font-size:clamp(16px,4.55vmin,20px);line-height:1.25;text-align:center;
 }
-#chasePicker header {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;}
-#chasePicker header span {justify-self:end;font-size:.87em;color:var(--aqua);}
-#chasePicker #chaseBack {width:42px;height:42px;}
-#chasePicker #chaseBack::before {background:#ffdd58;}
 #snowPicker #snowOptions,#chasePicker #chaseOptions {
   display:grid;grid-template-columns:minmax(0,1fr);align-content:start;grid-auto-rows:max-content;gap:var(--gap);
   min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
@@ -1253,16 +1311,21 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #snowAmount::-webkit-inner-spin-button,#snowAmount::-webkit-outer-spin-button {appearance:none;}
 #snowPicker #snowReset {color:var(--aqua);background:#263570;}
 #snowError {font-size:.9em;color:#ffacb4;}
-#snowPicker .snowTips {display:grid;gap:8px;text-align:left;line-height:1.45;font-size:.92em;}
+#snowPicker .snowTips {align-self:center;display:grid;gap:5px;line-height:1.45;font-size:.94em;}
 #snowPicker b {color:var(--aqua);font-weight:normal;}
 #snowPicker .snowTips p:last-child {color:#ffe69b;}
 @media (orientation:landscape) and (max-height:540px) {
   #snowPicker {width:min(94vw,760px);--gap:8px;}
-  #snowPicker #snowOptions {grid-template-columns:1fr 1.25fr;column-gap:14px;}
+  #snowPicker #snowOptions {grid-template-columns:1.2fr 1fr;column-gap:14px;}
   #snowPicker #snowSave {min-width:40%;}
   #snowPicker .snowTips {gap:3px;line-height:1.32;}
 }
 @media (orientation:landscape) and (max-height:360px) {
   #snowPicker {--gap:5px;}
   #snowPicker .snowTips {gap:2px;line-height:1.21;}
+}
+@media (orientation:landscape) and (max-height:300px) {
+  #snowPicker .chase-panel {padding-block:11px 15px;}
+  #snowOptions button,#snowOptions input {min-height:40px;}
+  #snowPicker #snowSave {font-size:17px;}
 }

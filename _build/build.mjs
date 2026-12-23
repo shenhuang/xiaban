@@ -4,6 +4,8 @@ import {build,version} from 'esbuild';
 import {fileURLToPath} from 'node:url';
 import {readFile,writeFile} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
+import './check-entries.mjs';
+import './check-lessons.mjs';
 import './check-debug.mjs';
 import './check-lanes.mjs';
 import './check-beach.mjs';
@@ -13,19 +15,6 @@ import './check-snow-duel.mjs';
 const root=new URL('../',import.meta.url);
 const check=process.argv.includes('--check');
 if (version!=='0.28.2') throw Error('Expected esbuild 0.28.2, got '+version);
-// The lobby loads plain modules while the game and editor bundle them.
-// Detect missing or stale shared picker references across all three entries.
-async function checkSharedAsset(name,files) {
-  const refs=await Promise.all(files.map(async file=>{
-    const source=await readFile(new URL(file,root),'utf8');
-    return source.match(new RegExp('/'+name.replace('.','\\.')+'\\?v=([\\w.-]+)'))?.[1];
-  }));
-  if (!refs[0] || new Set(refs).size!==1) {
-    throw Error('Use the same '+name+' version in '+files.join(', '));
-  }
-}
-await checkSharedAsset('choices.css',['index.html','self.html','rooms.html']);
-await checkSharedAsset('role-card.js',['secrets.js','self-editor.js','rooms/lobby.js']);
 const config={
   absWorkingDir:fileURLToPath(root),
   entryPoints:['game.js','self-editor.js'],

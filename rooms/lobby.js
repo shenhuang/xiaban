@@ -1,6 +1,6 @@
 import {roleCard} from '../role-card.js?v=night59';
 import {spriteUrl} from '../assets.js?v=night75';
-import {runners,runnerProgress,rosterIds} from '../runners.js?v=night82';
+import {runners,builtIns,runnerProgress,rosterIds} from '../runners.js?v=night82';
 import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night92';
 import {selfSheet} from '../self-art.js?v=night41';
 import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night75';
@@ -37,8 +37,9 @@ const volume=k=>Math.max(0,Math.min(1,Number(get(k+'-volume')??.5)));
 const roles=Object.fromEntries(runners.map(r=>[r.id,r.name]));
 for(const kind of selfKinds)roles['self-'+kind]='自定义';
 const saved=get('runner');
-const preferred=({power:'lufei',flight:'shiwu',duo:'nezha'})[saved]||saved;
-let lastRole=preferred;
+// Rooms use the base runner of each solo form. Keep custom template IDs
+// intact and let enter() check the result against this device's roster.
+let lastRole=builtIns.find(r=>r.id===saved)?.base || saved;
 function icon(a,id,mine){
   const kind=selfKind(id);
   if(!kind)return spriteUrl((id==='lufei'?'':id+'-')+'avatar');

@@ -112,14 +112,14 @@ export function createMapPicker(art,prefetchImage,preview,profile) {
       <div id="mapCopy" aria-live="polite">
         <div id="mapDots">${maps.map(id=>'<button type="button" data-map="'+id+'" aria-label="'+mapNames[id]+'"></button>').join('')}</div>
         <b id="mapName"></b>
-        <div id="beachTide" role="group" aria-label="海滩昼夜" hidden>
+        <div id="beachTide" class="choiceGroup" role="group" aria-label="海滩昼夜" hidden>
           ${tides.map(id=>'<button type="button" data-tide="'+id+'">'+tideNames[id]+'</button>').join('')}
         </div>
         <p id="mapNote"></p>
       </div>
       <div id="mapActions">
         <button type="button" id="mapReset">恢复默认</button>
-        <button type="button" id="mapConfirm" class="action">选择地图</button>
+        <button type="button" id="mapConfirm" class="action"><span>确认地图</span></button>
       </div>
     </div>`;
   document.body.append(modal);

@@ -1,7 +1,7 @@
 import {juice,juiceIcon} from './juice.js?v=night99';
 import {seaDanger,seaLevels,seaNames,presetLevel} from './tide.js?v=night99';
 import {pickerBack} from './picker-header.js?v=night71';
-import {magicTip} from './mermaid.js?v=night74';
+import {magicTip,swimRefill} from './mermaid.js?v=night74';
 import {penguinIcon,sealCost} from './seal.js?v=night99';
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {milk,candies} from './toys.js?v=night71';
@@ -162,6 +162,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
     <div class="mode-panel choicePanel">
       <header>
         <h2 id="modeTitle">模式选择</h2>
+        <span id="modeHint" class="pickerHint" hidden>上下滑动</span>
       </header>
       <div id="modeList" role="group" aria-label="跑步模式">
         ${menu.map(modeButton).join('')}
@@ -210,7 +211,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
         <div id="modeSupply"></div>
       </div>
       <button id="modeStart" class="action" type="button">
-        <i aria-hidden="true"></i><span>确认模式</span>
+        <span>确认模式</span>
       </button>
     </div>`;
   document.body.append(modal);
@@ -225,6 +226,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
   function updateScrollHint() {
     const panel=form.hidden?list:form;
     const remaining=panel.scrollHeight-panel.clientHeight;
+    get('modeHint').hidden=remaining<=1;
     panel.classList.toggle('more-below',remaining>panel.scrollTop+1);
   }
   form.addEventListener('scroll', updateScrollHint);
@@ -305,14 +307,15 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
       tip.textContent=note;
       get('modeSummary').append(tip);
     }
-    if (runner.mermaid && !competitive && !start.disabled) note=magicTip(venue);
+    if (runner.mermaid && !competitive && !start.disabled) note=venue==='beach'?
+      '水下每秒回 '+swimRefill+'% 魔法，满了上岸，用完回海。':magicTip(venue);
     if (venue==='beach' && !competitive && !start.disabled && tide()!=='day') {
       const safe=!seaDanger(course);
       if (safe) note=note.replace('海胆和水母','障碍');
       else if (canSwim(venue,runner)) {
-        note=tide()==='cycle'?'白天躲海胆和水母。夜里跳过螃蟹，躲章鱼墨汁，换道等鳗鱼游过。':
-          '夜跑跳过螃蟹。夜潜躲章鱼墨汁，鳗鱼探头就换道，等尾巴游过。';
-        if (runner.seal) note='先游 12 秒，上岸跳满 500 米再下水。'+note;
+        // Keep the short preview readable. The pause tutorial covers timing.
+        note=tide()==='cycle'?'白天躲水母，夜里躲鳗鱼。':'岸上跳过螃蟹，水下躲鳗鱼。';
+        if (runner.seal) note='先游 12 秒，上岸跳满 500 米。'+note;
         if (runner.mermaid) note='魔法满了就上岸。'+note;
       } else note=note.replace('海胆',tide()==='night'?'螃蟹':'海胆和螃蟹').replace('肚子长刺','休息');
     }

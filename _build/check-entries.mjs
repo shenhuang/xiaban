@@ -1,0 +1,49 @@
+// The lobby and standalone studio use native modules. Check their cache
+// keys against the bundled entry, including preload and noscript copies.
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+
+const root=new URL('../',import.meta.url);
+const entries={
+  'game.min.js':['index.html'],
+  'style.css':['index.html','self.html'],
+  'modes.css':['index.html'],
+  'choices.css':['index.html','self.html','rooms.html'],
+  'entry.css':['index.html','self.html','rooms.html'],
+  'assets/game-ui.woff2':['index.html','self.html','style.css','rooms/lobby.css'],
+  'role-card.js':['secrets.js','self-editor.js','rooms/lobby.js'],
+  'self-page.js':['game.js','self.html'],
+  'self-editor.min.js':['self-page.js'],
+  'self-editor.css':['self-page.js'],
+  'rooms/lobby.js':['rooms.html'],
+  'rooms/lobby.css':['rooms.html'],
+  'rooms/engine.js':['rooms/lobby.js'],
+  'strings.js':['strings.html']
+};
+function version(name,source) {
+  const local=name.replace(/^rooms\//,'').replaceAll('.','\\.');
+  const pattern=new RegExp('/'+local+'(?:\\?v=([\\w.-]+))?(?=[\'"`\\s)])','g');
+  return [...source.matchAll(pattern)].map(m=>m[1]||'');
+}
+const read=file=>readFileSync(new URL(file,root),'utf8');
+const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'});
+const option=process.argv.indexOf('--base');
+let base,changes;
+if (option>=0) {
+  const ref=process.argv[option+1];
+  if (!ref) throw Error('Provide a commit after --base');
+  base=git('rev-parse','--verify','--end-of-options',ref+'^{commit}').trim();
+  changes=new Set(git('diff','--name-only',base,'--').trim().split('\n'));
+}
+for (const [name,files] of Object.entries(entries)) {
+  const refs=files.map(file=>version(name,read(file)));
+  if (refs.some(list=>!list.length || list.includes('')) || new Set(refs.flat()).size!==1)
+    throw Error('Missing or inconsistent version of '+name+' in '+files.join(', '));
+  if (changes?.has(name)) {
+    for (const file of files) {
+      if (version(name,git('show',base+':'+file)).includes(refs[0][0]))
+        throw Error('Changed '+name+' still uses '+refs[0][0]+' in '+file+' vs '+base.slice(0,7));
+    }
+  }
+}
+console.log('entry versions:',Object.keys(entries).length,'resources',base?'vs '+base.slice(0,7):'');

@@ -1,70 +1,7 @@
-import {comboSteps,comboLimit,liftPoints,mealSeconds,isDrinkTrack,isSprint} from './race.js?v=night92';
-import {grades,trickTier,trickPoints,edgePoints} from './snowboard.js?v=night92';
-import {seaDanger} from './tide.js?v=night99';
-import {magicTip} from './mermaid.js?v=night74';
-
-// Keep the optional reference short and specific to the current run.
-function tips(s) {
-  const {course:c,runner:r,scene}=s,park=scene==='playland';
-  if (s.board) return [
-    ['轻点','跳上障碍加速，末端再跳'],
-    ['长按','转三圈，亮圈松手做动作'],
-    ['压线','黄黑条纹起跳 +'+edgePoints+' 分'],
-    ['连招','每招 +'+trickPoints(1)+' 起，落雪断连'],
-    ['摔倒','扣一心，不扣分']
-  ];
-  if (s.chase) return [
-    ['起跳',park?'拿风车，跨路障':scene==='beach'?'喝果汁，跨路障':'喝饮料，跨路障'],
-    ['小心','撞路障减速，被狗咬扣一心'],
-    ['补心',c.coffee?(park?'AD 钙奶':'医药包')+'补一心':'本局不能补心']
-  ];
-  if (isSprint(c)) return c.hurdles ?
-    [['跨栏','跳过栏架，空中拿饮料'],['撞栏','坐倒后从慢速起跑，计时继续']] :
-    [['竞速','全员同配速，跳起拿饮料'],['加速','金罐优先，同款刷新']];
-  if (r.mermaid) return magicTip(scene).split('。').filter(Boolean).map(t=>['',t]);
-  if (r.seal) {
-    const food=['食物'];
-    if (c.weights!=='none') food.push(park?'玩具企鹅':'企鹅');
-    if (c.energy) food.push(park?'金色风车':scene==='beach'?'金飞鱼':'能量饮料');
-    const rows=[['跳跃','按住蓄力，松手或蓄满起跳']];
-    if (s.sea) rows.push(['入水',park?'跳满 500 米入球池':'岸上跳满 500 米下水'],['水下','按住上浮，松手下潜']);
-    rows.push(['体力',s.hungry?food.join('、')+'补满体力':'本局不消耗体力']);
-    if (scene==='beach' && c.sport && s.hungry) rows.push(['椰汁','接下来 3 跳，体力消耗减半']);
-    if (scene==='beach' && c.energy) rows.push(['芒果汁','下一跳更高更远，增加 20%']);
-    return rows;
-  }
-  if (isDrinkTrack(c)) return [
-    c.hurdles ? ['跨栏',r.power?'出拳打倒栏架':'跳过栏架，撞栏会坐倒']:['竞速','保留角色能力'],
-    ['饮料',!(c.sport||c.energy)?'本局没有饮料':r.power?'经过时自动拾取':r.flight?'长按悬停，松手落地':'跳起拿饮料加速']
-  ];
-  if (!s.hungry && (s.sea || s.holiday || r.fortune))
-    return s.sea?.canSwim ? [['水下','按住上浮，松开下潜'],['体力','本局不消耗体力']] : [['体力','本局不消耗体力']];
-  if (s.sea) {
-    const danger=park?'小丑盒':c.tide==='night'?'螃蟹':c.tide==='cycle'?'海胆和螃蟹':'海胆';
-    const rows=[];
-    if (s.sea.canSwim) rows.push(['水下','按住上浮，松手下潜']);
-    else if (seaDanger(c)) rows.push(['岸上',(r.power?'出拳打飞':'跳过')+danger]);
-    rows.push(['体力','10 秒不吃扣一心']);
-    if (c.fruit!==false) rows.push(['补心',park?'AD 钙奶':s.sea.canSwim && c.tide!=='day'?'水果和夜潜珍珠':'水果']);
-    if (r.duo && seaDanger(c)) rows.push(['同伴','每 10 秒能代吃一次']);
-    if (r.power) rows.push(['食物','直接吃才补体力']);
-    return rows;
-  }
-  if (scene==='romance') return [
-    ['情侣',r.power?'出拳挡住狗粮':'跳过去'],
-    ['体力','吃甜点，10 秒不吃扣一心'],
-    ...(c.coffee?[['补心','捡玫瑰']]:[]),...(r.duo?[['同伴','代吃不补体力']]:[])
-  ];
-  if (s.holiday) return [
-    scene==='christmas'?['热红酒',r.steadyPace?'喝了不减速':'减速 3 秒后重新加速']:['新年','捡金币，躲鞭炮'],
-    ['体力','小吃 '+mealSeconds(scene)+' 秒，大餐 '+mealSeconds(scene,true)+' 秒'],
-    ...(r.duo?[['同伴','代吃不补体力']]:r.power?[['出拳','打飞食物不补体力']]:[])
-  ];
-  if (r.daydream) return [['冒心','不能跳，吃东西照常结算'],['掉井','起身后重新跑 15～25 秒']];
-  if (r.power || r.flight || r.duo) return [[r.trait,r.description]];
-  if (r.fortune) return [['体力','吃东西补体力，归零扣一心'],['掉井','起身后每 5 秒加速一次']];
-  return [['轻点','跳跃']];
-}
+import {comboSteps} from './race.js?v=night92';
+import {grades,trickTier,trickPoints} from './snowboard.js?v=night92';
+import {lessonsFor} from './lessons.js?v=night100';
+import {makeDemo} from './tutorial.js?v=night100';
 
 function steps(container,columns) {
   for (const [label,amount] of columns) {
@@ -74,44 +11,92 @@ function steps(container,columns) {
     container.append(cell);
   }
 }
-export function initPause($) {
-  const rules=$('pauseRules'),help=$('pauseHelp');
+export function initPause($,art,motion,profile) {
+  const panel=$('pauseRules'),help=$('pauseHelp'),menu=$('lessonMenu');
+  const movie=$('lessonMovie'),cue=$('lessonCue'),rules=$('lessonRules');
+  let state,lesson,draw,playing=false,elapsed=0,last=0;
   steps($('comboSteps'),comboSteps.map(({count,multiplier})=>[count+' 连',multiplier+'×']));
   steps($('trickSteps'),[3,5,7,10,15].map(n=>[n+'连 '+grades[trickTier(n)],'+'+trickPoints(n)]));
+  function play(value) {
+    playing=value;
+    last=performance.now();
+    movie.classList.toggle('playing',value);
+    movie.setAttribute('aria-label',value?'暂停演示':'播放演示');
+  }
+  function paint() {
+    const label=draw(elapsed);
+    if (cue.textContent!==label) cue.textContent=label;
+  }
+  function frame(now) {
+    if (!draw || !playing || document.hidden || now-last<49) return;
+    elapsed+=Math.min(.1,(now-last)/1000);
+    last=now;
+    paint();
+  }
+  function select(next) {
+    lesson=next;
+    draw=null;
+    for (const button of menu.children) button.setAttribute('aria-pressed',String(button.dataset.lesson===next.id));
+    rules.hidden=!next.rows;
+    // Keep the tab row and Continue still when switching to a long table.
+    $('lessonDemo').style.visibility=next.rows?'hidden':'';
+    panel.scrollTop=rules.scrollTop=0;
+    if (next.rows) {
+      $('pauseTips').replaceChildren(...next.rows.map(([label,text])=>{
+        const row=document.createElement('li'),tag=document.createElement('b');
+        tag.textContent=label;
+        row.append(tag,text);
+        return row;
+      }));
+      $('comboSteps').hidden=next.table!=='combo';
+      $('trickSteps').hidden=next.table!=='trick';
+      return;
+    }
+    $('lessonTip').textContent=next.tip;
+    if (next.note) {
+      const note=document.createElement('small');
+      note.textContent=next.note;
+      $('lessonTip').append(note);
+    }
+    draw=makeDemo(movie.querySelector('canvas'),state,art,state.runner.self?profile()?.photo:null,next);
+    const still={rail:2.4,spin:1.84,swim:1.05,charge:1.16,punch:1.34,jump:1.26,hover:1.85};
+    elapsed=motion.matches?still[next.id]:0;
+    play(!motion.matches);
+    paint();
+  }
   function show(open) {
     help.setAttribute('aria-expanded',String(open));
-    help.querySelector('span').textContent=open?'收起说明':'玩法说明';
-    rules.hidden=!open;
+    help.querySelector('span').textContent=open?'收起教学':'玩法教学';
+    panel.hidden=!open;
     $('card').classList.toggle('withRules',open);
-    rules.scrollTop=0;
+    lesson=draw=null;
+    menu.replaceChildren();
+    if (!open) return;
+    const lessons=lessonsFor(state,$('weights').firstElementChild.alt);
+    menu.hidden=lessons.length<2;
+    for (const entry of lessons) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.lesson=entry.id;
+      button.textContent=entry.label;
+      button.onclick=()=>select(entry);
+      menu.append(button);
+    }
+    select(lessons[0]);
+    menu.firstElementChild.focus({preventScroll:true});
   }
-  help.addEventListener('click',()=>show(rules.hidden));
-  return function pausePanel(s,clock) {
+  movie.onclick=()=>play(!playing);
+  motion.addEventListener('change',()=>{if (draw && motion.matches) select(lesson);});
+  help.addEventListener('click',()=>show(panel.hidden));
+  function update(s,clock) {
+    state=s;
     show(false);
     $('pauseActions').hidden=!s;
     if (!s) return;
-    const {target,timeLimit,weights}=s.course;
+    const {target,timeLimit}=s.course;
     const title=timeLimit?'还剩 '+clock:target?'还剩 '+Math.ceil(Math.max(0,target-s.meters))+' 米':'已跑 '+Math.floor(s.meters)+' 米';
     $('dialogTitle').textContent=title;
     $('dialogTitle').classList.toggle('long',title.length>12);
-    const scoring=weights!=='none' && !s.board;
-    $('comboSteps').hidden=!scoring;
-    $('trickSteps').hidden=!s.board;
-    const lines=tips(s);
-    if (s.runner.mermaid && s.hungry) lines.push(['体力','吃东西补体力']);
-    if (scoring) {
-      lines.push(['计分',$('weights').firstElementChild.alt+'基础分 '+liftPoints]);
-      lines.push(['断连','扣心或 '+comboLimit(s)+' 秒没捡']);
-    }
-    $('pauseTips').replaceChildren(...lines.map(([label,text])=>{
-      const row=document.createElement('li');
-      if (label) {
-        const tag=document.createElement('b');
-        tag.textContent=label;
-        row.append(tag);
-      }
-      row.append(text);
-      return row;
-    }));
-  };
+  }
+  return {update,frame};
 }

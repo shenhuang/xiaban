@@ -7,7 +7,7 @@ import {courseRandom} from './race.js?v=night92';
 
 // Snow boxes and two types of rail. The dark top edge is the contact line.
 const trims=[['#ed4864','#982f60'],['#ed772b','#993343'],['#7957dc','#473793'],['#179dad','#21518b']];
-function feature(c,x,y,w,h,u,kind,active,perfect=false,step=u) {
+export function drawRail(c,x,y,w,h,u,kind,active,perfect=false,step=u) {
   const [paint,shade]=trims[kind],ink='#232044',r=Math.max(1,Math.round(u*.022));
   const box=(a,b,d,e,f)=>{c.fillStyle=f;c.fillRect(Math.round(a),Math.round(b),Math.round(d),Math.round(e));};
   c.save();c.translate(Math.round(x),Math.round(y));
@@ -124,7 +124,7 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,mode,reduced,speech,profile
   const fast=atTopSpeed(s);
   const tier=trickTier(b.chain);
   const elapsed=grabElapsed(b);
-  if (home) feature(c,.48*w,line-.34*u,.43*w,.34*u,u,0,false);
+  if (home) drawRail(c,.48*w,line-.34*u,.43*w,.34*u,u,0,false);
   else for (const rail of b.rails) {
     const left=x+(rail.x-s.distance)*step, span=rail.width*step;
     if (left>w+u*.1 || left+span<-u*.1) continue;
@@ -137,7 +137,7 @@ export function drawPark(c,head,s,w,floor,u,x,step,t,mode,reduced,speech,profile
     c.translate(left,line);
     c.scale(1,scale);
     const active=b.railEnd===rail.x+rail.width;
-    feature(c,0,-h,span,h,u,rail.kind,active,active && onEdge(s),step);
+    drawRail(c,0,-h,span,h,u,rail.kind,active,active && onEdge(s),step);
     if (gold && rail.x===b.railFrom) lipLight(c,-h,span,u,gold,reduced);
     c.restore();
   }

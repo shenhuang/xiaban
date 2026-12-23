@@ -4,6 +4,7 @@ import {milk} from './toys.js?v=night71';
 import {tideNames,tides} from './tide.js?v=night99';
 import {drinkIcon,drinks} from './drinks.js?v=night32';
 import {medkitIcon,chaseCourse} from './chase.js?v=night74';
+import {pickerBack} from './picker-header.js?v=night71';
 
 const maps={
   shanghai:'上海',tokyo:'东京',beach:'海滩',
@@ -17,12 +18,7 @@ export function createChasePicker(onConfirm,onCancel) {
   modal.innerHTML=`
     <div class="chase-panel choicePanel">
       <header>
-        <button type="button" class="control" id="chaseBack" aria-label="取消设置，返回首页" autofocus>
-          <svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="#fff4bf">
-            <path d="M0 8h3V5h3V2h4v6h10v4H10v6H6v-3H3v-3H0z"/>
-          </svg>
-        </button>
-        <h2 id="chaseTitle">恶犬追逐</h2><span>自定义</span>
+        <h2 id="chaseTitle">恶犬追逐</h2><span class="pickerHint">自定义</span>
       </header>
       <div id="chaseOptions" class="choiceGroup">
         <div class="chase-row" role="group" aria-label="地图">
@@ -58,14 +54,14 @@ export function createChasePicker(onConfirm,onCancel) {
           <p>跳起拿饮料，跳过路障。<br>撞上会减速，被狗咬掉一颗心！</p>
         </div>
       </div>
-      <button type="button" class="action" id="chaseSave">保存设置</button>
+      <button type="button" class="action" id="chaseSave"><span>保存设置</span></button>
     </div>`;
   document.body.append(modal);
   const get=id=>modal.querySelector('#'+id);
   const options=get('chaseOptions'), save=get('chaseSave'), kit=get('chaseMedkit');
   const length=get('chaseDistance'), minus=get('chaseMinus'), plus=get('chasePlus');
   const scenes=[...modal.querySelectorAll('[data-scene]')];
-  const hint=modal.querySelector('header span');
+  const hint=modal.querySelector('.pickerHint');
   function updateScrollHint() {
     if (!modal.open) return;
     hint.textContent=options.scrollHeight>options.clientHeight+1?'上下滑动':'自定义';
@@ -138,7 +134,7 @@ export function createChasePicker(onConfirm,onCancel) {
   plus.addEventListener('click',()=>adjust(1));
   length.addEventListener('input',updateLength);
   kit.addEventListener('click',()=>showKit(!coffee));
-  get('chaseBack').addEventListener('click',cancel);
+  pickerBack(get('chaseTitle'),'chaseBack',cancel);
   modal.addEventListener('cancel',event=>{
     event.preventDefault();
     cancel();

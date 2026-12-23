@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {runners,variants,builtIns,createDebugSave,runnerProgress,unlockKey,rosterIds} from '../runners.js';
 import {createPersistence} from '../persistence.js';
+import {sprintAllowed} from '../race.js';
 
 // Exercise the shipping registry, including future additions, without a DOM or a real save.
 const save=query=>createDebugSave(new URLSearchParams(query));
@@ -17,6 +18,8 @@ assert.equal(new Set(builtIns.map(r=>r.id)).size,builtIns.length,'Duplicate runn
 for (const [id,form] of Object.entries(variants)) {
   assert.ok(runners.some(r=>r.id===id),'Missing base for '+form.id);
   assert.equal(form.base,id);
+  assert.ok(!sprintAllowed(form.id),'Sprint must use the base runner for '+form.id);
+  assert.ok(sprintAllowed(id),'Sprint cannot use base runner '+id);
 }
 for (const runner of [...runners,...Object.values(variants)]) {
   assert.ok(debug.canSelect(runner),'Not unlocked in debug: '+runner.id);

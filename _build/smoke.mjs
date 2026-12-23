@@ -1,0 +1,140 @@
+// UI smoke tests use disposable browser profiles and read-only web requests.
+// They never create a room, publish a result or request a camera.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+import {builtIns} from '../runners.js';
+
+const pw=createRequire(import.meta.url)(process.env.PW || 'playwright');
+const base=process.argv[2] || 'http://127.0.0.1:8080/';
+if (base!=='https://shenhuang.github.io/xiaban/' && !/^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/$/.test(base))
+  throw Error('Use a local preview URL ending in / or the published Pages root.');
+const documentText=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const version=documentText.match(/game\.min\.js\?v=([\w.-]+)/)[1];
+const sizes=[[320,480],[410,270],[469,270],[568,320],[390,844]];
+async function test(engine) {
+  const browser=await pw[engine].launch({
+    executablePath:process.env[engine.toUpperCase()+'_PATH'],
+    proxy:process.env.BROWSER_PROXY?{server:process.env.BROWSER_PROXY}:undefined
+  });
+  const errors=[];
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},hasTouch:true,isMobile:true,
+      locale:'zh-CN',timezoneId:'Asia/Shanghai',serviceWorkers:'block'});
+    page.setDefaultTimeout(20000);
+    page.on('pageerror',error=>errors.push(error.message));
+    page.on('response',r=>{
+      if (r.status()>=400 || r.url().includes('/assets/pixel.woff2')) errors.push(r.status()+' '+r.url());
+    });
+    await page.route('**/*',route=>{
+      const req=route.request();
+      if (/^(blob|data):/.test(req.url()) || req.method()==='GET' && req.url().startsWith(base)) return route.continue();
+      errors.push('Unexpected request '+req.method()+' '+req.url().split('?')[0]);
+      return route.abort();
+    });
+    const tap=selector=>page.locator(selector).tap();
+    const mode=m=>page.locator('#game[data-mode="'+m+'"]').waitFor();
+    const shown=selector=>page.locator(selector).isVisible();
+    const open=async query=>{
+      await page.goto(base+'?v='+version+query,{waitUntil:'domcontentloaded'});
+      await mode('ready');
+      assert.equal(await page.getAttribute('#gameModule','src'),'./game.min.js?v='+version);
+    };
+    const save=()=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('xiaban:run:')).map(k=>localStorage[k]));
+    const image=()=>page.locator('#lessonMovie canvas').evaluate(c=>c.toDataURL());
+    const start=async()=>{
+      await tap('#start');await mode('running');await tap('#pause');await mode('paused');
+      assert(!await shown('#pauseRules'));
+      await tap('#pauseHelp');
+    };
+    async function layout() {
+      for (const [width,height] of sizes) {
+        await page.setViewportSize({width,height});
+        const issues=await page.evaluate(async()=>{
+          await document.fonts.ready;
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+          const clipped=[];
+          for (const el of document.querySelectorAll('#card, #card button, #lessonRules, #trickSteps div, #comboSteps div')) {
+            const r=el.getBoundingClientRect();
+            if (!r.width || getComputedStyle(el).visibility==='hidden') continue;
+            const hit=el.tagName!=='BUTTON' || el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+            if (!hit || r.left<-.5 || r.right>innerWidth+.5 || r.top<-.5 || r.bottom>innerHeight+.5 ||
+                el.scrollWidth>el.clientWidth+1) clipped.push(el.id || el.innerText);
+          }
+          return clipped;
+        });
+        assert.deepEqual(issues,[],engine+' '+width+'×'+height+' '+issues);
+      }
+    }
+    await open('');
+    await tap('#chooseMap');await tap('#mapNext');await tap('#mapBack');await mode('ready');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('xiaban:last-map')),null);
+    await tap('#difficulty');await tap('[data-mode-id=custom]');
+    await tap('#modeBack');assert(await shown('#modeList'));await tap('#modeBack');
+    await mode('ready');await start();
+    const saved=await save();
+    assert.equal(saved.length,1);
+    const first=await image();
+    await page.waitForTimeout(650);
+    assert(await image()!==first,'Animation never moved');
+    await tap('#lessonMovie');
+    const still=await image();
+    await page.waitForTimeout(200);
+    assert.equal(await image()===still,true,'Paused lesson moved');
+    await layout();
+    assert.deepEqual(await save(),saved);
+    await page.reload({waitUntil:'domcontentloaded'});
+    await tap('#continueRun');await mode('running');await tap('#pause');
+    assert(!await shown('#pauseRules'));
+    await tap('#pauseHome');await mode('ready');
+    assert.deepEqual(await save(),[]);
+    await open('&debug=on');
+    await tap('#choose');await mode('choosing');
+    assert.equal(await page.locator('.roster .roleCard').count(),builtIns.filter(r=>!r.base).length+1);
+    await tap('#rosterBack');await mode('ready');
+    await open('&debug=on&runner=power&scene=beach&tide=night');
+    const powerTip=await page.getAttribute('#track','aria-label');
+    assert.match(powerTip,/螃蟹/);
+    assert.doesNotMatch(powerTip,/海胆/);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    for (const [query,expected] of [
+      ['seal&scene=beach&tide=night',['swim','charge','rules','score']],
+      ['ziwei',['rail','spin','rules']]
+    ]) {
+      await open('&debug=on&runner='+query);
+      await start();
+      assert.deepEqual(await page.locator('#lessonMenu button').evaluateAll(bs=>bs.map(b=>b.dataset.lesson)),expected);
+      for (const key of expected) {
+        await tap('[data-lesson="'+key+'"]');
+        if (await shown('#lessonMovie')) {
+          assert.equal(await page.getAttribute('#lessonMovie','aria-label'),'播放演示');
+          const paused=await image();
+          await layout();
+          assert.equal(await image()===paused,true,'Reduced motion autoplay');
+        } else await layout();
+      }
+      if (query==='ziwei') assert.match(await page.innerText('#trickSteps'),/15连 SSS/);
+      await page.keyboard.press('Escape');
+      assert(!await shown('#pauseRules'));await mode('paused');
+      await tap('#again');await mode('countdown');await page.keyboard.press('p');await mode('paused');
+      assert(!await shown('#pauseRules'));
+      await tap('#pauseHome');await mode('ready');
+      assert.deepEqual(await save(),[]);
+    }
+    await page.goto(base+'self.html?debug=on',{waitUntil:'domcontentloaded'});
+    await page.locator('#selfEditor[open]').waitFor();
+    assert(await shown('#selfSave'));
+    await tap('#selfBack');await mode('choosing');
+    assert.equal(new URL(page.url()).searchParams.get('debug'),'on');
+    assert.equal(await page.getAttribute('#gameModule','src'),'./game.min.js?v='+version);
+    await page.goto(base+'rooms.html',{waitUntil:'domcontentloaded'});
+    await page.locator('#createRoom:enabled').waitFor();
+    await tap('#sprintHurdles');assert.equal(await page.getAttribute('#sprintHurdles','aria-pressed'),'true');
+    assert.deepEqual(errors,[]);
+    console.log('PASS',engine,browser.version(),base,version,'selection, tutorial, resume, debug, studio, lobby');
+  } catch (error) {
+    if (errors.length) console.error(errors);
+    throw error;
+  } finally {await browser.close();}
+}
+for (const engine of ['chromium','webkit']) await test(engine);

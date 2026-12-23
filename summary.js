@@ -227,14 +227,22 @@ function pad(value) { return String(value).padStart(2,'0'); }
 
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
-function loadRecap() {
+async function loadRecap() {
   const suffix='?v=night92'+(exportAttempt ? '&retry='+exportAttempt : '');
   // Keep the export tools lazy. A concatenation inside import() creates a bundle glob.
   const recap='./recap.js'+suffix, qr='./vendor/qrcode-generator.js'+suffix;
-  return Promise.all([import(recap),import(qr)]).catch(error=>{
+  // A stalled import cannot be aborted. Let the user retry under a fresh
+  // URL and never open a second poster if the first request finishes late.
+  let timer;
+  try {
+    return await Promise.race([
+      Promise.all([import(recap),import(qr)]),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('recap timeout')),10000);})
+    ]);
+  } catch (error) {
     exportAttempt++;
     throw error;
-  });
+  } finally {clearTimeout(timer);}
 }
 
 // The same line goes on the result screen and the exported picture. Only

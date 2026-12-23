@@ -25,18 +25,12 @@ export function createSnowPicker(done) {
           <button id="snowReset"></button>
         </div>
         <div class="snowTips">
-          <p><b>轻点跳跃</b>　长按转圈，滑得快转得快</p>
-          <p><b>三圈定格</b>　亮圈松手，每招 +50 起</p>
-          <p><b>3 连 B</b> +50　<b>5 连 A</b> +75</p>
-          <p><b>7 连 S</b> +100　<b>10 连 SS</b> +150</p>
-          <p><b>15 连起 SSS</b>　每招 +250</p>
-          <p>落雪断连，按太久会倒栽葱。</p>
-          <p><b>滑上障碍</b>　每米提速 0.1 km/h</p>
-          <p><b>斜纹起跳</b>　+10 分，再提速 2 km/h</p>
-          <p>摔倒扣一心，速度重置，分数保留。</p>
+          <p><b>轻点</b>跳跃　<b>长按</b>转圈</p>
+          <p>看到「松手！」就放开</p>
+          <p>暂停可看玩法教学</p>
         </div>
       </div>
-      <button class="action" id="snowSave">保存设置</button>
+      <button class="action" id="snowSave"><span>保存设置</span></button>
     </div>`;
   document.body.append(modal);
   const get=id=>modal.querySelector('#snow'+id);
@@ -90,5 +84,6 @@ export function createSnowPicker(done) {
     metres=course.target || defaultMetres;
     setGoal(!!course.timeLimit);
     modal.showModal();
+    get('Options').scrollTop=0;
   }};
 }
