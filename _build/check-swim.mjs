@@ -24,8 +24,12 @@ const copy=b=>JSON.parse(JSON.stringify(b));
 function tick(b,n=1,cue) {
   for (let i=0;i<n;i++) stepSwim(b,dt,cue);
 }
+function tap(b,cue) {
+  pressSwim(b,cue);
+  releaseSwim(b);
+}
 function until(b,phase,cue) {
-  for (let i=0;i<1800 && b.phase!==phase;i++) tick(b,1,cue);
+  for (let i=0;i<3600 && b.phase!==phase;i++) tick(b,1,cue);
   assert.equal(b.phase,phase);
 }
 function snapshot(b,course=easy) {
@@ -33,11 +37,18 @@ function snapshot(b,course=easy) {
   assert.ok(validSwim(saved,course),JSON.stringify(saved));
   return saved;
 }
+function legacy(b) {
+  const saved={...b,goldStart:.74,goldEnd:.93};
+  delete saved.version;
+  return saved;
+}
 
 // A false start runs the slip animation and resets staging without starting
 // the timer or rewarding a finger held from before the gun.
 const events=[],sound=kind=>events.push(kind);
 const staged=newSwim(easy);
+assert.equal(staged.version,2);
+assert.deepEqual([staged.goldStart,staged.goldEnd],[.72,1]);
 until(staged,'set',sound);
 assert.ok(staged.delay>=1.35 && staged.delay<=2.55);
 pressSwim(staged,sound);
@@ -58,12 +69,13 @@ let lastSpeed=Infinity;
 for (const [ticks,grade] of [[0,'PERFECT'],[24,'PERFECT'],[25,'GREAT'],[42,'GREAT'],[43,'GOOD']]) {
   const b=snapshot(staged);
   tick(b,ticks);
-  pressSwim(b);
+  tap(b);
   assert.equal(b.phase,'dive');
   assert.equal(b.result,grade);
   near(b.reaction,ticks*dt);
   until(b,'kick');
   near(b.meters,4.75);
+  if (!ticks) near(b.speed,8.8*1.2);
   assert.ok(b.speed<lastSpeed);
   lastSpeed=b.speed;
   const saved=snapshot(b);
@@ -72,19 +84,23 @@ for (const [ticks,grade] of [[0,'PERFECT'],[24,'PERFECT'],[25,'GREAT'],[42,'GREA
   assert.deepEqual(saved,b);
   assert.equal(b.phase,'fly');
   assert.ok(b.speed<lastSpeed);
+  if (!ticks) near(b.speed,3.95*1.2);
   assert.equal(b.oxygen,0);
 }
 
 const flying=snapshot(staged);
-pressSwim(flying);
+tap(flying);
 until(flying,'fly');
-const slow={...flying,speed:0},fast={...flying,speed:4.5};
+assert.equal(flying.held,false);
+const slow={...flying,speed:0},fast={...flying,speed:5.4};
 tick(slow);
 tick(fast);
-assert.ok(slow.speed>fast.speed-4.5);
+near(slow.speed,5.4*.58*dt);
+near(fast.speed,5.4);
+near(fast.stroke/dt,1.53);
 assert.ok(Math.abs(dt/slow.oxygen-5)<.02);
-near(dt/fast.oxygen,3);
-tick(fast,358);
+near(dt/fast.oxygen,2.9/1.53);
+tick(fast,225);
 assert.equal(fast.phase,'fly');
 until(fast,'choke');
 assert.equal(fast.chokes,1);
@@ -97,37 +113,99 @@ assert.equal(fast.oxygen,0);
 tick(fast);
 assert.ok(fast.speed>0 && fast.speed<.1);
 
-for (const [oxygen,grade] of [[.25,'GOOD'],[.70,'GREAT'],[.74,'PERFECT'],[.93,'PERFECT'],[.96,'GREAT'],[.999,'GOOD']]) {
-  const b={...flying,oxygen};
-  releaseSwim(b);
-  releaseSwim(b);
+for (const [oxygen,grade] of [[.25,'GOOD'],[.66,'GREAT'],[.719,'GREAT'],[.72,'PERFECT'],[.96,'PERFECT'],[.999,'PERFECT']]) {
+  const b={...flying,oxygen,stroke:.62};
+  const cues=[];
+  tap(b,k=>cues.push(k));
+  assert.deepEqual(cues,['breath']);
   assert.equal(b.result,grade);
   assert.equal(b.breaths,1);
   assert.equal(b.phase,'breath');
+  near(b.stroke,.62);
   const speed=b.speed;
   if (grade==='PERFECT') near(speed,flying.speed);
   else assert.ok(speed<flying.speed);
-  pressSwim(b);
   tick(b,53);
+  tap(b);
   assert.equal(b.phase,'breath');
   tick(b);
   assert.equal(b.phase,'fly');
   assert.equal(b.speed,speed);
+  near(b.stroke,(.62+.45*(.45+.20*speed))%1);
+  near(b.p,b.stroke);
   assert.equal(b.oxygen,0);
+  assert.equal(b.breaths,1);
+  tap(b);
+  assert.equal(b.breaths,2);
 }
 
-const drift=snapshot(flying);
-releaseSwim(drift);
-until(drift,'drift');
-tick(drift,240);
-assert.equal(drift.speed,0);
-pressSwim(drift);
-tick(drift,20);
-assert.equal(drift.phase,'fly');
-drift.held=false; // Pause cancels a touch, never fabricates a breath.
-tick(drift);
-assert.equal(drift.phase,'drift');
-assert.equal(drift.breaths,1);
+// A tap during arm recovery is scored now and lifts the chin on the next
+// pull. Restoring midway must keep the same breath, not restart the arms.
+for (const stroke of [.12,.38,.49,.81]) {
+  const b={...flying,stroke,oxygen:.95};
+  tap(b);
+  near(b.stroke,stroke);
+  near(b.breathCycle,stroke>.42?stroke-1:stroke);
+  const saved=snapshot(b);
+  let peaked=false;
+  for (let i=0;i<120;i++) {
+    tick(b);tick(saved);
+    if (b.breathCycle>.44 && b.breathCycle<.53) {
+      near(b.stroke,b.breathCycle);
+      peaked=true;
+    }
+  }
+  assert.ok(peaked);
+  assert.equal(b.breathCycle,null);
+  assert.deepEqual(b,saved);
+}
+// A long press only acts on its down edge. Releasing after surfacing,
+// cancelling a pointer or restoring a save cannot trigger another breath.
+const held=snapshot(flying);
+pressSwim(held);
+until(held,'fly');
+tick(held,200);
+pressSwim(held);
+assert.equal(held.breaths,1);
+const cancelled=snapshot(held);
+cancelled.held=false;
+releaseSwim(held);
+releaseSwim(held);
+assert.deepEqual(held,cancelled);
+tick(held);
+assert.equal(held.phase,'fly');
+assert.ok(held.speed>cancelled.speed && held.oxygen>cancelled.oxygen);
+const long=snapshot(staged);
+pressSwim(long);
+until(long,'turn');
+assert.equal(long.breaths,0);
+assert.ok(long.chokes>0);
+assert.equal(long.result,'MISS');
+assert.equal(long.wallTap,null);
+
+// Night102 drift checkpoints retain their exact momentum and oxygen.
+for (const speed of [0,2.4]) {
+  const expected=legacy({...held,speed});
+  const drift=snapshot({...expected,phase:'drift'});
+  tick(drift);
+  tick(expected);
+  assert.deepEqual(drift,expected);
+}
+const justRestored=snapshot(legacy({...held,phase:'drift',speed:2.4}));
+tap(justRestored);
+assert.equal(justRestored.phase,'breath');
+assert.equal(justRestored.breaths,held.breaths+1);
+const older=snapshot(legacy(staged));
+tap(older);
+until(older,'kick');
+near(older.speed,8.8);
+until(older,'fly');
+near(older.speed,3.95);
+for (const [oxygen,grade] of [[.74,'PERFECT'],[.93,'PERFECT'],[.96,'GREAT'],[.999,'GOOD']]) {
+  const b={...older,oxygen};
+  tap(b);
+  assert.equal(b.result,grade);
+}
 
 // A wall takes precedence if oxygen runs out on its first tick. It never
 // interprets releasing the old stroke as a breath, or holding as a tap.
@@ -165,20 +243,41 @@ for (const [ticks,grade] of [[null,'MISS'],[12,'MISS'],[29,'GOOD'],[62,'GREAT'],
   assert.equal(b.oxygen,0);
 }
 assert.ok(speeds.MISS<speeds.GOOD && speeds.GOOD<speeds.GREAT && speeds.GREAT<speeds.PERFECT);
+function pushAt(p,source=wall) {
+  const b={...source,p,phaseTime:1.2*p,meters:50-2*(1-p)**2};
+  tap(b);
+  const saved=snapshot(b);
+  until(saved,'kick');
+  return saved;
+}
+const center=pushAt(.62);
+near(center.drive,1);
+near(center.speed,8.8*1.2);
+let previousPush=center.speed;
+for (const [offset,grade] of [[.05,'PERFECT'],[.10,'PERFECT'],[.16,'GREAT'],[.21,'GREAT'],[.29,'GOOD'],[.37,'GOOD']]) {
+  const early=pushAt(.62-offset),late=pushAt(.62+offset);
+  assert.equal(early.result,grade);
+  assert.equal(late.result,grade);
+  near(early.speed,late.speed);
+  assert.ok(early.speed<previousPush && early.speed>speeds.MISS);
+  previousPush=early.speed;
+  const old=pushAt(.62-offset,legacy(wall));
+  near(old.drive,{PERFECT:1,GREAT:.72,GOOD:.38}[grade]);
+}
+assert.ok(pushAt(.20).speed>speeds.MISS && pushAt(.20).speed<previousPush);
 
 for (const patch of [{target:201},{phase:'unknown'},{meters:-1},{oxygen:1.01},{reaction:NaN},
-  {time:Infinity},{lengths:2},{wallTap:.19},{goldEnd:1},{perfectBreaths:4},{speed:200}])
+  {time:Infinity},{lengths:2},{wallTap:.19},{goldEnd:.93},{perfectBreaths:4},{speed:200},{version:3},{version:undefined}])
   assert.equal(validSwim({...wall,...patch},easy),false);
 assert.equal(validSwim(wall,swimCourse('hard')),false);
 assert.equal(validSwim(wall,{...easy,scene:'beach'}),false);
 
 function control(b,breathAt,cue) {
-  if ((b.phase==='start' && b.time>=.18) || b.phase==='breath' || (b.phase==='wall' && b.p>=.6))
-    pressSwim(b,cue);
-  else if ((b.phase==='fly' && b.oxygen>=breathAt) || b.phase==='wall') releaseSwim(b,cue);
+  if ((b.phase==='start' && b.time>=.18) || (b.phase==='fly' && b.oxygen>=breathAt) ||
+      (b.phase==='wall' && b.wallTap===null && b.p>=.6)) tap(b,cue);
 }
-function race(course,breathAt=.82) {
-  const b=newSwim(course),events=[];
+function race(course,breathAt=.82,b=newSwim(course)) {
+  const events=[];
   const cue=kind=>events.push(kind);
   let previous;
   for (let i=0;i<60000 && b.phase!=='finish';i++) {
@@ -194,6 +293,8 @@ function race(course,breathAt=.82) {
   assert.equal(b.lengths,course.target/50);
   assert.equal(b.turns,b.lengths-1);
   assert.equal(b.perfectTurns,b.turns);
+  assert.equal(events.filter(e=>e==='breath').length,b.breaths);
+  assert.ok(!events.includes('drift'));
   assert.equal(events.filter(e=>e==='wall').length,b.turns);
   assert.equal(events.filter(e=>e==='tap').length,b.turns);
   assert.equal(events.filter(e=>e==='kick').length,b.lengths);
@@ -214,7 +315,10 @@ for (const [level,metres] of [['easy',200],['medium',400],['hard',800]]) {
   const b=race(course);
   assert.equal(b.chokes,0);
   assert.equal(b.perfectBreaths,b.breaths);
-  assert.ok(b.time/b.lengths>11 && b.time/b.lengths<13);
+  assert.ok(b.time/b.lengths>9 && b.time/b.lengths<11);
+  const old=race(course,.82,legacy(newSwim(course)));
+  assert.ok(old.time/old.lengths>11 && old.time/old.lengths<13);
+  assert.equal(old.version,undefined);
   if (level==='easy') {
     const early=race(course,.45);
     assert.ok(early.time>b.time && early.breaths>b.breaths);

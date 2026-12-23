@@ -1,7 +1,11 @@
 // Pool physics uses metres and seconds throughout. Race time starts at the
 // gun. The separate animation clock includes staging and false starts.
-const poolLength=50, maxSpeed=4.5, approach=2, diveDistance=4.75, maxPush=8.8;
-const goldStart=.74, goldEnd=.93, wallReady=.20, wallStart=.50, wallEnd=.74;
+const poolLength=50, approach=2, diveDistance=4.75, maxPush=8.8;
+const wallReady=.20, wallStart=.50, wallEnd=.74;
+// Keep the pace, oxygen window and record category of in-progress night102 races.
+const original={speed:4.5,accel:.8,kick:1,stroke:.24,goldStart:.74,goldEnd:.93,great:.92,good:.76};
+const current={speed:5.4,accel:.58,kick:1.2,stroke:.20,goldStart:.72,goldEnd:1,great:.95,good:.88};
+const rules=b=>b.version===2?current:original;
 const seconds={block:.75,false:1.2,dive:.68,kick:1.45,breath:.45,choke:1.5,wall:1.2,turn:.48};
 const stages=['block','set','false','start','dive','kick','fly','breath','drift','choke','wall','turn'];
 const idle=()=>{};
@@ -15,7 +19,8 @@ export function swimCourse(id) {
 }
 
 export function newSwim(course) {
-  return {phase:'block',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
+  const {goldStart,goldEnd}=current;
+  return {version:2,phase:'block',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
     delay:setDelay(),falseStarts:0,reaction:null,drive:0,speed:0,meters:0,lengths:0,
     target:course.target,poolLength,oxygen:0,spent:0,goldStart,goldEnd,
     wallReady,wallStart,wallEnd,wallTap:null,result:'',resultKind:'',resultAt:0,
@@ -25,7 +30,7 @@ export function newSwim(course) {
 function enter(b,phase,cue) {
   b.phase=phase;
   b.phaseTime=0;
-  b.p=0;
+  b.p=phase==='fly'?b.stroke:0;
   cue(phase);
 }
 function feedback(b,kind,grade) {
@@ -47,47 +52,52 @@ export function pressSwim(b,cue=idle) {
     feedback(b,'start',b.time<=.2+1e-9?'PERFECT':b.time<=.35+1e-9?'GREAT':'GOOD');
     b.speed=diveDistance/seconds.dive;
     enter(b,'dive',cue);
-  } else if (b.phase==='drift') {
-    enter(b,'fly',cue);
+  } else if (b.phase==='fly' || b.phase==='drift') {
+    b.breaths++;
+    // Score immediately, then breathe on the next pull. Never restart the
+    // arm cycle just because a finger landed during recovery.
+    b.breathCycle=b.stroke<=.42?b.stroke:b.stroke-1;
+    b.spent=b.oxygen;
+    const error=Math.max(b.goldStart-b.oxygen,b.oxygen-b.goldEnd);
+    const grade=error<=0?'PERFECT':error<=.06+1e-9?'GREAT':'GOOD';
+    if (grade==='PERFECT') b.perfectBreaths++;
+    else b.speed*=grade==='GREAT'?rules(b).great:rules(b).good;
+    feedback(b,'breath',grade);
+    enter(b,'breath',cue);
   } else if (b.phase==='wall' && b.p>=wallReady && b.wallTap===null) {
     // A held finger from the previous stroke never counts. Lock the first
     // down edge in the window, even if it was too early for a good push.
     b.wallTap=b.p;
     const error=Math.max(wallStart-b.p,b.p-wallEnd);
     const grade=error<=1e-9?'PERFECT':error<=.14?'GREAT':'GOOD';
-    b.drive=grade==='PERFECT'?1:grade==='GREAT'?.72:.38;
+    // The rings meet halfway through the gold window. Their separation
+    // sets the impulse continuously, even between taps with the same grade.
+    const center=(wallStart+wallEnd)/2;
+    b.drive=b.version===2 ? 1-2.3*Math.abs(b.p-center)
+      : grade==='PERFECT'?1:grade==='GREAT'?.72:.38;
     feedback(b,'wall',grade);
     cue('tap');
   }
 }
 
-export function releaseSwim(b,cue=idle) {
-  if (!b.held || b.phase==='finish') return;
+export function releaseSwim(b) {
   b.held=false;
-  if (b.phase!=='fly') return;
-  b.breaths++;
-  b.spent=b.oxygen;
-  const error=Math.max(goldStart-b.oxygen,b.oxygen-goldEnd);
-  const grade=error<=0?'PERFECT':error<=.06?'GREAT':'GOOD';
-  if (grade==='PERFECT') b.perfectBreaths++;
-  else b.speed*=grade==='GREAT'?.92:.76;
-  feedback(b,'breath',grade);
-  enter(b,'breath',cue);
 }
 
 function surface(b,cue) {
   b.oxygen=0;
   b.spent=0;
-  enter(b,b.held?'fly':'drift',cue);
+  enter(b,'fly',cue);
 }
 function kickSpeed(b) {
   // The underwater burst eases out to a speed the butterfly can build on.
-  return 1.65+2.3*b.drive+(2+2.85*b.drive)*(1-b.p)**2;
+  return rules(b).kick*(1.65+2.3*b.drive+(2+2.85*b.drive)*(1-b.p)**2);
 }
 function kick(b,cue) {
   b.p=0;
   b.speed=kickSpeed(b);
   b.stroke=0;
+  b.breathCycle=null;
   enter(b,'kick',cue);
 }
 function advance(b,dt,cue) {
@@ -111,6 +121,9 @@ function advance(b,dt,cue) {
 
 export function stepSwim(b,dt,cue=idle) {
   if (b.phase==='finish') return;
+  // Night102 could save a coasting swimmer. Keep the stroke, speed and
+  // oxygen exactly as saved and resume automatic butterfly on the first tick.
+  if (b.phase==='drift') b.phase='fly';
   b.clock+=dt;
   b.phaseTime+=dt;
   const duration=b.phase==='set'?b.delay:seconds[b.phase];
@@ -141,8 +154,8 @@ export function stepSwim(b,dt,cue=idle) {
       if (b.p===1) surface(b,cue);
       break;
     case 'wall': {
-      // The last two metres slow down independently of entry speed. Oxygen
-      // stops here, so lifting a finger to prepare never costs a breath.
+      // The last two metres slow down independently of entry speed.
+      // Oxygen stops here and the next tap is reserved for the wall.
       const wall=(b.lengths+1)*poolLength;
       b.meters=wall-approach*(1-b.p)**2;
       b.speed=2*approach*(1-b.p)/seconds.wall;
@@ -157,14 +170,20 @@ export function stepSwim(b,dt,cue=idle) {
       break;
     }
     default: {
-      // A cancelled pointer (e.g. pause) must not synthesize a release.
-      if (b.phase==='fly' && !b.held) enter(b,'drift',cue);
+      const pace=rules(b);
       if (b.phase==='fly') {
-        b.speed+=(maxSpeed-b.speed)*.8*dt;
-        b.oxygen=Math.min(1,b.oxygen+dt/(5-2*b.speed/maxSpeed));
-      } else if (b.phase==='drift') b.speed=Math.max(0,b.speed-2.6*dt);
-      else b.oxygen=b.spent*(1-b.p);
-      b.stroke=(b.stroke+dt*(.45+.24*b.speed))%1;
+        b.speed+=(pace.speed-b.speed)*pace.accel*dt;
+        // The bar reaches yellow just after two pulls. A well-timed tap
+        // plus the breath itself takes about one more stroke at race pace.
+        const duration=pace===current?Math.min(5,2.9/(.45+pace.stroke*b.speed)):5-2*b.speed/pace.speed;
+        b.oxygen=Math.min(1,b.oxygen+dt/duration);
+      } else b.oxygen=b.spent*(1-b.p);
+      const strokeStep=dt*(.45+pace.stroke*b.speed);
+      b.stroke=(b.stroke+strokeStep)%1;
+      if (b.breathCycle!=null) {
+        b.breathCycle+=strokeStep;
+        if (b.breathCycle>=.74) b.breathCycle=null;
+      }
       if (b.phase!=='breath') b.p=b.stroke;
       advance(b,dt,cue);
       if (b.phase==='fly' && b.oxygen>=1) {
@@ -180,7 +199,8 @@ export function stepSwim(b,dt,cue=idle) {
 // Validate only resumable states. A finish is terminal even if the enclosing
 // save was interrupted before it could clear its in-progress flag.
 export function validSwim(b,c) {
-  if (!b || !c || !stages.includes(b.phase)) return false;
+  if (!b || !c || !stages.includes(b.phase) || (b.version!==undefined && b.version!==2)) return false;
+  const {goldStart,goldEnd,kick}=rules(b);
   const preset=swimCourse(c.level);
   const before=b.phase==='block'||b.phase==='false'||b.phase==='set';
   const nonnegative=n=>Number.isFinite(n)&&n>=0;
@@ -196,8 +216,9 @@ export function validSwim(b,c) {
     b.target===preset.target && b.poolLength===poolLength && b.goldStart===goldStart &&
     b.goldEnd===goldEnd && b.wallReady===wallReady && b.wallStart===wallStart && b.wallEnd===wallEnd &&
     typeof b.held==='boolean' && [b.clock,b.time,b.phaseTime,b.meters,b.speed,b.resultAt,b.delay].every(nonnegative) &&
-    b.time<=b.clock && b.phaseTime<=b.clock && b.resultAt<=b.clock && b.speed<=maxPush+1e-9 &&
+    b.time<=b.clock && b.phaseTime<=b.clock && b.resultAt<=b.clock && b.speed<=maxPush*kick+1e-9 &&
     b.delay>=1.35 && b.delay<=2.55 && b.meters<b.target && progress>=0 && progress<poolLength &&
+    (b.breathCycle==null || (Number.isFinite(b.breathCycle)&&b.breathCycle>=-.58&&b.breathCycle<=.74)) &&
     [b.p,b.drive,b.stroke,b.oxygen,b.spent].every(n=>nonnegative(n)&&n<=1) &&
     [b.lengths,b.turns,b.breaths,b.chokes,b.perfectBreaths,b.perfectTurns,b.perfects,b.falseStarts]
       .every(n=>Number.isSafeInteger(n)&&n>=0) &&
@@ -207,6 +228,6 @@ export function validSwim(b,c) {
     ['','start','wall','breath'].includes(b.resultKind) && ['','PERFECT','GREAT','GOOD','MISS'].includes(b.result) &&
     (b.wallTap===null || (nonnegative(b.wallTap)&&b.wallTap>=wallReady&&b.wallTap<1)) &&
     (b.phase!=='dive'||Math.abs(b.meters-diveDistance*b.p)<1e-8) &&
-    (b.phase!=='kick'||progress<=(b.lengths?0:diveDistance)+maxPush*seconds.kick) &&
+    (b.phase!=='kick'||progress<=(b.lengths?0:diveDistance)+maxPush*kick*seconds.kick) &&
     (b.phase!=='turn'||(b.lengths>0&&progress===0));
 }

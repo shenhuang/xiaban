@@ -1,9 +1,9 @@
-import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim} from './swim.js?v=night102';
-import {drawSwim,drawPoolPreview,poolPortrait,swimSound,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night102';
+import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim} from './swim.js?v=night103';
+import {drawSwim,drawPoolPreview,poolPortrait,swimSound,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night103';
 import {drawTetheredBuddy,buddyLead,buddyDelay} from './companion.js?v=night100';
 import {juice,juiceIcon,drawJuice,takeJuice,showJuice} from './juice.js?v=night99';
-import {lessonActions} from './lessons.js?v=night102';
-import {initPause} from './pause.js?v=night102';
+import {lessonActions} from './lessons.js?v=night103';
+import {initPause} from './pause.js?v=night103';
 import {snowOpponent} from './snow-replay.js?v=night92';
 import {drawSnowStage} from './snow-stage.js?v=night97';
 import {selfKind} from './self-runner.js?v=night101';
@@ -42,7 +42,7 @@ import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,creat
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night102';
+import {createPersistence} from './persistence.js?v=night103';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,chargeCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night99';
@@ -57,10 +57,10 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,crawlCr
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {canPool, canSnow, isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, mealInterval, mealSeconds, foodFor, pickupKind, punchInterval, punchCapacity} from './race.js?v=night102';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night102';
-import {createMapPicker} from './map-picker.js?v=night102';
+import {createMapPicker} from './map-picker.js?v=night103';
 import {createModePicker} from './modes.js?v=night100';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night102';
+import {renderRun} from './summary.js?v=night103';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night102';
 import {drawStadium} from './stadium.js?v=night74';
@@ -1240,7 +1240,7 @@ function modeTo(value,initialRunner=selectedRunner) {
     $('reportAvatar').src=state.swimmer || state.board?avatar.toDataURL():avatarUrl(state.runner,state.scene);
     $('reportAvatar').alt=state.runner.name;
     renderRun({
-      swimmer:state.swimmer,poolBest:state.swimmer && readPreference(swimKey(state.course),state.time),
+      swimmer:state.swimmer,poolBest:state.swimmer && readPreference(swimKey(state.swimmer),state.time),
       board:state.board,personalScore:state.board?readPreference(goalKey(state.course,state.board),0):null,
       chase:state.chase,challengeUrl:state.chase || state.swimmer?null:makeChallengeUrl(state),duelResult:resultAgainst(state,rival),
       district: state.swimmer?'室内泳池':state.board?'室内雪场':state.scene==='stadium'?'江湾体育场':state.scene==='playland'?'淘气堡':state.scene==='beach'?'海岛':districtAt(meters(),state.course.target===null,state.scene==='tokyo',state.scene==='festival',state.scene==='christmas',state.scene==='romance'), distance:meters(), best,
@@ -1382,7 +1382,7 @@ function updateLiftCount() {
 }
 function updateHud() {
   updateLiftCount();
-  const record=state.swimmer && Number(readPreference(swimKey(state.course),0));
+  const record=state.swimmer && Number(readPreference(swimKey(state.swimmer),0));
   $('recordTotal').textContent = state.swimmer?(record?swimTime(record):'蝶泳'):state.board?goalName(state.course):km(best)+' km';
   updateProgress();
   if (state.swimmer || isSprint(state.course)) return;
@@ -2235,11 +2235,11 @@ function updatePool(s,dt) {
   s.time=b.time;
   s.meters=b.meters;
   if (b.phase!==phase) selectMusic.setUnderwater(b.phase==='kick' || b.phase==='choke');
-  if (b.phase==='fly' && phase==='fly' && b.stroke<stroke) poolCue('stroke');
+  if ((b.phase==='fly'||b.phase==='breath') && b.stroke<stroke) poolCue('stroke');
   if (b.phase==='finish') {
     s.finished=true;
     s.touchTime=0;
-    const key=swimKey(s.course),previous=Number(readPreference(key,0));
+    const key=swimKey(b),previous=Number(readPreference(key,0));
     if (!(previous>0) || previous>b.time) storePreference(key,b.time);
     saves.clear();
     releaseInput();
@@ -3859,10 +3859,7 @@ function canHold() {
 }
 function releaseInput(source,launch=false) {
   if (state && (source===undefined || state.input===source)) {
-    if (state.swimmer && state.input!=null) {
-      if (launch && mode==='running') releaseSwim(state.swimmer,poolCue);
-      else state.swimmer.held=false;
-    }
+    if (state.swimmer && state.input!=null) releaseSwim(state.swimmer);
     if (state.board && state.input!=null) {
       if (launch && mode==='running') releaseSnow(state,snowCue);
       else cancelSnow(state);

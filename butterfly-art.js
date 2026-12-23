@@ -143,28 +143,41 @@ function leg(c,[x,y],[kx,ky,ax,ay,tx,ty],far) {
 
 // For each stroke, track the elbow and fingertips relative to the shoulder.
 // Both arms sweep together. Their projected separation peaks on recovery.
+// Periodic cubic interpolation keeps the arm moving through key frames.
+// The elbow stays high while the hand catches the water and pushes past the hip.
 const stroke=[
-  [23,-4,48,-3,2],[19,7,39,19,4],[9,11,17,31,6],[-6,12,-11,35,7],
-  [-16,5,-33,20,4],[-20,-4,-40,1,2],[-18,-12,-40,-11,6],[-9,-15,-24,-22,13],
-  [8,-18,20,-24,15],[19,-13,42,-14,7],[23,-4,48,-3,2]
+  [22,-13,46,-10,2],[21,-10,43,5,3],[19,-4,29,23,4],[13,7,7,34,5],
+  [1,12,-14,30,5],[-12,9,-31,17,4],[-19,0,-42,-1,3],[-20,-9,-39,-17,5],
+  [-12,-18,-25,-32,8],[1,-24,11,-36,10],[15,-23,34,-30,8],[21,-17,44,-21,4]
 ];
+function sweep(p) {
+  const n=stroke.length,k=p*n,i=Math.floor(k),t=k-i;
+  const at=offset=>stroke[(i+n+offset)%n];
+  const a=at(-1),b=at(0),d=at(2);
+  return at(1).map((v,j)=>{
+    const m=(v-a[j])*.5,h=(d[j]-b[j])*.5;
+    return b[j]+(v-b[j])*t*t*(3-2*t)+t*(1-t)*(m*(1-t)-h*t);
+  });
+}
 function butterfly(p,breath) {
-  const a=p*tau,rise=Math.sin(Math.PI*clamp((p-.03)/.92))**2;
-  const h=breath?rise:0, wave=6*Math.sin(a*2-1.4);
-  const hip=[0,4+wave],shoulder=[24-7*h,4-8*rise-17*h+2*Math.sin(a*2)];
-  const face=[shoulder[0]+12-5*h,shoulder[1]-3-14*h,.87-.23*rise-.78*h];
-  const [x,y,tx,ty,d]=poseAt(stroke,p);
-  const hand=m=>[shoulder[0]+x,shoulder[1]+y+d*m,shoulder[0]+tx+d*.75*m,shoulder[1]+ty+d*m];
-  const knee=8+6*Math.sin(2*a-2.7),ankle=5+12*Math.sin(2*a-3.8);
-  const leg=[-19,knee,-40,ankle,-53,4+14*Math.sin(2*a-4)];
-  return {hip,shoulder,face,leg,arm:hand(1),other:hand(-1),gasp:h>.52};
+  const a=p*tau,rise=(1-Math.cos(a))*.5;
+  const h=breath;
+  const hip=[0,3+6*Math.sin(a*2+2.84)];
+  const shoulder=[24-2*h+1.7*Math.cos(a),4-12*rise-8*h+2.1*Math.sin(a*2)];
+  const face=[shoulder[0]+15-4*rise+4*h,shoulder[1]+4-6*rise-10*h,1.17-.42*rise-.83*h];
+  const [x,y,tx,ty,d]=sweep(p);
+  const hand=m=>[shoulder[0]+x,shoulder[1]+y+d*m,shoulder[0]+tx+d*.3*m,shoulder[1]+ty+d*m];
+  // One downbeat on entry, one as the hands push past the hips.
+  const knee=4+8*Math.sin(2*a+1.57),ankle=3+14*Math.sin(2*a+.52);
+  const leg=[-19,knee,-39,ankle,-51,4+18*Math.sin(2*a)];
+  return {hip,shoulder,face,leg,arm:hand(1),other:hand(-1),gasp:h>.48};
 }
 const set={
   hip:[-18,-41],shoulder:[4,-31],face:[17,-26,.84],arm:[1,-17,1,2],other:[13,-16,4,2],
   leg:[-2,-24,-10,-4,-2,-3],back:[-19,-20,-37,-7,-30,-3]
 };
-const reach={hip:[0,1],shoulder:[24,-1],face:[37,-8,.86],
-  arm:[45,0,70,-1],other:[45,-5,70,-5],leg:[-19,4,-40,2,-53,1]};
+const reach={hip:[0,1],shoulder:[24,-1],face:[39,2,1.14],
+  arm:[46,-10,70,-6],other:[46,-14,70,-10],leg:[-19,4,-40,2,-53,1]};
 function blend(a,b,k) {
   const v={};
   for(const f of ['hip','shoulder','face','arm','leg','back','other']){
@@ -173,7 +186,7 @@ function blend(a,b,k) {
   }
   return v;
 }
-function action(pose,p,t) {
+function action(pose,p,t,cycle) {
   const a=p*tau;
   if(pose==='set')return set;
   if(pose==='block'){
@@ -182,7 +195,8 @@ function action(pose,p,t) {
       leg:[-8,-22,-9,-4,-3,-3],back:[-25,-23,-34,-4,-26,-3],
       arm:tween([-42,-51,-38,-33],[-45,-72,-21,-82],lift),other:[8,-51,7,-34]};
   }
-  if(pose==='fly'||pose==='breath')return butterfly(p,pose==='breath');
+  if(pose==='fly'||pose==='breath')return butterfly(cycle,pose==='breath'?ease((p-.18)/.28)*(1-ease((p-.50)/.22)):0);
+  if(pose==='glide')return blend(butterfly(cycle,0),reach,ease(p));
   if(pose==='drift')return {hip:[0,7],shoulder:[20,-5],face:[29,-19,-.2],
     leg:[-17,17,-35,14,-45,16],arm:[30,10,47,9+4*Math.sin(a)],other:[31,4,47,5-3*Math.sin(a)]};
   if(pose==='choke'||pose==='false'){
@@ -192,9 +206,22 @@ function action(pose,p,t) {
       gasp:true,rotate:pose==='false'?p*1.36:0};
   }
   if(pose==='kick'){
-    const wave=Math.sin(a);
-    return {...reach,hip:[0,4*wave],shoulder:[24,1.5*wave],face:[36,-3+wave,1.02],
-      leg:[-19,3+7*Math.sin(a-1.1),-40,12*Math.sin(a-2),-53,14*Math.sin(a-2.3)]};
+    // A short streamlined glide around p=0. The delayed wave travels from
+    // the sternum to the toes, snapping down fastest at p=.62.
+    const amplitude=1-.9*(.5+.5*Math.cos(a))**3;
+    const wave=phase=>{
+      const v=a-phase*tau;
+      return amplitude*Math.sin(v+.37*Math.sin(v));
+    };
+    const chest=-1+2.8*wave(.21),hip=.5+5.4*wave(.37),knee=4+7*wave(.48);
+    const ankle=1+15*wave(.60),toe=23*wave(.62);
+    // Preserve segment lengths even when the heels curl up behind the knees.
+    const span=(length,dy)=>Math.sqrt(length*length-dy*dy);
+    const kx=-span(19.5,knee-hip),ax=kx-span(20.5,ankle-knee),tx=ax-span(11.8,toe-ankle);
+    const elbow=-9+chest*.6;
+    return {hip:[0,hip],shoulder:[24,chest],face:[39,chest+3,1.16],rotate:.135*wave(.10),
+      arm:[46,elbow,70,-7],other:[46,elbow-3,70,-9],
+      leg:[kx,knee,ax,ankle,tx,toe],back:[kx+1,knee-3,ax+1,ankle-3,tx+1,toe-3]};
   }
   if(pose==='turn'){
     // The stage reverses direction at mid-turn. Tuck both legs before
@@ -244,12 +271,12 @@ function paint(avatar,pose,v,oy,water) {
   arm(c,front?[sx+17,sy+3]:[sx,sy-4],other,!front);
   torso(c,v.hip,v.shoulder,front);
   leg(c,front?[hx+4,hy+3]:[hx,hy+2],v.leg,false);
-  const near=target=>arm(target,front?[sx-18,sy+3]:[sx-1,sy-5],v.arm,false);
-  if(pose!=='block')near(c);
+  const near=target=>arm(target,front?[sx-18,sy+3]:[sx-2,sy-4],v.arm,false);
+  // The camera sees the right arm crossing the temple on recovery.
   layer.drawImage(c.canvas,0,0,336,288);
   layer.save();layer.scale(2,2);layer.translate(84,oy);layer.rotate(v.rotate||0);
   head(layer,avatar,...v.face,v.gasp);
-  if(pose==='block')near(layer);
+  near(layer);
   layer.restore();c.restore();
   if(water<288) {
     // Tint only the part below the lane surface. Keep the cap and
@@ -263,13 +290,13 @@ function paint(avatar,pose,v,oy,water) {
 }
 
 let lastAvatar,lastPose,lastWater;
-export function drawButterfly(ctx,avatar,x,y,u,pose,p,t,reduced,waterY=Infinity) {
+export function drawButterfly(ctx,avatar,x,y,u,pose,p,t,reduced,waterY=Infinity,cycle=p) {
   const oy=pose==='block'||pose==='set'?111:72;
   const water=Math.round(2*(oy+100*(waterY-y)/u));
   // Waiting on the block and gliding up to a turn use the same sprite
   // for many frames. Reuse the working canvas without keeping an atlas.
   if(lastAvatar!==avatar || lastPose!==pose || lastWater!==water || (pose!=='set' && pose!=='reach')) {
-    paint(avatar,pose,action(pose,clamp(p),reduced?0:t),oy,water);
+    paint(avatar,pose,action(pose,clamp(p),reduced?0:t,cycle),oy,water);
     lastAvatar=avatar;lastPose=pose;lastWater=water;
   }
   ctx.save();ctx.imageSmoothingEnabled=false;

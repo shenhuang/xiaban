@@ -1,6 +1,6 @@
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
-import {drawPoolPreview} from './swim-stage.js?v=night102';
+import {drawPoolPreview} from './swim-stage.js?v=night103';
 import {mapNames,allowedMap} from './selections.js?v=night102';
 import {romanceDay} from './calendar.js?v=night74';
 import {drawRiver,openingScene,roseRail} from './scenery.js?v=night102';
@@ -16,7 +16,7 @@ import {drawSnowHall} from './snow-hall.js?v=night74';
 import {drawBoarder} from './boarder-art.js?v=night97';
 
 const descriptions={
-  pool:'按住游蝶泳，松手换气，点按蹬壁转身',
+  pool:'自动游蝶泳，轻点换气，触壁时点按转身',
   snow:'长按转圈，落上障碍滑行，末端再跳',
   shanghai:'沿黄浦江，跑过五段滨江夜色',
   romance:'心形烟花、鹊桥和四场里程灯光秀',

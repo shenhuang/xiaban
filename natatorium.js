@@ -308,11 +308,11 @@ export function drawNatatorium(ctx,w,h,line,u,origin,ppm,t,reduced=false) {
   const left=origin*scale,right=(origin+50*ppm)*scale,unit=u*scale;
   const pan=reduced?0:left,time=reduced?0:t;
   c.imageSmoothingEnabled=false;
-  repeat(c,art.hall,pan*.14,0);
-  repeat(c,art.flags,pan*.19,52);
+  repeat(c,art.hall,pan*.08,0);
+  repeat(c,art.flags,pan*.16,52);
   repeat(c,art.stands,pan*.28,104);
-  repeat(c,art.lanes,pan*.5,152);
-  repeat(c,art.sun,pan*.14,38);
+  repeat(c,art.lanes,pan*.66,152);
+  repeat(c,art.sun,pan*.08,38);
   const depth=height-surface;
   if(depth>196) box(c,'#102a72',0,surface+196,width,depth-196);
   repeat(c,art.water,left,surface);
@@ -321,6 +321,19 @@ export function drawNatatorium(ctx,w,h,line,u,origin,ppm,t,reduced=false) {
   const end=round(2*ppm*scale),stripe=depth-18;
   box(c,'#08285d',left+end,stripe,right-left-end*2,6);
   for(const x of [left+end,right-end]) box(c,'#08285d',x-3,stripe-8,6,22);
+  // Five-metre tile groups and paired lane marks make pace legible even
+  // where the hall and the underwater light pattern are nearly uniform.
+  for(let m=5;m<50;m+=5) {
+    const x=left+m*ppm*scale;
+    if (x < -20 || x>width+20) continue;
+    const d=m%10?3:6;
+    box(c,'#063e903b',x-d,45,d*2,depth-79);
+    box(c,'#93f8ff42',x-d+1,45,1,depth-79);
+    for (const offset of [-1,1]) {
+      box(c,'#07356d',x+offset*d-1,stripe-5,3,16);
+      box(c,'#79daea',x+offset*d-1,stripe-5,3,2);
+    }
+  }
   c.globalAlpha=.14;
   repeat(c,art.glints,left+sin(1.5*time)*4,0);
   c.globalAlpha=.07;
