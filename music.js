@@ -85,6 +85,7 @@ function themeFor(runner,scene) {
   if (scene==='romance') return scene;
   if (runner?.seal) return 'seal';
   if (scene==='snow') return runner?.id==='self-heli'?'skyline':runner?.id==='self-bag'?'waltz':scene;
+  if (scene==='pool') return 'stadium';
   if (scene==='stadium') return scene;
   if (scene==='christmas') return 'christmas';
   if (scene==='festival' || runner?.fortune) return 'festival';
@@ -651,7 +652,7 @@ export function createMusic(player,read,store,getContext) {
   bindMedia();
   function select(runner,enabled,newRun=false,scene,night=0,rotate=false,underwater=false,chain=0) {
     const tidal=scene==='beach' && (rotate || night>0);
-    const swimmer=scene==='beach' && !!(runner?.seal || runner?.mermaid || runner?.surf || runner?.diver);
+    const swimmer=scene==='pool' || scene==='beach' && !!(runner?.seal || runner?.mermaid || runner?.surf || runner?.diver);
     const next=tidal ? (runner?.mermaid?'mermaid':runner?.seal?'seal':'beach') : themeFor(runner,scene);
     // The theatre and city share the beach's phase-locked music bus. Both
     // parts follow one clock, so losing a combo never restarts the score.

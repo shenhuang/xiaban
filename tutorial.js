@@ -1,11 +1,12 @@
 // One illustrative loop per gesture. Draw the real costumes and scenery from
 // the current run, on a separate canvas with no simulation, input or sound.
+import {swimDemo} from './swim-stage.js?v=night102';
 import {drawTetheredBuddy} from './companion.js?v=night100';
 import {spritePrefix} from './assets.js?v=night75';
 import {foeArt} from './sea-assets.js?v=night100';
 import {beachLight} from './tide.js?v=night99';
 import {runningLine,trackTop} from './lane.js?v=night71';
-import {drawRiver,roseRail} from './scenery.js?v=night75';
+import {drawRiver,roseRail} from './scenery.js?v=night102';
 import {drawStadium} from './stadium.js?v=night74';
 import {drawPlayland} from './playland.js?v=night74';
 import {drawCoast} from './coast.js?v=night72';
@@ -158,6 +159,11 @@ function runner(c,s,art,{id,target},t) {
 // hidden canvases running their own timers or changes to the race clock.
 export function makeDemo(canvas,s,art,photo,lesson) {
   const c=canvas.getContext('2d'),bg=document.createElement('canvas');
+  if (s.swimmer) {
+    c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+    c.imageSmoothingEnabled=false;
+    return t=>swimDemo(c,w,h,art['surf-avatar'],s.swimmer,lesson.id,t);
+  }
   bg.width=w;bg.height=h;
   backdrop(bg.getContext('2d'),s,art,lesson.id==='swim');
   c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);

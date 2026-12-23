@@ -1,8 +1,9 @@
+import {swimTime} from './swim-stage.js?v=night102';
 import {defaultSelfName} from './self-runner.js?v=night101';
 import {snowName,goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night92';
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night92';
+import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night102';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;
@@ -229,7 +230,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 async function loadRecap() {
-  const suffix='?v=night101'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night102'+(exportAttempt ? '&retry='+exportAttempt : '');
   // Keep the export tools lazy. A concatenation inside import() creates a bundle glob.
   const recap='./recap.js'+suffix, qr='./vendor/qrcode-generator.js'+suffix;
   // A stalled import cannot be aborted. Let the user retry under a fresh
@@ -340,7 +341,38 @@ export function renderRun(run) {
   write('bestUnit',snow?'分':'km');
   document.querySelector('#retry span').textContent=snow?'再滑一次':'再跑一次';
   write('duration',[Math.floor(total/3600), Math.floor(total/60)%60, total%60].map(pad).join(':'));
-  if (snow) {
+  if (run.swimmer) {
+    const b=run.swimmer;
+    write('runTitle','室内泳池 · 蝶泳');
+    write('finishState',course.name+' · 完赛');
+    write('finalKm',distance);
+    write('resultUnit','米');
+    write('resultScore',swimTime(b.time));
+    write('comboBest',b.lengths+' 趟');
+    document.getElementById('pitCount').hidden=true;
+    write('comment',b.chokes?'下一趟，看到黄条就换气！':b.perfectTurns===b.turns?'每次都蹬准了，像海豚一样快！':'触壁！下次再快一点。');
+    write('durationLabel','完赛用时');
+    write('duration',swimTime(b.time));
+    write('paceLabel','出发反应');
+    write('pace',b.reaction.toFixed(2));
+    write('paceUnit','秒');
+    write('calorieLabel','平均速度');
+    write('calories',(distance/b.time).toFixed(2));
+    write('calorieUnit','m/s');
+    write('liftLabel','完美换气');
+    write('finalLifts',b.perfectBreaths+' / '+b.breaths);
+    write('liftUnit','次');
+    write('actionType','完美蹬壁');
+    write('jumps',b.perfectTurns+' / '+b.turns);
+    write('bestLabel','同程最快');
+    write('personalBest',swimTime(run.poolBest));
+    write('bestUnit','');
+    write('energyDetails','抢跳 '+b.falseStarts+' 次 · 呛水 '+b.chokes+' 次');
+    document.querySelector('#retry span').textContent='再游一次';
+    const route=document.getElementById('route');
+    run.drawBackdrop(route.getContext('2d'),route.width,route.height);
+    route.setAttribute('aria-label','室内泳池，蝶泳 '+distance+' 米');
+  } else if (snow) {
     write('runTitle',snowName(run.runner));
     write('finishState',run.duelResult?.title ?? (goalName(course)+' · '+(finished?timed?'时间到':'完赛':'心用完了')));
     write('finalKm',score);

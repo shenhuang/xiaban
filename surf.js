@@ -1,7 +1,7 @@
 import {candies,toyFish,milk,toyMenu} from './toys.js?v=night71';
 import {nightLand,nightWater,nightMenu} from './nocturne-art.js?v=night83';
 import {beachLight,clearDive,pearlDive,octopusLane,pairedDive,seaDanger,jellySlot,jellyLane} from './tide.js?v=night99';
-import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night92';
+import {canSwim,courseRandom,courseTier,layoutSpeed,metersPerUnit,placeDrink} from './race.js?v=night102';
 
 // Seasonal visitor and the coastal runner share the same wave and portrait.
 export const beachMeals=['grilled-fish','shrimp-skewer','tom-yum','lobster','fried-rice'];

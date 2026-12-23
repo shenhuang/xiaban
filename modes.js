@@ -5,10 +5,10 @@ import {magicTip,swimRefill} from './mermaid.js?v=night74';
 import {penguinIcon,sealCost} from './seal.js?v=night99';
 import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
 import {milk,candies} from './toys.js?v=night71';
-import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, pickupKind, foodSprite, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night92';
+import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, pickupKind, foodSprite, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night102';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
 import {spriteUrl} from './assets.js?v=night75';
-import {defaultMode,loveRun} from './selections.js?v=night99';
+import {defaultMode,loveRun} from './selections.js?v=night102';
 import {romanceDay} from './calendar.js?v=night74';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';

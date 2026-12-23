@@ -3,12 +3,12 @@
   src: url("./assets/pixel.woff2") format("woff2");
   /* Extra glyphs only. Exclude characters missing from the source font so
      falling back to the system font never fetches the entire file. */
-  unicode-range: U+100-1EFF,U+2010-2027,U+2030-2037,U+203B-209C,U+2103-21FF,U+230C-2709,U+2766-5235,U+523C-5372,U+5375-5955,U+5958-62D5,U+62D7-62F2,U+62F4-659B,U+659E-65C9,U+65CC-6A46,U+6A48-6C4F,U+6C51-6ED9,U+6EDC-70EC,U+70EE-7135,U+7137-8069,U+806D-836E,U+8370-8472,U+8474-869C,U+869E-90CD,U+90CF-990F,U+9911-FAD9,U+FE10-30F91;
+  unicode-range: U+100-1EFF,U+2010-2027,U+2030-209C,U+2103-21FF,U+230C-2709,U+2766-5235,U+523C-5372,U+5375-5955,U+5958-62D5,U+62D7-62F2,U+62F4-659B,U+659E-65C9,U+65CC-6A46,U+6A48-6C4F,U+6C51-6ED9,U+6EDC-70EC,U+70EE-7135,U+7137-8069,U+806D-836E,U+8370-8472,U+8474-869C,U+869E-90CD,U+90CF-990F,U+9911-FAD9,U+FE10-30F91;
   font-display: swap;
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2?v=night100") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night102") format("woff2");
   font-display: swap;
 }
 :root {
@@ -1063,7 +1063,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #selfWait button {font-size:18px; min-height:44px;}
 
 /* Hidden Chen's custom course. Only the settings scroll on short screens. */
-#snowPicker,#chasePicker {
+#swimPicker,#snowPicker,#chasePicker {
   --rim:#121339;--aqua:#76f6df;--gap:clamp(8px,2.6vmin,14px);
   position:fixed;inset:0;margin:auto;padding:0;border:0;
   width:min(94vw,466px);max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 14px);
@@ -1071,13 +1071,13 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   overflow:hidden;touch-action:pan-y;font:inherit;color:var(--paper);background:none;
   filter:drop-shadow(0 6px #0b0e34ac);
 }
-#snowPicker::backdrop,#chasePicker::backdrop {background:#080d35b3;}
-#snowPicker .chase-panel,#chasePicker .chase-panel {
+#swimPicker::backdrop,#snowPicker::backdrop,#chasePicker::backdrop {background:#080d35b3;}
+#swimPicker .chase-panel,#snowPicker .chase-panel,#chasePicker .chase-panel {
   position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);
   grid-template-rows:auto minmax(0,1fr) auto;gap:var(--gap);max-height:inherit;
   padding:clamp(16px,4.9vmin,25px);font-size:clamp(16px,4.55vmin,20px);line-height:1.25;text-align:center;
 }
-#snowPicker #snowOptions,#chasePicker #chaseOptions {
+#swimPicker #swimOptions,#snowPicker #snowOptions,#chasePicker #chaseOptions {
   display:grid;grid-template-columns:minmax(0,1fr);align-content:start;grid-auto-rows:max-content;gap:var(--gap);
   min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
   scrollbar-width:thin;scrollbar-color:#778bdb #151d46;
@@ -1116,7 +1116,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #chasePicker .chase-supplies small {display:block;font-size:.94em;color:var(--aqua);}
 #chasePicker .chase-supplies div+div small {color:#ffdd58;}
 #chasePicker .chase-supplies p {grid-column:1/-1;color:#d6e1ff;line-height:1.5;text-wrap:balance;}
-#snowPicker #snowSave,#chasePicker #chaseSave {justify-self:center;min-width:65%;font-size:clamp(19px,5.4vmin,24px);}
+#swimPicker #swimSave,#snowPicker #snowSave,#chasePicker #chaseSave {justify-self:center;min-width:65%;font-size:clamp(19px,5.4vmin,24px);}
 @media (orientation:landscape) and (max-height:540px) and (min-width:630px) {
   #chasePicker {width:min(94vw,760px);--gap:8px;}
   #chasePicker #chaseOptions {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;}
@@ -1296,4 +1296,51 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   #snowPicker .chase-panel {padding-block:11px 15px;}
   #snowOptions button,#snowOptions input {min-height:40px;}
   #snowPicker #snowSave {font-size:17px;}
+}
+
+/* The clock and speed replace the running hearts and item counter. */
+#poolPace {display:none;}
+.pool:is([data-mode="running"],[data-mode="countdown"]) #poolPace {
+  display:flex;gap:.24em;align-items:baseline;color:var(--aqua);
+  padding:4px 7px 5px;font-size:clamp(14px,2.6vmin,24px);line-height:1;
+  background:#121e49d9;border-bottom:3px solid #68ffdf;
+}
+#poolPace strong {font-size:1.45em;font-weight:normal;color:#fff7d8;}
+.pool #record {font-size:clamp(15px,3.25vmin,26px);}
+.pool #raceClock {font-size:clamp(16px,3.8vmin,29px);min-width:5.8em;justify-content:center;}
+.pool #raceClock span {min-width:4.2em;text-align:center;}
+.pool #homeLevel {color:#8fffe1;}
+.pool #homeLevel img {display:none;}
+#swimOptions [role=group] {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:3px;}
+#swimPicker .choiceTile {
+  padding:.65em 0;display:grid;gap:.36em;touch-action:pan-y;
+}
+#swimPicker .choiceTile b {color:#ffe275;font-size:1.13em;font-weight:normal;}
+#swimPicker .choiceTile small {color:#c6dbff;font-size:.83em;}
+#swimTips {justify-self:center;text-align:left;line-height:1.8;font-size:.93em;}
+#swimTips b {font-weight:normal;color:var(--aqua);margin-right:.34em;}
+@media (max-height:440px) {
+  #swimPicker {width:min(96vw,700px);--gap:6px;}
+  #swimPicker .chase-panel {padding:12px 13px 17px;}
+  #swimPicker #swimOptions {grid-template-columns:1.18fr 1fr;align-items:center;}
+  #swimPicker .choiceTile {font-size:clamp(13px,3.2vw,17px);--check-size:12px;}
+  #swimPicker #swimSave {font-size:17px;min-width:48%;}
+  #swimTips {font-size:clamp(13px,3.2vw,17px);line-height:1.5;}
+}
+@media (max-width:405px) and (max-height:440px) {
+  #swimPicker #swimOptions {grid-template-columns:1fr;}
+  #swimPicker .choiceTile {padding:.38em 0;gap:.15em;}
+}
+#poolSplit {display:none;}
+.pool:is([data-mode="running"],[data-mode="countdown"]) #poolSplit {
+  display:block;font-size:clamp(14px,2.9vmin,24px);color:#fffadd;
+  background:#121e49cc;padding:2px 6px 3px;
+}
+@media (max-height:440px) {
+  .pool #hud {top:max(env(safe-area-inset-top),8px);}
+  .pool #score {top:0;gap:2px;}
+  .pool #score .meters {font-size:24px;}
+  .pool #raceClock {font-size:15px;}
+  .pool #record {font-size:13px;}
+  .pool h1 {width:min(41vw,57vh);top:30%;}
 }

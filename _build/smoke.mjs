@@ -99,6 +99,7 @@ async function test(engine) {
     await page.emulateMedia({reducedMotion:'reduce'});
     for (const [query,expected] of [
       ['seal&scene=beach&tide=night',['swim','charge','rules','score']],
+      ['surf&scene=pool',['dive','breath','wall','rules']],
       ['ziwei',['rail','spin','rules']]
     ]) {
       await open('&debug=on&runner='+query);

@@ -10,6 +10,7 @@ import './check-debug.mjs';
 import './check-names.mjs';
 import './check-lanes.mjs';
 import './check-beach.mjs';
+import './check-swim.mjs';
 import './check-snow.mjs';
 import './check-snow-duel.mjs';
 

@@ -3,7 +3,7 @@ import {signature,spinHalo,grabElapsed,impact} from './snow-effects.js?v=night95
 import {drawBoarder} from './boarder-art.js?v=night97';
 import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,atTopSpeed,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night92';
 import {runningLine} from './lane.js?v=night71';
-import {courseRandom} from './race.js?v=night92';
+import {courseRandom} from './race.js?v=night102';
 
 // Snow boxes and two types of rail. The dark top edge is the contact line.
 const trims=[['#ed4864','#982f60'],['#ed772b','#993343'],['#7957dc','#473793'],['#179dad','#21518b']];

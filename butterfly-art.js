@@ -1,0 +1,279 @@
+// Poses use 100 units per swimmer. The avatar keeps its original face at
+// double resolution, the limbs and racing kit share a coarser pixel grid.
+const ink='#181532',tan='#e79b66',shade='#b5604d',light='#ffd18d',glint='#fff4cb';
+const black='#0c1020',carbon='#242b3c',silver='#bbcbd7',ice='#83f1ff';
+const tau=Math.PI*2;
+const mix=(a,b,k)=>a+(b-a)*k;
+const clamp=v=>Math.max(0,Math.min(1,v));
+const ease=v=>clamp(v)**2*(3-2*clamp(v));
+const tween=(a,b,k)=>a.map((v,i)=>mix(v,b[i],k));
+function poseAt(keys,p) {
+  const i=Math.min(keys.length-2,Math.floor(p*(keys.length-1)));
+  return tween(keys[i],keys[i+1],p*(keys.length-1)-i);
+}
+const shapes=new Map();
+function shape(d) {
+  if(!shapes.has(d))shapes.set(d,new Path2D(d));
+  return shapes.get(d);
+}
+function path(c,col,d,rim=0) {
+  const p=shape(d);
+  if(rim) {c.strokeStyle=ink;c.lineWidth=rim;c.stroke(p);}
+  c.fillStyle=col;c.fill(p);
+}
+function line(c,col,size,...v) {
+  c.beginPath();c.moveTo(v[0],v[1]);
+  for(let i=2;i<v.length;i+=2) c.lineTo(v[i],v[i+1]);
+  c.strokeStyle=col;c.lineWidth=size;c.stroke();
+}
+function forward(c,x,y,x1,y1) {
+  c.translate(x,y);c.rotate(Math.atan2(y1-y,x1-x));
+}
+
+function head(c,avatar,x,y,a,gasp) {
+  c.save();c.translate(x,y);c.rotate(a);c.scale(.92,.92);
+  path(c,tan,'M-14 -8H12L13 9L7 17H-1L-10 11L-14 6Z',3);
+  if(avatar) {
+    c.save(); c.clip(shape('M-15 -11H14V8L11 14L7 18H-1L-11 13L-15 7Z'));
+    c.drawImage(avatar,68,8,60,70,-15,-17,30,35);
+    c.restore();
+  } else line(c,ink,1.8,0,10,4,12,9,10);
+  if(gasp) {
+    path(c,'#470e2b','M-1 10L3 8H7L10 10L8 14H2Z',1.1);
+    line(c,glint,1.2,1,10,8,10);line(c,'#fc8068',1.5,3,13,7,13);
+  }
+  // Smooth black silicone with a silver seam and a narrow mirrored lens.
+  path(c,black,'M-15 6L-17 0V-8L-13 -15L-6 -19H4L11 -16L15 -10L16 -5L8 -6L-2 -5L-9 -2L-11 5Z',3.1);
+  path(c,carbon,'M-15 -5L-12 -13L-6 -17H4L10 -14L13 -9L5 -11H-5L-11 -8Z');
+  path(c,'#566378','M-12 -11L-6 -16H3L8 -14H-4Z');
+  path(c,silver,'M-8 -14L-5 -16H2L-1 -15Z');
+  path(c,silver,'M-15 -6L-11 -10L-4 -11L-8 -9H-11L-14 -5Z');
+  line(c,black,3.4,-15,-2,-4,1,14,1);
+  line(c,'#95a7ba',1.1,-15,-2,-6,.6);
+  line(c,ink,2,-13,3,-6,2);
+  for(const [cx,w] of [[-.7,1],[9.7,.80]]) {
+    c.save();c.translate(cx,1.5);c.scale(w,1);
+    path(c,silver,'M-5 -3L3 -3L5 -2V1L3 3H-2L-5 1Z',3.4);
+    path(c,'#095195','M-4 -2H3L4 0L2 2H-2L-4 1Z');
+    path(c,ice,'M-4 -2H3L0 1H-4Z');
+    line(c,'#f3ffff',1.5,-3,0,-1,-2,1,-2);
+    c.restore();
+  }
+  c.restore();
+}
+
+// Across the trunk the local x-axis runs from the waist to the shoulders.
+// Turn the chest towards the camera on the block and on the breathing stroke.
+function torso(c,[x,y],[sx,sy],front) {
+  c.save();forward(c,x,y,sx,sy);c.scale(Math.hypot(sx-x,sy-y)/26,1);
+  const contour='#8f4141';
+  path(c,contour,'M-2 -9L5 -10L17 -16L24 -17L28 -12L30 -5V7L26 15L19 16L6 10L-2 9Z',3.1);
+  path(c,tan,'M0 -8L6 -9L19 -15L24 -14L28 -9V7L24 13H17L5 9L0 8Z');
+  c.save();c.translate(0,front?0:1.5);
+  // Upper chest, lats and a taper on each side of the abdomen.
+  for (const side of [-1,1]) {
+    c.save();c.scale(1,side);
+    if (front) {
+      path(c,contour,'M1 9L11 14L20 21L25 20L28 14L29 6L18 4Z',3);
+      path(c,tan,'M2 8L12 12L20 19L25 18L28 12L28 4L17 1Z');
+    }
+    path(c,shade,'M1 8L8 7L16 6L20 12L14 12L9 10Z');
+    path(c,contour,'M14 1L15 9L18 13L23 13L26 8L18 5Z');
+    path(c,tan,'M16 1L17 8L20 12H24L28 7L28 1Z');
+    path(c,light,'M19 1L20 3L23 9L24 11L26 8L26 2Z');
+    line(c,shade,1.25,15,1,24,1);
+    line(c,light,1.4,14,10,10,8);
+    line(c,light,1.3,10,9,6,7);
+    for (let i=0;i<3;i++) {
+      const a=1+i*4.6,r=4.6+i*.54;
+      c.fillStyle=contour;c.fillRect(a,0,4.4,r+.4);
+      c.fillStyle=tan;c.fillRect(a+.85,.65,3.8,r-.35);
+      c.fillStyle=light;c.fillRect(a+2.8,1,1.5,r-2);
+    }
+    c.restore();
+  }
+  c.restore();
+  line(c,black,3,-1,-8,-.5,0,-1,8);
+  c.restore();
+}
+
+// A tapered muscle with the highlight turned towards the pool lights.
+function muscle(c,x,y,tx,ty,r,s,far,outline) {
+  const len=Math.hypot(tx-x,ty-y);
+  c.save();forward(c,x,y,tx,ty);
+  if(tx<x)c.scale(1,-1);
+  if(outline) {line(c,ink,2*s+4,0,0,len,0);line(c,ink,2*r+4,0,0,len*.43,0);}
+  else {
+    const base=far?shade:tan;
+    line(c,far?'#893e47':shade,2*s,0,0,len,0);
+    line(c,far?'#893e47':shade,2*r,0,0,len*.43,0);
+    line(c,base,r*1.45,0,-r*.24,len*.47,-r*.24);
+    line(c,base,s*1.4,len*.43,-s*.25,len,-s*.25);
+    if(!far)line(c,light,1.9,0,-r*.8,len*.4,-r*.75,len*.65,-s*.7);
+  }
+  c.restore();
+}
+function arm(c,[x,y],[ex,ey,tx,ty],far) {
+  const a=Math.atan2(ty-ey,tx-ex),wx=tx-6*Math.cos(a),wy=ty-6*Math.sin(a);
+  for(const outline of [true,false]) {
+    muscle(c,x,y,ex,ey,6.1,4.2,far,outline);
+    muscle(c,ex,ey,wx,wy,4.1,2.6,far,outline);
+    line(c,outline?ink:far?shade:tan,outline?8:5,wx,wy,tx-2.4*Math.cos(a),ty-2.4*Math.sin(a));
+  }
+  if(!far)line(c,light,1.4,wx,wy-1.2,tx-2*Math.cos(a),ty-2*Math.sin(a)-1);
+}
+function leg(c,[x,y],[kx,ky,ax,ay,tx,ty],far) {
+  for(const outline of [true,false]){
+    muscle(c,kx,ky,ax,ay,5.5,3.4,far,outline);
+    line(c,outline?ink:far?shade:tan,outline?9:5.5,ax,ay,tx,ty);
+  }
+  c.save();forward(c,x,y,kx,ky);
+  const len=Math.max(12,Math.hypot(kx-x,ky-y));
+  c.scale(len/20,kx<x?-1:1);
+  // Compression jammers taper to a bonded seam just above the knee.
+  path(c,black,'M-4 -7L3 -9L12 -8L19 -6V5L7 7L-4 6Z',3);
+  if(!far){
+    path(c,carbon,'M-3 -6L3 -8L13 -7L18 -5V-3L10 -3L4 0H-2Z');
+    path(c,'#414c5f','M-3 -6L4 -7L14 -6L7 -5L2 -3Z');
+    path(c,silver,'M-3 -5L3 -5L8 -2L18 -1L18 0L7 0L2 -3L-3 -3Z');
+    line(c,'#7d8c9c',1,18,-5,18,4);
+  }
+  c.restore();
+}
+
+// For each stroke, track the elbow and fingertips relative to the shoulder.
+// Both arms sweep together. Their projected separation peaks on recovery.
+const stroke=[
+  [23,-4,48,-3,2],[19,7,39,19,4],[9,11,17,31,6],[-6,12,-11,35,7],
+  [-16,5,-33,20,4],[-20,-4,-40,1,2],[-18,-12,-40,-11,6],[-9,-15,-24,-22,13],
+  [8,-18,20,-24,15],[19,-13,42,-14,7],[23,-4,48,-3,2]
+];
+function butterfly(p,breath) {
+  const a=p*tau,rise=Math.sin(Math.PI*clamp((p-.03)/.92))**2;
+  const h=breath?rise:0, wave=6*Math.sin(a*2-1.4);
+  const hip=[0,4+wave],shoulder=[24-7*h,4-8*rise-17*h+2*Math.sin(a*2)];
+  const face=[shoulder[0]+12-5*h,shoulder[1]-3-14*h,.87-.23*rise-.78*h];
+  const [x,y,tx,ty,d]=poseAt(stroke,p);
+  const hand=m=>[shoulder[0]+x,shoulder[1]+y+d*m,shoulder[0]+tx+d*.75*m,shoulder[1]+ty+d*m];
+  const knee=8+6*Math.sin(2*a-2.7),ankle=5+12*Math.sin(2*a-3.8);
+  const leg=[-19,knee,-40,ankle,-53,4+14*Math.sin(2*a-4)];
+  return {hip,shoulder,face,leg,arm:hand(1),other:hand(-1),gasp:h>.52};
+}
+const set={
+  hip:[-18,-41],shoulder:[4,-31],face:[17,-26,.84],arm:[1,-17,1,2],other:[13,-16,4,2],
+  leg:[-2,-24,-10,-4,-2,-3],back:[-19,-20,-37,-7,-30,-3]
+};
+const reach={hip:[0,1],shoulder:[24,-1],face:[37,-8,.86],
+  arm:[45,0,70,-1],other:[45,-5,70,-5],leg:[-19,4,-40,2,-53,1]};
+function blend(a,b,k) {
+  const v={};
+  for(const f of ['hip','shoulder','face','arm','leg','back','other']){
+    const fallback=f==='back'?'leg':'arm';
+    v[f]=tween(a[f]||a[fallback],b[f]||b[fallback],k);
+  }
+  return v;
+}
+function action(pose,p,t) {
+  const a=p*tau;
+  if(pose==='set')return set;
+  if(pose==='block'){
+    const lift=ease(p*4)*(1-ease((p-.72)*4)),sway=Math.sin(t*4);
+    return {hip:[-17,-42],shoulder:[-17,-67+sway],face:[-13,-84+sway,.10],
+      leg:[-8,-22,-9,-4,-3,-3],back:[-25,-23,-34,-4,-26,-3],
+      arm:tween([-42,-51,-38,-33],[-45,-72,-21,-82],lift),other:[8,-51,7,-34]};
+  }
+  if(pose==='fly'||pose==='breath')return butterfly(p,pose==='breath');
+  if(pose==='drift')return {hip:[0,7],shoulder:[20,-5],face:[29,-19,-.2],
+    leg:[-17,17,-35,14,-45,16],arm:[30,10,47,9+4*Math.sin(a)],other:[31,4,47,5-3*Math.sin(a)]};
+  if(pose==='choke'||pose==='false'){
+    const f=Math.sin(a*4);
+    return {hip:[0,6],shoulder:[13,-15],face:[16,-33,-.22+.2*f],arm:[-4,-15+9*f,-19,-29+15*f],
+      other:[27,-13-9*f,44,-26-15*f],leg:[8,23,-12,32,-12,38],back:[-15,14,-33,11,-40,6],
+      gasp:true,rotate:pose==='false'?p*1.36:0};
+  }
+  if(pose==='kick'){
+    const wave=Math.sin(a);
+    return {...reach,hip:[0,4*wave],shoulder:[24,1.5*wave],face:[36,-3+wave,1.02],
+      leg:[-19,3+7*Math.sin(a-1.1),-40,12*Math.sin(a-2),-53,14*Math.sin(a-2.3)]};
+  }
+  if(pose==='turn'){
+    // The stage reverses direction at mid-turn. Tuck both legs before
+    // swapping sides, then drive the soles back into the wall.
+    const tuck={hip:[0,1],shoulder:[0,-23],face:[1,-41,.08],arm:[-18,-14,-7,0],
+      other:[20,-16,24,0],leg:[-6,18,19,3,21,-5],back:[-4,22,17,8,20,0]};
+    if(p<.5) {
+      const v=blend(reach,tuck,p*2);
+      v.leg=poseAt([reach.leg,[-6,18,-26,31,-37,36],[3,20,-11,38,-17,48],
+        [6,19,13,37,19,42],tuck.leg],2*p);
+      v.back=v.leg.map((n,i)=>n+(i%2?3:-3));
+      return v;
+    }
+    const leave={...reach,leg:[-21,3,-44,0,-53,1],back:[-19,-3,-40,-4,-51,-4]};
+    const v=blend({...tuck,arm:[12,-13,26,-7],other:[-20,-16,-21,0],
+      leg:[6,18,-19,3,-21,-5],back:[4,22,-17,8,-20,0]},leave,p*2-1);
+    v.leg[1]+=5*Math.sin(Math.PI*(2*p-1));
+    return v;
+  }
+  if(pose==='dive') {
+    const launch={hip:[0,0],shoulder:[22,10],face:[35,15,.84],arm:[19,24,19,43],
+      other:[31,25,22,43],leg:[16,17,8,37,16,38],back:[-1,21,-19,34,-12,38]};
+    return {...blend(launch,reach,ease(p*3)),
+      rotate:-.35*ease(p*3)+.89*ease((p-.31)/.47)-.54*ease((p-.8)/.2)};
+  }
+  return reach;
+}
+
+let grid,layer;
+function surface(w,h){
+  const canvas=document.createElement('canvas');
+  canvas.width=w;canvas.height=h;
+  const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;
+  c.lineCap='round';c.lineJoin='round';
+  return c;
+}
+function paint(avatar,pose,v,oy,water) {
+  const [hx,hy]=v.hip,[sx,sy]=v.shoulder;
+  const back=v.back||v.leg.map((n,i)=>n+(i%2?-4:3));
+  const other=v.other||v.arm.map((n,i)=>n+(i%2?-5:-2));
+  grid ||= surface(168,144);layer ||= surface(336,288);
+  const c=grid;
+  c.clearRect(0,0,168,144);layer.clearRect(0,0,336,288);
+  c.save();c.translate(84,oy);c.rotate(v.rotate||0);
+  const front=pose==='block';
+  leg(c,front?[hx-4,hy+3]:[hx,hy-3],back,true);
+  arm(c,front?[sx+17,sy+3]:[sx,sy-4],other,!front);
+  torso(c,v.hip,v.shoulder,front);
+  leg(c,front?[hx+4,hy+3]:[hx,hy+2],v.leg,false);
+  const near=target=>arm(target,front?[sx-18,sy+3]:[sx-1,sy-5],v.arm,false);
+  if(pose!=='block')near(c);
+  layer.drawImage(c.canvas,0,0,336,288);
+  layer.save();layer.scale(2,2);layer.translate(84,oy);layer.rotate(v.rotate||0);
+  head(layer,avatar,...v.face,v.gasp);
+  if(pose==='block')near(layer);
+  layer.restore();c.restore();
+  if(water<288) {
+    // Tint only the part below the lane surface. Keep the cap and
+    // goggle highlights bright even during the underwater kick.
+    layer.save();
+    layer.globalCompositeOperation='source-atop';
+    layer.fillStyle='#139bff38';layer.fillRect(0,water,336,288);
+    layer.fillStyle='#96fff89c';layer.fillRect(0,water,336,3);
+    layer.restore();
+  }
+}
+
+let lastAvatar,lastPose,lastWater;
+export function drawButterfly(ctx,avatar,x,y,u,pose,p,t,reduced,waterY=Infinity) {
+  const oy=pose==='block'||pose==='set'?111:72;
+  const water=Math.round(2*(oy+100*(waterY-y)/u));
+  // Waiting on the block and gliding up to a turn use the same sprite
+  // for many frames. Reuse the working canvas without keeping an atlas.
+  if(lastAvatar!==avatar || lastPose!==pose || lastWater!==water || (pose!=='set' && pose!=='reach')) {
+    paint(avatar,pose,action(pose,clamp(p),reduced?0:t),oy,water);
+    lastAvatar=avatar;lastPose=pose;lastWater=water;
+  }
+  ctx.save();ctx.imageSmoothingEnabled=false;
+  const k=u/100;
+  ctx.drawImage(layer.canvas,x-84*k,y-oy*k,168*k,144*k);
+  ctx.restore();
+}

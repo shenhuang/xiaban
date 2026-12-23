@@ -1,9 +1,9 @@
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
-import {canSnow} from './race.js?v=night92';
-import {mapNames} from './selections.js?v=night99';
+import {drawPoolPreview} from './swim-stage.js?v=night102';
+import {mapNames,allowedMap} from './selections.js?v=night102';
 import {romanceDay} from './calendar.js?v=night74';
-import {drawRiver,openingScene,roseRail} from './scenery.js?v=night75';
+import {drawRiver,openingScene,roseRail} from './scenery.js?v=night102';
 import {drawCoast} from './coast.js?v=night72';
 import {tides,tideNames,opensAtNight} from './tide.js?v=night99';
 import {drawPlayland} from './playland.js?v=night74';
@@ -16,6 +16,7 @@ import {drawSnowHall} from './snow-hall.js?v=night74';
 import {drawBoarder} from './boarder-art.js?v=night97';
 
 const descriptions={
+  pool:'按住游蝶泳，松手换气，点按蹬壁转身',
   snow:'长按转圈，落上障碍滑行，末端再跳',
   shanghai:'沿黄浦江，跑过五段滨江夜色',
   romance:'心形烟花、鹊桥和四场里程灯光秀',
@@ -45,6 +46,11 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi,light,showRunner,pr
   const step=w*.27,scroll=still?0:t*1.3;
   c.save();
   c.imageSmoothingEnabled=false;
+  if (scene==='pool') {
+    drawPoolPreview(c,w,h,art['surf-avatar'],t,low.matches,showRunner);
+    c.restore();
+    return;
+  }
   if (scene==='snow') drawSnowHall(c,w,h,y,u,t,scroll,step,low.matches);
   else if (scene==='stadium') drawStadium(c,w,h,line,scroll,step,t,seed);
   else if (scene==='playland') drawPlayland(c,w,h,line,u,t,scroll,false,step,x,0,low.matches);
@@ -236,8 +242,8 @@ export function createMapPicker(art,prefetchImage,preview,profile) {
   };
   view.onpointercancel=e=>{if (drag?.id===e.pointerId) change(0);};
   function open(scene,defaultScene,role,stadiumSeed,callback,light='cycle') {
-    maps=canSnow(role)?allMaps:allMaps.slice(1);
-    dots[0].hidden=!canSnow(role);
+    maps=allMaps.filter(scene=>allowedMap(role,scene));
+    for (const dot of dots) dot.hidden=!maps.includes(dot.dataset.map);
     current=maps.indexOf(scene);home=defaultScene;runner=role;seed=stadiumSeed??1;done=callback;
     showTide(light);
     qixi=romanceDay()==='qixi';

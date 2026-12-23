@@ -1,7 +1,8 @@
+import {validSwim} from './swim.js?v=night102';
 import {validJuice} from './juice.js?v=night99';
 import {validSnow,restoreSnow} from './snowboard.js?v=night92';
 import {validChase,validEncounter} from './chase.js?v=night74';
-import {canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night92';
+import {canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night102';
 import {gum,milk} from './toys.js?v=night71';
 import {supplies} from './surf.js?v=night99';
 import {tides} from './tide.js?v=night99';
@@ -106,6 +107,13 @@ function validBottle(track) {
 // A stale or damaged entry must not put the player into an unrenderable run.
 function validState(s,runner,course,day,runners) {
   if (!s || s.finished!==false || !validEncounter(s,runner)) return false;
+  if (s.swimmer || course.id==='butterfly') {
+    const d=course.duel;
+    return runner.id==='surf' && s.scene==='pool' && !s.sea && !s.board && !s.chase &&
+      d?.day===day && d.ownerId===runner.id && d.scene==='pool' && !d.locked && uint32(d.seed) &&
+      finite(Date.parse(s.startedAt)) && s.time===s.swimmer?.time && s.meters===s.swimmer?.meters &&
+      validSwim(s.swimmer,course) && validSwim(s.swimmer,s.course);
+  }
   if (s.board || course.id==='snowboard') return validSnow(s,course,runner,day);
   if (s.boardGuest && (s.scene!=='christmas' || runner.id==='ziwei' || !nonnegative(s.boardGuest.at))) return false;
   if (runner.chase) {
@@ -297,7 +305,8 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
               !validState(state,runner,course,day,runners)) continue;
           if (course.duel?.locked && !validateChallenge(course)) continue;
           state.runner=runner;
-          if (!runner.chase && !state.board && course.duel && (state.trace!=null || state.time>0) && !validTrace(state)) {
+          if (state.swimmer) state.swimmer.held=false;
+          if (!runner.chase && !state.board && !state.swimmer && course.duel && (state.trace!=null || state.time>0) && !validTrace(state)) {
             state.trace=null;
             state.traceUnavailable=true;
           }

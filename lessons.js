@@ -1,6 +1,6 @@
 import {buddyDelay} from './companion.js?v=night100';
 // Read only the current run. Tutorial choices, clocks and poses never enter a save.
-import {comboLimit,liftPoints,mealSeconds,isDrinkTrack,isSprint,punchInterval,punchCapacity} from './race.js?v=night92';
+import {comboLimit,liftPoints,mealSeconds,isDrinkTrack,isSprint,punchInterval,punchCapacity} from './race.js?v=night102';
 import {trickPoints,edgePoints} from './snowboard.js?v=night92';
 import {sealCost} from './seal.js?v=night99';
 import {seaDanger,beachLight} from './tide.js?v=night99';
@@ -20,6 +20,11 @@ function obstacle(s) {
 
 export function lessonActions(s) {
   const {runner:r,scene}=s;
+  if (s.swimmer) return [
+    {id:'dive',label:'跳发',tip:'看到「出发」或听到枪响再按住',note:'越快越好，抢跳会重新出发'},
+    {id:'breath',label:'换气',tip:'按住加速，氧气条进黄区时松手',note:'自动换一口气，换气中可提前按住'},
+    {id:'wall',label:'蹬壁',tip:'靠墙先松手，两圈重合再按下',note:'一直按着不算，蹬壁后按住接着游'}
+  ];
   if (s.board) return [
     {id:'rail',label:'上轨',tip:'轻点跳上障碍，滑到斜纹再跳',note:'斜纹起跳 +'+edgePoints+' 分，提速 2 km/h'},
     {id:'spin',label:'转体',tip:'按住转三圈，亮圈时松手定格',note:'松早了不加分，按太久会摔倒'}
@@ -43,6 +48,12 @@ export function lessonActions(s) {
 
 function rules(s) {
   const {course:c,runner:r,scene}=s,park=scene==='playland',beach=scene==='beach';
+  if (s.swimmer) return [
+    ['计时','每趟 50 米，最后触壁停表'],
+    ['氧气','越快越费氧，呛水后重新加速'],
+    ['换气','黄区保速，过早或过晚会减速'],
+    ['转身','蹬壁越准，海豚腿冲得越快']
+  ];
   if (s.board) return [
     ['滑行','上轨每米提速 0.1 km/h'],
     ['定格','每招 +'+trickPoints(1)+' 起，落雪断连'],

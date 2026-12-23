@@ -1,6 +1,6 @@
 # 开发、验证与发布
 
-[项目目录](../README.md) · [界面与教学](interface.md) · [水陆](sea.md) · [雪场](snow.md) · [字体](font.md) · [好友房](../_rooms/README.md) · [挑战](../_worker/README.md)
+[项目目录](../README.md) · [界面与教学](interface.md) · [水陆](sea.md) · [蝶泳](swim.md) · [雪场](snow.md) · [字体](font.md) · [好友房](../_rooms/README.md) · [挑战](../_worker/README.md)
 
 ## 首次准备
 
@@ -38,7 +38,7 @@ BASE_REF=origin/main bash _build/verify.sh
 
 ## 哪些地方要同步
 
-- [build.mjs](build.mjs) 从 `game.js` 和 `self-editor.js` 生成同目录的两个 `.min.js`。提交时带上实际变化的产物。`--check` 在内存中构建，拦截过期产物、重复模块版本、主包误带房间或战报依赖。两种模式都会执行教学、调试全解锁、跑道、海滩、滑雪和挑战测试。
+- [build.mjs](build.mjs) 从 `game.js` 和 `self-editor.js` 生成同目录的两个 `.min.js`。提交时带上实际变化的产物。`--check` 在内存中构建，拦截过期产物、重复模块版本、主包误带房间或战报依赖。两种模式都会执行教学、调试全解锁、跑道、海滩、蝶泳、滑雪和挑战测试。
 - [check-entries.mjs](check-entries.mjs) 维护入口与共享资源的引用关系。主包变化更新 `index.html`。自拍编辑器变化依次更新 `self-page.js`、`self.html` 和 `game.js`。检查预载、无脚本回退、好友房的原生模块及所有共享样式。新入口或跨页依赖要扩充清单。可单跑 `node _build/build.mjs --check --base origin/main`。
 - [名字检查](check-names.mjs)随构建核对混排、旧档、改名、清空和删除。修改名字或战报时，另测中文合成、取消、刷新续跑和图片导出。用同造型应战并进入好友房，确认本机角色名和照片不会出现在挑战数据或房间消息里。
 - [字体工具](font.md) 检查新文案、授权、字形和回退范围。确需补字时使用 `--update`，再更新字体和样式表引用。图集或音频换成同名文件时另核对 `spriteUrl`、音乐与房间各自的版本。
