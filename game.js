@@ -4,7 +4,7 @@ import {selfKind} from './self-runner.js?v=night92';
 import {updateSnowSpeed} from './snow-speed.js?v=night92';
 import {updateSnowRank} from './snow-rank.js?v=night95';
 import {drawTrail} from './afterimages.js?v=night88';
-import {createBoardAudio} from './board-audio.js?v=night97';
+import {createBoardAudio} from './board-audio.js?v=night98';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {drawBoarder,drawBoarderCard} from './boarder-art.js?v=night97';
 import {drawPark,christmasVisit,drawBoardGuest} from './snow-park.js?v=night97';
@@ -2178,7 +2178,7 @@ function updateSnow(s,dt) {
     return;
   }
   if (limit) dt=Math.min(dt,limit-s.time);
-  const lives=s.lives;
+  const lives=s.lives,wasOnRail=!!b.railEnd;
   stepSnow(s,dt,snowCue);
   // Sample the skate path on the simulation clock, independent of refresh
   // rate. Keep less than half a second and discard it on touching snow.
@@ -2191,8 +2191,10 @@ function updateSnow(s,dt) {
     }
   }
   selectMusic.setSnowChain(b.chain);
-  if (b.railEnd && canPlayCue()) boardAudio.grind(synth,effectsBus,s.velocity,s.runner.id==='self-bag' && trickTier(b.chain)>=3);
-  else boardAudio.stop();
+  if (b.railEnd && canPlayCue()) {
+    const skating=s.runner.id==='self-bag' && trickTier(b.chain)>=3;
+    boardAudio.grind(synth,effectsBus,s.velocity,skating,!wasOnRail);
+  } else boardAudio.stop();
   if (lives!==s.lives) {
     releaseInput();
     updateHud();
