@@ -1,3 +1,4 @@
+import {defaultSelfName} from './self-runner.js?v=night101';
 import {snowName,goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night92';
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
@@ -228,7 +229,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 async function loadRecap() {
-  const suffix='?v=night92'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night101'+(exportAttempt ? '&retry='+exportAttempt : '');
   // Keep the export tools lazy. A concatenation inside import() creates a bundle glob.
   const recap='./recap.js'+suffix, qr='./vendor/qrcode-generator.js'+suffix;
   // A stalled import cannot be aborted. Let the user retry under a fresh
@@ -322,6 +323,9 @@ export function renderRun(run) {
   const fastest=1+(course.energy ? spec.energy.extra : course.sport ? spec.sport.extra : 0);
   const pace = Math.max(Math.round(300/(speedFactor*fastest)), Math.round(duration / (Math.max(1,distance)/1000)));
   const write = (id,value) => { document.getElementById(id).textContent=value; };
+  const localName=run.runner.self && run.runner.name!==defaultSelfName ? run.runner.name : '';
+  write('reportRunner',localName);
+  document.getElementById('reportRunner').hidden=!localName;
   const stamp = document.getElementById('runDate');
   stamp.dateTime = startedAt.toISOString();
   stamp.textContent = startedAt.getFullYear() + '年' + (startedAt.getMonth()+1) + '月' +

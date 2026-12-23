@@ -74,6 +74,13 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
     card.setAttribute('aria-label','选择'+runner.name+(standardOnly?'':'，'+lives+'颗心，'+runner.trait));
     portrait(card,runner);
     nameRoleCard(card,runner.name);
+    // Local names are limited to four full-width glyphs. A joined emoji
+    // can contain many code points but should still fit at this size.
+    if (runner.self) {
+      const label=card.querySelector('.runnerName');
+      const units=Number(label.style.getPropertyValue('--name-units'));
+      if (units>4.4) label.style.setProperty('--name-units','4.4');
+    }
     heartRow(card.querySelector('.lifePreview'),lives);
   }
   function select(runner) {

@@ -1,10 +1,10 @@
 import {roleCard} from '../role-card.js?v=night59';
 import {spriteUrl} from '../assets.js?v=night75';
 import {runners,builtIns,runnerProgress,rosterIds} from '../runners.js?v=night82';
-import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night92';
+import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night101';
 import {selfSheet} from '../self-art.js?v=night41';
-import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night75';
-import {normalizeNickname} from './nickname.js?v=names1';
+import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night101';
+import {normalizeNickname} from '../player-name.js?v=night101';
 
 if(window.nightStyles)await window.nightStyles;
 
@@ -655,7 +655,7 @@ async function prepare(a){
   controls(a);
   let imported=false;
   try{
-    const {prepareRace}=await import('./engine.js?v=night75'+(a.reloadModule?'&retry='+Date.now():''));
+    const {prepareRace}=await import('./engine.js?v=night101'+(a.reloadModule?'&retry='+Date.now():''));
     if(!active())return;
     imported=true;a.reloadModule=false;
     const race=await prepareRace({
@@ -720,6 +720,8 @@ function fitNames(container,selector){
 }
 function fitRoster(){fitNames($('players'),'.member b')}
 new ResizeObserver(fitRoster).observe($('players'));
+// A rare nickname may load the extended pixel font after the seats appear.
+document.fonts?.addEventListener('loadingdone',fitRoster);
 function nearby(a){
   if(!a.connected||a!==current)return [];
   const now=performance.now();

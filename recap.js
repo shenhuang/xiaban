@@ -82,14 +82,16 @@ function poster(run,qrcode,link,code) {
   rect(110,157,8,18,'#100e32');
   rect(113,160,6,11,paper);
   rect(107,163,13,4,paper);
-  const line=value('comment');
+  const comment=value('comment');
+  const line=typeof Intl.Segmenter==='function' ?
+    Array.from(new Intl.Segmenter('zh').segment(comment),part=>part.segment) : Array.from(comment);
   const marks='！，。？、';
-  const split=[...line].findIndex((ch,i)=>i>=4 && i<line.length-3 && marks.includes(ch))+1;
+  const split=line.findIndex((ch,i)=>i>=4 && i<line.length-3 && marks.includes(ch))+1;
   const cut=split || Math.ceil(line.length/2);
   text(run.runner.name,130,146,13,'#a02c53',192);
   if (run.potionCount!=null) text('药水 '+run.potionCount+' 瓶',328,146,12,'#185765',109,'right');
-  text(line.slice(0,cut),130,166,16,navy,198);
-  text(line.slice(cut),130,186,16,navy,198);
+  text(line.slice(0,cut).join(''),130,166,16,navy,198);
+  text(line.slice(cut).join(''),130,186,16,navy,198);
 
   // The finish-line band separates the illustrated panel from the results.
   for (let i=0;i<45;i++) rect(i*8,218+i%2*8,8,8,'#475394');
@@ -228,7 +230,8 @@ export function openRecap(run,qrcode) {
       status.textContent='图片生成失败，请返回重试';
       return;
     }
-    const name='漫游家夜跑-'+run.runner.name+'-'+value('finalKm')+(run.board?'分.png':'km.png');
+    const fileLabel=run.runner.name.replace(/[/:*?]/g,'-');
+    const name='漫游家夜跑-'+fileLabel+'-'+value('finalKm')+(run.board?'分.png':'km.png');
     img.alt=run.runner.name+'，'+value('runTitle')+' '+value('finalKm')+(run.board?' 分。':' 公里。')+value('comment');
     if (code) img.alt+=' 挑战码 '+code.slice(0,4)+' '+code.slice(4);
     if (apple) {

@@ -19,12 +19,7 @@
   --side: clamp(14px, 3.1vmin, 38px);
   --heart: clamp(29px, 5.75vmin, 55px);
   --control: clamp(43px, 6.5vmin, 64px);
-  --cuts: polygon(0 8px,4px 8px,4px 4px,8px 4px,8px 0,calc(100% - 8px) 0,
-    calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,
-    100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),
-    calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),
-    calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),
-    4px calc(100% - 8px),0 calc(100% - 8px));
+
 }
 * { margin: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #game { width: 100%; height: 100%; overflow: hidden; }
@@ -171,25 +166,6 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   font-weight: 400; -webkit-text-stroke: 1px #9e2042; text-shadow: 0 2px #9e2042;
 }
 #quip { font-size: clamp(17px,2.6vmin,22px); margin: 10px 0 17px; color: #55436e; }
-/* Shared picker frame. The pause dialog keeps its paper panel. */
-#card.choicePanel {color:var(--paper);filter:drop-shadow(0 6px #0b0e34ac);}
-#card.choicePanel::before,#card.choicePanel::after,
-.choicePanel::before,.choicePanel::after {
-  content:"";position:absolute;pointer-events:none;z-index:-2;inset:0;
-  clip-path:var(--cuts);background:#121339;
-}
-#card.choicePanel::after,.choicePanel::after {
-  z-index:-1;inset:4px;background:#1c2452;
-  box-shadow:inset 0 0 0 3px #778bdb,inset 0 7px #b5ceff,inset 0 -8px #424a91;
-}
-.choicePanel #dialogTitle,.choicePanel h2,#selfTitle {
-  color:#ffdd58;font-weight:400;font-size:clamp(26px,7vmin,35px);
-  text-shadow:0 3px #ad4753,2px 5px #0c1436;-webkit-text-stroke:.5px;
-}
-.choicePanel .pickerHeader {
-  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
-}
-.pickerHeader .pickerHint {justify-self:end;font-size:clamp(13px,3.7vmin,17px);color:var(--aqua);white-space:nowrap;}
 /* The roster reuses the resume button. Only show its play icon outside pickers. */
 .choicePanel #again img {display:none;}
 .choicePanel .action > span {display:inline-flex;align-items:center;gap:.44em;}
@@ -197,15 +173,6 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   content:'';width:.85em;height:.65em;background:var(--ink);
   clip-path:polygon(0 33%,20% 33%,20% 55%,40% 55%,40% 33%,56% 33%,56% 15%,73% 15%,73% 0,100% 0,
     100% 28%,84% 28%,84% 46%,68% 46%,68% 66%,52% 66%,52% 85%,37% 85%,37% 100%,22% 100%,22% 78%,9% 78%,9% 57%,0 57%);
-}
-.pickerBack {width:clamp(34px,8vmin,42px);height:clamp(34px,8vmin,42px);}
-.choicePanel .pickerBack:focus-visible {outline:2px solid #fff0a1;outline-offset:1px;}
-.pickerBack::before {background:#ffdd58;}
-.pickerBack::after {background:#354b88;}
-.pickerBack span {
-  width:18px;height:18px;background:#fff4bf;pointer-events:none;
-  clip-path:polygon(0 38%,16% 38%,16% 22%,32% 22%,32% 5%,52% 5%,52% 38%,100% 38%,
-    100% 62%,52% 62%,52% 95%,32% 95%,32% 78%,16% 78%,16% 62%,0 62%);
 }
 #game[data-mode="choosing"] #dialog {
   background:#080d35b3;
@@ -403,6 +370,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   font-size:clamp(20px,5vw,24px); font-weight:400; line-height:1.25;
   text-shadow:2px 2px #0d1138; color:#fff6da; white-space:nowrap;
 }
+#reportRunner {display:block;color:var(--aqua);font-size:15px;line-height:1.3;margin-top:3px;}
 .summaryHeader time {display:block; margin-top:4px; color:#bccbf6; font-size:14px; white-space:pre;}
 .simulation {margin-left:auto; color:#87eddb; font-size:13px; white-space:nowrap;}
 .map {position:relative; line-height:0; margin:0 var(--gap); border:3px solid #111736; box-shadow:0 2px #48538a;}

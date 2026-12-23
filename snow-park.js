@@ -1,4 +1,4 @@
-import {selfKind} from './self-runner.js?v=night92';
+import {selfKind} from './self-runner.js?v=night101';
 import {signature,spinHalo,grabElapsed,impact} from './snow-effects.js?v=night95';
 import {drawBoarder} from './boarder-art.js?v=night97';
 import {edgeFraction,edgePoints,railApproach,crossBoard,onEdge,atTopSpeed,trickTier,glowDuration,lateWindow,fallTime} from './snowboard.js?v=night92';

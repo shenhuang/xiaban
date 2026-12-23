@@ -1,5 +1,6 @@
 import {drawSelf,selfFace,bagEyes} from './self-art.js?v=night41';
 import {roleCard} from './role-card.js?v=night59';
+import {normalizeNickname} from './player-name.js?v=night101';
 
 const looks={male:'男',female:'女',heli:'武装直升机',bag:'超市购物袋'};
 const clamp=(x,limit)=>Math.min(limit,Math.max(-limit,x));
@@ -7,7 +8,7 @@ const stopTracks=stream=>stream?.getTracks().forEach(track=>track.stop());
 
 // The runner always uses the very same square that will be saved. Guides
 // sit over the square in the DOM and never become part of a photo.
-export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
+export function openSelfEditor({kind,photo,name,onSave,onDelete,onClose}) {
   const existing=document.getElementById('selfEditor');
   if (existing) return existing;
   const dialog=document.createElement('dialog');
@@ -16,7 +17,7 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
   dialog.innerHTML=`
     <section class="self-panel">
       <header>
-        <button class="control" id="selfBack" aria-label="返回角色选择"><span></span></button>
+        <button class="control pickerBack" id="selfBack" aria-label="返回角色选择"><span></span></button>
         <h2 id="selfTitle">自定义角色</h2>
         <button id="selfDelete" hidden>
           <svg viewBox="0 0 14 16" aria-hidden="true"><path fill-rule="evenodd" d="M4 0h6v2h4v2H0V2h4zM1 5h12v10h-1v1H2v-1H1zM4 7v6h2V7zM8 7v6h2V7z"/></svg>
@@ -57,6 +58,13 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
         <div class="self-options">
           <p id="selfTip" role="status"></p>
           <div id="selfKinds" role="group" aria-label="选择性别或造型"></div>
+          <div id="selfNameField">
+            <label for="selfName">角色名</label>
+            <input id="selfName" type="text" placeholder="自己" maxlength="96" enterkeyhint="done"
+              aria-describedby="selfNameHint selfPrivacy" autocomplete="off" autocapitalize="off"
+              autocorrect="off" spellcheck="false">
+            <small id="selfNameHint" role="status">4 个汉字或 8 个字母</small>
+          </div>
           <footer>
             <div id="selfTools">
               <button id="selfStop" hidden>取消</button>
@@ -72,13 +80,13 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
               <button id="selfSave" class="action" hidden>保存角色</button>
             </div>
             <div id="selfConfirm" hidden>
-              <p>删除这个角色和本机保存的头像？</p>
+              <p>删除角色、名字和本机保存的头像？</p>
               <button id="selfKeep">取消</button>
               <button id="selfConfirmDelete">确认删除</button>
             </div>
             <p id="selfPrivacy">
               <svg viewBox="0 0 14 16" aria-hidden="true"><path fill-rule="evenodd" d="M4 0h6v2h2v5h2v9H0V7h2V2h2zm0 7h6V3H9V2H5v1H4zm2 3v3h2v-3z"/></svg>
-              照片只保存在本机，分享战报会显示头像。
+              名字和照片只存本机，会显示在战报图里。
             </p>
           </footer>
         </div>
@@ -88,6 +96,26 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
       <video muted playsinline aria-hidden="true"></video>
     </section>`;
   const el=id=>dialog.querySelector('#self'+id);
+  const field=el('Name'),hint=el('NameHint'),limit=hint.textContent;
+  field.value=normalizeNickname(name);
+  // Never truncate the in-progress spelling or replace text under the IME.
+  // Show the saved form for pasted or overlong names before committing.
+  let composing=false;
+  function checkName() {
+    if (composing) return;
+    const clean=normalizeNickname(field.value);
+    hint.textContent=clean===field.value.trim()?limit:'显示为'+(clean||field.placeholder);
+    if (document.activeElement!==field) field.value=clean;
+  }
+  field.oncompositionstart=()=>{composing=true;};
+  field.oncompositionend=()=>{composing=false;checkName();};
+  field.oninput=field.onblur=checkName;
+  field.onkeydown=e=>{
+    if (e.key==='Enter' && !composing && !e.isComposing && e.keyCode!==229) {
+      e.preventDefault();
+      field.blur();
+    }
+  };
   const video=dialog.querySelector('video');
   const preview=el('Preview'), square=el('Photo'), zoom=el('Zoom');
   const guide=el('Guide'),bagCrop=selfFace('bag');
@@ -308,19 +336,19 @@ export function openSelfEditor({kind,photo,onSave,onDelete,onClose}) {
   function confirmDelete(show) {
     el('Confirm').hidden=!show;
     el('Tools').hidden=el('Privacy').hidden=show;
-    dialog.querySelector('.self-stage').inert=el('Kinds').inert=show;
+    dialog.querySelector('.self-stage').inert=el('Kinds').inert=el('NameField').inert=show;
     if (show) el('Confirm').scrollIntoView({block:'nearest'});
     el(show?'Keep':'Delete').focus({preventScroll:true});
   }
   el('Delete').onclick=()=>confirmDelete(true);
   el('Keep').onclick=()=>confirmDelete(false);
   async function commit(remove) {
-    if (committing) return;
+    if (committing || (!remove && composing)) return;
     committing=true;
     dialog.querySelector('section').inert=true;
     try {
       if (remove) await onDelete();
-      else await onSave(selected,draft?square:null);
+      else await onSave(selected,draft?square:null,normalizeNickname(field.value));
       dialog.close();
     } catch (err) {
       committing=false;

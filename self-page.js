@@ -6,13 +6,13 @@ const suffix=n=>n?'&retry='+n:'';
 function loadEditor() {
   // Importing the same URL would wait on the same stalled module. Keep
   // completed resources across opens and retire only outstanding requests.
-  const url='./self-editor.min.js?v=night92'+suffix(moduleAttempt);
+  const url='./self-editor.min.js?v=night101'+suffix(moduleAttempt);
   let pending=true, link;
   const script=import(url).then(editor=>{pending=false;return editor;});
   const styles=styled || new Promise((resolve,reject)=>{
     link=document.createElement('link');
     link.rel='stylesheet';
-    link.href=new URL('./self-editor.css?v=night59'+suffix(styleAttempt),import.meta.url).href;
+    link.href=new URL('./self-editor.css?v=night101'+suffix(styleAttempt),import.meta.url).href;
     link.onload=()=>{
       link.onload=link.onerror=null;
       link=null;

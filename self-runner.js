@@ -1,14 +1,17 @@
 // A device has one custom slot. Only the public template ID can be a runner
 // in a replay or a room. The local portrait is never a property of a runner.
+import {normalizeNickname} from './player-name.js?v=night101';
+
 export const selfKinds=['male','female','heli','bag'];
 export const selfKey='xiaban:self-runner';
+export const defaultSelfName='自己';
 export function selfKind(id) {
   return selfKinds.find(kind=>id==='self-'+kind);
 }
 export const isSelf=id=>Boolean(selfKind(id));
 export function selfRunner(kind) {
   if (!selfKinds.includes(kind)) throw new Error('未知造型');
-  return {id:'self-'+kind,name:'自己',prefix:'self-'+kind+'-',maxLives:3,self:true,
+  return {id:'self-'+kind,name:defaultSelfName,prefix:'self-'+kind+'-',maxLives:3,self:true,
     trait:'自定义角色',description:'跑步三颗心，室内雪场四颗心。'};
 }
 
@@ -22,9 +25,12 @@ export function selfRecord(temporary=false) {
 export async function readSelf(temporary=false,record=selfRecord(temporary)) {
   if (!record) return null;
   try {
-    const {kind,image}=JSON.parse(record);
-    if (selfKinds.includes(kind) && image===null) return {kind,photo:null};
-    if (!selfKinds.includes(kind) || typeof image!=='string' || image.length>400000 ||
+    const {kind,image,name}=JSON.parse(record);
+    if (!selfKinds.includes(kind)) return null;
+    // Older profiles have no name. A malformed name never discards a valid photo.
+    const profile={kind,name:normalizeNickname(name),photo:null};
+    if (image===null) return profile;
+    if (typeof image!=='string' || image.length>400000 ||
         !/^data:image\/(png|jpeg);base64,/.test(image)) return null;
     const imageFile=new Image();
     imageFile.src=image;
@@ -34,11 +40,11 @@ export async function readSelf(temporary=false,record=selfRecord(temporary)) {
     const photo=document.createElement('canvas');
     photo.width=photo.height=256;
     photo.getContext('2d',{alpha:false}).drawImage(imageFile,0,0);
-    return {kind,photo};
+    return {...profile,photo};
   } catch {return null;}
 }
 
-export async function saveSelf(kind,portrait,temporary=false) {
+export async function saveSelf(kind,portrait,temporary=false,name='') {
   let image=null;
   if (portrait!=null) {
     const square=document.createElement('canvas');
@@ -46,7 +52,7 @@ export async function saveSelf(kind,portrait,temporary=false) {
     square.getContext('2d').drawImage(portrait,0,0,256,256);
     image=square.toDataURL();
   }
-  const record=JSON.stringify({kind,image});
+  const record=JSON.stringify({kind,image,name:normalizeNickname(name)||undefined});
   const profile=await readSelf(temporary,record);
   if (!profile) throw new Error('照片无法读取，请重新拍摄');
   try {

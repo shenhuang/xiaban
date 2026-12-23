@@ -4,6 +4,8 @@
 
 这是一个直接在浏览器里玩的像素跑酷游戏。选好角色、地图和模式就能出发。跑步时轻点跳跃，在水下按住上浮。点暂停里的「玩法教学」可以看当前角色的动作示范。
 
+在[自定义角色](https://shenhuang.github.io/xiaban/self.html)里填写「角色名」并保存，清空后恢复「自己」。名字和照片保存在这台设备的浏览器里，分享战报图时会显示。好友房昵称在房间里单独设置。
+
 仓库已含构建产物。本地预览时在这里运行 `python3 -m http.server 8080 --bind 127.0.0.1`，然后打开 [本机首页](http://127.0.0.1:8080/)。
 
 ## 开发入口
@@ -14,6 +16,7 @@
 | 选角、地图、模式与教学 | [runners.js](runners.js) · [selections.js](selections.js) · [pause.js](pause.js) | [交互规范](_build/interface.md) · [字体](_build/font.md) |
 | 水陆玩法 | [surf.js](surf.js) · [tide.js](tide.js) · [sea-assets.js](sea-assets.js) | [海滩与人鱼](_build/sea.md) |
 | 滑雪与演出 | [snowboard.js](snowboard.js) · [snow-park.js](snow-park.js) | [雪场](_build/snow.md) |
+| 自定义角色与名字 | [self-editor.js](self-editor.js) · [self-runner.js](self-runner.js) · [player-name.js](player-name.js) | [名字和照片](_build/interface.md#名字和照片) |
 | 战报、挑战与回放 | [summary.js](summary.js) · [challenge.js](challenge.js) | [挑战服务](_worker/README.md) |
 | 好友房 | [rooms.html](rooms.html) · [lobby.js](rooms/lobby.js) | [房间服务与赛道](_rooms/README.md) |
 

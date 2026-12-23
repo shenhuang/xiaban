@@ -2,6 +2,12 @@
    Art lives inside .runnerArt. The frame and tick always belong to the
    choice, independent of the artwork, form, font or page background. */
 :root {
+  --cuts: polygon(0 8px,4px 8px,4px 4px,8px 4px,8px 0,calc(100% - 8px) 0,
+    calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,
+    100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),
+    calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),
+    calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),
+    4px calc(100% - 8px),0 calc(100% - 8px));
   --choice-ink:#101638;
   --choice-mint:#79ffdf;
   --choice-surface:#303f75;
@@ -121,4 +127,37 @@
 }
 .choiceGroup button[aria-pressed=true] {
   color:#151e46;background:#7ae9d8;box-shadow:var(--choice-lit);
+}
+
+/* Shared picker frame. The pause dialog keeps its paper panel. */
+#card.choicePanel {color:var(--paper);filter:drop-shadow(0 6px #0b0e34ac);}
+#card.choicePanel::before,#card.choicePanel::after,
+:is(.roomPanel,.choicePanel)::before,:is(.roomPanel,.choicePanel)::after {
+  content:"";position:absolute;pointer-events:none;z-index:-2;inset:0;
+  clip-path:var(--cuts);background:#121339;
+}
+#card.choicePanel::after,:is(.roomPanel,.choicePanel)::after {
+  z-index:-1;inset:4px;background:#1c2452;
+  box-shadow:inset 0 0 0 3px #778bdb,inset 0 7px #b5ceff,inset 0 -8px #424a91;
+}
+.choicePanel #dialogTitle,.choicePanel h2,#selfTitle,.roomPanel h1 {
+  color:#ffdd58;font-weight:400;font-size:clamp(26px,7vmin,35px);
+  text-shadow:0 3px #ad4753,2px 5px #0c1436;-webkit-text-stroke:.5px;
+}
+:is(.choicePanel,.roomPanel) .pickerHeader {
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+}
+.pickerHeader .pickerHint {justify-self:end;font-size:clamp(13px,3.7vmin,17px);color:var(--aqua);white-space:nowrap;}
+.pickerBack {position:relative;display:inline-grid;place-items:center;isolation:isolate;width:clamp(34px,8vmin,42px);height:clamp(34px,8vmin,42px);}
+.pickerBack:focus-visible {outline:2px solid #fff0a1;outline-offset:1px;}
+.pickerBack::before,.pickerBack::after {
+  content:"";position:absolute;pointer-events:none;z-index:-2;inset:0;clip-path:var(--cuts);background:#ffdd58;
+}
+.pickerBack::after {
+  inset:3px;z-index:-1;background:#354b88;box-shadow:inset 0 3px #506bbc,inset 0 -4px #2a295e;
+}
+.pickerBack span {
+  width:18px;height:18px;background:#fff4bf;pointer-events:none;
+  clip-path:polygon(0 38%,16% 38%,16% 22%,32% 22%,32% 5%,52% 5%,52% 38%,100% 38%,
+    100% 62%,52% 62%,52% 95%,32% 95%,32% 78%,16% 78%,16% 62%,0 62%);
 }

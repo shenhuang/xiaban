@@ -25,7 +25,7 @@ export function warmFeast(){
   if(loading||createArt||loadAttempts>=2)return;
   const retry=loadAttempts++>0;
   const version=revision;
-  loading=import('./feast-art.js?v=night75'+(retry?'&retry='+Date.now():''))
+  loading=import('./feast-art.js?v=night101'+(retry?'&retry='+Date.now():''))
     .then(m=>{
       if(version!==revision)return;
       createArt=m.createFeastArt;
@@ -81,7 +81,7 @@ function report(d,elapsed){
   if(d.phase==='outcome'){
     if(d.result==='miss')return announce('miss','没人抢，收盘！',after);
     if(elapsed<850)return announce('take',winner+' 抢到了'+dish,'叉子出手！');
-    if(d.result==='boom')return announce('boom',winner+'  −1 分',d.turn===count?'辣到冒火！本桌结束':'辣到冒火！下一轮休息');
+    if(d.result==='boom')return announce('boom',winner+'  -1 分',d.turn===count?'辣到冒火！本桌结束':'辣到冒火！下一轮休息');
     if(d.result==='reject')return announce('reject',winner+'  不吃羊排','路飞放下了叉子，本轮不加分');
     return announce('eat',winner+'  +1 分',dish+'真好吃！');
   }

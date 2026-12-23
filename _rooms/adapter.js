@@ -1,7 +1,7 @@
 // This file is assembled at build time, never evaluated as a script string.
 // One closure per race keeps the simulated world, input and audio separate.
 import {decodeImage,spriteUrl} from '../assets.js?v=night75';
-import {selfKind,selfKinds,selfRunner} from '../self-runner.js?v=night44';
+import {selfKind,selfKinds,selfRunner} from '../self-runner.js?v=night101';
 import {selfSheet} from '../self-art.js?v=night41';
 const maxInputs=8192;
 // A track unit spans the same runner heights on phones, tablets and wide screens.
@@ -92,7 +92,7 @@ export async function prepareRace(options) {
     if(!name)return;
     const font=clamp(Math.round(unit*.135),12,18);
     const h=font+8;
-    ctx.font='bold '+font+'px -apple-system, "PingFang SC", sans-serif';
+    ctx.font=font+'px Arcade, -apple-system, "PingFang SC", sans-serif';
     const w=Math.min(Math.ceil(ctx.measureText(name).width)+14,Math.floor(unit*1.02));
     const anchor=state.reverse?width-x:x;
     const left=clamp(Math.round(anchor-w/2),3,width-w-3);
@@ -168,7 +168,7 @@ export async function prepareRace(options) {
     ctx.save();
     if(state.reverse){ctx.translate(width,0);ctx.scale(-1,1)}
     const font=clamp(Math.round(unit*.135),12,16);
-    ctx.font='bold '+font+'px -apple-system, "PingFang SC", sans-serif';
+    ctx.font=font+'px Arcade, -apple-system, "PingFang SC", sans-serif';
     const w=Math.min(Math.ceil(ctx.measureText(name).width)+12,maxWidth);
     const start=left?x:x-w;
     ctx.fillStyle='#161640';

@@ -124,11 +124,19 @@ async function test(engine) {
     await page.goto(base+'self.html?debug=on',{waitUntil:'domcontentloaded'});
     await page.locator('#selfEditor[open]').waitFor();
     assert(await shown('#selfSave'));
+    await page.fill('#selfName','ABCD12345');
+    await page.locator('#selfName').press('Enter');
+    assert.equal(await page.inputValue('#selfName'),'ABCD1234');
     await tap('#selfBack');await mode('choosing');
     assert.equal(new URL(page.url()).searchParams.get('debug'),'on');
     assert.equal(await page.getAttribute('#gameModule','src'),'./game.min.js?v='+version);
     await page.goto(base+'rooms.html',{waitUntil:'domcontentloaded'});
     await page.locator('#createRoom:enabled').waitFor();
+    await page.fill('#roomInput',base+'rooms.html?room=ABCD23');
+    assert.equal(await page.inputValue('#roomInput'),'ABCD23');
+    for (const selector of ['#roomInput','#roomCode','#nickname','#createRoom']) {
+      assert.match(await page.locator(selector).evaluate(el=>getComputedStyle(el).fontFamily),/^Arcade/);
+    }
     await tap('#sprintHurdles');assert.equal(await page.getAttribute('#sprintHurdles','aria-pressed'),'true');
     assert.deepEqual(errors,[]);
     console.log('PASS',engine,browser.version(),base,version,'selection, tutorial, resume, debug, studio, lobby');

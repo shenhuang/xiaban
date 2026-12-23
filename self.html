@@ -21,10 +21,10 @@
     .entryLoad a {color:#e3fcff}
     .entryLoad [hidden] {display:none!important}
   </style>
-  <link id="pageStyle" data-game-style rel="stylesheet" href="./style.css?v=night100" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'">
-  <link rel="stylesheet" href="./choices.css?v=night59" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link id="pageStyle" data-game-style rel="stylesheet" href="./style.css?v=night101" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'">
+  <link rel="stylesheet" href="./choices.css?v=night101" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="./style.css?v=night100"></noscript>
+  <noscript><link rel="stylesheet" href="./style.css?v=night101"></noscript>
 </head>
 <body>
   <dialog id="entryPage" class="entryLoad" aria-label="准备自定义角色">
@@ -73,16 +73,16 @@
     <button type="button" onclick="location.reload()">重新加载</button>
   </main>
   <script type="module" onerror="window.entryFailed()">
-    import {openStudio} from './self-page.js?v=night92';
-    import {readSelf,saveSelf,deleteSelf} from './self-runner.js?v=night92';
+    import {openStudio} from './self-page.js?v=night101';
+    import {readSelf,saveSelf,deleteSelf} from './self-runner.js?v=night101';
     await window.nightStyles;
     const temporary=new URLSearchParams(location.search).get('debug')==='on';
     const profile=await readSelf(temporary);
     let saved=false;
     openStudio({
-      kind:profile?.kind, photo:profile?.photo,
-      async onSave(kind,photo) {
-        await saveSelf(kind,photo,temporary);
+      kind:profile?.kind, photo:profile?.photo,name:profile?.name,
+      async onSave(kind,photo,name) {
+        await saveSelf(kind,photo,temporary,name);
         saved=true;
       },
       onDelete:()=>deleteSelf(temporary),

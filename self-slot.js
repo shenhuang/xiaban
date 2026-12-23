@@ -1,4 +1,4 @@
-import {selfKinds,selfKind,selfRunner,selfRecord,readSelf,saveSelf,deleteSelf} from './self-runner.js?v=night92';
+import {selfKinds,selfKind,selfRunner,selfRecord,readSelf,saveSelf,deleteSelf,defaultSelfName} from './self-runner.js?v=night101';
 import {selfSheet} from './self-art.js?v=night41';
 
 // Only one local template can be equipped. Remote runners always use a
@@ -14,11 +14,17 @@ export function createSelfSlot(art,temporary) {
     return art[key]??=selfSheet(selfKind(who.id),who===runner ? profile.photo : null,name);
   }
   function install(next,raw) {
-    if (runner) release(runner.prefix);
+    if (runner) {
+      release(runner.prefix);
+      runner.name=defaultSelfName;
+    }
     profile=next;
     record=raw;
     runner=next ? runners.find(r=>selfKind(r.id)===next.kind) : null;
-    if (runner) sheet(runner,'avatar');
+    if (runner) {
+      runner.name=next.name||defaultSelfName;
+      sheet(runner,'avatar');
+    }
   }
   return {
     runners,
@@ -33,8 +39,8 @@ export function createSelfSlot(art,temporary) {
       install(next,raw);
       return true;
     },
-    async save(kind,canvas) {
-      const next=await saveSelf(kind,canvas,temporary);
+    async save(kind,canvas,name) {
+      const next=await saveSelf(kind,canvas,temporary,name);
       install(next,selfRecord(temporary));
     },
     remove() {

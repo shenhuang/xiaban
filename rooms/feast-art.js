@@ -1,5 +1,5 @@
 import {spriteUrl} from '../assets.js?v=night75';
-import {selfKind} from '../self-runner.js?v=night44';
+import {selfKind} from '../self-runner.js?v=night101';
 import {selfSheet} from '../self-art.js?v=night41';
 import {restaurant} from './restaurant.js?v=table1';
 import {banquetTable} from './banquet-table.js?v=table1';
@@ -25,7 +25,7 @@ const {PI,sin,cos,round,min,max,abs,sqrt}=Math;
 const clamp=(n,a=0,b=1)=>max(a,min(b,n));
 const mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
-const font='-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+const font=size=>size+'px Arcade, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
 function surface(w,h){
   const c=document.createElement('canvas');
   c.width=w;c.height=h;
@@ -492,12 +492,12 @@ function seatLabel(c,seat,dinner,me){
   const score=(note?note+' ':'')+points+(stack?' 分':'');
   const h=size+(stack?23:10),z=max(2,round(y-156*s-h-6));
   c.save();
-  c.font='bold '+size+'px '+font;
+  c.font=font(size);
   const nameWidth=round(c.measureText(name).width);
   const smallScore=stack||note&&maxLabel<180;
-  if(smallScore)c.font='bold 11px '+font;
+  if(smallScore)c.font=font(11);
   const sw=round(c.measureText(score).width)+9;
-  c.font='bold '+size+'px '+font;
+  c.font=font(size);
   const wide=min(maxLabel,nameWidth+(stack?14:sw+19));
   const width=stack?min(maxLabel,max(wide,sw+4,53)):wide;
   const left=round(x-width/2),right=left+width;
@@ -511,7 +511,7 @@ function seatLabel(c,seat,dinner,me){
   if(stack)panel(c,badge,left+2,z+size+7,width-4,h-size-9);
   else panel(c,badge,right-sw-3,z+3,sw,h-6);
   c.fillStyle=note?ivory:points<0?'#ff9989':aqua;
-  if(smallScore)c.font='bold 11px '+font;
+  if(smallScore)c.font=font(11);
   c.fillText(score,stack?x:right-sw/2-3,stack?z+h-8:z+h/2+.5,stack?width-7:sw-3);
   c.restore();
 }
@@ -541,7 +541,7 @@ function morsel(c,food,sprite,x,y,size,t){
   }else{
     panel(c,ink,-size*.45,-size*.35,size*.90,size*.70,4);
     c.fillStyle=food==='firecracker'?'#ff8571':ivory;
-    c.font='bold '+round(size*.31)+'px '+font;
+    c.font=font(round(size*.31));
     c.textBaseline='middle';c.textAlign='center';
     c.fillText(food==='firecracker'?'辣椒':'美食',0,0);
   }
@@ -597,8 +597,8 @@ function celebration(c,seat,result,t,reduce){
     glint(c,dx,dy,2+sin(i+.7+a*7)*1.7,i%2?ivory:gold);
   }
   if(a>(boom?charAt:.17)){
-    const score=boom?'−1':result==='reject'?'拒绝':'+1';
-    c.font='900 '+(result==='reject'?26:36)+'px '+font;
+    const score=boom?'-1':result==='reject'?'拒绝':'+1';
+    c.font=font(result==='reject'?26:36);
     c.textBaseline='middle';c.textAlign='center';
     c.lineWidth=9;c.lineJoin='round';c.strokeStyle=ink;
     const dy=49-min(1,a*2)*12;
@@ -610,7 +610,7 @@ function celebration(c,seat,result,t,reduce){
 function tease(c,seat,t){
   const {x,y,s,dir}=seat;
   c.save();c.translate(x-49*dir*s,y-110*s);c.rotate(-dir*.21);
-  c.font='900 '+round(max(13,24*s))+'px '+font;
+  c.font=font(round(max(13,24*s)));
   c.lineJoin='round';c.strokeStyle=ink;c.fillStyle=gold;
   c.lineWidth=max(3,s*6);c.textAlign='center';
   c.strokeText('哈',0,sin(t*15)*4);c.fillText('哈',0,sin(t*15)*4);

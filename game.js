@@ -4,7 +4,7 @@ import {lessonActions} from './lessons.js?v=night100';
 import {initPause} from './pause.js?v=night100';
 import {snowOpponent} from './snow-replay.js?v=night92';
 import {drawSnowStage} from './snow-stage.js?v=night97';
-import {selfKind} from './self-runner.js?v=night92';
+import {selfKind} from './self-runner.js?v=night101';
 import {updateSnowSpeed} from './snow-speed.js?v=night92';
 import {updateSnowRank} from './snow-rank.js?v=night95';
 import {drawTrail} from './afterimages.js?v=night88';
@@ -58,18 +58,18 @@ import {defaultMap,createSelections,mapNames} from './selections.js?v=night99';
 import {createMapPicker} from './map-picker.js?v=night100';
 import {createModePicker} from './modes.js?v=night100';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night100';
+import {renderRun} from './summary.js?v=night101';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night75';
 import {drawStadium} from './stadium.js?v=night74';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night75';
-import {createRoster} from './secrets.js?v=night92';
+import {createRoster} from './secrets.js?v=night101';
 import {encounterRound,scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night83';
 
-import {createSelfSlot} from './self-slot.js?v=night92';
-import {openStudio} from './self-page.js?v=night92';
+import {createSelfSlot} from './self-slot.js?v=night101';
+import {openStudio} from './self-page.js?v=night101';
 
 if (window.nightStyles) await window.nightStyles;
 
@@ -685,7 +685,10 @@ function updateSelf(select=false) {
     if (image.src.startsWith('data:')) image.removeAttribute('src');
   }
   if (offer?.runner.self && restoreDialog.open) {
-    if (available(offer.runner)) $('resumeAvatar').src=avatarUrl(offer.runner);
+    if (available(offer.runner)) {
+      $('resumeAvatar').src=avatarUrl(offer.runner);
+      $('resumeWho').textContent=offer.runner.name+' · '+mapNames[offer.state.scene];
+    }
     else {restoreDialog.close();offer=null;}
   }
   if (mode==='choosing') {
@@ -709,9 +712,9 @@ function editSelf() {
   }
   document.title='自定义角色 · '+gameTitle;
   openStudio({
-    kind:slot.profile?.kind || null,photo:slot.profile?.photo || null,
-    async onSave(kind,photo) {
-      await slot.save(kind,photo);
+    kind:slot.profile?.kind || null,photo:slot.profile?.photo || null,name:slot.profile?.name,
+    async onSave(kind,photo,name) {
+      await slot.save(kind,photo,name);
       updateSelf(true);
     },
     onDelete() {
@@ -1547,8 +1550,8 @@ $('acceptDuel').addEventListener('click',()=>{
   if (race.course.scene==='snow' && !available(ziwei) && !slot.runner) {
     // Keep the invitation pending until the player chooses their template.
     openStudio({
-      async onSave(kind,photo) {
-        await slot.save(kind,photo);
+      async onSave(kind,photo,name) {
+        await slot.save(kind,photo,name);
         progress.acquired('self');
         rosterControl.updateSelf();
         preferredRunner=slot.runner;

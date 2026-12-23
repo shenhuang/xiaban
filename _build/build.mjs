@@ -7,6 +7,7 @@ import {gzipSync} from 'node:zlib';
 import './check-entries.mjs';
 import './check-lessons.mjs';
 import './check-debug.mjs';
+import './check-names.mjs';
 import './check-lanes.mjs';
 import './check-beach.mjs';
 import './check-snow.mjs';
@@ -30,7 +31,7 @@ for (const [name,info] of Object.entries(metafile.outputs)) {
   const editor=name==='self-editor.min.js';
   if ((!editor && name!=='game.min.js') || info.imports.length ||
       modules.some(path=>/^(?:rooms\/|vendor\/|recap\.js|.*\.min\.js)/.test(path) ||
-        (editor ? !['self-editor.js','self-art.js','role-card.js'].includes(path) : path==='self-editor.js'))) {
+        (editor ? !['self-editor.js','self-art.js','role-card.js','player-name.js'].includes(path) : path==='self-editor.js'))) {
     throw Error('Unexpected dependency in '+name+': '+JSON.stringify(info));
   }
   if (new Set(modules).size!==modules.length) throw Error('Conflicting module versions in '+name);

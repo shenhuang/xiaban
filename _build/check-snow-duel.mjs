@@ -28,6 +28,8 @@ function release(s,cancel=false){
 function invite(s) {
   const url=makeChallengeUrl(s);
   assert.ok(url && url.length<500);
+  if (s.runner.self) assert.equal(makeChallengeUrl({...s,runner:{...s.runner,name:'Private'}}),url,
+    'A local display name must never change the challenge');
   const code=new URL(url).searchParams.get('c');
   assert.equal(atob(code.replaceAll('-','+').replaceAll('_','/')).charCodeAt(0),10);
   assert.equal(readChallenge(code.slice(0,-2)),null);
