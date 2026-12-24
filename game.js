@@ -7,7 +7,7 @@ import {initPause} from './pause.js?v=night107';
 import {snowOpponent} from './snow-replay.js?v=night92';
 import {drawSnowStage} from './snow-stage.js?v=night97';
 import {selfKind} from './self-runner.js?v=night101';
-import {updateSnowSpeed} from './snow-speed.js?v=night92';
+import {updateSnowSpeed} from './snow-speed.js?v=night108';
 import {updateSnowRank} from './snow-rank.js?v=night95';
 import {drawTrail} from './afterimages.js?v=night88';
 import {createBoardAudio} from './board-audio.js?v=night98';
@@ -922,6 +922,7 @@ function syncRoundHud() {
   game.classList.toggle('snow',!!state.board);
   $('scoreValue').hidden=!!state.board;
   $('snowSpeed').hidden=!state.board;
+  if (!state.board) $('snowFire').hidden=true;
   $('score').querySelector('.unit').textContent=state.board || state.swimmer?'米':'km';
   $('record').hidden=Boolean(state.course.timeLimit);
   $('raceClock').hidden=!state.course.timeLimit;
@@ -1345,7 +1346,7 @@ function updateProgress() {
   const display=$('points');
   if (tier && display.dataset.tier!==tier) display.dataset.tier=tier;
   if (!tier && display.dataset.tier) delete display.dataset.tier;
-  if (s.board) updateSnowSpeed($('snowSpeed'),s);
+  if (s.board) updateSnowSpeed($('snowSpeed'),$('snowFire'),s,reduceMotion);
   const streak = !s.board && s.streak ? s.streak+' 连击' : '';
   if ($('streak').textContent !== streak) $('streak').textContent=streak;
   const combo = s.board?.chain ? s.board.chain+' 连' : s.streak ? s.multiplier+'×' : '';

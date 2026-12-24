@@ -6,10 +6,47 @@ const ticks=[
   [12,7,3,3,14,9,2,3], [16,5,3,3,17,7,2,3], [20,4,4,5]
 ];
 
+// Roots follow the arch from left to right. The tips bend back in the
+// slipstream, with a shorter bright core inside each tongue of flame.
+const roots=[[6,39,13],[10,32,18],[14,26,12],[20,23,17],[26,21,10],
+  [32,21,17],[39,25,12],[46,30,17],[50,39,14]];
+const heat=['#e54a16','#ff920b','#ffda18','#fff697'];
+function burn(c,frame) {
+  c.clearRect(0,0,56,42);
+  for(let layer=0;layer<heat.length;layer++) {
+    c.fillStyle=heat[layer];
+    for(const [x,y,h] of roots) {
+      const phase=frame*.54+x*1.3;
+      const height=h+Math.round(2*Math.sin(phase)+Math.cos(phase*1.7));
+      for(let i=0;i<height-layer*3;i++) {
+        const u=i/height;
+        const bend=Math.round(u*(2*Math.sin(phase-6*u)-3*u));
+        const width=Math.max(1,Math.round(5*(1-u)+1-layer));
+        c.fillRect(x+bend-width,y-i,2*width,1);
+      }
+    }
+  }
+  for(const x of [12,26,44]) {
+    const rise=(frame+x)%10;
+    c.fillStyle=rise<5?'#ffdf36':'#ff9323';
+    c.fillRect(x-Math.floor(rise/3),10+Math.abs(x-26)/2-rise,2,2);
+  }
+}
+
 // The dial shares the board's real limit. Reserve the gold rim for the
 // same instant the board lights up, even when the speed rounds up early.
-export function updateSnowSpeed(canvas,s) {
+export function updateSnowSpeed(canvas,fire,s,reduceMotion) {
   const full=atTopSpeed(s);
+  // The needle stops at the limit. The fire keeps the course clock, so
+  // a trick freeze or a pause holds the exact same frame.
+  if (fire.hidden===full) fire.hidden=!full;
+  if (full) {
+    const frame=reduceMotion?0:Math.floor(s.time*16);
+    if (fire.dataset.frame!==String(frame)) {
+      burn(fire.getContext('2d'),frame);
+      fire.dataset.frame=frame;
+    }
+  }
   const speed=full?topKmh:Math.min(topKmh-.1,Math.round(s.velocity*kmhPerUnit*10)/10);
   if (canvas.getAttribute('aria-valuenow')===String(speed)) return;
   if (!canvas.hasAttribute('aria-valuemax')) canvas.setAttribute('aria-valuemax',topKmh);

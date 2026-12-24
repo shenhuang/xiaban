@@ -32,7 +32,7 @@
     }
     .entryLoad img {max-width:86vw}
   </style>
-  <link rel="stylesheet" href="./style.css?v=night104" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./style.css?v=night108" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./modes.css?v=night100" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./choices.css?v=night101" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
@@ -97,7 +97,10 @@
     <div id="gameInfo" hidden>
       <div id="ghostPace" hidden></div>
       <div id="points">
-        <div class="chainLine"><canvas id="snowSpeed" width="44" height="24" role="meter" aria-label="滑行速度（公里每小时）" aria-valuemin="0" hidden></canvas><span id="streak"></span><span id="combo"></span></div>
+        <div class="chainLine">
+          <canvas id="snowFire" width="56" height="42" aria-hidden="true" hidden></canvas>
+          <canvas id="snowSpeed" width="44" height="24" role="meter" aria-label="滑行速度（公里每小时）" aria-valuemin="0" hidden></canvas><span id="streak"></span><span id="combo"></span>
+        </div>
         <span id="scoreValue"></span>
         <div id="timeBar"><i></i></div>
       </div>
@@ -414,6 +417,6 @@
       }));
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.min.js?v=night107"></script>
+  <script id="gameModule" type="module" src="./game.min.js?v=night108"></script>
 </body>
 </html>
