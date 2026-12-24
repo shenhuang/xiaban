@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {poolFrame,kickCycle} from '../swim-camera.js';
+import {dolphinLight} from '../dolphin.js';
 import {builtIns,surfer} from '../runners.js';
 import {createSelections,allowedMap,defaultMap,defaultMode} from '../selections.js';
 import {sceneFor} from '../race.js';
@@ -162,6 +163,22 @@ for (const stroke of [.12,.38,.49,.81]) {
   assert.equal(b.breathCycle,null);
   assert.deepEqual(b,saved);
 }
+// Both the opacity and markings must build with speed, without
+// hiding the athlete. Reduced motion keeps the outline but no flash.
+const light=(speed,reduced=false)=>dolphinLight({...flying,speed},reduced);
+assert.equal(dolphinLight(staged,false).alpha,0);
+assert.equal(dolphinLight({...flying,flow:undefined},false).alpha,0);
+let prev=light(4);
+assert.ok(prev.alpha>0 && prev.detail===0);
+for (const speed of [4.5,5,5.4,6.5,8.5,10.56]) {
+  const next=light(speed);
+  assert.ok(next.alpha>prev.alpha && next.alpha<1);
+  assert.ok(speed<=5.4?next.detail>prev.detail:next.burst>prev.burst);
+  assert.ok(light(speed,true).alpha<next.alpha);
+  assert.equal(light(speed,true).burst,0);
+  prev=next;
+}
+
 // The fourth ruleset reserves the old top speed for clean actions.
 // An early breath damps the wake and the kick. Restore the fading shadow
 // mid-stroke, then require a real recovery before it can reappear.
@@ -257,6 +274,15 @@ tick(wall);
 assert.equal(wall.phase,'wall');
 assert.equal(wall.meters,48);
 assert.equal(wall.chokes,0);
+near(wall.wallPace,wall.speed);
+const approachLight=dolphinLight(wall,false);
+const plant=snapshot(wall);
+tick(plant,88);
+assert.ok(plant.speed<2);
+assert.deepEqual(dolphinLight(snapshot(plant),false),approachLight);
+// A pre-halo v4 save has no approach speed. It remains resumable.
+delete plant.wallPace;
+assert.ok(dolphinLight(snapshot(plant),false).alpha>0);
 // At the same stroke phase there is no backward lurch at 48 m.
 // Both ends zoom to the same contact point, without exposing blank edges.
 for (const [w,h] of [[320,480],[390,844],[410,270],[844,390],[768,1024]]) {
@@ -365,7 +391,7 @@ for (const [offset,grade] of [[.05,'PERFECT'],[.10,'PERFECT'],[.16,'GREAT'],[.21
 assert.ok(pushAt(.20).speed>speeds.MISS && pushAt(.20).speed<previousPush);
 
 for (const patch of [{target:201},{phase:'unknown'},{meters:-1},{oxygen:1.01},{reaction:NaN},
-  {time:Infinity},{lengths:2},{wallTap:.19},{goldEnd:.93},{perfectBreaths:4},{speed:200},{version:5},{version:undefined},{flow:-.01},{flow:NaN},{flow:1.1},{perfectFlow:false}])
+  {time:Infinity},{lengths:2},{wallPace:NaN},{wallPace:100},{wallTap:.19},{goldEnd:.93},{perfectBreaths:4},{speed:200},{version:5},{version:undefined},{flow:-.01},{flow:NaN},{flow:1.1},{perfectFlow:false}])
   assert.equal(validSwim({...wall,...patch},easy),false);
 assert.equal(validSwim(wall,swimCourse('hard')),false);
 assert.equal(validSwim(wall,{...easy,scene:'beach'}),false);

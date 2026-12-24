@@ -99,6 +99,6 @@ export function poolFrame(b,w,h,reduced) {
   const zoom=1+close*(min(h<440?2.43:3.18,.632*w/u)-1);
   const wallX=(dir>0?.76:.24)*w,wallY=line+.087*u;
   const targetX=wallX+(w*.5-wallX)*close,targetY=wallY+(h*(h<440?.568:.536)-wallY)*close;
-  return {line,u,ppm,origin,x,meterX,dy,laneDir:dir,dir:flip?-dir:dir,pose,p,cycle,intensity,power,beats,
+  return {line,u,ppm,origin,x,meterX,dy,dir:flip?-dir:dir,pose,p,cycle,intensity,power,beats,
     rush:dir*rush,zoom,close,wallX,wallY,targetX,targetY};
 }

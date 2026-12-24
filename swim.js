@@ -106,6 +106,7 @@ function kickSpeed(b) {
   return rules(b).kick*(1.65+2.3*drive+(2+2.85*drive)*(1-b.p)**2);
 }
 function kick(b,cue) {
+  if (b.wallPace!=null) b.wallPace=null;
   b.p=0;
   b.speed=kickSpeed(b);
   b.stroke=0;
@@ -124,6 +125,7 @@ function advance(b,dt,cue) {
       enter(b,'finish',cue);
     }
   } else if (b.meters>=wall-approach) {
+    if (b.version>=4) b.wallPace=b.speed;
     b.meters=wall-approach;
     b.wallTap=null;
     b.drive=0;
@@ -242,6 +244,7 @@ export function validSwim(b,c) {
     b.target===preset.target && b.poolLength===poolLength && b.goldStart===goldStart &&
     b.goldEnd===goldEnd && b.wallReady===wallReady && b.wallStart===wallStart && b.wallEnd===wallEnd &&
     typeof b.held==='boolean' && [b.clock,b.time,b.phaseTime,b.meters,b.speed,b.resultAt,b.delay].every(nonnegative) &&
+    (b.wallPace==null || (nonnegative(b.wallPace)&&b.wallPace<=maxPush*kick)) &&
     b.time<=b.clock && b.phaseTime<=b.clock && b.resultAt<=b.clock && b.speed<=maxPush*kick+1e-9 &&
     b.delay>=1.35 && b.delay<=2.55 && b.meters<b.target && progress>=0 && progress<poolLength &&
     (b.breathCycle==null || (Number.isFinite(b.breathCycle)&&b.breathCycle>=-.58&&b.breathCycle<=.74)) &&

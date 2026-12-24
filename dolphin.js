@@ -1,154 +1,169 @@
-// A submerged silhouette. Build the spine from unit-length segments so
-// the snout can lead a turn while the flukes are still driving into it.
-const {PI,cos,sin,min,max,abs,round}=Math,tau=PI*2;
+// The halo shares the swimmer's 100-unit skeleton and camera. A single
+// translucent layer keeps overlapping fins from turning opaque.
+const {min,max,abs,hypot}=Math;
 const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 const mix=(a,b,t)=>a+(b-a)*t;
-const length=100;
+// Leave space below the hips for both flukes during the vertical tuck.
+const half=112;
 let layer;
-function silhouette(beat,amplitude,pitch,bend) {
+
+export function dolphinLight(b,reduced) {
+  // The approach runs in slow motion. Carry the incoming definition to
+  // the plant, then let the push take it up to the brightest rim.
+  const entry=b.wallPace??5.4;
+  const pace=b.phase==='turn'?mix(entry,4.38+6.18*b.drive,ease(b.p)):b.phase==='wall'?entry:b.speed;
+  const detail=ease((pace-4)/1.35);
+  const burst=reduced?0:ease((pace-5.4)/3.5);
+  const launch=b.phase==='dive'?ease((b.p-.10)/.26):1;
+  const alpha=ease(b.flow??0)*launch*(.23+.36*detail+.12*burst)*(reduced?.72:1);
+  return {alpha,detail,burst};
+}
+
+// Mid-turn the sprite changes facing. Keep all guides in the incoming
+// frame until the tail has followed the nose through the bend.
+const tuck=[
+  [69,-3, 49,-1, 25,-2, 0,1, -21,3, -43,2, -64,1],
+  [33,-55, 24,-32, 13,-15, 0,1, -6,21, -14,43, -18,59],
+  [-36,-55, -10,-48, -2,-25, -9,-1, -5,16, 10,21, 17,9],
+  [-68,-32, -40,-27, -17,-15, 0,1, 11,12, 25,13, 34,3],
+  [-96,-3, -60,-1, -25,-2, 0,1, 21,3, 43,2, 64,1]
+];
+function spline(a,b,c,d,t) {
+  return mix(b,c,t*t*(3-2*t))+.5*t*(1-t)*((c-a)*(1-t)-(d-b)*t);
+}
+function guides(v,pose,p) {
+  if (pose==='turn') {
+    const i=min(3,Math.floor(p*4));
+    return tuck[i].map((x,j)=>spline(tuck[max(i-1,0)][j],x,tuck[i+1][j],tuck[min(i+2,4)][j],p*4-i));
+  }
+  const [fx,fy]=v.face,[sx,sy]=v.shoulder,[hx,hy]=v.hip;
+  const [kx,ky,ax,ay,tx,ty]=v.leg;
+  const hand=ease((v.arm[2]-sx-24)/20);
+  const nose=mix(.82*fy+.18*sy,mix(fy,v.arm[3],.72),hand);
+  const fold=pose==='glide'?ease(p):0;
+  // Smooth the two hinges of the kick into one continuous tail stock.
+  const knee=mix(ky,(hy+ay)/2,.52),ankle=mix(ay,(ky+ty)/2,.55);
+  return [mix(96,69,fold),nose,fx+21-11*fold,mix(fy,nose,.58),sx,sy-1,hx,hy,
+    kx,knee-1, ax,ankle-1, tx-12,ty+.36*(ty-ay)];
+}
+
+function silhouette(v,pose,p,detail,burst) {
   if (!layer) {
     const canvas=document.createElement('canvas');
-    canvas.width=184;canvas.height=160;
+    canvas.width=canvas.height=half*2;
     layer=canvas.getContext('2d');
+    layer.lineJoin='round';
   }
   const c=layer;
-  c.clearRect(0,0,184,160);
-  const path=[];
-  let x=0,y=0,left=0,right=0,top=0;
-  for (let i=0;i<=length;i++) {
-    const t=i/length;
-    const roll=ease((bend-.51*t)/.49);
-    const wave=amplitude*(.20+.57*t*t)*cos(tau*(beat-.93*t+.12));
-    const angle=PI*roll+(1-2*roll)*(pitch+.15-.34*t+wave);
-    const dx=cos(angle),dy=sin(angle);
-    path.push({x,y,dx,dy,bank:cos(PI*roll)});
-    left=min(left,x);right=max(right,x);top=min(top,y);
-    x-=dx;y-=dy;
-  }
-  const ox=round(92-(left+right)/2),oy=round(33-top);
+  c.clearRect(0,0,half*2,half*2);
   c.save();
-  c.translate(ox,oy);
-  const navy='#032859',blue='#073e79',aqua='#55e1f9',ice='#c0ffff';
-  // Points are (distance down spine, distance from centreline). Draw the
-  // whole shape to one layer before applying its transparency in the pool.
-  function point(i,d) {
-    const p=path[i];
-    return [p.x-p.dy*d,p.y+p.dx*d];
+  c.translate(half,half);
+  const turn=pose==='turn',guidesXY=guides(v,pose,p);
+  const at=(i,j)=>guidesXY[2*min(6,max(0,i))+j];
+  const axis=(i,j,t)=>spline(at(i-1,j),at(i,j),at(i+1,j),at(i+2,j),t);
+  const path=[];
+  for(let i=0;i<=100;i++) {
+    const s=i*.06,k=min(5,Math.floor(s)),t=s-k;
+    const bank=turn?1-2*ease((p-.26-.003*i)/.28):1;
+    path.push({x:axis(k,0,t),y:axis(k,1,t),bank});
   }
-  function paint(color,...points) {
+  for(let i=0;i<=100;i++) {
+    const a=path[max(0,i-4)],b=path[min(100,i+4)];
+    const len=hypot(a.x-b.x,a.y-b.y)||1;
+    path[i].dx=(a.x-b.x)/len;path[i].dy=(a.y-b.y)/len;
+  }
+  // A dark outer stroke holds the shape against both the white wake
+  // and the bright lane divider. Build finer facets as pace increases.
+  const blue='#053394',navy='#001345',mint='#54fffa',white='#f6ffff';
+  function fill(color,path,edge=false) {
     c.beginPath();
-    for(let i=0;i<points.length;i+=2) c.lineTo(...point(points[i],points[i+1]));
+    for(let i=0;i<path.length;i+=2)c.lineTo(path[i],path[i+1]);
     c.closePath();
-    c.fillStyle=color;
-    c.fill();
+    if(edge) {
+      if(detail>0) {
+        c.globalAlpha=.23*detail+.14*burst;
+        c.lineWidth=9+3*burst;c.strokeStyle=mint;c.stroke();
+        c.globalAlpha=1;
+      }
+      c.lineWidth=5.4+2*detail;c.strokeStyle=navy;c.stroke();
+      c.lineWidth=1.9+2.5*detail;c.strokeStyle=mint;c.stroke();
+    }
+    c.fillStyle=color;c.fill();
   }
-  function fin(i,d,bank,color,shape) {
-    const p=path[i];
+  function body(color,points,edge=false) {
+    const xy=[];
+    for(let j=0;j<points.length;j+=2){
+      const q=path[points[j]],d=points[j+1]*(edge?1:q.bank);
+      xy.push(q.x-q.dy*d,q.y+q.dx*d);
+    }
+    fill(color,xy,edge);
+  }
+  function fin(i,d,bank,color,points,edge=false) {
+    if(abs(bank)<.025)return;
+    const q=path[i];
     c.save();
-    c.transform(p.dx,p.dy,-p.dy*bank,p.dx*bank,p.x-p.dy*d,p.y+p.dx*d);
-    c.beginPath();
-    for(let j=0;j<shape.length;j+=2) c.lineTo(shape[j],shape[j+1]);
-    c.closePath();c.fillStyle=color;c.fill();
+    c.transform(q.dx,q.dy,-q.dy*bank,q.dx*bank,q.x-q.dy*d,q.y+q.dx*d);
+    fill(color,points,edge);
     c.restore();
   }
-  const tail=path[length];
-  const spread=.72+.27*abs(sin(beat*tau))+.40*(1-abs(tail.bank));
-  const sweep=-amplitude*3*sin(tau*(beat-.1));
-  for (const side of [-1,1]) {
-    fin(length,0,side*spread,side<0?blue:navy,
-      [4,0,1,4,-3,8,-9,12,-16+sweep*side,14,-11,9,-8,2,-9,0]);
-    fin(length,0,side*spread,aqua,[1,3,-4,8,-13+sweep*side,13,-7,9,-2,4]);
+  const bank=path[53].bank,flipper=path[31].bank;
+  const spread=1+.23*abs(path[100].dy);
+  const dorsal=[17,0,8,-9,1,-18,-10,-24,-23,-25,-16,-18,-13,-11,-15,-4,-23,3,16,5];
+  const wing=[8,-1,5,9,-2,18,-14,25,-23,26,-15,17,-10,6,-8,-1];
+  for(const sign of [-1,1]) {
+    fin(100,0,sign*spread,blue,[5,0,0,8,-8,17,-20,23,-28,24,-20,16,-15,6,-16,0],true);
   }
-  const bank=path[47].bank,flipper=path[28].bank;
-  fin(28,5*flipper,flipper,blue,[4,0,1,7,-6,12,-10,12,-6,5,-6,0]);
-  fin(47,-7*bank,bank,navy,[9,0,3,-4,-2,-10,-8,-13,-13,-13,-10,-10,-9,-5,-12,-2,-16,0,-13,3,7,4]);
-  fin(47,-7*bank,bank,aqua,[8,0,2,-4,-2,-10,-8,-13,-13,-13,-6,-11,-2,-8,1,-4,4,0]);
-  const profile=[[0,1,3],[1,0,4],[8,0,5],[10,-4,6],[13,-7,7],[18,-9,8],
-    [27,-10,10],[36,-10,10],[45,-9,9],[55,-8,8],[65,-7,6],[76,-5,4],[88,-3,3],[96,-2,2],[100,-2,2]];
-  // The visible side rolls from dorsal to ventral as the head banks.
-  // Reflect markings separately so the body never collapses to a line.
-  const side=(color,...points)=>{
-    for (let j=0;j<points.length;j+=2) points[j+1]*=path[points[j]].bank;
-    paint(color,...points);
-  };
+  fin(53,-12*bank,bank,blue,dorsal,true);
+  fin(31,10*flipper,flipper,blue,wing,true);
+  const profile=[[0,0,6],[2,-1,7],[9,-2,9],[11,-10,10],[14,-15,12],[20,-19,16],
+    [28,-20,19],[36,-20,20],[44,-19,19],[54,-17,16],[64,-15,14],[74,-12,11],
+    [84,-8,8],[94,-5,5],[100,-4,4]];
   const outline=[];
-  // Keep the torso's full thickness even when the fins roll edge-on.
-  for (const [i,a,b] of profile) outline.push(i,mix(a,-b,.5-.5*path[i].bank));
-  for (let j=profile.length-1;j>=0;j--) {
+  for(const [i,a,b] of profile) outline.push(i,mix(a,-b,.5-.5*path[i].bank));
+  for(let j=profile.length-1;j>=0;j--) {
     const [i,a,b]=profile[j];
     outline.push(i,mix(b,-a,.5-.5*path[i].bank));
   }
-  paint(navy,...outline);
-  side(blue,8,0,13,-6,22,-9,36,-9,48,-8,62,-6,76,-4,91,-2,77,-2,59,-2,42,-3,25,-3,14,0);
-  side(aqua,0,1,8,0,10,-4,13,-7,18,-9,27,-10,36,-10,45,-9,36,-8,26,-8,17,-7,12,-5,9,1);
-  side(ice,11,-5,15,-8,24,-9,17,-7);
-  side(aqua,57,-8,66,-7,78,-5,95,-2,77,-3,68,-5);
-  side('#1685ae',1,3,11,4,19,4,28,3,42,4,62,6,49,7,36,8,20,7,9,5);
-  fin(30,4*flipper,flipper,navy,[5,-1,2,6,-6,13,-13,16,-17,16,-11,10,-7,1,-3,-1]);
-  fin(30,4*flipper,flipper,'#125b93',[3,0,-1,6,-9,13,-5,6,-3,1]);
-  side(ice,15,0,17,-1,18,0,16,1);
+  body(blue,outline,true);
+  c.globalAlpha=ease(detail*1.9);
+  body('#007fde',[9,-2,14,-14,21,-18,36,-19,55,-16,68,-13,93,-5,77,-6,57,-7,41,-10,24,-11,16,-9]);
+  body('#41e2f2',[0,5,10,7,23,9,46,7,63,6,82,7,66,11,50,16,35,19,24,17,12,11]);
+  fin(31,10*flipper,flipper,navy,wing);
+  fin(53,-12*bank,bank,'#00b7db',[12,-1,1,-18,-10,-24,-23,-25,-11,-19,-5,-9,-2,-4]);
+  for(const sign of [-1,1])fin(100,0,sign*spread,'#00aeeb',[2,3,-7,16,-23,23,-15,15,-9,5]);
+  c.globalAlpha=ease((detail-.26)/.74);
+  body(white,[0,0,9,-2,11,-10,14,-15,21,-19,33,-20,22,-16,15,-12,12,-7,10,0]);
+  body(white,[1,5,14,8,22,8,32,7,24,11,13,10]);
+  body(white,[58,-16,78,-11,94,-5,76,-8]);
+  body(navy,[10,2,13,-3,17,-2,15,3,12,4]);
+  body(white,[12,1,13,-2,15,-1,14,2]);
+  body(mint,[2,6,9,7,15,5,11,9]);
+  body(white,[47,17,65,13,83,8,72,12,58,16]);
+  fin(53,-12*bank,bank,white,[8,-7,1,-18,-10,-24,-23,-25,-11,-21,-3,-15]);
+  fin(31,10*flipper,flipper,mint,[7,3,4,11,-4,19,-19,25,-6,17,3,8]);
+  for(const sign of [-1,1])fin(100,0,sign*spread,white,[2,4,-7,16,-26,24,-14,17,-5,10]);
+  c.globalAlpha=burst;
+  body('#fffac0',[20,-19,39,-20,56,-17,38,-17]);
+  fin(53,-12*bank,bank,white,[3,-5,-4,-15,-12,-20,-7,-12]);
+  for(const sign of [-1,1])fin(100,0,sign*spread,white,[-6,7,-16,15,-10,8,-5,4]);
+  body(white,[55,15,76,10,92,5,75,8]);
   c.restore();
-  return {ox,oy,right,top};
 }
 
-export function drawDolphin(c,b,f,w,h,reduced) {
-  const {u,line,zoom,wallX,close,cycle}=f;
-  const {phase,p}=b,wall=phase==='wall',turn=phase==='turn',kick=phase==='kick';
-  const incoming=wall||turn;
-  const dir=f.laneDir;
-  const lift=f.pose==='breath'?ease((f.p-.18)/.28)*(1-ease((f.p-.5)/.22)):0;
-  let beat=kick?cycle:2*cycle,amp=kick?1:.72;
-  let pitch=-.18*lift,depth=.55+.77*f.dy-.09*lift;
-  let bend=0;
-  if (phase==='dive') {
-    pitch=.41*sin(PI*p);
-    depth=.53-.24*sin(PI*p)+.185*p;
-    amp=ease((p-.75)*4);
-    beat=p;
-  } else if (kick) {
-    // The chest changes course before the tail as the swimmer surfaces.
-    pitch=.11*sin(tau*p);
-    depth+=sin(PI*p)*(.14+.095*sin(tau*(cycle+.10)));
-    amp*=.7+.3*sin(PI*p);
-  } else if (incoming) {
-    const coil=t=>.56*ease((t-.12)/.50)+.035*ease((t-.62)/.38);
-    const plant=coil(max(.62,b.wallTap??1));
-    bend=wall?coil(p):mix(plant,1,ease(p));
-    amp=wall?.72*(1-ease(p/.24)):.7*ease(p);
-    beat=wall?2*b.stroke:0;
-    depth=.55;
-  } else if (f.pose==='glide') amp*=1-f.p;
-  const {ox,oy,right,top}=silhouette(beat,reduced?0:amp,pitch,bend);
-  // The shadow is deeper than the swimmer. Give it less parallax on the
-  // punch-in and keep the hinge of the turn on the water side of the wall.
-  const unit=u/zoom,scale=unit*(.0155+.0015*close);
-  let x=f.x+dir*.70*u,y=line+depth*u;
-  if (incoming) {
-    const fold=wall?ease(p/.22):1-ease(p);
-    const x0=wall?x:wallX-dir*1.82*u;
-    const roomX=.47+.30*ease((bend-.13)/.39);
-    x=mix(x0,wallX-dir*(right*scale+roomX*unit),fold);
-    // During recoil the camera is still tight. Ease the nose clear
-    // of the edge until there is enough room for the full push.
-    const space=(dir>0?f.targetX:w-f.targetX)/zoom;
-    const stretch=dir*(wallX-x);
-    const inset=max(0,stretch-space+.45*unit);
-    x+=dir*inset*inset/(inset+.26*unit);
-    const room=(h-f.targetY)/u;
-    const clearance=min(1.05,room*.31)*unit;
-    const y0=wall?.55:.704;
-    y=mix(line+y0*u,f.wallY+clearance-top*scale,fold);
-  } else if (kick && b.lengths) {
-    // Leave room for the flukes as the tail pushes away from the wall.
-    x+=dir*.56*u*(1-ease(p/.085));
-  }
+export function drawDolphin(c,b,f,v,reduced) {
+  const {alpha,detail,burst}=dolphinLight(b,reduced);
+  if(!alpha)return;
+  const {u,x,dir,origin,ppm,dy,pose,p}=f;
+  silhouette(v,pose,p,detail,burst);
   c.save();
   c.beginPath();
-  c.rect(f.origin,line,b.poolLength*f.ppm,h);
+  c.rect((origin-x)*dir,-2*u,b.poolLength*ppm*dir,4*u);
   c.clip();
-  c.globalAlpha*=ease(b.flow)*(reduced?.48:.72)*(phase==='dive'?ease((p-.28)*2.6):1);
-  c.translate(x,y);
-  c.scale(dir*scale,scale);
-  c.drawImage(layer.canvas,-ox,-oy);
+  c.translate(0,u*dy);
+  c.rotate(v.rotate||0);
+  const facing=pose==='turn' && p>=.5?-1:1;
+  c.scale(facing*u/100,u/100);
+  c.globalAlpha*=alpha;
+  c.drawImage(layer.canvas,-half,-half);
   c.restore();
 }

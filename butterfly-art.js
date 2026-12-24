@@ -314,17 +314,19 @@ function paint(avatar,pose,v,oy,water) {
   }
 }
 
-let lastAvatar,lastPose,lastWater;
-export function drawButterfly(ctx,avatar,x,y,u,pose,p,t,reduced,waterY=Infinity,cycle=pose==='kick'?null:p,power=1) {
+let lastAvatar,lastPose,lastWater,lastJoints;
+export function drawButterfly(ctx,avatar,x,y,u,pose,p,t,reduced,waterY=Infinity,cycle=pose==='kick'?null:p,power=1,underlay=null) {
   const oy=pose==='block'||pose==='set'?111:72;
   const water=Math.round(2*(oy+100*(waterY-y)/u));
   // Waiting on the block and gliding up to a turn use the same sprite
   // for many frames. Reuse the working canvas without keeping an atlas.
   if(lastAvatar!==avatar || lastPose!==pose || lastWater!==water || (pose!=='set' && pose!=='reach')) {
-    paint(avatar,pose,action(pose,clamp(p),reduced?0:t,cycle,clamp(power)),oy,water);
+    lastJoints=action(pose,clamp(p),reduced?0:t,cycle,clamp(power));
+    paint(avatar,pose,lastJoints,oy,water);
     lastAvatar=avatar;lastPose=pose;lastWater=water;
   }
   ctx.save();ctx.imageSmoothingEnabled=false;
+  if(underlay)underlay(ctx,lastJoints);
   const k=u/100;
   ctx.drawImage(layer.canvas,x-84*k,y-oy*k,168*k,144*k);
   ctx.restore();

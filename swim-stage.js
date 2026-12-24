@@ -1,10 +1,10 @@
-import {poolFrame,kickCycle} from './swim-camera.js?v=night106';
+import {poolFrame,kickCycle} from './swim-camera.js?v=night107';
 import {words,wallCue,breathCue} from './swim-qte.js?v=night105';
 import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night105';
-import {drawButterfly} from './butterfly-art.js?v=night106';
-import {drawDolphin} from './dolphin.js?v=night106';
+import {drawButterfly} from './butterfly-art.js?v=night107';
+import {drawDolphin} from './dolphin.js?v=night107';
 import {pickerBack} from './picker-header.js?v=night71';
-import {swimCourse} from './swim.js?v=night106';
+import {swimCourse} from './swim.js?v=night107';
 
 const {sin,PI,round,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x));
@@ -168,7 +168,7 @@ export function poolPortrait(avatar) {
   drawButterfly(canvas.getContext('2d'),avatar,126,169,156,'block',.45,.1,true);
   return canvas;
 }
-function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas.width,cycle=p,intensity=1,power=1,beats=4) {
+function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas.width,cycle=p,intensity=1,power=1,beats=4,underlay=null) {
   c.save();
   c.translate(x,line);
   c.scale(dir,1);
@@ -180,7 +180,7 @@ function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas
     spray(c,u,dy,pose,p,t,cycle,intensity,beats);
     c.restore();
   }
-  drawButterfly(c,avatar,0,u*dy,u,pose,p,t,reduced,0,cycle,power);
+  drawButterfly(c,avatar,0,u*dy,u,pose,p,t,reduced,0,cycle,power,underlay);
   c.restore();
 }
 export function drawPoolPreview(c,w,h,avatar,t,reduced,show=true,style='map') {
@@ -254,8 +254,8 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false) {
     c.translate(-wallX,-wallY);
   }
   drawNatatorium(c,w,h,line,u,origin,ppm,clock,reduced,f.rush);
-  if (!demo && b.flow>0) drawDolphin(c,b,f,w,h,reduced);
-  swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,clock,reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity,f.power,f.beats);
+  const halo=!demo && b.flow>0?(ctx,v)=>drawDolphin(ctx,b,f,v,reduced):null;
+  swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,clock,reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity,f.power,f.beats,halo);
   drawPoolSurface(c,w,h,line,u,origin,ppm,clock,reduced);
   c.restore();
   if (wall||turn) wallCue(c,b,w,h,f,reduced,demo);
