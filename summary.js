@@ -1,4 +1,4 @@
-import {swimTime} from './swim-stage.js?v=night111';
+import {swimTime} from './swim-stage.js?v=night113';
 import {defaultSelfName} from './self-runner.js?v=night101';
 import {snowName,goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night92';
 import {drinksFor} from './drinks.js?v=night32';
@@ -350,7 +350,7 @@ export function renderRun(run) {
     write('resultScore',swimTime(b.time));
     write('comboBest',b.lengths+' 趟');
     document.getElementById('pitCount').hidden=true;
-    write('comment',b.chokes?'下一趟，看到黄条就换气！':b.perfectTurns===b.turns?'每次都蹬准了，像海豚一样快！':'触壁！下次再快一点。');
+    write('comment',b.chokes?'下一趟，进红区就换气！':b.perfectTurns===b.turns?'每次都蹬准了，像海豚一样快！':'触壁！下次再快一点。');
     write('durationLabel','完赛用时');
     write('duration',swimTime(b.time));
     const aimed=b.angle!=null;

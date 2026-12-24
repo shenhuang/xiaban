@@ -1,9 +1,12 @@
-import {diveAngle,diveGrade,diveGauge} from './swim.js?v=night111';
+import {diveAngle,diveGrade,diveGauge,breathTarget,breathGrade} from './swim.js?v=night113';
 
 // Draw in screen coordinates. The fixed target and the words stay legible
 // even when the camera is moving or the player has reduced motion enabled.
 const {PI,sin,cos,min,max,round}=Math,tau=PI*2;
 const navy='#081435',gold='#ffcd32',ice='#6ffaff',white='#fffff4',red='#ff795d';
+// Launch and breathing share one palette. Wall timing keeps its gold rings.
+const hot='#ff334f',scarlet='#ff5263';
+export const gradeInk=grade=>grade==='PERFECT'?scarlet:grade==='GREAT'?gold:ice;
 const clamp=x=>max(0,min(1,x));
 export function words(c,text,x,y,size,color=white,limit) {
   c.font=round(size)+'px Arcade, sans-serif';
@@ -42,10 +45,10 @@ function tap(c,text,x,y,size,color) {
 export function diveCue(c,b,w,h,f,reduced,demo) {
   const r=min(w*.455,h*.38,280),unit=max(1,r/138);
   const x=f.x+f.u*.52,y=f.line-f.u*.66;
-  const {greatStart:a,goldStart:g,goldEnd:z,greatEnd:e}=diveGauge;
+  const {greatStart:a,perfectStart:g,perfectEnd:z,greatEnd:e}=diveGauge;
   const angle=p=>diveAngle(p)*PI/180;
   const grade=diveGrade(b.p),perfect=grade==='PERFECT';
-  const tint=perfect?gold:grade==='GREAT'?ice:red;
+  const tint=gradeInk(grade);
   const bandWidth=max(10,.105*r);
   c.save();
   c.translate(x,y);
@@ -53,19 +56,19 @@ export function diveCue(c,b,w,h,f,reduced,demo) {
   c.arc(0,0,r,angle(0),angle(1));c.closePath();
   c.fillStyle='#03133475';c.fill();
   circle(c,r,bandWidth+7*unit,navy,angle(0)-.025,angle(1)+.025);
-  for (const [lo,hi,col] of [[0,a,red],[a,g,ice],[g,z,gold],[z,e,ice],[e,1,red]]) {
+  for (const [lo,hi,col] of [[0,a,ice],[a,g,gold],[g,z,hot],[z,e,gold],[e,1,ice]]) {
     circle(c,r,bandWidth,col,angle(lo)+.008,angle(hi)-.008);
     circle(c,r+bandWidth*.33,bandWidth*.22,'#fff9',angle(lo)+.008,angle(hi)-.008);
   }
   // A fixed sight mark on the far side of the rail leaves room for
-  // the moving arrowhead. Its tip touches the centre of the gold arc.
+  // the moving arrowhead. Its tip touches the centre of the red arc.
   c.save();
   c.rotate(angle(.5));
   const edge=r+bandWidth*.5;
   c.strokeStyle=navy;c.lineWidth=unit*2.5;c.lineJoin='round';
   c.beginPath();c.moveTo(edge,0);c.lineTo(edge+unit*11,-unit*7);
   c.lineTo(edge+unit*11,unit*7);c.closePath();
-  c.fillStyle=perfect?white:gold;c.stroke();c.fill();
+  c.fillStyle=perfect?white:hot;c.stroke();c.fill();
   c.restore();
   c.save();
   c.rotate(angle(b.p));
@@ -74,7 +77,7 @@ export function diveCue(c,b,w,h,f,reduced,demo) {
   c.lineTo(r-bandWidth*1.4,-2*unit);c.lineTo(r-bandWidth*1.4,-7*unit);
   c.lineTo(r,0);c.lineTo(r-bandWidth*1.4,7*unit);
   c.lineTo(r-bandWidth*1.4,2*unit);c.lineTo(0,3*unit);
-  c.closePath();c.fillStyle=perfect?gold:white;c.stroke();c.fill();
+  c.closePath();c.fillStyle=perfect?scarlet:white;c.stroke();c.fill();
   c.restore();
   circle(c,6*unit,9*unit,navy);
   circle(c,6*unit,3*unit,tint);
@@ -85,10 +88,10 @@ export function diveCue(c,b,w,h,f,reduced,demo) {
     band(c,tx-1.42*size,-1.55*size,2.84*size,1.47*size,navy);
     words(c,round(diveAngle(b.p))+'°',tx,-.78*size,size,tint);
     const pulse=perfect&&!reduced?sin(PI*(b.p-g)/(z-g)):0;
-    tap(c,'TAP',(r+size*2.46)*cos(angle(.5)),(r+size*2.46)*sin(angle(.5)),
-      size*(.91+.17*pulse),perfect?gold:white);
+    if (perfect) tap(c,'TAP',(r+size*2.46)*cos(angle(.5)),(r+size*2.46)*sin(angle(.5)),
+      size*(.91+.17*pulse),scarlet);
     const hintY=min(.89*h,f.line+max(1.25*f.u,r*.77));
-    words(c,'指针进金区，轻点跳发',w*.5-x,hintY-y,size,perfect?gold:white,w*.9);
+    words(c,'指针进红区，轻点跳发',w*.5-x,hintY-y,size,perfect?scarlet:white,w*.9);
   }
   c.restore();
 }
@@ -185,67 +188,68 @@ export function wallCue(c,b,w,h,f,reduced,demo) {
   }
   c.restore();
 }
-// Keep the timing lane still as the body surges below it. Brackets converge
-// on the yellow zone before it opens, then the remaining bar is the timer.
+// The red cap is short. Use the entire yellow approach to preview the
+// tap, then drain the red ring over the exact remaining PERFECT time.
 export function breathCue(c,b,w,h,f,reduced,demo) {
   const {goldStart:a,goldEnd:z,oxygen:n}=b,breathing=b.phase==='breath';
-  const late=n>z && !breathing,ready=n>=a && n<=z && !breathing;
+  const target=breathTarget(b),stop=b.version>=7?1:z;
+  const grade=breathGrade(b),ready=!breathing && grade==='PERFECT';
+  const late=!breathing && n>stop,prepare=!breathing && n>=a && n<target;
   const size=demo?11:min(29,max(15,min(w,h)*.046));
-  const span=min(w*.4,size*8.8),d=max(7,round(size*.65));
+  const span=min(w*.48,size*10),d=max(7,round(size*.65));
   const r=size*1.26;
-  // Reserve the entire end cap even on the last side of a small screen.
   const left=round(max(8,min(w-span-(demo?8:2.65*r),f.meterX-span*.5)));
   const y=round(f.line-max(f.u*(demo?.86:.98),d*3.6));
-  const end=left+n*span;
   c.save();
   c.translate(left,y);
-  c.fillStyle=navy;
-  c.fillRect(-3,-3,span+6,d+6);
+  c.fillStyle=navy;c.fillRect(-3,-3,span+6,d+6);
   c.fillStyle='#1f4067';c.fillRect(0,0,span,d);
-  c.fillStyle=ready?'#ffbd1c':'#b57518';c.fillRect(a*span,0,span*(z-a),d);
-  if(z<1) {
-    c.fillStyle=late?'#ff354e':'#ea374b';c.fillRect(z*span,0,span*(1-z),d);
-    c.fillStyle='#ff8784';c.fillRect(z*span,0,max(0,n-z)*span,d);
-    c.fillStyle=navy;c.fillRect(round(z*span)-1,0,2,d);
-  }
   c.fillStyle='#3de8e8';c.fillRect(0,0,min(a,n)*span,d);
-  if(n>a){c.fillStyle='#fff397';c.fillRect(a*span,0,(min(n,z)-a)*span,d);}
+  c.fillStyle=gold;c.fillRect(a*span,0,(1-a)*span,d);
+  if (n>a) {
+    c.fillStyle='#fff397';c.fillRect(a*span,0,(n-a)*span,d);
+  }
+  c.fillStyle=hot;c.fillRect(target*span,0,(stop-target)*span,d);
+  if (n>target) {
+    c.fillStyle='#ff8494';c.fillRect(target*span,0,(min(stop,n)-target)*span,d);
+  }
   c.fillStyle='#ffffff66';c.fillRect(0,0,span,d*.26);
-  c.fillStyle=gold;c.fillRect(a*span-1,-2,2,d+4);
-  c.fillStyle=navy;c.fillRect(end-left-3,-6,6,d+12);
-  c.fillStyle=white;c.fillRect(end-left-1.5,-5,3,d+10);
+  c.fillStyle=navy;
+  for (const edge of [a,z]) if(edge<1)c.fillRect(round(edge*span)-1,0,2,d);
+  c.fillRect(n*span-2.5,-5,5,d+10);
+  c.fillStyle=white;c.fillRect(n*span-1,-4,2,d+8);
   if (!demo) {
     const age=b.phaseTime;
-    const label=late?'快换气！':ready?'换气！':'氧气';
-    if(!breathing) words(c,label,span*.26,-size*1.13,size,late?red:ready?gold:white,late?span*.74:span*.54);
-    const progress=clamp((n-a+.24)/.24);
+    const label=late?'快换气！':ready?'换气！':prepare?'准备换气':'氧气';
+    if(!breathing) words(c,label,span*.28,-size*1.13,size,ready?scarlet:late||prepare?gold:white,span*.64);
+    const progress=clamp((n-a+.16)/.16);
     const blink=breathing && b.spent>=a && age<.24;
     if ((!breathing && progress>0)||blink) {
-      // One compact cue at the end of the meter, aligned to the gold
-      // zone. Its rim drains with the actual time left to breathe.
       const x=min(span+1.28*r,w-left-1.32*r);
       c.translate(x,d*.5);
       if (blink) {
         c.globalAlpha=1-age/.24;
-        circle(c,r*(reduced?1:1+age*4),size*.22,b.spent>z?red:white);
+        circle(c,r*(reduced?1:1+age*4),size*.22,gradeInk(b.result));
       } else {
         c.globalAlpha=clamp(progress*3);
-        const pulse=reduced?0:.5+.5*cos((n-a)*tau*7);
-        const radius=r*(ready||reduced?1:1+.54*(1-progress));
         c.fillStyle=navy;
         c.beginPath();c.arc(0,0,r,0,tau);c.fill();
         circle(c,r,3,'#0c2544');
         circle(c,r*.90,2,'#457797');
         if (ready||late) {
-          const remaining=late?(1-n)/(1-z):(z-n)/(z-a);
-          if (late) circle(c,r,2.5,red);
-          circle(c,r*.90,size*.18,late?red:gold,-PI/2,-PI/2+tau*remaining);
-          tap(c,'TAP',0,0,size*(.81+.16*pulse),late?red:white);
+          const remaining=late?(1-n)/(1-stop):(stop-n)/(stop-target);
+          const pulse=reduced?0:sin(PI*remaining);
+          const tint=late?gold:scarlet;
+          circle(c,r,2.5,tint);
+          circle(c,r*.90,size*.18,tint,-PI/2,-PI/2+tau*remaining);
+          tap(c,'TAP',0,0,size*(.81+.16*pulse),tint);
         } else {
-          circle(c,radius,2.2,ice);
+          const lead=prepare?(target-n)/(target-a):1,tint=prepare?gold:ice;
+          const radius=r*(reduced?1:1+.24*(1-progress+lead));
+          circle(c,radius,2.2,tint);
           for(const dir of [-1,1]) {
             c.save();c.scale(dir,1);
-            c.strokeStyle=ice;c.lineWidth=size*.18;
+            c.strokeStyle=tint;c.lineWidth=size*.18;
             c.beginPath();c.moveTo(.54*r,-.29*r);c.lineTo(.24*r,0);c.lineTo(.54*r,.29*r);c.stroke();
             c.restore();
           }

@@ -1,7 +1,7 @@
 import {comboSteps} from './race.js?v=night102';
 import {grades,trickTier,trickPoints} from './snowboard.js?v=night92';
-import {lessonsFor} from './lessons.js?v=night112';
-import {makeDemo} from './tutorial.js?v=night112';
+import {lessonsFor} from './lessons.js?v=night113';
+import {makeDemo} from './tutorial.js?v=night113';
 
 function steps(container,columns) {
   for (const [label,amount] of columns) {

@@ -1,7 +1,7 @@
 // Short, reproducible examples. Replay only a local swimmer or a fixed set of
 // rails. Never advance the race, consume its random sequence or play sounds.
-import {stepSwim,pressSwim,releaseSwim} from './swim.js?v=night111';
-import {drawSwim,swimTime} from './swim-stage.js?v=night111';
+import {stepSwim,pressSwim,releaseSwim,breathTarget} from './swim.js?v=night113';
+import {drawSwim,swimTime} from './swim-stage.js?v=night113';
 import {drawPark} from './snow-park.js?v=night100';
 import {drawBoarder} from './boarder-art.js?v=night97';
 import {grades,trickTier,trickPoints,stepSnow,jumpSnow} from './snowboard.js?v=night92';
@@ -30,12 +30,12 @@ function pool(c,s,art,key,t) {
     b.lengths=b.target/b.poolLength-1;
     b.meters=b.target-8;
   } else if (wall) b.meters=b.poolLength-2-1.76*pace;
-  // Show an early tap first, then wait for yellow. Use the actual oxygen
+  // Show an early tap first, then wait for red. Use the actual oxygen
   // window and wall timing, including the older pace of a resumed race.
   const ticks=Math.round(t*(finish?3.4/pace:1)/dt);
   for (let i=0;i<ticks;i++) {
     if (wall && b.phase==='wall' && b.wallTap===null && b.p>=(b.wallStart+b.wallEnd)/2 ||
-        key==='poolBreath' && b.phase==='fly' && (b.breaths===0?b.time>=.53:b.oxygen>=b.goldStart+.06)) {
+        key==='poolBreath' && b.phase==='fly' && (b.breaths===0?b.time>=.53:b.oxygen>=breathTarget(b)+.035)) {
       pressSwim(b);
       releaseSwim(b);
     }
@@ -59,11 +59,11 @@ function pool(c,s,art,key,t) {
     if (b.phase==='wall') return b.p<.5?'等重合':b.wallTap===null?'轻点':'命中';
     return b.phase==='turn'?'转身':b.result?'蹬壁加速':'靠近池壁';
   }
-  if (air && b.phase==='fly' && b.oxygen>b.goldEnd) return '快换气！';
-  if (air) return b.phase==='choke'?'呛水':b.chokes?'重新加速':b.oxygen>=b.goldStart?'快换气':'自动游';
+  if (air && b.phase==='fly' && b.oxygen>=breathTarget(b)) return '快换气！';
+  if (air) return b.phase==='choke'?'呛水':b.chokes?'重新加速':b.oxygen>=b.goldStart?'准备换气':'自动游';
   if (!b.breaths) return '轻点';
   if (b.clock-b.resultAt<1.2) return b.result==='PERFECT'?'保速':'过早减速';
-  return b.oxygen>=b.goldStart?'轻点':'等黄区';
+  return b.oxygen>=breathTarget(b)?'轻点':'等红区';
 }
 
 // A montage of five poses at the five thresholds. Each number is the

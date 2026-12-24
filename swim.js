@@ -5,13 +5,14 @@ const wallReady=.20, wallStart=.50, wallEnd=.74;
 // Keep the pace, oxygen window and record category of in-progress night102 races.
 const original={speed:4.5,accel:.8,kick:1,stroke:.24,goldStart:.74,goldEnd:.93,great:.92,good:.76};
 const current={speed:5.4,accel:.58,kick:1.2,stroke:.20,goldStart:.72,goldEnd:1,great:.95,good:.88};
-// Extend the old breath clock past yellow. Normalizing both boundaries
-// keeps the same entry, exit and early-tap timings at every stroke rate.
+// The two saved boundaries mark the yellow band. From v7 onward the
+// final 8% of the original breath duration is the PERFECT window.
 const reserve=1.08;
 const extended={goldStart:current.goldStart/reserve,goldEnd:1/reserve};
 // A mistimed breath breaks momentum until the next clean tap.
 const cruise={...current,speed:3.65,great:.82,good:.68};
-const rules=b=>b.version>=4 && !b.perfectFlow?cruise:b.version>=2?current:original;
+const recovery={...cruise,great:.95};
+const rules=b=>b.version>=4 && !b.perfectFlow?(b.version>=7?recovery:cruise):b.version>=2?current:original;
 const seconds={block:.75,false:1.2,dive:.68,kick:1.45,breath:.45,choke:1.5,wall:1.2,turn:.48};
 // Older races used the entire window followed by a 480 ms turn.
 function durationOf(b) {
@@ -24,13 +25,22 @@ const idle=()=>{};
 const setDelay=()=>1.35+Math.random()*1.2;
 
 // Use the same sweep, angles and colour boundaries for input and drawing.
-export const diveGauge={sweep:1.2,shallow:12,deep:60,goldStart:.40,goldEnd:.60,greatStart:.24,greatEnd:.76};
+export const diveGauge={sweep:1.2,shallow:12,deep:60,perfectStart:.40,perfectEnd:.60,greatStart:.24,greatEnd:.76};
 export const diveAngle=p=>diveGauge.shallow+(diveGauge.deep-diveGauge.shallow)*p;
 export function diveGrade(p) {
-  const {goldStart,goldEnd,greatStart,greatEnd}=diveGauge;
-  return p>=goldStart-1e-9 && p<=goldEnd+1e-9?'PERFECT':
+  const {perfectStart,perfectEnd,greatStart,greatEnd}=diveGauge;
+  return p>=perfectStart-1e-9 && p<=perfectEnd+1e-9?'PERFECT':
     p>=greatStart-1e-9 && p<=greatEnd+1e-9?'GREAT':'GOOD';
 }
+// Old saves keep the original scoring interval, even though its
+// presentation now shares the same red target as the launch gauge.
+export function breathGrade(b) {
+  const {goldStart:a,goldEnd:z,oxygen:n}=b;
+  if (b.version>=7) return n>=z?'PERFECT':n>=a?'GREAT':'GOOD';
+  const error=Math.max(a-n,n-z);
+  return error<=0?'PERFECT':error*(b.version>=5?reserve:1)<=.06+1e-9?'GREAT':'GOOD';
+}
+export const breathTarget=b=>b.version>=7?b.goldEnd:b.goldStart;
 const sweepAt=t=>1-Math.abs(1-(t/diveGauge.sweep)%2);
 const deviation=angle=>Math.abs(angle-diveAngle(.5))/(diveGauge.deep-diveAngle(.5));
 const flight=b=>b.version>=6?diveDistance-2.25*deviation(b.angle):diveDistance;
@@ -44,7 +54,7 @@ export function swimCourse(id) {
 
 export function newSwim(course) {
   const {goldStart,goldEnd}=extended;
-  return {version:6,perfectFlow:false,flow:0,phase:'aim',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
+  return {version:7,perfectFlow:false,flow:0,phase:'aim',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
     angle:null,delay:0,falseStarts:0,reaction:null,drive:0,speed:0,meters:0,lengths:0,
     target:course.target,poolLength,oxygen:0,spent:0,goldStart,goldEnd,
     wallReady,wallStart,wallEnd,wallTap:null,result:'',resultKind:'',resultAt:0,
@@ -89,8 +99,7 @@ export function pressSwim(b,cue=idle) {
     // arm cycle just because a finger landed during recovery.
     b.breathCycle=b.stroke<=.42?b.stroke:b.stroke-1;
     b.spent=b.oxygen;
-    const error=Math.max(b.goldStart-b.oxygen,b.oxygen-b.goldEnd);
-    const grade=error<=0?'PERFECT':error*(b.version>=5?reserve:1)<=.06+1e-9?'GREAT':'GOOD';
+    const grade=breathGrade(b);
     if (grade==='PERFECT') b.perfectBreaths++;
     feedback(b,'breath',grade);
     if (grade!=='PERFECT') b.speed*=grade==='GREAT'?rules(b).great:rules(b).good;
@@ -251,7 +260,7 @@ export function stepSwim(b,dt,cue=idle) {
 // Validate only resumable states. A finish is terminal even if the enclosing
 // save was interrupted before it could clear its in-progress flag.
 export function validSwim(b,c) {
-  if (!b || !c || !stages.includes(b.phase) || ![undefined,2,3,4,5,6].includes(b.version)) return false;
+  if (!b || !c || !stages.includes(b.phase) || ![undefined,2,3,4,5,6,7].includes(b.version)) return false;
   if (b.version>=4 && (b.perfectFlow!==(b.result==='PERFECT') ||
       !Number.isFinite(b.flow) || b.flow<0 || b.flow>1)) return false;
   const {kick}=rules(b);

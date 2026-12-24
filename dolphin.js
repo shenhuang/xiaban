@@ -5,18 +5,18 @@ const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 const mix=(a,b,t)=>a+(b-a)*t;
 // Leave space below the hips for both flukes during the vertical tuck.
 const half=144,tau=2*Math.PI;
-let layer;
+let layer,mist;
 
-// Three distinct drawings. The middle tier has no body fill, even at
-// the upper edge of the band. Preserve the entry tier through slow motion.
-const dark={level:0,alpha:0},trace={level:1,alpha:.52},full={level:2,alpha:.65};
+// The faint silhouette uses the same full body as the detailed dolphin.
+// Preserve the entry tier through slow motion.
+const dark={level:0,alpha:0},ghost={level:1,alpha:.34},full={level:2,alpha:.65};
 export function dolphinLight(b) {
   if (!b.flow || b.phase==='finish' || b.phase==='choke' ||
       (b.phase==='dive' && b.p<.12)) return dark;
-  if (!b.perfectFlow) return b.flow>.45?trace:dark;
+  if (!b.perfectFlow) return b.flow>.45?ghost:dark;
   const entry=b.wallPace??5.4;
   const pace=b.phase==='turn'?mix(entry,4.38+6.18*b.drive,ease(b.p)):b.phase==='wall'?entry:b.speed;
-  return b.flow<.65 || pace<5.05?trace:full;
+  return b.flow<.65 || pace<5.05?ghost:full;
 }
 
 // Mid-turn the sprite changes facing. Keep all guides in the incoming
@@ -86,7 +86,7 @@ function silhouette(v,pose,p,beat,motion,level,burst) {
     c.beginPath();
     for(let i=0;i<path.length;i+=2)c.lineTo(path[i],path[i+1]);
     c.closePath();
-    if(edge) {
+    if(edge && level===2) {
       c.lineWidth=10;c.strokeStyle='#42edff50';c.stroke();
       c.lineWidth=6;c.strokeStyle=navy;c.stroke();
       c.lineWidth=3.6;c.strokeStyle=mint;c.stroke();
@@ -114,46 +114,6 @@ function silhouette(v,pose,p,beat,motion,level,burst) {
   }
   const bank=path[53].bank,flipper=path[31].bank;
   const spread=1+.19*abs(path[100].dy);
-  // One open contour curls around the beak, sweeps over the dorsal fin
-  // and fans out into the flukes. Leave the whole belly transparent.
-  if (level===1) {
-    const along=(i,x,y)=>{
-      const q=path[i];
-      return [q.x+x*q.dx-y*q.dy,q.y+x*q.dy+y*q.dx];
-    };
-    const skin=(i,d)=>along(i,0,d*path[i].bank);
-    const crest=(x,y)=>along(53,x,y*bank);
-    const tail=(x,y)=>along(100,x,y*spread);
-    c.beginPath();
-    c.moveTo(...skin(30,18));
-    c.quadraticCurveTo(...skin(17,13),...skin(9,9));
-    c.bezierCurveTo(...skin(2,8),...skin(0,7),...skin(0,3));
-    c.quadraticCurveTo(...skin(0,0),...skin(9,-2));
-    c.bezierCurveTo(...skin(12,-17),...skin(18,-20),...skin(29,-20));
-    c.quadraticCurveTo(...skin(35,-20),...skin(42,-19));
-    c.bezierCurveTo(...crest(5,-21),...crest(3,-38),...crest(-23,-37));
-    c.quadraticCurveTo(...crest(-6,-20),...skin(65,-14));
-    c.quadraticCurveTo(...skin(77,-11),...skin(88,-7));
-    c.quadraticCurveTo(...skin(95,-5),...tail(1,-4));
-    c.quadraticCurveTo(...tail(-9,-21),...tail(-28,-24));
-    c.quadraticCurveTo(...tail(-16,-13),...tail(-16,0));
-    c.quadraticCurveTo(...tail(-16,13),...tail(-28,24));
-    c.quadraticCurveTo(...tail(-9,21),...tail(1,4));
-    c.quadraticCurveTo(...skin(92,6),...skin(79,10));
-    // Taper both ends under the swimmer, keeping the dorsal line intact.
-    for (const [color,width] of [[navy,6.5],['#00e7ff',4.3],[white,2]]) {
-      c.strokeStyle=color;c.lineWidth=width;c.stroke();
-    }
-    c.globalCompositeOperation='destination-out';
-    for (const [i,d] of [[30,18],[79,10]]) {
-      const [x,y]=skin(i,d);
-      const fade=c.createRadialGradient(x,y,2,x,y,19);
-      fade.addColorStop(0,'#000');fade.addColorStop(1,'#0000');
-      c.fillStyle=fade;c.fillRect(x-20,y-20,40,40);
-    }
-    c.restore();
-    return;
-  }
   const dorsal=[17,0,8,-9,1,-18,-10,-24,-23,-25,-16,-18,-13,-11,-15,-4,-23,3,16,5];
   const wing=[8,-1,5,9,-2,18,-14,25,-23,26,-15,17,-10,6,-8,-1];
   for(const sign of [-1,1]) {
@@ -172,6 +132,32 @@ function silhouette(v,pose,p,beat,motion,level,burst) {
   }
   body(blue,outline,true);
 
+  if (level===1) {
+    // Shade the whole animal, then soften it as a single layer. The
+    // flukes and head show through, the flank fades into the water.
+    const tint=c.createLinearGradient(path[0].x,path[0].y,path[100].x,path[100].y);
+    for (const [at,color] of [[0,'#103786bb'],[.18,'#032970'],[.38,'#136cc577'],
+        [.55,'#06479bea'],[.76,'#339ddd49'],[1,'#003a87de']]) tint.addColorStop(at,color);
+    c.globalCompositeOperation='source-in';
+    c.fillStyle=tint;c.fillRect(-half,-half,half*2,half*2);
+    c.globalCompositeOperation='source-atop';
+    body('#a3fbff85',[0,4,16,5,29,4,47,0,69,3,94,4,78,13,36,22,10,12]);
+    body('#72f6ff88',[9,-2,14,-14,21,-20,43,-22,54,-16,35,-14,18,-10]);
+    c.restore();
+    // A low-resolution pass gives soft edges on mobile canvases even
+    // when the game disables interpolation for its pixel sprites.
+    const size=96;
+    if (!mist) {
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=size;
+      mist=canvas.getContext('2d');
+      mist.globalCompositeOperation='copy';
+    }
+    mist.drawImage(c.canvas,0,0,size,size);
+    c.clearRect(0,0,half*2,half*2);
+    c.drawImage(mist.canvas,0,0,half*2,half*2);
+    return;
+  }
   body('#007fde',[9,-2,14,-14,21,-18,36,-19,55,-16,68,-13,93,-5,77,-6,57,-7,41,-10,24,-11,16,-9]);
   body('#41e2f2',[0,5,10,7,23,9,46,7,63,6,82,7,66,11,50,16,35,19,24,17,12,11]);
   fin(31,10*flipper,flipper,navy,wing);

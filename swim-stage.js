@@ -1,10 +1,10 @@
 import {poolFrame,kickCycle} from './swim-camera.js?v=night111';
-import {words,wallCue,breathCue,diveCue} from './swim-qte.js?v=night111';
+import {words,wallCue,breathCue,diveCue,gradeInk} from './swim-qte.js?v=night113';
 import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night105';
 import {drawButterfly} from './butterfly-art.js?v=night111';
-import {drawDolphin} from './dolphin.js?v=night111';
+import {drawDolphin} from './dolphin.js?v=night113';
 import {pickerBack} from './picker-header.js?v=night71';
-import {swimCourse,diveAngle} from './swim.js?v=night111';
+import {swimCourse,diveAngle,breathTarget} from './swim.js?v=night113';
 
 const {sin,PI,round,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x));
@@ -31,8 +31,8 @@ export function createSwimPicker(done) {
             <b>${c.target} 米</b><small>${c.target/50} 趟</small>
           </button>`).join('')}</div>
         <div id="swimTips">
-          <p><b>跳发</b> 指针进金区轻点</p>
-          <p><b>换气</b> 黄区保速，红区减速</p>
+          <p><b>跳发</b> 指针进红区轻点</p>
+          <p><b>换气</b> 黄区准备，红区轻点</p>
           <p><b>蹬壁</b> 两圈重合再按下</p>
         </div>
       </div>
@@ -245,21 +245,20 @@ function prompt(c,b,w,h,f,reduced) {
   }
   if (phase==='fly'||phase==='drift'||phase==='breath') {
     breathCue(c,b,w,h,f,reduced,false);
-    if (!b.breaths && !b.chokes && b.lengths===0) hint('轻点换气，黄区保速',gold);
+    if (!b.breaths && !b.chokes && b.lengths===0) hint('进红区，轻点换气',white);
   }
   const age=b.clock-b.resultAt;
   if (b.result && (age<.86 || phase==='turn' || phase==='wall')) {
     const name={start:'跳发',breath:'换气',wall:'蹬壁'}[b.resultKind];
-    const late=phase==='breath' && b.spent>b.goldEnd;
-    const color=b.result==='PERFECT'?gold:late||b.result==='MISS'?red:mint;
+    const color=b.resultKind==='wall'?(b.result==='PERFECT'?gold:b.result==='MISS'?red:mint):gradeInk(b.result);
     const low=h<620 && (b.resultKind==='start'||b.resultKind==='wall');
     const ty=b.resultKind==='breath'||low?bottom:top;
-    const label=phase==='breath' && b.result!=='PERFECT'?
+    const label=b.resultKind==='breath' && (b.result==='GOOD'||b.version<7 && b.result==='GREAT')?
       (b.spent<b.goldStart?'换气早了':'换气晚了'):name+' '+b.result;
-    const entry=b.resultKind==='start' && b.angle!=null && b.result!=='PERFECT';
+    const entry=b.resultKind==='start' && b.angle!=null && b.result==='GOOD';
     const pop=reduced?1:1+.33*sin(PI*clamp(age/.22));
     const feedback=entry?(b.angle<diveAngle(.5)?'入水太浅':'入水太深'):label;
-    words(c,feedback,center,ty,size*1.16*pop,entry&&b.result==='GOOD'?red:color,w*.88);
+    words(c,feedback,center,ty,size*1.16*pop,color,w*.88);
   }
 }
 
@@ -306,12 +305,13 @@ export function swimDemo(c,w,h,avatar,state,id,elapsed) {
     if (t<1) stage(aim?'aim':'set',aim?.5*t:t,0);
     else if (p<1) stage('dive',p,4.75*p);
     else stage('kick',(t-1.68)/1.45,4.75+(t-1.68)*5);
-    label=t<1?(aim?'看金区':'等枪响'):t<1.42?'轻点':'';
+    label=t<1?(aim?'看红区':'等枪响'):t<1.42?'轻点':'';
   } else if (id==='breath') {
     const p=clamp((t-1.55)/.45);
     stage(t<1.55||p===1?'fly':'breath',t<1.55||p===1?t%1:p,15+t*4);
-    b.oxygen=t<1.55?t*.50:p===1?(t-2)*.50:.775*(1-p);
-    label=t<1.55?'自动游':t<1.98?'轻点换气':'';
+    const aim=breathTarget(b)+.035;
+    b.oxygen=t<1.55?aim*t/1.55:p===1?(t-2)*.50:aim*(1-p);
+    label=t<1.55?(b.oxygen>=b.goldStart?'看红区':'自动游'):t<1.98?'轻点换气':'';
   } else {
     const p=clamp((t-.5)/1.2);
     if (t<.5) stage('fly',t,46+t*4);

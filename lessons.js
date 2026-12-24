@@ -24,9 +24,9 @@ export function lessonActions(s) {
   const {runner:r,scene}=s;
   if (s.swimmer) return [
     s.swimmer.version>=6?
-      {id:'dive',label:'跳发',tip:'指针进金区时轻点，起跳开始计时',note:'越靠近中心越快，入水太浅或太深都会减速'}:
+      {id:'dive',label:'跳发',tip:'指针进红区时轻点，起跳开始计时',note:'红区中心最快，黄区次之'}:
       {id:'dive',label:'跳发',tip:'看到「出发」或听到枪响再轻点',note:'越快越好，抢跳会重新出发'},
-    {id:'breath',label:'换气',tip:'自动游，轻点一次换一口气',note:s.swimmer.version>=5?'黄区保速，红区减速，耗尽呛水':'进黄区再点能保速，耗尽就会呛水'},
+    {id:'breath',label:'换气',tip:'自动游，轻点一次换一口气',note:s.swimmer.version>=7?'黄区准备，红区保速，耗尽呛水':'进红区再点能保速，耗尽就会呛水'},
     {id:'wall',label:'蹬壁',tip:'到墙边，两圈重合时点一下',note:'一直按着不算，转身后自动游'}
   ];
   if (s.board) return [
@@ -63,7 +63,7 @@ function rules(s) {
   if (s.swimmer) {
     sport('poolFinish','计时','每趟 50 米，最后触壁停表');
     sport('poolAir','氧气','越快越费氧，呛水后重新加速');
-    sport('poolBreath','换气',s.swimmer.version>=5?'黄区轻点保速，过早过晚都减速':'过早换气减速，黄区轻点保速');
+    sport('poolBreath','换气',s.swimmer.version>=7?'红区保速，黄区保留 95% 速度':'红区轻点保速，早按会减速');
     sport('poolWall','转身','只判第一下，双圈越近蹬得越快');
     return clips;
   }

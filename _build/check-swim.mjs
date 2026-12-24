@@ -97,7 +97,7 @@ for (const [ticks,grade] of [[0,'PERFECT'],[24,'PERFECT'],[25,'GREAT'],[42,'GREA
 // the same trajectory and impulse. Check both boundaries of each band.
 const aim=newSwim(easy);
 assert.equal(aim.phase,'aim');
-assert.equal(aim.version,6);
+assert.equal(aim.version,7);
 for(const [k,grade] of [[0,'GOOD'],[.239,'GOOD'],[.24,'GREAT'],[.4,'PERFECT'],[.6,'PERFECT'],[.76,'GREAT'],[.761,'GOOD']]) {
   assert.equal(diveGrade(k),grade);
   assert.equal(diveGrade(1-k),grade);
@@ -143,6 +143,29 @@ const fired=copy(aim);
 tap(fired);tick(fired,12);
 for(const patch of [{angle:null},{angle:Infinity},{angle:61},{angle:11},{angle:36},{falseStarts:1}])
   assert.equal(validSwim({...fired,...patch},easy),false);
+
+// Red wins on the very first red tick. Yellow keeps 95% and breaks
+// PERFECT flow. A v6 save in the same position must keep its score.
+const currentFly=copy(aim);
+tick(currentFly,72);tap(currentFly);until(currentFly,'fly');
+const {goldStart:yellow,goldEnd:red}=currentFly;
+for(const [oxygen,grade,ratio] of [[.2,'GOOD',.68],[yellow-1e-6,'GOOD',.68],
+    [yellow,'GREAT',.95],[red-1e-6,'GREAT',.95],[red,'PERFECT',1],[.999,'PERFECT',1]]) {
+  const b=snapshot({...currentFly,oxygen});
+  tap(b);
+  assert.equal(b.result,grade);
+  near(b.speed,currentFly.speed*ratio);
+  assert.equal(b.perfectFlow,grade==='PERFECT');
+  assert.equal(b.perfectBreaths,grade==='PERFECT'?1:0);
+  assert.deepEqual(snapshot(b),b);
+}
+for(const [oxygen,grade] of [[.74,'PERFECT'],[.96,'GREAT'],[.999,'GOOD']]){
+  const b=snapshot({...currentFly,version:6,oxygen});
+  tap(b);assert.equal(b.result,grade);
+}
+const expiry=snapshot({...currentFly,oxygen:.9999});
+tick(expiry);tap(expiry);
+assert.equal(expiry.phase,'choke');assert.equal(expiry.breaths,0);
 
 const flying=snapshot(staged);
 tap(flying);
@@ -242,7 +265,7 @@ for (const stroke of [.12,.38,.49,.81]) {
   assert.deepEqual(b,saved);
 }
 // Three visible states, even during the breath/turn transitions. The
-// middle tier is an open rim. Keep the highest tier translucent.
+// middle tier is a faint filled shadow. Keep the highest tier translucent.
 const levels=new Set();
 for(let i=0;i<=106;i++) {
   const speed=i/10;
@@ -251,6 +274,7 @@ for(let i=0;i<=106;i++) {
   assert.equal(sample.level,speed<4?0:speed<5.05?1:2);
 }
 assert.equal(levels.size,3);
+assert.ok(dolphinLight({...flying,speed:4.4,flow:1}).alpha<.40);
 assert.ok(Math.max(...levels)<1);
 assert.equal(dolphinLight(staged).level,0);
 assert.equal(dolphinLight({...flying,flow:undefined}).level,0);
@@ -479,7 +503,7 @@ function control(b,breathAt,cue) {
   if ((b.phase==='aim' && b.p>=.5-1e-9) || (b.phase==='start' && b.time>=.18) || (b.phase==='fly' && b.oxygen>=breathAt) ||
       (b.phase==='wall' && b.wallTap===null && b.p>=.6)) tap(b,cue);
 }
-function race(course,breathAt=.82,b=newSwim(course)) {
+function race(course,breathAt=.96,b=newSwim(course)) {
   const events=[];
   const cue=kind=>events.push(kind);
   let previous;
@@ -519,6 +543,8 @@ for (const [level,metres] of [['easy',200],['medium',400],['hard',800]]) {
   assert.equal(b.chokes,0);
   assert.equal(b.perfectBreaths,b.breaths);
   assert.ok(b.time/b.lengths>9 && b.time/b.lengths<11);
+  const yellowRun=race(course,.82);
+  assert.ok(yellowRun.time>b.time && yellowRun.breaths>0 && !yellowRun.perfectBreaths && !yellowRun.chokes);
   const old=race(course,.82,legacy(oldStart(course)));
   assert.ok(old.time/old.lengths>11 && old.time/old.lengths<13);
   assert.equal(old.version,undefined);
