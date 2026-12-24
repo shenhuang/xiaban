@@ -22,16 +22,21 @@ import {drawBarrier} from './chase.js?v=night74';
 import {drawHurdle} from './hurdles.js?v=night31';
 import {drawDrink} from './drinks.js?v=night32';
 
+import {sportsDemo} from './lesson-sports.js?v=night104';
+import {landDemo} from './lesson-land.js?v=night104';
+import {seaDemo} from './lesson-sea.js?v=night104';
+import {runDemo} from './lesson-run.js?v=night104';
+
 const w=320,h=136,floor=113,u=48,x=111,line=runningLine(floor,u);
 const phase=t=>Math.max(0,Math.min(1,t));
 const arc=p=>4*p*(1-p);
 const ease=p=>p*p*(3-2*p);
-function backdrop(c,s,art,wet) {
+function backdrop(c,s,art,wet,night) {
   const {scene}=s;
   if (s.board) drawSnowHall(c,w,h,floor,u,0,0);
   else if (scene==='stadium') drawStadium(c,w,h,line,0,0);
   else if (scene==='playland') drawPlayland(c,w,h,wet?floor:line,u,0,0,wet);
-  else if (scene==='beach') drawCoast(c,w,h,floor,u,0,0,wet,w*.27,beachLight(s));
+  else if (scene==='beach') drawCoast(c,w,h,floor,u,0,0,wet,w*.27,night==null?beachLight(s):{night:Number(night)});
   else {
     const top=trackTop(h,line),snow=scene==='christmas',love=scene==='romance';
     drawRiver(c,art.ferry,w,top+1,0,s.meters,u,s.course.target===null,scene==='tokyo',
@@ -55,12 +60,24 @@ function arrow(c,left,top,up) {
   }
   c.restore();
 }
+// Share poses between the input lessons and individual rule scenes.
+function drawActor(c,s,art,t,x,y=floor,{jump=-1,wet=false,charge=0,strike,hover=false,sit=false,buddy=true,swimSpeed=0}={}) {
+  const r=s.runner,prefix=s.chase?'chen-':spritePrefix(r,s.scene);
+  if (r.seal) return drawSeal(c,art['seal-faces'],x,y,u,t,{wet,jump,charge,hurt:sit});
+  if (r.diver) return drawDiver(c,x,y,u,t,{wet,avatar:art['bao-avatar'],jump:jump>=0,seated:sit,swimSpeed});
+  if (wet) return c.drawImage(art[r.mermaid?'mermaid-swim':'surf-swim'],Math.floor(t*10)%8*256,0,256,176,...swimPose(x,y,u,x,1));
+  if (strike!=null) return c.drawImage(art[prefix+'punch'],Math.min(5,Math.floor(strike*6))*256,240,256,240,x-48,y-85,96,90);
+  if (hover) return c.drawImage(art['flight-flight'],Math.floor(t*9)%4*256,0,256,176,x-40,y-52,80,55);
+  if (sit) return c.drawImage(art[r.surf?'surf-sit':prefix+'cry'],Math.floor(t*6)%4*192,0,192,176,x-29,y-48,58,53);
+  const col=jump<0?Math.floor(t*10)%8:jump<.36?8:jump<.63?9:10;
+  const size=r.power?60:u;
+  c.drawImage(art[prefix+'jogger'],col*192,0,192,176,x-size*.6,y-size*1.05+2,size*1.2,size*1.1);
+  if (r.duo && buddy) drawTetheredBuddy(c,art,{runner:r,time:t,leap:jump},x,y,col,-1,u,1);
+}
 function swimmer(c,s,art,t) {
   const p=t%3.4,up=p<1.7;
   const y=119-61*ease(phase((up?p:3.4-p)/1.42));
-  if (s.runner.seal) drawSeal(c,art['seal-faces'],x,y,u,t,{wet:true});
-  else if (s.runner.diver) drawDiver(c,x,y,u,t,{wet:true,avatar:art['bao-avatar'],swimSpeed:up?1:-1});
-  else c.drawImage(art[s.runner.mermaid?'mermaid-swim':'surf-swim'],Math.floor(t*10)%8*256,0,256,176,...swimPose(x,y,u,x,1));
+  drawActor(c,s,art,t,x,y,{wet:true,swimSpeed:up?1:-1});
   arrow(c,x+68,y-u/2,up);
   return up?'按住':'松手';
 }
@@ -110,7 +127,7 @@ function prop(c,s,art,target,left,base,t) {
 }
 
 function runner(c,s,art,{id,target},t) {
-  const r=s.runner,p=t%3.2;
+  const p=t%3.2;
   const charge=id==='charge',hover=id==='hover',punch=id==='punch';
   const start=charge?1.26:.76;
   const hold=hover?Math.min(.82,Math.max(0,p-1.44)):0;
@@ -118,7 +135,6 @@ function runner(c,s,art,{id,target},t) {
   const y=floor-50*arc(jump);
   const strike=punch && p>=1.05 && p<1.65;
   const floating=hover && p>=1.44 && p<2.26;
-  const prefix=s.chase?'chen-':spritePrefix(r,s.scene);
   const left=x+146*((charge?1.26:1.44)-p);
   c.fillStyle='#27173972';c.fillRect(x-18,line-1,36,4);
   if (charge) {
@@ -140,17 +156,7 @@ function runner(c,s,art,{id,target},t) {
   } else if (!punch && s.scene==='stadium' && (s.course.energy || s.course.sport) && p<1.38) {
     drawDrink(c,s.course.energy?'energy':'sport',left,45,33,t);
   }
-  if (r.diver) drawDiver(c,x,y,u,t,{avatar:art['bao-avatar'],jump:y<floor});
-  else if (strike) {
-    const col=Math.min(5,Math.floor((p-1.05)*10));
-    c.drawImage(art[prefix+'punch'],col*256,240,256,240,x-48,y-85,96,90);
-  } else if (floating) c.drawImage(art['flight-flight'],Math.floor(t*9)%4*256,0,256,176,x-40,y-52,80,55);
-  else {
-    const col=y===floor?Math.floor(t*10)%8:jump<.36?8:jump<.63?9:10;
-    const size=punch?60:u;
-    c.drawImage(art[prefix+'jogger'],col*192,0,192,176,x-size*.6,y-size*1.05+2,size*1.2,size*1.1);
-    if (r.duo) drawTetheredBuddy(c,art,{runner:r,time:t,leap:y===floor?-1:jump},x,y,col,-1,u,1);
-  }
+  drawActor(c,s,art,t,x,y,{jump:y===floor?-1:jump,hover:floating,strike:strike?(p-1.05)/.6:null});
   if (hover && p>=start && p<2.83) return p<2.26?'按住':'松手';
   return (punch?strike:p>=start && p<1.29)?'轻点':'';
 }
@@ -158,18 +164,27 @@ function runner(c,s,art,{id,target},t) {
 // Reuse a single still background throughout a lesson. No media downloads,
 // hidden canvases running their own timers or changes to the race clock.
 export function makeDemo(canvas,s,art,photo,lesson) {
-  const c=canvas.getContext('2d'),bg=document.createElement('canvas');
-  if (s.swimmer) {
-    c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
-    c.imageSmoothingEnabled=false;
-    return t=>swimDemo(c,w,h,art['surf-avatar'],s.swimmer,lesson.id,t);
-  }
-  bg.width=w;bg.height=h;
-  backdrop(bg.getContext('2d'),s,art,lesson.id==='swim');
+  const c=canvas.getContext('2d');
   c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
   c.imageSmoothingEnabled=false;
+  const {group,key}=lesson;
+  if (s.swimmer && !group) return t=>swimDemo(c,w,h,art['surf-avatar'],s.swimmer,lesson.id,t);
+  let bg;
+  if (!s.swimmer) {
+    bg=document.createElement('canvas');
+    bg.width=w;bg.height=h;
+    backdrop(bg.getContext('2d'),s,art,lesson.id==='swim' || lesson.wet,lesson.night);
+  }
+  const scene={land:landDemo,sea:seaDemo,run:runDemo}[group];
   return t=>{
-    c.drawImage(bg,0,0);
+    if (bg) c.drawImage(bg,0,0);
+    if (group==='sports') return sportsDemo(c,s,art,photo,key,t);
+    if (scene) {
+      c.save();
+      const cue=scene(c,s,art,key,t,(x,y,opts)=>drawActor(c,s,art,t,x,y,opts));
+      c.restore();
+      return cue;
+    }
     if (lesson.id==='swim') return swimmer(c,s,art,t);
     if (s.board) return snow(c,s,art,photo,lesson.id,t);
     return runner(c,s,art,lesson,t);

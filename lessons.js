@@ -4,6 +4,8 @@ import {comboLimit,liftPoints,mealSeconds,isDrinkTrack,isSprint,punchInterval,pu
 import {trickPoints,edgePoints} from './snowboard.js?v=night92';
 import {sealCost} from './seal.js?v=night99';
 import {seaDanger,beachLight} from './tide.js?v=night99';
+import {drinksFor} from './drinks.js?v=night32';
+import {swimRefill} from './mermaid.js?v=night74';
 import {juice,mangoFactor} from './juice.js?v=night99';
 
 function obstacle(s) {
@@ -46,66 +48,128 @@ export function lessonActions(s) {
   return s.sea.wet ? [swim,jump] : [jump,swim];
 }
 
+// A rule is a scene, a title and one caption. Keep the scene selection
+// alongside the condition so we never draw an item absent from this course.
 function rules(s) {
   const {course:c,runner:r,scene}=s,park=scene==='playland',beach=scene==='beach';
-  if (s.swimmer) return [
-    ['计时','每趟 50 米，最后触壁停表'],
-    ['氧气','越快越费氧，呛水后重新加速'],
-    ['换气','太早换气会减速，黄区保速'],
-    ['转身','蹬壁越准，出发速度越快']
-  ];
-  if (s.board) return [
-    ['滑行','上轨每米提速 0.1 km/h'],
-    ['定格','每招 +'+trickPoints(1)+' 起，落雪断连'],
-    ['摔倒','扣一心，保留得分']
-  ];
-  if (s.chase) return [
-    ['加速',park?'拿风车':beach?'喝果汁':'喝饮料'],
-    ['追逐','撞路障减速，被咬扣一心'],
-    ['补心',c.coffee?(park?'AD 钙奶':'医药包')+'补一心':'本局不能补心']
-  ];
-  const lines=[];
-  if (isSprint(c)) lines.push(['竞速','起步同速，金罐优先，同款刷新']);
-  if (c.hurdles) lines.push(['跨栏',r.power?'出拳打倒栏架':'撞栏坐倒减速，计时继续']);
-  if (r.power) lines.push(['拳力','每 '+punchInterval+' 秒补一拳，最多 '+punchCapacity+' 拳']);
-  if (r.duo && s.sea && seaDanger(c)) lines.push(['同伴','每 '+buddyDelay+' 秒可挡一次岸上障碍']);
-  if (r.duo && !s.sea && c.food!=='none') lines.push(['同伴','每 '+buddyDelay+' 秒能代吃一次'+(s.hungry?'，不补体力':'')]);
-  if (s.crush && r.daydream) lines.push(['冒心','不能跳，想他能补一心']);
-  if (r.mermaid && !park) lines.push(['魔法',beach?'水下攒满上岸，用完回海':'捡药水补魔法，耗尽结束']);
-  if (s.sea) {
-    if (seaDanger(c)) {
-      if (beach && c.tide==='cycle') lines.push(['岸上',(r.power?'打飞':'跳过')+'海胆和螃蟹']);
-      if (beach && s.sea.canSwim && ['night','cycle'].includes(c.tide))
-        lines.push(['夜潜','躲开墨汁，鳗鱼探头就换道']);
-    }
-    if (c.fruit!==false) lines.push(['补心',park?'AD 钙奶':s.sea.canSwim && ['night','cycle'].includes(c.tide)?'水果和夜潜珍珠':'水果']);
+  const clips=[];
+  const add=(group,key,label,tip,wet=false,night)=>clips.push({group,key,label,tip,wet,night});
+  const sport=(...args)=>add('sports',...args);
+  const land=(...args)=>add('land',...args);
+  const sea=(...args)=>add('sea',...args);
+  const run=(...args)=>add('run',...args);
+  if (s.swimmer) {
+    sport('poolFinish','计时','每趟 50 米，最后触壁停表');
+    sport('poolAir','氧气','越快越费氧，呛水后重新加速');
+    sport('poolBreath','换气','过早换气减速，黄区轻点保速');
+    sport('poolWall','转身','只判第一下，双圈越近蹬得越快');
+    return clips;
   }
-  if (scene==='romance' && c.coffee) lines.push(['补心','捡玫瑰']);
-  if (scene==='christmas' && s.hungry) lines.push(['热红酒',r.steadyPace?'喝了不减速':'减速 3 秒后重新加速']);
-  if (r.seal && s.hungry) {
-    const food=['食物'];
-    if (c.weights!=='none') food.push(park?'玩具企鹅':'企鹅');
-    if (c.energy) food.push(park?'金色风车':beach?'金飞鱼':'能量饮料');
-    lines.push(['体力','满蓄消耗 '+sealCost.charge+'%'],['回满',food.join('、')]);
-    if (beach && c.sport) lines.push([juice.sport.name,'接下来 '+juice.sport.jumps+' 跳消耗减半']);
-  } else if (s.hungry) {
-    lines.push(['体力',r.power?'直接吃才补体力':s.holiday?'小吃 '+mealSeconds(scene)+' 秒，大餐 '+mealSeconds(scene,true)+' 秒':'吃东西补体力，归零扣一心']);
-  } else if (s.sea || s.holiday || r.fortune || r.seal) lines.push(['体力','本局不消耗体力']);
-  else if (!isDrinkTrack(c) && c.food!=='none' && !r.power) lines.push(['食物',r.foodDamage===2?'碰到伤血食物扣两心':'低处跳过，高处直接跑过']);
-  if (r.seal && beach && c.energy) lines.push([juice.energy.name,'下一跳高度和距离 +'+Math.round((mangoFactor-1)*100)+'%']);
-  if (isDrinkTrack(c) && !isSprint(c)) lines.push(['饮料',!(c.sport || c.energy)?'本局没有饮料':r.power?'经过时自动拾取':'拿饮料加速']);
-  return lines;
+  if (s.board) {
+    sport('snowCombo','定格','每次定格加一连，得分从 +'+trickPoints(1)+' 起');
+    sport('snowSpeed','滑行','上轨每米提速 0.1 km/h，最高 65');
+    sport('snowBreak','接轨','跳到下一轨保连，落雪断连');
+    sport('snowFall','摔倒','漏跳扣一心，连招清零，得分保留');
+    return clips;
+  }
+
+  const swim=s.sea?.canSwim,night=beach && ['night','cycle'].includes(c.tide);
+  if (s.chase) {
+    land('dog','追逐','撞路障减速，被咬扣一心');
+    if (c.coffee) land('rescue','补心','跳起拿'+(park?'AD 钙奶':'医药包')+'补一心');
+    else run('lives','心数','本局不能补心，避开恶犬');
+  } else {
+    if (isSprint(c)) run('sprint','竞速','起步同速，限时内跑得越远越好');
+    if (c.hurdles) land('hurdle','跨栏',r.power?'靠近时出拳打倒栏架':r.steadyPace && !isSprint(c)?'撞栏坐倒，起身保持配速':'撞栏坐倒减速，计时继续');
+    if (r.power) land('punch','拳力','每 '+punchInterval+' 秒补一拳，最多 '+punchCapacity+' 拳');
+    if (r.duo && s.sea && seaDanger(c)) land('buddyGuard','同伴','每 '+buddyDelay+' 秒可挡一次岸上障碍');
+    if (r.duo && !s.sea && c.food!=='none') land('buddyEat','同伴','每 '+buddyDelay+' 秒代吃一次'+(s.hungry?'，不补体力':''));
+    if (s.crush && r.daydream) land('crush','冒心','冒心时不能跳，想他补一心');
+    if (r.mermaid && !park) {
+      if (beach) sea('seaMagic','魔法','水下每秒回 '+swimRefill+'%，满了上岸，用完回海',true);
+      land('magic','药水',beach?'每瓶回 25% 魔法，延长岸上时间':'药水补 25% 魔法，耗尽结束');
+      land('crush','思念',beach?'魔法满时想他，补一心再上岸':'想他补一心和 25% 魔法',beach);
+    }
+    if (s.sea) {
+      if (seaDanger(c)) {
+        const action=r.power?'轻点打飞':r.seal?'蓄力跳过':'轻点跳过';
+        if (!beach || c.tide!=='night') {
+          sea('urchin',park?'小丑盒':'海胆',action+(park?'小丑盒':'海胆')+'，撞到扣一心',false,false);
+          if (swim) sea('jelly','水母','换到另一排，避开'+(park?'充气水母':'水母'),true,false);
+        }
+        if (night) {
+          sea('crab','螃蟹',action+'爬来的螃蟹',false,true);
+          if (swim) {
+            sea('eel','鳗鱼','探头就换道，等尾巴游过',true,true);
+            sea('ink','章鱼','章鱼受惊时换道，躲开墨汁',true,true);
+          }
+        }
+      }
+      if (c.fruit!==false) {
+        sea('seaHeart','补心',park?'拿 AD 钙奶补一心':'岸上捡水果补一心');
+        if (swim && night) sea('seaPearl','珍珠','夜潜捡珍珠补一心',true,true);
+      }
+    } else {
+      if (scene==='romance') land('couple','情侣',r.power?'轻点出拳挡住爱心':'跳过情侣，碰到扣一心');
+      if (scene==='festival') land('cracker','鞭炮',r.power?'出拳打飞鞭炮':'跳过鞭炮，碰到扣一心');
+      if (c.wells || c.id==='endless') land('well','井口',r.power?'井盖已封好，可以直接跑过':r.seal?'看准落点，别落在井口':r.steadyPace?'掉井扣一心，起身配速不降':r.fortune?'掉井扣一心，恢复速度快一倍':'跳过井口，掉井扣一心并减速');
+      if (c.coffee) {
+        if (scene==='romance') land('rose','玫瑰','捡玫瑰补一心');
+        else land('coffee','补心',scene==='christmas'?'捡平安果补一心':r.noCoffee?'哪吒不能喝冰美式':'拿冰美式补一心');
+      }
+      if ((scene==='christmas' || scene==='romance') && s.hungry)
+        land('wine','热红酒',r.steadyPace?'喝后冒星，配速不变':'喝后减速 3 秒，再重新加速');
+    }
+    if (s.hungry) {
+      if (r.seal) {
+        run('chargeCost','蓄力','满蓄耗 '+sealCost.charge+'%，体力不够再蓄扣心');
+        if (swim) run('diveCost','潜水','水下每秒耗 '+sealCost.swim+'%，耗尽扣一心',true);
+        if (c.weights!=='none') sea('seaMeal',park?'玩具企鹅':'企鹅','吞下企鹅加分，还能回满体力',!!swim);
+      }
+      run('meal','体力',r.seal?'吃食物回满体力':r.power?'直接吃才补体力，打飞不补':s.holiday?
+        '小吃管 '+mealSeconds(scene)+' 秒，大餐管 '+mealSeconds(scene,true)+' 秒':'吃东西补体力，耗尽扣一心');
+      if (swim) sea('seaFood',park?'玩具鱼':'吃鱼','游向'+(park?'玩具鱼':'小鱼')+'，吃掉回满体力',true);
+    } else if (s.sea || s.holiday || r.fortune || r.seal) run('free','体力','本局不消耗体力');
+    else if (c.food!=='none') {
+      land('food','食物',r.power?'轻点出拳打飞伤血食物':r.foodDamage===2?'碰到伤血食物扣两心':c.food==='many' || c.id==='endless'?'低处跳过，高处从下方跑过':'跳过伤血食物，碰到扣一心');
+      if (r.immuneTo && scene!=='tokyo') land('immune','羊肉串','路飞碰到羊肉串不扣心');
+    }
+  }
+  const drinks=drinksFor(c);
+  for (const kind of ['sport','energy']) {
+    if (!c[kind]) continue;
+    const blue=kind==='sport',spec=drinks[kind];
+    const boost=(c.legacyDrinks?'最高 ':'')+(1+spec.extra)+' 倍速，持续 '+spec.seconds+' 秒';
+    if (beach && r.seal) {
+      if (!blue) sea('mango',juice.energy.name,'下一跳高度和距离 +'+Math.round((mangoFactor-1)*100)+'%');
+      else if (s.hungry) sea('coconut',juice.sport.name,'接下来 '+juice.sport.jumps+' 跳消耗减半');
+    } else {
+      run(kind,park?(blue?'蓝风车':'金风车'):beach?juice[kind].name:spec.name,
+        (r.power?'经过就拿，':'')+boost+(!blue && r.seal && s.hungry?'，回满体力':''));
+    }
+    if (beach && swim) sea(blue?'seaBlue':'seaGold',blue?'蓝飞鱼':'金飞鱼',boost+(!blue && r.seal && s.hungry?'，回满体力':''),true);
+  }
+  if (c.energy && c.sport && !(beach && r.seal)) run('priority','加速','同款刷新时间，金色加速优先');
+  if (isDrinkTrack(c) && !(c.sport || c.energy)) run('noDrink','配速','本局没有饮料，按原配速前进');
+  // Prioritise the player's current environment without hiding the other part of the route.
+  if (s.sea) {
+    const wet=!!s.sea.wet,dark=beachLight(s).night>=.5;
+    const order=clip=>(clip.wet===wet?0:2)+(clip.night==null || clip.night===dark?0:1);
+    clips.sort((a,b)=>order(a)-order(b));
+  }
+  return clips;
 }
 
 export function lessonsFor(s,item) {
-  const list=lessonActions(s),rows=rules(s);
-  if (s.board) list.push({id:'rules',label:'连招',rows,table:'trick'});
-  else if (s.course.weights!=='none') {
-    // Let the common cases fit on a single page. Keep the score table
-    // separate when there are several situational rules or power-ups.
-    if (rows.length>1) list.push({id:'rules',label:'规则',rows});
-    const score=[['计分',item+'基础分 '+liftPoints],['断连','扣心或 '+comboLimit(s)+' 秒没捡']];
-    list.push({id:'score',label:'计分',rows:rows.length>1?score:[...rows,...score],table:'combo'});
-  } else if (rows.length) list.push({id:'rules',label:'规则',rows});
+  const list=lessonActions(s),clips=rules(s);
+  if (clips.length) list.push({id:'rules',label:s.board?'连招':'规则',clips,table:s.board?'trick':null});
+  if (!s.board && !s.swimmer && s.course.weights!=='none') {
+    const wet=!!s.sea?.wet;
+    list.push({id:'score',label:'计分',table:'combo',clips:[
+      {group:'run',key:'pickup',label:item,tip:'每个'+item+'基础分 '+liftPoints,wet},
+      {group:'run',key:'streak',label:'连击',tip:'连续拾取，升档这一件就有加成',wet},
+      {group:'run',key:'break',label:'断连',tip:'扣心或 '+comboLimit(s)+' 秒没捡，连击清零',wet}
+    ]});
+  }
   return list;
 }

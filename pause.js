@@ -1,7 +1,7 @@
 import {comboSteps} from './race.js?v=night102';
 import {grades,trickTier,trickPoints} from './snowboard.js?v=night92';
-import {lessonsFor} from './lessons.js?v=night103';
-import {makeDemo} from './tutorial.js?v=night103';
+import {lessonsFor} from './lessons.js?v=night104';
+import {makeDemo} from './tutorial.js?v=night104';
 
 function steps(container,columns) {
   for (const [label,amount] of columns) {
@@ -14,8 +14,11 @@ function steps(container,columns) {
 export function initPause($,art,motion,profile) {
   const panel=$('pauseRules'),help=$('pauseHelp'),menu=$('lessonMenu');
   const movie=$('lessonMovie'),cue=$('lessonCue'),rules=$('lessonRules');
-  let state,lesson,draw,playing=false,elapsed=0,last=0;
-  steps($('comboSteps'),comboSteps.map(({count,multiplier})=>[count+' 连',multiplier+'×']));
+  const pager=$('lessonPager'),pick=$('lessonPick'),progress=$('lessonProgress');
+  const still={dive:1.24,breath:1.63,wall:1.24,rail:2.4,spin:1.84,swim:1.05,charge:1.16,punch:1.34,jump:1.26,hover:1.85};
+  let state,lesson,draw,playing=false,elapsed=0,last=0,index=0,cycle=false,poster=false,highlight;
+  const seconds=5;
+  steps($('comboSteps'),comboSteps.map(({count,multiplier})=>[count+'连',multiplier+'×']));
   steps($('trickSteps'),[3,5,7,10,15].map(n=>[n+'连 '+grades[trickTier(n)],'+'+trickPoints(n)]));
   function play(value) {
     playing=value;
@@ -26,53 +29,87 @@ export function initPause($,art,motion,profile) {
   function paint() {
     const label=draw(elapsed);
     if (cue.textContent!==label) cue.textContent=label;
+    if (!progress.hidden) progress.style.transform='scaleX('+elapsed/seconds+')';
+    if (highlight) {
+      for (const cell of highlight.children) cell.classList.toggle('lit',cell===highlight.children[Math.floor(elapsed)]);
+    }
   }
   function frame(now) {
     if (!draw || !playing || document.hidden || now-last<49) return;
     elapsed+=Math.min(.1,(now-last)/1000);
     last=now;
+    if (lesson.clips && elapsed>=seconds-1e-8) {
+      if (cycle) return display((index+1)%lesson.clips.length,true);
+      elapsed=Math.max(0,elapsed-seconds);
+    }
+    paint();
+  }
+  function display(i,autoplay) {
+    index=i;
+    const clips=lesson.clips,clip=clips?clips[i]:lesson;
+    if (clips) {
+      pick.selectedIndex=i;
+      $('lessonTopic').firstElementChild.textContent=clip.label+(clips.length>1?'  '+(i+1)+'/'+clips.length:'');
+    }
+    $('lessonTip').textContent=clip.tip;
+    if (clip.note) {
+      const note=document.createElement('small');
+      note.textContent=clip.note;
+      $('lessonTip').append(note);
+    }
+    if (highlight) highlight.querySelector('.lit')?.classList.remove('lit');
+    highlight=clip.key==='streak'?$('comboSteps'):clip.key==='snowCombo'?$('trickSteps'):null;
+    movie.dataset.demo=clip.key||clip.id;
+    draw=makeDemo(movie.querySelector('canvas'),state,art,state.runner.self?profile()?.photo:null,clip);
+    poster=motion.matches;
+    elapsed=poster?(still[clip.id]??2.5):0;
+    cycle=autoplay && clips?.length>1 && !poster;
+    progress.hidden=!cycle;
+    play(!poster);
     paint();
   }
   function select(next) {
     lesson=next;
-    draw=null;
     for (const button of menu.children) button.setAttribute('aria-pressed',String(button.dataset.lesson===next.id));
-    rules.hidden=!next.rows;
-    // Keep the tab row and Continue still when switching to a long table.
-    $('lessonDemo').style.visibility=next.rows?'hidden':'';
-    panel.scrollTop=rules.scrollTop=0;
-    if (next.rows) {
-      $('pauseTips').replaceChildren(...next.rows.map(([label,text])=>{
-        const row=document.createElement('li'),tag=document.createElement('b');
-        tag.textContent=label;
-        row.append(tag,text);
-        return row;
-      }));
-      $('comboSteps').hidden=next.table!=='combo';
-      $('trickSteps').hidden=next.table!=='trick';
-      return;
-    }
-    $('lessonTip').textContent=next.tip;
-    if (next.note) {
-      const note=document.createElement('small');
-      note.textContent=next.note;
-      $('lessonTip').append(note);
-    }
-    draw=makeDemo(movie.querySelector('canvas'),state,art,state.runner.self?profile()?.photo:null,next);
-    const still={dive:1.24,breath:1.63,wall:1.24,rail:2.4,spin:1.84,swim:1.05,charge:1.16,punch:1.34,jump:1.26,hover:1.85};
-    elapsed=motion.matches?still[next.id]:0;
-    play(!motion.matches);
-    paint();
+    rules.hidden=!next.table;
+    $('card').classList.toggle('showTable',!!next.table);
+    $('comboSteps').hidden=next.table!=='combo';
+    $('trickSteps').hidden=next.table!=='trick';
+    panel.scrollTop=0;
+    pager.hidden=!next.clips;
+    const many=next.clips?.length>1;
+    $('lessonPrev').hidden=$('lessonNext').hidden=pick.hidden=!many;
+    pick.replaceChildren(...(next.clips||[]).map(({label},i)=>new Option((i+1)+' · '+label,String(i))));
+    display(0,true);
   }
+  // A manual choice loops just that example. Reopening the tab restarts
+  // the sequence. Never change the active option while a picker is open.
+  function hold() {cycle=false;progress.hidden=true;}
+  function move(delta) {
+    const n=lesson.clips.length;
+    display((index+n+delta)%n,false);
+  }
+  $('lessonPrev').onclick=()=>move(-1);
+  $('lessonNext').onclick=()=>move(1);
+  pick.onfocus=pick.onpointerdown=hold;
+  pick.onchange=()=>{if (lesson?.clips && pick.selectedIndex>=0) display(pick.selectedIndex,false);};
+  panel.onkeydown=e=>{
+    if (e.target===pick || !lesson?.clips || !['ArrowLeft','ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    move(e.key==='ArrowLeft'?-1:1);
+  };
   function show(open) {
     help.setAttribute('aria-expanded',String(open));
     help.querySelector('span').textContent=open?'收起教学':'玩法教学';
     panel.hidden=!open;
     $('card').classList.toggle('withRules',open);
     lesson=draw=null;
+    rules.hidden=true;
     menu.replaceChildren();
+    pick.replaceChildren();
     if (!open) return;
     const lessons=lessonsFor(state,$('weights').firstElementChild.alt);
+    $('card').classList.toggle('hasTable',lessons.some(l=>l.table));
     menu.hidden=lessons.length<2;
     for (const entry of lessons) {
       const button=document.createElement('button');
@@ -83,10 +120,19 @@ export function initPause($,art,motion,profile) {
       menu.append(button);
     }
     select(lessons[0]);
-    menu.firstElementChild.focus({preventScroll:true});
+    (menu.hidden?movie:menu.firstElementChild).focus({preventScroll:true});
   }
-  movie.onclick=()=>play(!playing);
-  motion.addEventListener('change',()=>{if (draw && motion.matches) select(lesson);});
+  movie.onclick=()=>{
+    // A reduced-motion poster may show a finished race. Start the full
+    // demonstration on the first tap, then pause and resume in place.
+    if (poster) {
+      poster=false;
+      elapsed=0;
+      paint();
+    }
+    play(!playing);
+  };
+  motion.addEventListener('change',()=>{if (draw && motion.matches) display(index,false);});
   help.addEventListener('click',()=>show(panel.hidden));
   function update(s,clock) {
     state=s;

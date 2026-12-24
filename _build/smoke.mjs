@@ -21,7 +21,7 @@ async function test(engine) {
   try {
     const page=await browser.newPage({viewport:{width:320,height:568},hasTouch:true,isMobile:true,
       locale:'zh-CN',timezoneId:'Asia/Shanghai',serviceWorkers:'block'});
-    page.setDefaultTimeout(20000);
+    page.setDefaultTimeout(base.startsWith('https:')?60000:20000);
     page.on('pageerror',error=>errors.push(error.message));
     page.on('response',r=>{
       if (r.status()>=400 || r.url().includes('/assets/pixel.woff2')) errors.push(r.status()+' '+r.url());
@@ -42,6 +42,16 @@ async function test(engine) {
     };
     const save=()=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('xiaban:run:')).map(k=>localStorage[k]));
     const image=()=>page.locator('#lessonMovie canvas').evaluate(c=>c.toDataURL());
+    const demo=()=>page.getAttribute('#lessonMovie','data-demo');
+    async function moving(key) {
+      assert(await shown('#lessonMovie'),key+' needs a visible animation');
+      assert.equal(await demo(),key);
+      assert.equal(await page.getAttribute('#lessonMovie','aria-label'),'暂停演示');
+      const first=await image();
+      await page.waitForTimeout(1250);
+      assert(await image()!==first,key+' never moved');
+      assert.equal(await demo(),key);
+    }
     const start=async()=>{
       await tap('#start');await mode('running');await tap('#pause');await mode('paused');
       assert(!await shown('#pauseRules'));
@@ -54,12 +64,12 @@ async function test(engine) {
           await document.fonts.ready;
           await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
           const clipped=[];
-          for (const el of document.querySelectorAll('#card, #card button, #lessonRules, #trickSteps div, #comboSteps div')) {
+          for (const el of document.querySelectorAll('#card, #card button, #pauseRules, #lessonTopic, #lessonRules, #trickSteps div, #comboSteps div')) {
             const r=el.getBoundingClientRect();
             if (!r.width || getComputedStyle(el).visibility==='hidden') continue;
             const hit=el.tagName!=='BUTTON' || el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
             if (!hit || r.left<-.5 || r.right>innerWidth+.5 || r.top<-.5 || r.bottom>innerHeight+.5 ||
-                el.scrollWidth>el.clientWidth+1) clipped.push(el.id || el.innerText);
+                el.scrollWidth>el.clientWidth+1 || el.scrollHeight>el.clientHeight+1) clipped.push(el.id || el.innerText);
           }
           return clipped;
         });
@@ -74,14 +84,23 @@ async function test(engine) {
     await mode('ready');await start();
     const saved=await save();
     assert.equal(saved.length,1);
-    const first=await image();
-    await page.waitForTimeout(650);
-    assert(await image()!==first,'Animation never moved');
+    await moving('jump');
     await tap('#lessonMovie');
     const still=await image();
     await page.waitForTimeout(200);
     assert.equal(await image()===still,true,'Paused lesson moved');
     await layout();
+    await tap('[data-lesson=score]');
+    await page.locator('#lessonProgress').waitFor({state:'visible'});
+    await tap('#lessonNext');
+    assert(!await shown('#lessonProgress'));
+    await moving('streak');
+    await tap('#lessonPrev');
+    assert.equal(await demo(),'pickup');
+    await page.selectOption('#lessonPick','2');
+    await moving('break');
+    await page.keyboard.press('Escape');
+    assert(!await shown('#pauseRules') && !await shown('#lessonRules'));
     assert.deepEqual(await save(),saved);
     await page.reload({waitUntil:'domcontentloaded'});
     await tap('#continueRun');await mode('running');await tap('#pause');
@@ -107,12 +126,33 @@ async function test(engine) {
       assert.deepEqual(await page.locator('#lessonMenu button').evaluateAll(bs=>bs.map(b=>b.dataset.lesson)),expected);
       for (const key of expected) {
         await tap('[data-lesson="'+key+'"]');
-        if (await shown('#lessonMovie')) {
-          assert.equal(await page.getAttribute('#lessonMovie','aria-label'),'播放演示');
-          const paused=await image();
-          await layout();
-          assert.equal(await image()===paused,true,'Reduced motion autoplay');
-        } else await layout();
+        assert(await shown('#lessonMovie'),query+' '+key+' missing demonstration');
+        assert.equal(await page.getAttribute('#lessonMovie','aria-label'),'播放演示');
+        const paused=await image();
+        await layout();
+        assert.equal(await image()===paused,true,'Reduced motion autoplay');
+        if (key==='rules' || key==='score') {
+          const total=await page.locator('#lessonPick option').count();
+          assert(total>1);
+          const keys=new Set();
+          for (let i=0;i<total;i++) {
+            assert(await shown('#lessonMovie'));
+            assert.equal(await page.getAttribute('#lessonMovie','aria-label'),'播放演示');
+            assert(await page.textContent('#lessonCue'));
+            const id=await demo();
+            assert(id && !keys.has(id),'Missing or repeated demo '+id);
+            keys.add(id);
+            await tap('#lessonNext');
+          }
+          const first=keys.values().next().value;
+          assert.equal(await demo(),first);
+          if (key==='score') assert.deepEqual([...keys],['pickup','streak','break']);
+          else {
+            assert(keys.has(query.startsWith('seal')?'eel':query==='ziwei'?'snowCombo':'poolWall'));
+            await tap('#lessonMovie');
+            await moving(first);
+          }
+        } else assert.equal(await demo(),key);
       }
       if (query==='ziwei') assert.match(await page.innerText('#trickSteps'),/15连 SSS/);
       await page.keyboard.press('Escape');

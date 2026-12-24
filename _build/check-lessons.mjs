@@ -11,7 +11,8 @@ import {seaDanger} from '../tide.js';
 
 const medium=presets.find(c=>c.id==='medium');
 let cases=0;
-function check(runner,scene,course,wet=false) {
+const covered=new Set();
+function check(runner,scene,course,wet=false,stage) {
   const s={runner,time:0,distance:0};
   startCourse(s,{...course,scene,duel:{seed:7,ownerId:runner.id,scene}});
   if (scene==='pool') s.swimmer=newSwim(course);
@@ -20,7 +21,9 @@ function check(runner,scene,course,wet=false) {
   else if (['beach','playland'].includes(scene)) {
     s.sea=newSea(true,s);
     s.sea.wet=wet;
+    if (stage!=null) s.sea.stage=stage;
   }
+  if (runner.daydream && course.id!=='sprint') s.crush={phase:'waiting'};
   const before=structuredClone(s),list=lessonsFor(s,'道具');
   assert.deepEqual(s,before);
   assert(list.length>0 && list.length<=4);
@@ -31,8 +34,16 @@ function check(runner,scene,course,wet=false) {
   assert.equal(list.some(l=>l.id==='swim'),!!s.sea?.canSwim);
   for (const lesson of list) {
     assert(lesson.label.length<=3);
-    if (lesson.rows) assert(lesson.rows.every(([key,text])=>key && text));
-    else assert(lesson.tip && lesson.tip.length<=20);
+    assert(!lesson.rows,'Static-only rules are not a lesson');
+    if (lesson.id==='rules' || lesson.id==='score') {
+      assert(lesson.clips?.length);
+      assert.equal(lesson.clips.length,new Set(lesson.clips.map(l=>l.key)).size);
+      for (const clip of lesson.clips) {
+        assert(clip.label && clip.tip && clip.key && ['sports','sea','land','run'].includes(clip.group));
+        assert(!clip.wet || s.sea?.canSwim);
+        covered.add(clip.key);
+      }
+    } else assert(lesson.tip && lesson.tip.length<=20);
   }
   const text=JSON.stringify(list);
   assert.doesNotMatch(text,/解锁|彩蛋|undefined/);
@@ -64,4 +75,28 @@ for (const runner of [...builtIns,...selfKinds.map(selfRunner)]) {
 const night=check(variants.cy,'beach',{...medium,tide:'night'},true);
 assert.deepEqual(night.map(l=>l.id),['swim','charge','rules','score']);
 assert.match(JSON.stringify(night),/椰汁.*芒果汁/);
-console.log('tutorial:',cases,'contexts including dry, wet, disabled, snow and chase');
+const testRun=(runner,scene,settings)=>check(runner,scene,{...medium,...settings});
+for (const r of [builtIns[0],variants.lufei,builtIns.find(r=>r.id==='shiwu')]) {
+  testRun(r,'stadium',{...presets.find(c=>c.id==='sprint'),hurdles:true});
+  testRun(r,'stadium',{id:'custom',hurdles:true});
+  testRun(r,'shanghai',{wells:true});
+  testRun(r,'stadium',{id:'custom',weights:'none',food:'none',coffee:false,energy:false,sport:false});
+}
+check(variants.chen,'shanghai',{...chaseCourse,coffee:false});
+const groups=(list,id)=>list.find(l=>l.id===id)?.clips.map(l=>l.key)||[];
+assert.equal(groups(night,'rules')[0],'eel');
+for (const [stage,wet,key] of [[0,false,'urchin'],[1,true,'jelly'],[3,true,'eel'],[4,false,'crab']]) {
+  const list=check(variants.cy,'beach',{...medium,tide:'cycle'},wet,stage);
+  assert.equal(groups(list,'rules')[0],key);
+}
+assert.deepEqual(groups(night,'score'),['pickup','streak','break']);
+for (const key of ['eel','ink','crab','seaPearl','seaFood','coconut','mango','seaMeal','seaBlue','seaGold'])
+  assert(groups(night,'rules').includes(key),key);
+const bare=testRun(variants.cy,'beach',{id:'custom',weights:'none',food:'none',fruit:false,energy:false,sport:false});
+assert.deepEqual(groups(bare,'rules'),['free']);
+assert.deepEqual(groups(bare,'score'),[]);
+for (const key of ['snowCombo','snowSpeed','snowBreak','snowFall','poolFinish','poolAir','poolBreath','poolWall',
+  'hurdle','punch','buddyGuard','buddyEat','crush','magic','dog','rescue','wine','rose','well','food','couple','cracker','coffee','immune',
+  'urchin','jelly','seaHeart','seaMagic','meal','chargeCost','diveCost','priority','lives','sprint','noDrink'])
+  assert(covered.has(key),'Missing demonstration '+key);
+console.log('tutorial:',cases,'contexts,',covered.size,'animated rules and scoring examples');

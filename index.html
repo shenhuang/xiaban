@@ -10,7 +10,7 @@
   <meta name="description" content="在上海和东京夜跑，去海滩游泳，去室内泳池游蝶泳，在室内雪场滑单板。选好角色，和好友一起出发！">
   <link rel="icon" href="./assets/night-icon.png">
   <link rel="apple-touch-icon" href="./assets/night-icon.png">
-  <link rel="preload" href="./assets/game-ui.woff2?v=night102" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/game-ui.woff2?v=night104" as="font" type="font/woff2" crossorigin>
   <style>
     html,body {margin:0; background:#08104e}
     #game:not([data-booted]) {width:100vw; height:100vh; overflow:hidden}
@@ -32,7 +32,7 @@
     }
     .entryLoad img {max-width:86vw}
   </style>
-  <link rel="stylesheet" href="./style.css?v=night102" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./style.css?v=night104" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./modes.css?v=night100" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./choices.css?v=night101" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
@@ -148,20 +148,29 @@
               <button id="lessonMovie" type="button" aria-describedby="lessonTip">
                 <canvas width="640" height="272" aria-hidden="true"></canvas>
                 <span id="lessonCue" aria-hidden="true"></span>
-                <i aria-hidden="true"></i>
+                <i aria-hidden="true"></i><span id="lessonProgress" aria-hidden="true"></span>
               </button>
-              <p id="lessonTip" aria-live="polite"></p>
-            </div>
-            <div id="lessonRules" tabindex="0" hidden>
-              <div id="comboSteps" aria-label="连击加成" hidden></div>
-              <div id="trickSteps" aria-label="连招次数、评级和每招得分" hidden></div>
-              <ul id="pauseTips"></ul>
+              <div id="lessonInfo">
+                <div id="lessonPager" hidden>
+                  <button type="button" id="lessonPrev" aria-label="上一条"></button>
+                  <label id="lessonTopic">
+                    <span aria-hidden="true"></span>
+                    <select id="lessonPick" aria-label="选择教学内容"></select>
+                  </label>
+                  <button type="button" id="lessonNext" aria-label="下一条"></button>
+                </div>
+                <p id="lessonTip" aria-live="polite"></p>
+              </div>
             </div>
           </div>
         </div>
+        <div id="lessonRules" hidden>
+          <div id="comboSteps" aria-label="连击加成" hidden></div>
+          <div id="trickSteps" aria-label="连招次数、评级和每招得分" hidden></div>
+        </div>
         <button class="action" id="again" type="button"><img src="./assets/play.png" alt=""><span>继续夜跑</span></button>
         <div id="pauseActions" hidden>
-          <button id="pauseHelp" type="button" aria-controls="pauseRules" aria-expanded="false">
+          <button id="pauseHelp" type="button" aria-controls="pauseRules lessonRules" aria-expanded="false">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1 2h6v1h2V2h6v1h1v11h-6v1H6v-1H0V3h1zm1 2v8h4v1h1V5H6V4zm12 0h-4v1H9v8h1v-1h4z"/></svg>
             <span>玩法教学</span>
           </button>
@@ -405,6 +414,6 @@
       }));
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.min.js?v=night103"></script>
+  <script id="gameModule" type="module" src="./game.min.js?v=night104"></script>
 </body>
 </html>
