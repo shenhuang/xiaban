@@ -1,3 +1,5 @@
+import {diveAngle,diveGrade,diveGauge} from './swim.js?v=night111';
+
 // Draw in screen coordinates. The fixed target and the words stay legible
 // even when the camera is moving or the player has reduced motion enabled.
 const {PI,sin,cos,min,max,round}=Math,tau=PI*2;
@@ -33,6 +35,61 @@ function tap(c,text,x,y,size,color) {
   c.translate(x,y);
   c.transform(1,0,-.13,1,0,0);
   words(c,text,0,0,size,color,size*2.3);
+  c.restore();
+}
+// The needle points along the same angle the swimmer will take into
+// the water. Use the simulation clock even when extra motion is off.
+export function diveCue(c,b,w,h,f,reduced,demo) {
+  const r=min(w*.455,h*.38,280),unit=max(1,r/138);
+  const x=f.x+f.u*.52,y=f.line-f.u*.66;
+  const {greatStart:a,goldStart:g,goldEnd:z,greatEnd:e}=diveGauge;
+  const angle=p=>diveAngle(p)*PI/180;
+  const grade=diveGrade(b.p),perfect=grade==='PERFECT';
+  const tint=perfect?gold:grade==='GREAT'?ice:red;
+  const bandWidth=max(10,.105*r);
+  c.save();
+  c.translate(x,y);
+  c.beginPath();c.moveTo(0,0);
+  c.arc(0,0,r,angle(0),angle(1));c.closePath();
+  c.fillStyle='#03133475';c.fill();
+  circle(c,r,bandWidth+7*unit,navy,angle(0)-.025,angle(1)+.025);
+  for (const [lo,hi,col] of [[0,a,red],[a,g,ice],[g,z,gold],[z,e,ice],[e,1,red]]) {
+    circle(c,r,bandWidth,col,angle(lo)+.008,angle(hi)-.008);
+    circle(c,r+bandWidth*.33,bandWidth*.22,'#fff9',angle(lo)+.008,angle(hi)-.008);
+  }
+  // A fixed sight mark on the far side of the rail leaves room for
+  // the moving arrowhead. Its tip touches the centre of the gold arc.
+  c.save();
+  c.rotate(angle(.5));
+  const edge=r+bandWidth*.5;
+  c.strokeStyle=navy;c.lineWidth=unit*2.5;c.lineJoin='round';
+  c.beginPath();c.moveTo(edge,0);c.lineTo(edge+unit*11,-unit*7);
+  c.lineTo(edge+unit*11,unit*7);c.closePath();
+  c.fillStyle=perfect?white:gold;c.stroke();c.fill();
+  c.restore();
+  c.save();
+  c.rotate(angle(b.p));
+  c.strokeStyle=navy;c.lineWidth=3*unit;c.lineJoin='round';
+  c.beginPath();c.moveTo(0,-3*unit);
+  c.lineTo(r-bandWidth*1.4,-2*unit);c.lineTo(r-bandWidth*1.4,-7*unit);
+  c.lineTo(r,0);c.lineTo(r-bandWidth*1.4,7*unit);
+  c.lineTo(r-bandWidth*1.4,2*unit);c.lineTo(0,3*unit);
+  c.closePath();c.fillStyle=perfect?gold:white;c.stroke();c.fill();
+  c.restore();
+  circle(c,6*unit,9*unit,navy);
+  circle(c,6*unit,3*unit,tint);
+  circle(c,1.5*unit,3*unit,white);
+  if (!demo) {
+    const size=min(32,max(15,min(w,h)*.054));
+    const tx=.49*r;
+    band(c,tx-1.42*size,-1.55*size,2.84*size,1.47*size,navy);
+    words(c,round(diveAngle(b.p))+'°',tx,-.78*size,size,tint);
+    const pulse=perfect&&!reduced?sin(PI*(b.p-g)/(z-g)):0;
+    tap(c,'TAP',(r+size*2.46)*cos(angle(.5)),(r+size*2.46)*sin(angle(.5)),
+      size*(.91+.17*pulse),perfect?gold:white);
+    const hintY=min(.89*h,f.line+max(1.25*f.u,r*.77));
+    words(c,'指针进金区，轻点跳发',w*.5-x,hintY-y,size,perfect?gold:white,w*.9);
+  }
   c.restore();
 }
 function streaks(c,r,phase,strength,impact) {

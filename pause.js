@@ -1,7 +1,7 @@
 import {comboSteps} from './race.js?v=night102';
 import {grades,trickTier,trickPoints} from './snowboard.js?v=night92';
-import {lessonsFor} from './lessons.js?v=night110';
-import {makeDemo} from './tutorial.js?v=night110';
+import {lessonsFor} from './lessons.js?v=night111';
+import {makeDemo} from './tutorial.js?v=night111';
 
 function steps(container,columns) {
   for (const [label,amount] of columns) {
@@ -15,7 +15,7 @@ export function initPause($,art,motion,profile) {
   const panel=$('pauseRules'),help=$('pauseHelp'),menu=$('lessonMenu');
   const movie=$('lessonMovie'),cue=$('lessonCue'),rules=$('lessonRules');
   const pager=$('lessonPager'),pick=$('lessonPick'),progress=$('lessonProgress');
-  const still={dive:1.24,breath:1.63,wall:1.24,rail:2.4,spin:1.84,swim:1.05,charge:1.16,punch:1.34,jump:1.26,hover:1.85};
+  const still={dive:.96,breath:1.63,wall:1.24,rail:2.4,spin:1.84,swim:1.05,charge:1.16,punch:1.34,jump:1.26,hover:1.85};
   let state,lesson,draw,playing=false,elapsed=0,last=0,index=0,cycle=false,poster=false,highlight;
   const seconds=5;
   steps($('comboSteps'),comboSteps.map(({count,multiplier})=>[count+'连',multiplier+'×']));

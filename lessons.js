@@ -23,7 +23,9 @@ function obstacle(s) {
 export function lessonActions(s) {
   const {runner:r,scene}=s;
   if (s.swimmer) return [
-    {id:'dive',label:'跳发',tip:'看到「出发」或听到枪响再轻点',note:'越快越好，抢跳会重新出发'},
+    s.swimmer.version>=6?
+      {id:'dive',label:'跳发',tip:'指针进金区时轻点，起跳开始计时',note:'越靠近中心越快，入水太浅或太深都会减速'}:
+      {id:'dive',label:'跳发',tip:'看到「出发」或听到枪响再轻点',note:'越快越好，抢跳会重新出发'},
     {id:'breath',label:'换气',tip:'自动游，轻点一次换一口气',note:s.swimmer.version>=5?'黄区保速，红区减速，耗尽呛水':'进黄区再点能保速，耗尽就会呛水'},
     {id:'wall',label:'蹬壁',tip:'到墙边，两圈重合时点一下',note:'一直按着不算，转身后自动游'}
   ];

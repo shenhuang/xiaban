@@ -4,7 +4,7 @@ import {dolphinLight} from '../dolphin.js';
 import {builtIns,surfer} from '../runners.js';
 import {createSelections,allowedMap,defaultMap,defaultMode} from '../selections.js';
 import {sceneFor} from '../race.js';
-import {newSwim,swimCourse,pressSwim,releaseSwim,stepSwim,validSwim} from '../swim.js';
+import {newSwim,diveGrade,swimCourse,pressSwim,releaseSwim,stepSwim,validSwim} from '../swim.js';
 
 const dt=1/120, easy=swimCourse();
 assert.equal(defaultMap(surfer),'beach');
@@ -50,7 +50,8 @@ function legacy(b) {
 // A false start runs the slip animation and resets staging without starting
 // the timer or rewarding a finger held from before the gun.
 const events=[],sound=kind=>events.push(kind);
-const staged=newSwim(easy);
+const oldStart=c=>({...newSwim(c),phase:'block',version:5,delay:1.8});
+const staged=oldStart(easy);
 assert.equal(staged.version,5);
 assert.deepEqual([staged.goldStart,staged.goldEnd],[.72/1.08,1/1.08]);
 until(staged,'set',sound);
@@ -91,6 +92,57 @@ for (const [ticks,grade] of [[0,'PERFECT'],[24,'PERFECT'],[25,'GREAT'],[42,'GREA
   if (!ticks) near(b.speed,3.95*1.2);
   assert.equal(b.oxygen,0);
 }
+
+// No gun, no waiting penalty. The same angle on the return sweep gives
+// the same trajectory and impulse. Check both boundaries of each band.
+const aim=newSwim(easy);
+assert.equal(aim.phase,'aim');
+assert.equal(aim.version,6);
+for(const [k,grade] of [[0,'GOOD'],[.239,'GOOD'],[.24,'GREAT'],[.4,'PERFECT'],[.6,'PERFECT'],[.76,'GREAT'],[.761,'GOOD']]) {
+  assert.equal(diveGrade(k),grade);
+  assert.equal(diveGrade(1-k),grade);
+}
+const shots=[];
+for (const n of [0,20,45,60,72,84,99,124,144,216,288,396]) {
+  const b=copy(aim);
+  tick(b,n);
+  assert.equal(b.time,0);
+  const restored=snapshot(b);
+  const angle=12+48*b.p;
+  pressSwim(b);
+  assert.equal(b.phase,'dive');
+  near(b.angle,angle);
+  assert.equal(b.falseStarts,0);
+  pressSwim(restored);
+  tick(b,58);tick(restored,58);
+  assert.deepEqual(snapshot(b),restored);
+  const {dy,pitch}=poolFrame(b,390,844,false);
+  near(pitch,angle*Math.PI/180);
+  const saved=snapshot(b);
+  until(b,'kick');until(saved,'kick');
+  assert.deepEqual(saved,b);
+  assert.equal(b.breaths,0);
+  shots.push({speed:b.speed,dist:b.meters,dy});
+  if(n<=144) {
+    near(b.time,82/120);
+    if(n===72){near(b.speed,10.56);near(b.meters,4.75);}
+    if(n===0){near(b.meters,2.5);assert.ok(b.speed<5);}
+  }
+}
+for(let i=0;i<4;i++){
+  assert.ok(shots[i].speed<shots[i+1].speed && shots[i].dist<shots[i+1].dist);
+  near(shots[i].speed,shots[8-i].speed);
+  near(shots[i].dist,shots[8-i].dist);
+  assert.ok(shots[i].dy<shots[i+1].dy && shots[8-i].dy>shots[7-i].dy);
+}
+near(shots[9].speed,shots[4].speed);
+near(shots[10].speed,shots[0].speed);
+for(const patch of [{phase:'set'},{phase:'start'},{time:1},{p:.28},{angle:12},{version:5},{reaction:1}])
+  assert.equal(validSwim({...aim,...patch},easy),false);
+const fired=copy(aim);
+tap(fired);tick(fired,12);
+for(const patch of [{angle:null},{angle:Infinity},{angle:61},{angle:11},{angle:36},{falseStarts:1}])
+  assert.equal(validSwim({...fired,...patch},easy),false);
 
 const flying=snapshot(staged);
 tap(flying);
@@ -424,7 +476,7 @@ assert.equal(validSwim(wall,swimCourse('hard')),false);
 assert.equal(validSwim(wall,{...easy,scene:'beach'}),false);
 
 function control(b,breathAt,cue) {
-  if ((b.phase==='start' && b.time>=.18) || (b.phase==='fly' && b.oxygen>=breathAt) ||
+  if ((b.phase==='aim' && b.p>=.5-1e-9) || (b.phase==='start' && b.time>=.18) || (b.phase==='fly' && b.oxygen>=breathAt) ||
       (b.phase==='wall' && b.wallTap===null && b.p>=.6)) tap(b,cue);
 }
 function race(course,breathAt=.82,b=newSwim(course)) {
@@ -467,14 +519,14 @@ for (const [level,metres] of [['easy',200],['medium',400],['hard',800]]) {
   assert.equal(b.chokes,0);
   assert.equal(b.perfectBreaths,b.breaths);
   assert.ok(b.time/b.lengths>9 && b.time/b.lengths<11);
-  const old=race(course,.82,legacy(newSwim(course)));
+  const old=race(course,.82,legacy(oldStart(course)));
   assert.ok(old.time/old.lengths>11 && old.time/old.lengths<13);
   assert.equal(old.version,undefined);
   if (level==='easy') {
-    const v3=prior(newSwim(course),3);
+    const v3=prior(oldStart(course),3);
     delete v3.flow;
     delete v3.perfectFlow;
-    near(race(course,.82*1.08,copy(v3)).time,b.time);
+    near(race(course,.82*1.08,copy(v3)).time,race(course,.82,oldStart(course)).time);
     const early=race(course,.45);
     assert.ok(early.time>race(course,.45,v3).time*1.2);
     assert.ok(early.time>b.time && early.breaths>b.breaths);

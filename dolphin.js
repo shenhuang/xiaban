@@ -114,34 +114,42 @@ function silhouette(v,pose,p,beat,motion,level,burst) {
   }
   const bank=path[53].bank,flipper=path[31].bank;
   const spread=1+.19*abs(path[100].dy);
-  // Open strokes, with deliberate gaps across the face, belly and tail.
-  // There is no filled silhouette at cruising speed.
+  // One open contour curls around the beak, sweeps over the dorsal fin
+  // and fans out into the flukes. Leave the whole belly transparent.
   if (level===1) {
-    function rim(xy) {
-      c.beginPath();
-      for(let j=0;j<xy.length;j+=2)c.lineTo(xy[j],xy[j+1]);
-      for (const [color,width] of [[navy,5.5],[mint,3],[white,1.2]]) {
-        c.lineWidth=width;c.strokeStyle=color;c.stroke();
-      }
+    const along=(i,x,y)=>{
+      const q=path[i];
+      return [q.x+x*q.dx-y*q.dy,q.y+x*q.dy+y*q.dx];
+    };
+    const skin=(i,d)=>along(i,0,d*path[i].bank);
+    const crest=(x,y)=>along(53,x,y*bank);
+    const tail=(x,y)=>along(100,x,y*spread);
+    c.beginPath();
+    c.moveTo(...skin(30,18));
+    c.quadraticCurveTo(...skin(17,13),...skin(9,9));
+    c.bezierCurveTo(...skin(2,8),...skin(0,7),...skin(0,3));
+    c.quadraticCurveTo(...skin(0,0),...skin(9,-2));
+    c.bezierCurveTo(...skin(12,-17),...skin(18,-20),...skin(29,-20));
+    c.quadraticCurveTo(...skin(35,-20),...skin(42,-19));
+    c.bezierCurveTo(...crest(5,-21),...crest(3,-38),...crest(-23,-37));
+    c.quadraticCurveTo(...crest(-6,-20),...skin(65,-14));
+    c.quadraticCurveTo(...skin(77,-11),...skin(88,-7));
+    c.quadraticCurveTo(...skin(95,-5),...tail(1,-4));
+    c.quadraticCurveTo(...tail(-9,-21),...tail(-28,-24));
+    c.quadraticCurveTo(...tail(-16,-13),...tail(-16,0));
+    c.quadraticCurveTo(...tail(-16,13),...tail(-28,24));
+    c.quadraticCurveTo(...tail(-9,21),...tail(1,4));
+    c.quadraticCurveTo(...skin(92,6),...skin(79,10));
+    // Taper both ends under the swimmer, keeping the dorsal line intact.
+    for (const [color,width] of [[navy,6.5],['#00e7ff',4.3],[white,2]]) {
+      c.strokeStyle=color;c.lineWidth=width;c.stroke();
     }
-    rim(project([0,0,9,-2,11,-10,14,-15,21,-19,32,-20]));
-    const back=path[53];
-    c.save();
-    c.transform(back.dx,back.dy,-back.dy,back.dx,back.x,back.y);
-    rim([20,-18*bank,12,-19*bank,1,-30*bank,-10,-36*bank,-23,-37*bank,
-      -16,-30*bank,-13,-23*bank,-15,-16*bank,-24,-12*bank]);
-    c.restore();
-    rim(project([18,15,28,19,39,20]));
-    rim(project([58,15,74,11,88,7]));
-    const tip=path[100];
-    c.translate(tip.x,tip.y);
-    c.transform(tip.dx,tip.dy,-tip.dy,tip.dx,0,0);
-    for(const sign of [-1,1]){
-      c.beginPath();c.moveTo(14,sign*7);c.lineTo(4,sign*4);
-      c.bezierCurveTo(-6,sign*14,-12,sign*22,-26,sign*spread*24);
-      c.lineTo(-17,sign*11);
-      c.strokeStyle=navy;c.lineWidth=5;c.stroke();
-      c.strokeStyle=mint;c.lineWidth=2.8;c.stroke();
+    c.globalCompositeOperation='destination-out';
+    for (const [i,d] of [[30,18],[79,10]]) {
+      const [x,y]=skin(i,d);
+      const fade=c.createRadialGradient(x,y,2,x,y,19);
+      fade.addColorStop(0,'#000');fade.addColorStop(1,'#0000');
+      c.fillStyle=fade;c.fillRect(x-20,y-20,40,40);
     }
     c.restore();
     return;

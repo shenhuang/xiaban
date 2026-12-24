@@ -18,7 +18,7 @@ export function poolFrame(b,w,h,reduced) {
   const scale=reduced?max(u*.54,w*.08):max(u*1.92,w*.27);
   const near=min(.39*u,scale),span=distance(b.poolLength,scale,near);
   const ppm=span/b.poolLength;
-  const staging=phase==='set'||phase==='block'||phase==='start'||phase==='false';
+  const staging=phase==='aim'||phase==='set'||phase==='block'||phase==='start'||phase==='false';
   const end=turn||phase==='finish',length=b.lengths-(end?1:0);
   const dir=length%2?-1:1;
   const m=b.meters-length*b.poolLength,final=(length+1)*b.poolLength===b.target;
@@ -28,21 +28,32 @@ export function poolFrame(b,w,h,reduced) {
   const power=b.version>=4?.58*ease((speed-1)/4)+.42*ease(b.flow):1;
   const intensity=clamp(speed/5.4)*(.33+.67*power);
   const beats=b.version>=4&&!b.perfectFlow?(b.drive<.4?2:3):4;
-  let p=b.p,cycle=stroke,pose=phase,dy=0,impulse=0;
+  let p=b.p,cycle=stroke,pose=phase,dy=0,impulse=0,pitch;
+  // Keep the hand entry and the first underwater beat on the same arc.
+  // Only the opening dive takes its angle from the pointer.
+  const angled=b.angle!=null && !length && (phase==='dive'||phase==='kick');
+  const angle=angled?b.angle*PI/180:0,steep=sin(angle)**2;
+  const depth=angled?.025+.81*steep:.24;
   let path=distance(m,scale,near)+u*(.56-1.28*ease(m/approach));
   let rush=.72*intensity,close=0,flip=false;
   if (staging) {
-    if (phase==='start') pose='set';
+    if (phase==='start' || phase==='aim') pose='set';
     dy=phase==='false'?-.76+1.21*ease(p*1.85):-.36;
     path=phase==='false'?u*(-.09+1.08*ease(p*1.6)):0;
   } else if (phase==='dive') {
     path=m*scale+u*(-.18+.74*p);
-    dy=-.77+1.01*p-1.96*p*(1-p);
+    dy=-.77+(.77+depth)*p-(angled?.3+2.7*steep:1.96)*p*(1-p);
+    if (angled) {
+      const thrust=-(.12+.35*steep)*ease(p*3);
+      const enter=ease((p-.27)/.38);
+      pitch=thrust*(1-enter)+angle*enter*(1-.52*ease((p-.83)/.17));
+    }
     rush=power*ease(p*2);
   } else if (phase==='kick') {
     cycle=kickCycle(p,beats);
     const snap=sin(tau*(cycle-.62)),arc=sin(PI*p);
-    dy=(length?.20:.24)*(1-p)+arc*(.29+.38*power+.164*power*sin(tau*(cycle-.13)));
+    if (angled) pitch=.48*angle*(1-ease(p/.13));
+    dy=(length?.20:depth)*(1-p)+arc*(.29+.38*power+.164*power*sin(tau*(cycle-.13)));
     impulse=.17*u*snap*intensity*ease(p*9)*ease((1-p)*6);
     rush=power*min(1,speed/7.5);
   } else if (wall||turn) {
@@ -99,6 +110,6 @@ export function poolFrame(b,w,h,reduced) {
   const zoom=1+close*(min(h<440?2.43:3.18,.632*w/u)-1);
   const wallX=(dir>0?.76:.24)*w,wallY=line+.087*u;
   const targetX=wallX+(w*.5-wallX)*close,targetY=wallY+(h*(h<440?.568:.536)-wallY)*close;
-  return {line,u,ppm,origin,x,meterX,dy,dir:flip?-dir:dir,pose,p,cycle,intensity,power,beats,
+  return {line,u,ppm,origin,x,meterX,dy,dir:flip?-dir:dir,pose,p,pitch,cycle,intensity,power,beats,
     rush:dir*rush,zoom,close,wallX,wallY,targetX,targetY};
 }

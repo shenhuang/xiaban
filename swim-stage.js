@@ -1,10 +1,10 @@
-import {poolFrame,kickCycle} from './swim-camera.js?v=night107';
-import {words,wallCue,breathCue} from './swim-qte.js?v=night109';
+import {poolFrame,kickCycle} from './swim-camera.js?v=night111';
+import {words,wallCue,breathCue,diveCue} from './swim-qte.js?v=night111';
 import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night105';
-import {drawButterfly} from './butterfly-art.js?v=night107';
-import {drawDolphin} from './dolphin.js?v=night109';
+import {drawButterfly} from './butterfly-art.js?v=night111';
+import {drawDolphin} from './dolphin.js?v=night111';
 import {pickerBack} from './picker-header.js?v=night71';
-import {swimCourse} from './swim.js?v=night109';
+import {swimCourse,diveAngle} from './swim.js?v=night111';
 
 const {sin,PI,round,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x));
@@ -31,7 +31,7 @@ export function createSwimPicker(done) {
             <b>${c.target} 米</b><small>${c.target/50} 趟</small>
           </button>`).join('')}</div>
         <div id="swimTips">
-          <p><b>跳发</b> 枪响后轻点出发</p>
+          <p><b>跳发</b> 指针进金区轻点</p>
           <p><b>换气</b> 黄区保速，红区减速</p>
           <p><b>蹬壁</b> 两圈重合再按下</p>
         </div>
@@ -162,13 +162,33 @@ function spray(c,u,dy,pose,p,t,cycle,intensity,beats) {
     }
   }
 }
+// Follow the entry point from fingertips to heels. A flat entry fans
+// out across the surface, a steep one throws up a narrow plume.
+function entrySpray(c,b,f) {
+  const {x,u,line,dy,pitch}=f;
+  const shallow=b.angle<diveAngle(.5);
+  const spread=shallow?1.25:.56;
+  const height=(shallow?.32:.62)*(1.28-b.drive);
+  const front=clamp(.5-dy/Math.max(.18,sin(pitch)));
+  const t=b.phase==='kick'?1+b.phaseTime*2:b.p;
+  const amount=ease((t-.62)*4)*(1-ease((t-1)*6));
+  if(!amount)return;
+  for(let i=0;i<38;i++) {
+    const q=(t*3+i*.618)%1;
+    const side=i%2?1:-1;
+    const offset=(front-.5)*Math.cos(pitch)+q*(side*spread*(.35+(i%7)/10)-.54);
+    const wave=4*q*(1-q)*height*(.25+i%9*.10);
+    const d=max(1,round(u/66));
+    box(c,x+u*offset,line-u*wave*amount,d*(2+i%3),d*(1+i%2),i%3?'#edffff':'#6adeff');
+  }
+}
 export function poolPortrait(avatar) {
   const canvas=document.createElement('canvas');
   canvas.width=192;canvas.height=176;
   drawButterfly(canvas.getContext('2d'),avatar,126,169,156,'block',.45,.1,true);
   return canvas;
 }
-function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas.width,cycle=p,intensity=1,power=1,beats=4,underlay=null) {
+function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas.width,cycle=p,intensity=1,power=1,beats=4,underlay=null,pitch) {
   c.save();
   c.translate(x,line);
   c.scale(dir,1);
@@ -180,7 +200,7 @@ function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas
     spray(c,u,dy,pose,p,t,cycle,intensity,beats);
     c.restore();
   }
-  drawButterfly(c,avatar,0,u*dy,u,pose,p,t,reduced,0,cycle,power,underlay);
+  drawButterfly(c,avatar,0,u*dy,u,pose,p,t,reduced,0,cycle,power,underlay,pitch);
   c.restore();
 }
 export function drawPoolPreview(c,w,h,avatar,t,reduced,show=true,style='map') {
@@ -232,12 +252,14 @@ function prompt(c,b,w,h,f,reduced) {
     const name={start:'跳发',breath:'换气',wall:'蹬壁'}[b.resultKind];
     const late=phase==='breath' && b.spent>b.goldEnd;
     const color=b.result==='PERFECT'?gold:late||b.result==='MISS'?red:mint;
-    const low=h<620 && (phase==='dive'||b.resultKind==='wall');
+    const low=h<620 && (b.resultKind==='start'||b.resultKind==='wall');
     const ty=b.resultKind==='breath'||low?bottom:top;
     const label=phase==='breath' && b.result!=='PERFECT'?
       (b.spent<b.goldStart?'换气早了':'换气晚了'):name+' '+b.result;
+    const entry=b.resultKind==='start' && b.angle!=null && b.result!=='PERFECT';
     const pop=reduced?1:1+.33*sin(PI*clamp(age/.22));
-    words(c,label,center,ty,size*1.16*pop,color,w*.88);
+    const feedback=entry?(b.angle<diveAngle(.5)?'入水太浅':'入水太深'):label;
+    words(c,feedback,center,ty,size*1.16*pop,entry&&b.result==='GOOD'?red:color,w*.88);
   }
 }
 
@@ -255,10 +277,12 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false) {
     c.translate(-wallX,-wallY);
   }
   drawNatatorium(c,w,h,line,u,origin,ppm,clock,reduced,f.rush);
+  if (!reduced && f.pitch!=null && (phase==='dive'||b.phaseTime<.09)) entrySpray(c,b,f);
   const halo=!demo && b.flow>0?(ctx,v)=>drawDolphin(ctx,b,f,v,reduced):null;
-  swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,clock,reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity,f.power,f.beats,halo);
+  swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,clock,reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity,f.power,f.beats,halo,f.pitch);
   drawPoolSurface(c,w,h,line,u,origin,ppm,clock,reduced);
   c.restore();
+  if (phase==='aim') diveCue(c,b,w,h,f,reduced,demo);
   if (wall||turn) wallCue(c,b,w,h,f,reduced,demo);
   if (demo) {
     if (phase==='fly'||phase==='breath') breathCue(c,b,w,h,f,reduced,true);
@@ -273,10 +297,16 @@ export function swimDemo(c,w,h,avatar,state,id,elapsed) {
   let label;
   if (id==='dive') {
     const p=clamp((t-1)/.68);
-    if (t<1) stage('set',t,0);
+    const aim=b.version>=6;
+    if (aim) {
+      b.angle=t<1?null:diveAngle(.5);
+      b.drive=1;
+      b.phaseTime=t-1.68;
+    }
+    if (t<1) stage(aim?'aim':'set',aim?.5*t:t,0);
     else if (p<1) stage('dive',p,4.75*p);
     else stage('kick',(t-1.68)/1.45,4.75+(t-1.68)*5);
-    label=t<1?'等枪响':t<1.42?'轻点':'';
+    label=t<1?(aim?'看金区':'等枪响'):t<1.42?'轻点':'';
   } else if (id==='breath') {
     const p=clamp((t-1.55)/.45);
     stage(t<1.55||p===1?'fly':'breath',t<1.55||p===1?t%1:p,15+t*4);
