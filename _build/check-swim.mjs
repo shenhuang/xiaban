@@ -51,8 +51,8 @@ function legacy(b) {
 // the timer or rewarding a finger held from before the gun.
 const events=[],sound=kind=>events.push(kind);
 const staged=newSwim(easy);
-assert.equal(staged.version,4);
-assert.deepEqual([staged.goldStart,staged.goldEnd],[.72,1]);
+assert.equal(staged.version,5);
+assert.deepEqual([staged.goldStart,staged.goldEnd],[.72/1.08,1/1.08]);
 until(staged,'set',sound);
 assert.ok(staged.delay>=1.35 && staged.delay<=2.55);
 pressSwim(staged,sound);
@@ -102,8 +102,33 @@ tick(fast);
 near(slow.speed,5.4*.58*dt);
 near(fast.speed,5.4);
 near(fast.stroke/dt,1.53);
-assert.ok(Math.abs(dt/slow.oxygen-5)<.02);
-near(dt/fast.oxygen,2.9/1.53);
+assert.ok(Math.abs(dt/slow.oxygen-5.4)<.02);
+near(dt/fast.oxygen,2.9*1.08/1.53);
+// v4 and v5 see the same yellow cue. The last 8% of the original
+// duration gives the new race a short chance to recover from a late tap.
+const prior=(b,version=4)=>({...b,version,goldStart:.72,goldEnd:1});
+const v4=snapshot(prior({...flying,speed:5.4})),grace=snapshot({...flying,speed:5.4});
+while(v4.phase==='fly') {
+  assert.equal(grace.oxygen>=grace.goldStart,v4.oxygen>=v4.goldStart);
+  near(grace.oxygen*1.08,v4.oxygen);
+  tick(grace);tick(v4);
+}
+assert.equal(v4.phase,'choke');
+assert.equal(grace.phase,'fly');
+assert.ok(grace.oxygen>grace.goldEnd);
+const rescue=snapshot(grace);
+tap(rescue);
+assert.equal(rescue.result,'GREAT');
+assert.equal(rescue.phase,'breath');
+near(rescue.speed,5.4*.82);
+until(rescue,'fly');
+assert.equal(rescue.chokes,0);
+const redAt=grace.time;
+until(grace,'choke');
+assert.ok(Math.abs(grace.time-redAt-2.9*.08/1.53)<dt);
+const oldYellow=snapshot(prior({...flying,oxygen:.99}));
+tap(oldYellow);
+assert.equal(oldYellow.result,'PERFECT');
 tick(fast,225);
 assert.equal(fast.phase,'fly');
 until(fast,'choke');
@@ -117,7 +142,8 @@ assert.equal(fast.oxygen,0);
 tick(fast);
 assert.ok(fast.speed>0 && fast.speed<.1);
 
-for (const [oxygen,grade] of [[.25,'GOOD'],[.66,'GREAT'],[.719,'GREAT'],[.72,'PERFECT'],[.96,'PERFECT'],[.999,'PERFECT']]) {
+for (const [oxygen,grade] of [[.25,'GOOD'],[.66,'GREAT'],[flying.goldStart,'PERFECT'],[.72,'PERFECT'],
+    [flying.goldEnd,'PERFECT'],[.96,'GREAT'],[.999,'GOOD']]) {
   const b={...flying,oxygen,stroke:.62};
   const cues=[];
   tap(b,k=>cues.push(k));
@@ -146,7 +172,7 @@ for (const [oxygen,grade] of [[.25,'GOOD'],[.66,'GREAT'],[.719,'GREAT'],[.72,'PE
 // A tap during arm recovery is scored now and lifts the chin on the next
 // pull. Restoring midway must keep the same breath, not restart the arms.
 for (const stroke of [.12,.38,.49,.81]) {
-  const b={...flying,stroke,oxygen:.95};
+  const b={...flying,stroke,oxygen:.85};
   tap(b);
   near(b.stroke,stroke);
   near(b.breathCycle,stroke>.42?stroke-1:stroke);
@@ -163,28 +189,29 @@ for (const stroke of [.12,.38,.49,.81]) {
   assert.equal(b.breathCycle,null);
   assert.deepEqual(b,saved);
 }
-// Both the opacity and markings must build with speed, without
-// hiding the athlete. Reduced motion keeps the outline but no flash.
-const light=(speed,reduced=false)=>dolphinLight({...flying,speed},reduced);
-assert.equal(dolphinLight(staged,false).alpha,0);
-assert.equal(dolphinLight({...flying,flow:undefined},false).alpha,0);
-let prev=light(4);
-assert.ok(prev.alpha>0 && prev.detail===0);
-for (const speed of [4.5,5,5.4,6.5,8.5,10.56]) {
-  const next=light(speed);
-  assert.ok(next.alpha>prev.alpha && next.alpha<1);
-  assert.ok(speed<=5.4?next.detail>prev.detail:next.burst>prev.burst);
-  assert.ok(light(speed,true).alpha<next.alpha);
-  assert.equal(light(speed,true).burst,0);
-  prev=next;
+// Three visible states, even during the breath/turn transitions. The
+// middle tier is an open rim. Keep the highest tier translucent.
+const levels=new Set();
+for(let i=0;i<=106;i++) {
+  const speed=i/10;
+  const sample=dolphinLight({...flying,speed,flow:speed<4?0:1});
+  levels.add(sample.alpha);
+  assert.equal(sample.level,speed<4?0:speed<5.05?1:2);
 }
+assert.equal(levels.size,3);
+assert.ok(Math.max(...levels)<1);
+assert.equal(dolphinLight(staged).level,0);
+assert.equal(dolphinLight({...flying,flow:undefined}).level,0);
+assert.equal(dolphinLight({...flying,phase:'choke'}).level,0);
+assert.equal(dolphinLight({...flying,flow:.5,perfectFlow:false}).level,1);
+assert.equal(dolphinLight({...flying,flow:.2,perfectFlow:false}).level,0);
 
 // The fourth ruleset reserves the old top speed for clean actions.
 // An early breath damps the wake and the kick. Restore the fading shadow
 // mid-stroke, then require a real recovery before it can reappear.
 const frame=b=>poolFrame(b,390,844,false);
 const broken=snapshot({...flying,speed:5.4,oxygen:.40});
-const oldPace={...broken,version:3};
+const oldPace=prior(broken,3);
 delete oldPace.flow;
 delete oldPace.perfectFlow;
 tap(oldPace);
@@ -354,13 +381,13 @@ function pushAt(p,source=wall) {
 const center=pushAt(.62);
 near(center.drive,1);
 near(center.clock-wall.clock,.62*1.2+dt+.225);
-const v2=pushAt(.62,{...wall,version:2});
+const v2=pushAt(.62,prior(wall,2));
 assert.ok(Math.abs(v2.clock-wall.clock-1.2-.48)<dt*2);
 near(v2.speed,center.speed);
 assert.ok(pushAt(.2).clock>=center.clock-dt);
 assert.ok(pushAt(.75).clock>center.clock);
 near(center.speed,8.8*1.2);
-const oldWall=pushAt(.62,{...wall,version:3});
+const oldWall=pushAt(.62,prior(wall,3));
 near(oldWall.clock,center.clock);
 near(oldWall.speed,center.speed);
 for (const [input,beats] of [[.21,2],[.42,3],[.50,4],[.62,4],[.74,4]]) {
@@ -391,7 +418,7 @@ for (const [offset,grade] of [[.05,'PERFECT'],[.10,'PERFECT'],[.16,'GREAT'],[.21
 assert.ok(pushAt(.20).speed>speeds.MISS && pushAt(.20).speed<previousPush);
 
 for (const patch of [{target:201},{phase:'unknown'},{meters:-1},{oxygen:1.01},{reaction:NaN},
-  {time:Infinity},{lengths:2},{wallPace:NaN},{wallPace:100},{wallTap:.19},{goldEnd:.93},{perfectBreaths:4},{speed:200},{version:5},{version:undefined},{flow:-.01},{flow:NaN},{flow:1.1},{perfectFlow:false}])
+  {time:Infinity},{lengths:2},{wallPace:NaN},{wallPace:100},{wallTap:.19},{goldEnd:.93},{perfectBreaths:4},{speed:200},{version:6},{version:undefined},{flow:-.01},{flow:NaN},{flow:1.1},{perfectFlow:false}])
   assert.equal(validSwim({...wall,...patch},easy),false);
 assert.equal(validSwim(wall,swimCourse('hard')),false);
 assert.equal(validSwim(wall,{...easy,scene:'beach'}),false);
@@ -444,10 +471,10 @@ for (const [level,metres] of [['easy',200],['medium',400],['hard',800]]) {
   assert.ok(old.time/old.lengths>11 && old.time/old.lengths<13);
   assert.equal(old.version,undefined);
   if (level==='easy') {
-    const v3={...newSwim(course),version:3};
+    const v3=prior(newSwim(course),3);
     delete v3.flow;
     delete v3.perfectFlow;
-    near(race(course,.82,copy(v3)).time,b.time);
+    near(race(course,.82*1.08,copy(v3)).time,b.time);
     const early=race(course,.45);
     assert.ok(early.time>race(course,.45,v3).time*1.2);
     assert.ok(early.time>b.time && early.breaths>b.breaths);

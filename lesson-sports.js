@@ -1,7 +1,7 @@
 // Short, reproducible examples. Replay only a local swimmer or a fixed set of
 // rails. Never advance the race, consume its random sequence or play sounds.
-import {stepSwim,pressSwim,releaseSwim} from './swim.js?v=night107';
-import {drawSwim,swimTime} from './swim-stage.js?v=night107';
+import {stepSwim,pressSwim,releaseSwim} from './swim.js?v=night109';
+import {drawSwim,swimTime} from './swim-stage.js?v=night109';
 import {drawPark} from './snow-park.js?v=night100';
 import {drawBoarder} from './boarder-art.js?v=night97';
 import {grades,trickTier,trickPoints,stepSnow,jumpSnow} from './snowboard.js?v=night92';
@@ -59,6 +59,7 @@ function pool(c,s,art,key,t) {
     if (b.phase==='wall') return b.p<.5?'等重合':b.wallTap===null?'轻点':'命中';
     return b.phase==='turn'?'转身':b.result?'蹬壁加速':'靠近池壁';
   }
+  if (air && b.phase==='fly' && b.oxygen>b.goldEnd) return '快换气！';
   if (air) return b.phase==='choke'?'呛水':b.chokes?'重新加速':b.oxygen>=b.goldStart?'快换气':'自动游';
   if (!b.breaths) return '轻点';
   if (b.clock-b.resultAt<1.2) return b.result==='PERFECT'?'保速':'过早减速';

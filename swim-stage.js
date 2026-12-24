@@ -1,10 +1,10 @@
 import {poolFrame,kickCycle} from './swim-camera.js?v=night107';
-import {words,wallCue,breathCue} from './swim-qte.js?v=night105';
+import {words,wallCue,breathCue} from './swim-qte.js?v=night109';
 import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night105';
 import {drawButterfly} from './butterfly-art.js?v=night107';
-import {drawDolphin} from './dolphin.js?v=night107';
+import {drawDolphin} from './dolphin.js?v=night109';
 import {pickerBack} from './picker-header.js?v=night71';
-import {swimCourse} from './swim.js?v=night107';
+import {swimCourse} from './swim.js?v=night109';
 
 const {sin,PI,round,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x));
@@ -32,7 +32,7 @@ export function createSwimPicker(done) {
           </button>`).join('')}</div>
         <div id="swimTips">
           <p><b>跳发</b> 枪响后轻点出发</p>
-          <p><b>换气</b> 轻点换气，黄区保速</p>
+          <p><b>换气</b> 黄区保速，红区减速</p>
           <p><b>蹬壁</b> 两圈重合再按下</p>
         </div>
       </div>
@@ -230,7 +230,8 @@ function prompt(c,b,w,h,f,reduced) {
   const age=b.clock-b.resultAt;
   if (b.result && (age<.86 || phase==='turn' || phase==='wall')) {
     const name={start:'跳发',breath:'换气',wall:'蹬壁'}[b.resultKind];
-    const color=b.result==='PERFECT'?gold:b.result==='MISS'?red:mint;
+    const late=phase==='breath' && b.spent>b.goldEnd;
+    const color=b.result==='PERFECT'?gold:late||b.result==='MISS'?red:mint;
     const low=h<620 && (phase==='dive'||b.resultKind==='wall');
     const ty=b.resultKind==='breath'||low?bottom:top;
     const label=phase==='breath' && b.result!=='PERFECT'?

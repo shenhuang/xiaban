@@ -132,12 +132,13 @@ export function wallCue(c,b,w,h,f,reduced,demo) {
 // on the yellow zone before it opens, then the remaining bar is the timer.
 export function breathCue(c,b,w,h,f,reduced,demo) {
   const {goldStart:a,goldEnd:z,oxygen:n}=b,breathing=b.phase==='breath';
-  const ready=n>=a && n<=z && !breathing;
+  const late=n>z && !breathing,ready=n>=a && n<=z && !breathing;
   const size=demo?11:min(29,max(15,min(w,h)*.046));
   const span=min(w*.4,size*8.8),d=max(7,round(size*.65));
   const r=size*1.26;
-  const left=round(max(8,min(w-span-8,f.meterX-span*.5)));
-  const y=round(f.line-max(f.u*.86,d*3.6));
+  // Reserve the entire end cap even on the last side of a small screen.
+  const left=round(max(8,min(w-span-(demo?8:2.65*r),f.meterX-span*.5)));
+  const y=round(f.line-max(f.u*(demo?.86:.98),d*3.6));
   const end=left+n*span;
   c.save();
   c.translate(left,y);
@@ -145,7 +146,11 @@ export function breathCue(c,b,w,h,f,reduced,demo) {
   c.fillRect(-3,-3,span+6,d+6);
   c.fillStyle='#1f4067';c.fillRect(0,0,span,d);
   c.fillStyle=ready?'#ffbd1c':'#b57518';c.fillRect(a*span,0,span*(z-a),d);
-  if(z<1){c.fillStyle='#c24358';c.fillRect(z*span,0,span*(1-z),d);}
+  if(z<1) {
+    c.fillStyle=late?'#ff354e':'#ea374b';c.fillRect(z*span,0,span*(1-z),d);
+    c.fillStyle='#ff8784';c.fillRect(z*span,0,max(0,n-z)*span,d);
+    c.fillStyle=navy;c.fillRect(round(z*span)-1,0,2,d);
+  }
   c.fillStyle='#3de8e8';c.fillRect(0,0,min(a,n)*span,d);
   if(n>a){c.fillStyle='#fff397';c.fillRect(a*span,0,(min(n,z)-a)*span,d);}
   c.fillStyle='#ffffff66';c.fillRect(0,0,span,d*.26);
@@ -154,18 +159,18 @@ export function breathCue(c,b,w,h,f,reduced,demo) {
   c.fillStyle=white;c.fillRect(end-left-1.5,-5,3,d+10);
   if (!demo) {
     const age=b.phaseTime;
-    const label=n>z?'快换气！':ready?'换气！':'氧气';
-    if(!breathing) words(c,label,span*.26,-size*1.13,size,ready?gold:white,span*.54);
+    const label=late?'快换气！':ready?'换气！':'氧气';
+    if(!breathing) words(c,label,span*.26,-size*1.13,size,late?red:ready?gold:white,late?span*.74:span*.54);
     const progress=clamp((n-a+.24)/.24);
     const blink=breathing && b.spent>=a && age<.24;
     if ((!breathing && progress>0)||blink) {
       // One compact cue at the end of the meter, aligned to the gold
       // zone. Its rim drains with the actual time left to breathe.
-      const x=min(span+1.12*r,w-left-1.32*r);
+      const x=min(span+1.28*r,w-left-1.32*r);
       c.translate(x,d*.5);
       if (blink) {
         c.globalAlpha=1-age/.24;
-        circle(c,r*(reduced?1:1+age*4),size*.22,white);
+        circle(c,r*(reduced?1:1+age*4),size*.22,b.spent>z?red:white);
       } else {
         c.globalAlpha=clamp(progress*3);
         const pulse=reduced?0:.5+.5*cos((n-a)*tau*7);
@@ -174,11 +179,13 @@ export function breathCue(c,b,w,h,f,reduced,demo) {
         c.beginPath();c.arc(0,0,r,0,tau);c.fill();
         circle(c,r,3,'#0c2544');
         circle(c,r*.90,2,'#457797');
-        if (ready) {
-          circle(c,r*.90,size*.18,gold,-PI/2,-PI/2+tau*(z-n)/(z-a));
-          tap(c,'TAP',0,0,size*(.81+.16*pulse),white);
+        if (ready||late) {
+          const remaining=late?(1-n)/(1-z):(z-n)/(z-a);
+          if (late) circle(c,r,2.5,red);
+          circle(c,r*.90,size*.18,late?red:gold,-PI/2,-PI/2+tau*remaining);
+          tap(c,'TAP',0,0,size*(.81+.16*pulse),late?red:white);
         } else {
-          circle(c,radius,2.2,n>z?red:ice);
+          circle(c,radius,2.2,ice);
           for(const dir of [-1,1]) {
             c.save();c.scale(dir,1);
             c.strokeStyle=ice;c.lineWidth=size*.18;

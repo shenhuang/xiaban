@@ -5,7 +5,11 @@ const wallReady=.20, wallStart=.50, wallEnd=.74;
 // Keep the pace, oxygen window and record category of in-progress night102 races.
 const original={speed:4.5,accel:.8,kick:1,stroke:.24,goldStart:.74,goldEnd:.93,great:.92,good:.76};
 const current={speed:5.4,accel:.58,kick:1.2,stroke:.20,goldStart:.72,goldEnd:1,great:.95,good:.88};
-// A good line builds momentum. Early breaths break it until a clean tap.
+// Extend the old breath clock past yellow. Normalizing both boundaries
+// keeps the same entry, exit and early-tap timings at every stroke rate.
+const reserve=1.08;
+const extended={goldStart:current.goldStart/reserve,goldEnd:1/reserve};
+// A mistimed breath breaks momentum until the next clean tap.
 const cruise={...current,speed:3.65,great:.82,good:.68};
 const rules=b=>b.version>=4 && !b.perfectFlow?cruise:b.version>=2?current:original;
 const seconds={block:.75,false:1.2,dive:.68,kick:1.45,breath:.45,choke:1.5,wall:1.2,turn:.48};
@@ -27,8 +31,8 @@ export function swimCourse(id) {
 }
 
 export function newSwim(course) {
-  const {goldStart,goldEnd}=current;
-  return {version:4,perfectFlow:false,flow:0,phase:'block',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
+  const {goldStart,goldEnd}=extended;
+  return {version:5,perfectFlow:false,flow:0,phase:'block',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
     delay:setDelay(),falseStarts:0,reaction:null,drive:0,speed:0,meters:0,lengths:0,
     target:course.target,poolLength,oxygen:0,spent:0,goldStart,goldEnd,
     wallReady,wallStart,wallEnd,wallTap:null,result:'',resultKind:'',resultAt:0,
@@ -68,7 +72,7 @@ export function pressSwim(b,cue=idle) {
     b.breathCycle=b.stroke<=.42?b.stroke:b.stroke-1;
     b.spent=b.oxygen;
     const error=Math.max(b.goldStart-b.oxygen,b.oxygen-b.goldEnd);
-    const grade=error<=0?'PERFECT':error<=.06+1e-9?'GREAT':'GOOD';
+    const grade=error<=0?'PERFECT':error*(b.version>=5?reserve:1)<=.06+1e-9?'GREAT':'GOOD';
     if (grade==='PERFECT') b.perfectBreaths++;
     feedback(b,'breath',grade);
     if (grade!=='PERFECT') b.speed*=grade==='GREAT'?rules(b).great:rules(b).good;
@@ -202,7 +206,7 @@ export function stepSwim(b,dt,cue=idle) {
         // The bar reaches yellow just after two pulls. A well-timed tap
         // plus the breath itself takes about one more stroke at race pace.
         const duration=b.version>=2?Math.min(5,2.9/(.45+pace.stroke*b.speed)):5-2*b.speed/pace.speed;
-        b.oxygen=Math.min(1,b.oxygen+dt/duration);
+        b.oxygen=Math.min(1,b.oxygen+dt/(b.version>=5?duration*reserve:duration));
       } else b.oxygen=b.spent*(1-b.p);
       const strokeStep=dt*(.45+pace.stroke*b.speed);
       b.stroke=(b.stroke+strokeStep)%1;
@@ -225,10 +229,11 @@ export function stepSwim(b,dt,cue=idle) {
 // Validate only resumable states. A finish is terminal even if the enclosing
 // save was interrupted before it could clear its in-progress flag.
 export function validSwim(b,c) {
-  if (!b || !c || !stages.includes(b.phase) || (b.version!==undefined && b.version!==2 && b.version!==3 && b.version!==4)) return false;
-  if (b.version===4 && (b.perfectFlow!==(b.result==='PERFECT') ||
+  if (!b || !c || !stages.includes(b.phase) || ![undefined,2,3,4,5].includes(b.version)) return false;
+  if (b.version>=4 && (b.perfectFlow!==(b.result==='PERFECT') ||
       !Number.isFinite(b.flow) || b.flow<0 || b.flow>1)) return false;
-  const {goldStart,goldEnd,kick}=rules(b);
+  const {kick}=rules(b);
+  const {goldStart,goldEnd}=b.version>=5?extended:rules(b);
   const preset=swimCourse(c.level);
   const before=b.phase==='block'||b.phase==='false'||b.phase==='set';
   const nonnegative=n=>Number.isFinite(n)&&n>=0;
