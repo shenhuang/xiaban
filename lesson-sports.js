@@ -1,7 +1,7 @@
 // Short, reproducible examples. Replay only a local swimmer or a fixed set of
 // rails. Never advance the race, consume its random sequence or play sounds.
-import {stepSwim,pressSwim,releaseSwim,breathTarget} from './swim.js?v=night113';
-import {drawSwim,swimTime} from './swim-stage.js?v=night113';
+import {stepSwim,pressSwim,releaseSwim,breathTarget} from './swim.js?v=night114';
+import {drawSwim,swimTime} from './swim-stage.js?v=night114';
 import {drawPark} from './snow-park.js?v=night100';
 import {drawBoarder} from './boarder-art.js?v=night97';
 import {grades,trickTier,trickPoints,stepSnow,jumpSnow} from './snowboard.js?v=night92';

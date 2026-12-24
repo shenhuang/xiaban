@@ -1,9 +1,9 @@
-import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim} from './swim.js?v=night113';
-import {drawSwim,drawPoolPreview,poolPortrait,swimSound,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night113';
+import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim} from './swim.js?v=night114';
+import {drawSwim,drawPoolPreview,poolPortrait,swimSound,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night114';
 import {drawTetheredBuddy,buddyLead,buddyDelay} from './companion.js?v=night100';
 import {juice,juiceIcon,drawJuice,takeJuice,showJuice} from './juice.js?v=night99';
-import {lessonActions} from './lessons.js?v=night113';
-import {initPause} from './pause.js?v=night113';
+import {lessonActions} from './lessons.js?v=night114';
+import {initPause} from './pause.js?v=night114';
 import {snowOpponent} from './snow-replay.js?v=night92';
 import {drawSnowStage} from './snow-stage.js?v=night97';
 import {selfKind} from './self-runner.js?v=night101';
@@ -42,12 +42,12 @@ import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,creat
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night113';
+import {createPersistence} from './persistence.js?v=night114';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,chargeCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night99';
 import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night83';
-import {createMusic,playSealJump,playBeachCue} from './music.js?v=night102';
+import {createMusic,playSealJump,playBeachCue} from './music.js?v=night114';
 import {tideNames,tides,beachLight,opensAtNight,diveEvents,startSpray} from './tide.js?v=night99';
 import {drawFlyingFish,drawOctopus,nightMenu,nightWater} from './nocturne-art.js?v=night83';
 import {foeArt,seaImages} from './sea-assets.js?v=night100';
@@ -57,10 +57,10 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,crawlCr
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {canPool, canSnow, isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, mealInterval, mealSeconds, foodFor, pickupKind, punchInterval, punchCapacity} from './race.js?v=night102';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night102';
-import {createMapPicker} from './map-picker.js?v=night113';
+import {createMapPicker} from './map-picker.js?v=night114';
 import {createModePicker} from './modes.js?v=night112';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night113';
+import {renderRun} from './summary.js?v=night114';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night102';
 import {drawStadium} from './stadium.js?v=night74';
@@ -158,6 +158,7 @@ function syncMusic(newRun=false) {
   // on the Start gesture instead of waiting for the course art to load.
   const under=state?.swimmer ? ['kick','choke'].includes(state.swimmer.phase) : beach && (newRun ? selectedRunner.seal || selectedRunner.mermaid : state.sea?.wet);
   selectMusic(selectedRunner,active && levels.music>0,newRun,menu?'home':state?.scene,night,beach && state.course.tide==='cycle',under,newRun?0:state?.board?.chain || 0);
+  if (menu) selectMusic.preparePool(state?.scene==='pool');
 }
 function beachCue(kind) {
   if (canPlayCue()) playBeachCue(tone,sweep,kind);

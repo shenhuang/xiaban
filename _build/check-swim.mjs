@@ -50,7 +50,7 @@ function legacy(b) {
 // A false start runs the slip animation and resets staging without starting
 // the timer or rewarding a finger held from before the gun.
 const events=[],sound=kind=>events.push(kind);
-const oldStart=c=>({...newSwim(c),phase:'block',version:5,delay:1.8});
+const oldStart=c=>({...newSwim(c),phase:'block',version:5,goldEnd:1/1.08,delay:1.8});
 const staged=oldStart(easy);
 assert.equal(staged.version,5);
 assert.deepEqual([staged.goldStart,staged.goldEnd],[.72/1.08,1/1.08]);
@@ -97,8 +97,8 @@ for (const [ticks,grade] of [[0,'PERFECT'],[24,'PERFECT'],[25,'GREAT'],[42,'GREA
 // the same trajectory and impulse. Check both boundaries of each band.
 const aim=newSwim(easy);
 assert.equal(aim.phase,'aim');
-assert.equal(aim.version,7);
-for(const [k,grade] of [[0,'GOOD'],[.239,'GOOD'],[.24,'GREAT'],[.4,'PERFECT'],[.6,'PERFECT'],[.76,'GREAT'],[.761,'GOOD']]) {
+assert.equal(aim.version,8);
+for(const [k,grade] of [[0,'GOOD'],[.219,'GOOD'],[.22,'GREAT'],[.379,'GREAT'],[.38,'PERFECT'],[.5,'PERFECT']]) {
   assert.equal(diveGrade(k),grade);
   assert.equal(diveGrade(1-k),grade);
 }
@@ -130,13 +130,45 @@ for (const n of [0,20,45,60,72,84,99,124,144,216,288,396]) {
   }
 }
 for(let i=0;i<4;i++){
-  assert.ok(shots[i].speed<shots[i+1].speed && shots[i].dist<shots[i+1].dist);
+  if (i===0 || i===3) {
+    near(shots[i].speed,shots[i+1].speed);
+    near(shots[i].dist,shots[i+1].dist);
+  } else assert.ok(shots[i].speed<shots[i+1].speed && shots[i].dist<shots[i+1].dist);
   near(shots[i].speed,shots[8-i].speed);
   near(shots[i].dist,shots[8-i].dist);
   assert.ok(shots[i].dy<shots[i+1].dy && shots[8-i].dy>shots[7-i].dy);
 }
 near(shots[9].speed,shots[4].speed);
 near(shots[10].speed,shots[0].speed);
+// Both edges of each colour give the same impulse and trajectory length.
+for (const [grade,points] of [['GOOD',[0,.219,.781,1]],['GREAT',[.22,.379,.621,.78]],['PERFECT',[.38,.5,.62]]]) {
+  let expected;
+  for (const p of points) {
+    const b=copy(aim);
+    tick(b,1);b.p=p;
+    tap(b);
+    assert.equal(b.result,grade);
+    const air=b.speed;
+    until(b,'kick');
+    const burst=b.speed;
+    until(b,'fly');
+    const stats=[air,burst,b.speed,b.meters];
+    expected??=stats;
+    assert.deepEqual(stats,expected);
+  }
+}
+for (const version of [6,7]) {
+  let prev=0;
+  for (const [n,grade] of [[0,'GOOD'],[33,'GOOD'],[56,'GREAT'],[60,'PERFECT'],[72,'PERFECT']]) {
+    const b=snapshot({...aim,version,goldEnd:1/1.08});
+    tick(b,n);tap(b);tick(b,40);
+    assert.equal(b.result,grade);
+    const saved=snapshot(b);
+    until(saved,'kick');
+    assert.ok(saved.speed>prev);
+    prev=saved.speed;
+  }
+}
 for(const patch of [{phase:'set'},{phase:'start'},{time:1},{p:.28},{angle:12},{version:5},{reaction:1}])
   assert.equal(validSwim({...aim,...patch},easy),false);
 const fired=copy(aim);
@@ -149,6 +181,8 @@ for(const patch of [{angle:null},{angle:Infinity},{angle:61},{angle:11},{angle:3
 const currentFly=copy(aim);
 tick(currentFly,72);tap(currentFly);until(currentFly,'fly');
 const {goldStart:yellow,goldEnd:red}=currentFly;
+assert.deepEqual([yellow,red],[.72/1.08,.88]);
+const byColour=new Map();
 for(const [oxygen,grade,ratio] of [[.2,'GOOD',.68],[yellow-1e-6,'GOOD',.68],
     [yellow,'GREAT',.95],[red-1e-6,'GREAT',.95],[red,'PERFECT',1],[.999,'PERFECT',1]]) {
   const b=snapshot({...currentFly,oxygen});
@@ -158,9 +192,17 @@ for(const [oxygen,grade,ratio] of [[.2,'GOOD',.68],[yellow-1e-6,'GOOD',.68],
   assert.equal(b.perfectFlow,grade==='PERFECT');
   assert.equal(b.perfectBreaths,grade==='PERFECT'?1:0);
   assert.deepEqual(snapshot(b),b);
+  tick(b,120);
+  if (byColour.has(grade)) near(b.speed,byColour.get(grade));
+  byColour.set(grade,b.speed);
+}
+assert.ok(byColour.get('PERFECT')>byColour.get('GREAT') && byColour.get('GREAT')>byColour.get('GOOD'));
+for (const [version,grade] of [[7,'GREAT'],[8,'PERFECT']]) {
+  const b=snapshot({...currentFly,version,goldEnd:version===7?1/1.08:red,oxygen:.90});
+  tap(b);assert.equal(b.result,grade);
 }
 for(const [oxygen,grade] of [[.74,'PERFECT'],[.96,'GREAT'],[.999,'GOOD']]){
-  const b=snapshot({...currentFly,version:6,oxygen});
+  const b=snapshot({...currentFly,version:6,goldEnd:1/1.08,oxygen});
   tap(b);assert.equal(b.result,grade);
 }
 const expiry=snapshot({...currentFly,oxygen:.9999});

@@ -1,4 +1,4 @@
-import {diveAngle,diveGrade,diveGauge,breathTarget,breathGrade} from './swim.js?v=night113';
+import {diveAngle,diveGrade,diveBands,breathTarget,breathGrade} from './swim.js?v=night114';
 
 // Draw in screen coordinates. The fixed target and the words stay legible
 // even when the camera is moving or the player has reduced motion enabled.
@@ -45,9 +45,9 @@ function tap(c,text,x,y,size,color) {
 export function diveCue(c,b,w,h,f,reduced,demo) {
   const r=min(w*.455,h*.38,280),unit=max(1,r/138);
   const x=f.x+f.u*.52,y=f.line-f.u*.66;
-  const {greatStart:a,perfectStart:g,perfectEnd:z,greatEnd:e}=diveGauge;
+  const {greatStart:a,perfectStart:g,perfectEnd:z,greatEnd:e}=diveBands(b.version);
   const angle=p=>diveAngle(p)*PI/180;
-  const grade=diveGrade(b.p),perfect=grade==='PERFECT';
+  const grade=diveGrade(b.p,b.version),perfect=grade==='PERFECT';
   const tint=gradeInk(grade);
   const bandWidth=max(10,.105*r);
   c.save();

@@ -154,7 +154,7 @@ export function createMusic(player,read,store,getContext) {
   const remote=()=>typeof current==='number' && current>=0;
   const selected=()=>current!==-1;
   let clip, decoding, source, started=0, offset=0, decodeAfter=0;
-  let arrangement, lastPair, handoff;
+  let arrangement, lastPair, handoff, poolPreview;
   let generation=0, retryTimer, loopTimer, decodeTimer, watchdog, attempts=0;
   let watched, resuming, stale, clock=0, clockAt=0, mediaTime=0, movedAt=0;
   let wantSeek=false, reloadOnReturn=false, resumeOnTap=false, blocked=false;
@@ -300,8 +300,7 @@ export function createMusic(player,read,store,getContext) {
   }
   function prime(runner,enabled,scene) {
     if (!enabled || !volume || document.hidden || audible()) return;
-    // Only the remote vocal needs a head start. Choosing a local theme
-    // or entering the menu must not spend a playlist slot or fetch a song.
+    // Priming the vocal must not spend a playlist slot.
     if(themeFor(runner,scene)!=='vocal' || clip) return;
     if(!vocal() || player.error) load(chorusUrl);
     try {player.currentTime=chorusStart;} catch {}
@@ -372,23 +371,34 @@ export function createMusic(player,read,store,getContext) {
       }
     },delay);
   }
-  function pairedLoop(ctx) {
-    const pair=arrangement;
-    if (!pair || pair.failed || !ctx?.decodeAudioData || ctx===stale) return false;
-    if (pair.loading) return false;
+  // The pool uses one track on the same looping bus. Prepare it while
+  // the confirmed pool is on the home screen, without changing the song.
+  const poolScore=()=>({pool:true,rotate:false,alternate:'stadium',mix:0,controller:new AbortController()});
+  function preparePool(enabled) {
+    if (!enabled || !audible()) {
+      poolPreview?.controller.abort();
+      poolPreview=null;
+      return;
+    }
+    const ctx=getContext?.();
+    if (poolPreview || !ctx?.decodeAudioData || ctx===stale) return;
+    poolPreview=poolScore();
+    prepareScore(ctx,poolPreview,'stadium');
+  }
+  function prepareScore(ctx,pair,main) {
+    if (pair.loading || pair.audio) return;
     // Keep only the most recent arrangement (two long stereo buffers).
     // Replaying a course should not decode the same music over and over.
-    const key=theme+'-'+pair.rotate+'-'+ctx.sampleRate;
+    const key=main+'-'+pair.rotate+'-'+ctx.sampleRate;
     if (lastPair?.key!==key) lastPair=null;
     pair.audio??=lastPair?.audio;
     if (!pair.audio) {
       pair.loading=true;
-      const tracks=pair.rotate ? [theme,pair.alternate] : [pair.alternate];
-      // Start the audible track in the original tap, before waiting for
-      // either full download. Decode the synchronised pair in the background.
-      Promise.resolve().then(()=>decodeBeach(ctx,tracks.map(localUrl),pair.controller,pair.snow?38.35:undefined))
+      const tracks=pair.rotate ? [main,pair.alternate] : [pair.alternate];
+      const minSeconds=pair.pool?57:pair.snow?38.35:undefined;
+      Promise.resolve().then(()=>decodeBeach(ctx,tracks.map(localUrl),pair.controller,minSeconds))
         .then(audio=>{
-          if (pair!==arrangement) return;
+          if (pair!==arrangement && pair!==poolPreview) return;
           pair.audio=audio;
           lastPair={key,audio};
         })
@@ -397,9 +407,14 @@ export function createMusic(player,read,store,getContext) {
           pair.loading=false;
           if (pair===arrangement && audible() && !source && (pair.audio || player.paused)) play();
         });
-      return false;
     }
-    if (ctx.state!=='running') return false;
+  }
+  function pairedLoop(ctx) {
+    const pair=arrangement;
+    if (!pair || pair.failed || !ctx?.decodeAudioData || ctx===stale) return false;
+    prepareScore(ctx,pair,theme);
+    // While the score is loading, start the native stream on this tap.
+    if (!pair.audio || ctx.state!=='running') return false;
     const streaming=!player.paused && player.src===streamUrl() && player.readyState>=2;
     if (streaming) remember();
     const interrupted=()=>{
@@ -426,7 +441,7 @@ export function createMusic(player,read,store,getContext) {
     return true;
   }
   function setNight(night) {
-    if (arrangement && !arrangement.snow) setMix(night);
+    if (arrangement && !arrangement.snow && !arrangement.pool) setMix(night);
   }
   function setSnowChain(chain) {
     if (arrangement?.snow) setMix(Number(trickTier(chain)>=3));
@@ -657,7 +672,7 @@ export function createMusic(player,read,store,getContext) {
     // The theatre and city share the beach's phase-locked music bus. Both
     // parts follow one clock, so losing a combo never restarts the score.
     const snow=next==='skyline' || next==='waltz';
-    const paired=tidal || snow;
+    const pool=scene==='pool', paired=tidal || snow || pool;
     if (snow) rotate=true;
     const cy=next==='festival'&&Boolean(runner?.fortune);
     const reset=newRun || next!==theme || cy!==fortune || Boolean(arrangement)!==paired || (paired && arrangement.rotate!==rotate) || swimming!==swimmer;
@@ -669,8 +684,16 @@ export function createMusic(player,read,store,getContext) {
         // song. Native playback outside the beach keeps its original volume.
         if (!needsGain && mediaNode && !swimmer) replacePlayer();
         swimming=swimmer;
-        arrangement?.controller.abort();
-        arrangement=paired ? {snow,rotate,alternate:next+(snow?'Main':'Night'),controller:new AbortController()} : null;
+        // A retry resets the playhead, keeping even an in-flight pool load.
+        if (!pool || !arrangement?.pool || arrangement.failed) {
+          arrangement?.controller.abort();
+          if (pool) {
+            arrangement=poolPreview && !poolPreview.failed ? poolPreview : poolScore();
+            poolPreview=null;
+          } else {
+            arrangement=paired ? {snow,rotate,alternate:next+(snow?'Main':'Night'),controller:new AbortController()} : null;
+          }
+        }
         current=-1;offset=0;attempts=0;reloadOnReturn=resumeOnTap=false;
         holiday=[];interruptedSong=null;
         theme=next;fortune=cy;pendingBeat=false;wantSeek=true;
@@ -692,6 +715,7 @@ export function createMusic(player,read,store,getContext) {
     resume(true);
   }
   select.prime=prime;
+  select.preparePool=preparePool;
   select.setVolume=setVolume;
   select.setNight=setNight;
   select.setSnowChain=setSnowChain;
