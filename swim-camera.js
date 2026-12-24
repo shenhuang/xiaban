@@ -3,7 +3,7 @@
 const {min,max,sin,cos,PI,round}=Math,tau=2*PI;
 const clamp=x=>min(1,max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
-export const kickCycle=p=>p*(5.2-1.2*p)%1;
+export const kickCycle=(p,beats=4)=>p*(1.3-.3*p)*beats%1;
 function distance(m,scale,near) {
   const d=max(0,m-42);
   return m*scale-(scale-near)*(d<=6?d*d/12:d-3);
@@ -23,7 +23,11 @@ export function poolFrame(b,w,h,reduced) {
   const dir=length%2?-1:1;
   const m=b.meters-length*b.poolLength,final=(length+1)*b.poolLength===b.target;
   const approach=final?b.poolLength:b.poolLength-2;
-  const intensity=clamp(speed/5.4);
+  // Keep a constant lane scale. Speed changes the action, not the position
+  // of the tiles. The fade also smooths a sudden loss of momentum.
+  const power=b.version>=4?.58*ease((speed-1)/4)+.42*ease(b.flow):1;
+  const intensity=clamp(speed/5.4)*(.33+.67*power);
+  const beats=b.version>=4&&!b.perfectFlow?(b.drive<.4?2:3):4;
   let p=b.p,cycle=stroke,pose=phase,dy=0,impulse=0;
   let path=distance(m,scale,near)+u*(.56-1.28*ease(m/approach));
   let rush=.72*intensity,close=0,flip=false;
@@ -34,13 +38,13 @@ export function poolFrame(b,w,h,reduced) {
   } else if (phase==='dive') {
     path=m*scale+u*(-.18+.74*p);
     dy=-.77+1.01*p-1.96*p*(1-p);
-    rush=ease(p*2);
+    rush=power*ease(p*2);
   } else if (phase==='kick') {
-    cycle=kickCycle(p);
+    cycle=kickCycle(p,beats);
     const snap=sin(tau*(cycle-.62)),arc=sin(PI*p);
-    dy=(length?.20:.24)*(1-p)+arc*(.67+.164*sin(tau*(cycle-.13)));
+    dy=(length?.20:.24)*(1-p)+arc*(.29+.38*power+.164*power*sin(tau*(cycle-.13)));
     impulse=.17*u*snap*intensity*ease(p*9)*ease((1-p)*6);
-    rush=min(1,speed/7.5);
+    rush=power*min(1,speed/7.5);
   } else if (wall||turn) {
     // Plant both soles before the rings meet. Keep the foot position fixed
     // at the centre throughout the QTE. On contact recoil, then snap wide.
@@ -54,7 +58,7 @@ export function poolFrame(b,w,h,reduced) {
       p=q;
     } else {
       const plant=k=>.50+.095*ease((k-.40)/.60);
-      const locked=b.version===3 && b.wallTap!=null?max(.62,b.wallTap):1;
+      const locked=b.version>=3 && b.wallTap!=null?max(.62,b.wallTap):1;
       p=turn?plant(locked)+(1-plant(locked))*ease((p-.13)/.87)
         :p<.40?.5*ease((p-.14)/.26):plant(p);
       pose='turn';
@@ -95,6 +99,6 @@ export function poolFrame(b,w,h,reduced) {
   const zoom=1+close*(min(h<440?2.43:3.18,.632*w/u)-1);
   const wallX=(dir>0?.76:.24)*w,wallY=line+.087*u;
   const targetX=wallX+(w*.5-wallX)*close,targetY=wallY+(h*(h<440?.568:.536)-wallY)*close;
-  return {line,u,ppm,origin,x,meterX,dy,dir:flip?-dir:dir,pose,p,cycle,intensity,
+  return {line,u,ppm,origin,x,meterX,dy,laneDir:dir,dir:flip?-dir:dir,pose,p,cycle,intensity,power,beats,
     rush:dir*rush,zoom,close,wallX,wallY,targetX,targetY};
 }

@@ -1,6 +1,6 @@
 // One illustrative loop per gesture. Draw the real costumes and scenery from
 // the current run, on a separate canvas with no simulation, input or sound.
-import {swimDemo} from './swim-stage.js?v=night105';
+import {swimDemo} from './swim-stage.js?v=night106';
 import {drawTetheredBuddy} from './companion.js?v=night100';
 import {spritePrefix} from './assets.js?v=night75';
 import {foeArt} from './sea-assets.js?v=night100';
@@ -22,7 +22,7 @@ import {drawBarrier} from './chase.js?v=night74';
 import {drawHurdle} from './hurdles.js?v=night31';
 import {drawDrink} from './drinks.js?v=night32';
 
-import {sportsDemo} from './lesson-sports.js?v=night105';
+import {sportsDemo} from './lesson-sports.js?v=night106';
 import {landDemo} from './lesson-land.js?v=night104';
 import {seaDemo} from './lesson-sea.js?v=night104';
 import {runDemo} from './lesson-run.js?v=night104';

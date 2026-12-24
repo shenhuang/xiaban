@@ -2,7 +2,7 @@
 
 [单人夜跑](https://shenhuang.github.io/xiaban/) · [江湾好友竞速](https://shenhuang.github.io/xiaban/rooms.html) · [自定义角色](https://shenhuang.github.io/xiaban/self.html)
 
-这是一个直接在浏览器里玩的像素跑酷游戏。选好角色、地图和模式就能出发。跑步时轻点跳跃，在海滩水下按住上浮。大聪明可以选室内泳池，听到发令枪轻点跳发，出水后自动游蝶泳。轻点换气，氧气条进入黄区时换气能保持速度。靠墙时看脚掌处的两圈，重合时轻点一次蹬出。点暂停里的「玩法教学」看本局的动作、规则和计分演示。点画面可以暂停，点演示标题可以直接挑一条看。
+这是一个直接在浏览器里玩的像素跑酷游戏。选好角色、地图和模式就能出发。跑步时轻点跳跃，在海滩水下按住上浮。大聪明可以选室内泳池，听到发令枪轻点跳发，出水后自动游蝶泳。轻点换气，氧气条进入黄区时换气能保持速度。靠墙时看脚掌处的两圈，重合时轻点一次蹬出。高速保持 PERFECT，水下会出现跟随动作的海豚影子。点暂停里的「玩法教学」看本局的动作、规则和计分演示。点画面可以暂停，点演示标题可以直接挑一条看。
 
 在[自定义角色](https://shenhuang.github.io/xiaban/self.html)里填写「角色名」并保存，清空后恢复「自己」。名字和照片保存在这台设备的浏览器里，分享战报图时会显示。好友房昵称在房间里单独设置。
 
@@ -16,7 +16,7 @@
 | 选角、地图与模式 | [runners.js](runners.js) · [selections.js](selections.js) | [交互规范](_build/interface.md) · [字体](_build/font.md) |
 | 暂停与玩法教学 | [pause.js](pause.js) · [lessons.js](lessons.js) · [tutorial.js](tutorial.js) | [逐条演示与验证](_build/interface.md#暂停与教学) |
 | 水陆玩法 | [surf.js](surf.js) · [tide.js](tide.js) · [sea-assets.js](sea-assets.js) | [海滩与人鱼](_build/sea.md) |
-| 室内泳池 | [swim.js](swim.js) · [swim-stage.js](swim-stage.js) · [swim-camera.js](swim-camera.js) · [swim-qte.js](swim-qte.js) · [butterfly-art.js](butterfly-art.js) · [natatorium.js](natatorium.js) | [蝶泳](_build/swim.md) |
+| 室内泳池 | [swim.js](swim.js) · [swim-stage.js](swim-stage.js) · [swim-camera.js](swim-camera.js) · [swim-qte.js](swim-qte.js) · [butterfly-art.js](butterfly-art.js) · [dolphin.js](dolphin.js) · [natatorium.js](natatorium.js) | [蝶泳](_build/swim.md) |
 | 滑雪与演出 | [snowboard.js](snowboard.js) · [snow-park.js](snow-park.js) | [雪场](_build/snow.md) |
 | 自定义角色与名字 | [self-editor.js](self-editor.js) · [self-runner.js](self-runner.js) · [player-name.js](player-name.js) | [名字和照片](_build/interface.md#名字和照片) |
 | 战报、挑战与回放 | [summary.js](summary.js) · [challenge.js](challenge.js) | [挑战服务](_worker/README.md) |

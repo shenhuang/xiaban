@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {poolFrame} from '../swim-camera.js';
+import {poolFrame,kickCycle} from '../swim-camera.js';
 import {builtIns,surfer} from '../runners.js';
 import {createSelections,allowedMap,defaultMap,defaultMode} from '../selections.js';
 import {sceneFor} from '../race.js';
@@ -41,6 +41,8 @@ function snapshot(b,course=easy) {
 function legacy(b) {
   const saved={...b,goldStart:.74,goldEnd:.93};
   delete saved.version;
+  delete saved.flow;
+  delete saved.perfectFlow;
   return saved;
 }
 
@@ -48,7 +50,7 @@ function legacy(b) {
 // the timer or rewarding a finger held from before the gun.
 const events=[],sound=kind=>events.push(kind);
 const staged=newSwim(easy);
-assert.equal(staged.version,3);
+assert.equal(staged.version,4);
 assert.deepEqual([staged.goldStart,staged.goldEnd],[.72,1]);
 until(staged,'set',sound);
 assert.ok(staged.delay>=1.35 && staged.delay<=2.55);
@@ -160,6 +162,46 @@ for (const stroke of [.12,.38,.49,.81]) {
   assert.equal(b.breathCycle,null);
   assert.deepEqual(b,saved);
 }
+// The fourth ruleset reserves the old top speed for clean actions.
+// An early breath damps the wake and the kick. Restore the fading shadow
+// mid-stroke, then require a real recovery before it can reappear.
+const frame=b=>poolFrame(b,390,844,false);
+const broken=snapshot({...flying,speed:5.4,oxygen:.40});
+const oldPace={...broken,version:3};
+delete oldPace.flow;
+delete oldPace.perfectFlow;
+tap(oldPace);
+near(oldPace.speed,5.4*.88);
+tap(broken);
+near(broken.speed,5.4*.68);
+assert.equal(broken.perfectFlow,false);
+tick(broken,12);
+near(broken.flow,.5);
+const fading=snapshot(broken);
+tick(fading,12);
+tick(broken,12);
+assert.deepEqual(broken,fading);
+near(broken.flow,0);
+assert.ok(frame(broken).power<.5 && frame(broken).rush<frame(flying).rush*.6);
+until(broken,'fly');
+while (broken.oxygen<.8) tick(broken);
+assert.ok(broken.speed<3.68);
+tap(broken);
+assert.ok(broken.perfectFlow);
+until(broken,'fly');
+assert.equal(broken.flow,0);
+while (broken.speed<4 && broken.phase==='fly') tick(broken);
+tick(broken,20);
+assert.equal(broken.flow,1);
+assert.ok(broken.speed>4);
+until(broken,'choke');
+assert.equal(broken.perfectFlow,false);
+tick(broken,24);
+assert.equal(broken.flow,0);
+until(broken,'fly');
+tick(broken,180);
+assert.ok(broken.speed<3 && frame(broken).power<.3 && !broken.flow);
+
 // A long press only acts on its down edge. Releasing after surfacing,
 // cancelling a pointer or restoring a save cannot trigger another breath.
 const held=snapshot(flying);
@@ -292,6 +334,23 @@ near(v2.speed,center.speed);
 assert.ok(pushAt(.2).clock>=center.clock-dt);
 assert.ok(pushAt(.75).clock>center.clock);
 near(center.speed,8.8*1.2);
+const oldWall=pushAt(.62,{...wall,version:3});
+near(oldWall.clock,center.clock);
+near(oldWall.speed,center.speed);
+for (const [input,beats] of [[.21,2],[.42,3],[.50,4],[.62,4],[.74,4]]) {
+  const b=pushAt(input);
+  assert.equal(frame(b).beats,beats);
+  let wraps=0;
+  for(let i=1;i<=174;i++) {
+    if(kickCycle(i/174,beats)<kickCycle((i-1)/174,beats)) wraps++;
+    tick(b);
+    if (beats===4) near(b.flow,1);
+  }
+  assert.equal(wraps,beats);
+  assert.equal(b.phase,'fly');
+  tick(b,10);
+  near(b.flow,beats===4?1:0);
+}
 let previousPush=center.speed;
 for (const [offset,grade] of [[.05,'PERFECT'],[.10,'PERFECT'],[.16,'GREAT'],[.21,'GREAT'],[.29,'GOOD'],[.37,'GOOD']]) {
   const early=pushAt(.62-offset),late=pushAt(.62+offset);
@@ -306,7 +365,7 @@ for (const [offset,grade] of [[.05,'PERFECT'],[.10,'PERFECT'],[.16,'GREAT'],[.21
 assert.ok(pushAt(.20).speed>speeds.MISS && pushAt(.20).speed<previousPush);
 
 for (const patch of [{target:201},{phase:'unknown'},{meters:-1},{oxygen:1.01},{reaction:NaN},
-  {time:Infinity},{lengths:2},{wallTap:.19},{goldEnd:.93},{perfectBreaths:4},{speed:200},{version:4},{version:undefined}])
+  {time:Infinity},{lengths:2},{wallTap:.19},{goldEnd:.93},{perfectBreaths:4},{speed:200},{version:5},{version:undefined},{flow:-.01},{flow:NaN},{flow:1.1},{perfectFlow:false}])
   assert.equal(validSwim({...wall,...patch},easy),false);
 assert.equal(validSwim(wall,swimCourse('hard')),false);
 assert.equal(validSwim(wall,{...easy,scene:'beach'}),false);
@@ -359,7 +418,12 @@ for (const [level,metres] of [['easy',200],['medium',400],['hard',800]]) {
   assert.ok(old.time/old.lengths>11 && old.time/old.lengths<13);
   assert.equal(old.version,undefined);
   if (level==='easy') {
+    const v3={...newSwim(course),version:3};
+    delete v3.flow;
+    delete v3.perfectFlow;
+    near(race(course,.82,copy(v3)).time,b.time);
     const early=race(course,.45);
+    assert.ok(early.time>race(course,.45,v3).time*1.2);
     assert.ok(early.time>b.time && early.breaths>b.breaths);
     const late=race(course,1);
     assert.ok(late.time>b.time && late.chokes>0);

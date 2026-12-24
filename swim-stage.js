@@ -1,9 +1,10 @@
-import {poolFrame,kickCycle} from './swim-camera.js?v=night105';
+import {poolFrame,kickCycle} from './swim-camera.js?v=night106';
 import {words,wallCue,breathCue} from './swim-qte.js?v=night105';
 import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night105';
-import {drawButterfly} from './butterfly-art.js?v=night105';
+import {drawButterfly} from './butterfly-art.js?v=night106';
+import {drawDolphin} from './dolphin.js?v=night106';
 import {pickerBack} from './picker-header.js?v=night71';
-import {swimCourse} from './swim.js?v=night105';
+import {swimCourse} from './swim.js?v=night106';
 
 const {sin,PI,round,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x));
@@ -95,7 +96,7 @@ function box(c,x,y,w,h,color) {
 }
 // Water particles move in lane coordinates so the wake always points aft.
 // The two surface fans follow hand entry and the push past the hips.
-function spray(c,u,dy,pose,p,t,cycle,intensity) {
+function spray(c,u,dy,pose,p,t,cycle,intensity,beats) {
   const kick=pose==='kick',fly=pose==='fly'||pose==='breath'||pose==='glide';
   const sink=pose==='choke'||pose==='false',push=pose==='turn';
   const pixel=max(1,round(u/64));
@@ -110,9 +111,9 @@ function spray(c,u,dy,pose,p,t,cycle,intensity) {
       const q=(i*.618+t*3.45)%1;
       const lag=q*(kick?.153:.275),s=p-lag;
       if(kick&&s<0)continue;
-      const a=2*PI*((kick?kickCycle(s):cycle-lag)-.62);
+      const a=2*PI*((kick?kickCycle(s,beats):cycle-lag)-.62);
       const crest=kick?.56*(sin(PI*s)-sin(PI*p))+.21*sin(a):.046*sin(a*2);
-      const x=-.39-(kick?2.45:1.98)*q;
+      const x=-.39-(kick?2.45:1.98)*q*(.28+.72*intensity);
       const v=(kick?dy+.1*q:.015)+crest*(1-.25*q);
       const spread=(.035+q*.17)*sin(i*67);
       fleck(x,v+spread,.15*(1-q)+.05,'#73eaff9e',3);
@@ -122,6 +123,7 @@ function spray(c,u,dy,pose,p,t,cycle,intensity) {
     c.restore();
   }
   if (kick||fly) {
+    c.globalAlpha=.12+.88*intensity;
     const length=kick?2.8:1.7,depth=kick?dy:0;
     for (let i=0;i<(kick?65:40);i++) {
       const q=(t*(1.6+i%5*.22)+i*.618)%1;
@@ -138,7 +140,7 @@ function spray(c,u,dy,pose,p,t,cycle,intensity) {
       for (let i=0;i<24;i++) {
         const q=(t*2.4+i*.382)%1;
         const y=-.01-.13*(1-q)*Math.abs(sin(i*5+cycle*PI*2));
-        fleck(-.35-q*1.26,y,.13*(1-q),'#d5ffffcc',2);
+        fleck(-.35-q*(.28+.98*intensity),y,.13*(1-q),'#d5ffffcc',2);
       }
     }
   }
@@ -152,7 +154,7 @@ function spray(c,u,dy,pose,p,t,cycle,intensity) {
       const entry=i%2===0;
       const q=fly?(cycle+(entry?.025:.52)+1-i%7*.016)%1*2.45:(t*2.7+i*.381)%1;
       if (q>=1) continue;
-      const amount=kick?max(0,1-p*4,p*5-4):1;
+      const amount=kick?max(0,1-p*4,p*5-4):fly?(.32+.68*intensity):1;
       const x=(entry?.65:-.3)+q*(entry?.11-i%6*.24:-.63-i%7*.14)+sin(i*23)*.09;
       const v=-4*q*(1-q)*(.09+.32*(1+i%5)/5)*amount;
       fleck(x,v,.027+.016*(i%4),i%3?'#eaffff':'#90f7ff',1+i%2);
@@ -166,7 +168,7 @@ export function poolPortrait(avatar) {
   drawButterfly(canvas.getContext('2d'),avatar,126,169,156,'block',.45,.1,true);
   return canvas;
 }
-function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas.width,cycle=p,intensity=1) {
+function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas.width,cycle=p,intensity=1,power=1,beats=4) {
   c.save();
   c.translate(x,line);
   c.scale(dir,1);
@@ -175,10 +177,10 @@ function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas
     c.beginPath();
     c.rect((left-x)*dir,-u,(right-left)*dir,3*u);
     c.clip();
-    spray(c,u,dy,pose,p,t,cycle,intensity);
+    spray(c,u,dy,pose,p,t,cycle,intensity,beats);
     c.restore();
   }
-  drawButterfly(c,avatar,0,u*dy,u,pose,p,t,reduced,0,cycle);
+  drawButterfly(c,avatar,0,u*dy,u,pose,p,t,reduced,0,cycle,power);
   c.restore();
 }
 export function drawPoolPreview(c,w,h,avatar,t,reduced,show=true,style='map') {
@@ -198,7 +200,7 @@ function prompt(c,b,w,h,f,reduced) {
   const {line,u}=f;
   const phase=b.phase,center=w/2;
   const size=min(36,max(19,min(w,h)*.057));
-  const top=max(h*.29,88),bottom=h<460?h*.865:line+min(h*.255,u*1.04);
+  const top=max(h*.29,88),bottom=h<460?h*.865:line+min(h*.255,u*1.27);
   const hint=(text,color=white)=>words(c,text,center,bottom,size*.85,color,w*.91);
   if (phase==='block' || phase==='set' || phase==='start' || phase==='false') {
     const go=phase==='start';
@@ -252,7 +254,8 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false) {
     c.translate(-wallX,-wallY);
   }
   drawNatatorium(c,w,h,line,u,origin,ppm,clock,reduced,f.rush);
-  swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,clock,reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity);
+  if (!demo && b.flow>0) drawDolphin(c,b,f,w,h,reduced);
+  swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,clock,reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity,f.power,f.beats);
   drawPoolSurface(c,w,h,line,u,origin,ppm,clock,reduced);
   c.restore();
   if (wall||turn) wallCue(c,b,w,h,f,reduced,demo);
@@ -264,7 +267,7 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false) {
 
 // The teaching loops are illustrations, not copies of the live timeline.
 export function swimDemo(c,w,h,avatar,state,id,elapsed) {
-  const b={...state,lengths:0,clock:elapsed,meters:0,wallTap:null};
+  const b={...state,perfectFlow:true,flow:1,lengths:0,clock:elapsed,meters:0,wallTap:null};
   const t=elapsed%3,stage=(phase,p,meters)=>Object.assign(b,{phase,p,meters});
   let label;
   if (id==='dive') {

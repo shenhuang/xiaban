@@ -1,7 +1,7 @@
 // Short, reproducible examples. Replay only a local swimmer or a fixed set of
 // rails. Never advance the race, consume its random sequence or play sounds.
-import {stepSwim,pressSwim,releaseSwim} from './swim.js?v=night105';
-import {drawSwim,swimTime} from './swim-stage.js?v=night105';
+import {stepSwim,pressSwim,releaseSwim} from './swim.js?v=night106';
+import {drawSwim,swimTime} from './swim-stage.js?v=night106';
 import {drawPark} from './snow-park.js?v=night100';
 import {drawBoarder} from './boarder-art.js?v=night97';
 import {grades,trickTier,trickPoints,stepSnow,jumpSnow} from './snowboard.js?v=night92';
@@ -24,7 +24,7 @@ function label(c,text,x,y,color=gold,size=20) {
 function pool(c,s,art,key,t) {
   const finish=key==='poolFinish',air=key==='poolAir',wall=key==='poolWall';
   const pace=s.swimmer.version>=2?5.4:4.5;
-  const b={...s.swimmer,phase:'fly',p:0,held:false,phaseTime:0,clock:0,time:0,speed:pace,
+  const b={...s.swimmer,perfectFlow:true,flow:1,phase:'fly',p:0,held:false,phaseTime:0,clock:0,time:0,speed:pace,
     lengths:0,meters:8,stroke:0,oxygen:0,breaths:0,chokes:0,result:'',wallTap:null,breathCycle:null};
   if (finish) {
     b.lengths=b.target/b.poolLength-1;
