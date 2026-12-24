@@ -2,8 +2,8 @@ import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim} from './swim.js?v=nig
 import {drawSwim,drawPoolPreview,poolPortrait,swimSound,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night109';
 import {drawTetheredBuddy,buddyLead,buddyDelay} from './companion.js?v=night100';
 import {juice,juiceIcon,drawJuice,takeJuice,showJuice} from './juice.js?v=night99';
-import {lessonActions} from './lessons.js?v=night109';
-import {initPause} from './pause.js?v=night109';
+import {lessonActions} from './lessons.js?v=night110';
+import {initPause} from './pause.js?v=night110';
 import {snowOpponent} from './snow-replay.js?v=night92';
 import {drawSnowStage} from './snow-stage.js?v=night97';
 import {selfKind} from './self-runner.js?v=night101';
@@ -25,12 +25,12 @@ import {drawFoam,foamSeconds} from './mermaid-foam.js?v=night74';
 import {drawDiver} from './diver-art.js?v=night56';
 import {drawPlayland,drawPlayCard,drawBallWipe} from './playland.js?v=night74';
 import {maskAge,drawMask,drawPoolJump} from './pool.js?v=night83';
-import {drawPinwheel,pinwheelId,pinwheelName} from './prizes.js?v=night56';
+import {drawPinwheel,pinwheelId,pinwheelName,loveHeart,pickupSprite} from './prizes.js?v=night110';
 import {drawGum,gumPop,gumEnd} from './gum.js?v=night58';
 import {gum,milk,toyMenu} from './toys.js?v=night71';
 import {drawChaseCard} from './chase-card.js?v=night54';
 import {chaseCourse,newChase,medkitSprite,chaseScale,pursue,dashOffset,drawHound,drawBarrier,drawEncounter,encounterLead,scheduleHound,advanceHound,wakeHound} from './chase.js?v=night74';
-import {createChasePicker} from './chase-picker.js?v=night100';
+import {createChasePicker} from './chase-picker.js?v=night110';
 import {playDog,prepareDog} from './dog-sound.js?v=night52';
 import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night99';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
@@ -58,7 +58,7 @@ import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?
 import {canPool, canSnow, isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, mealInterval, mealSeconds, foodFor, pickupKind, punchInterval, punchCapacity} from './race.js?v=night102';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night102';
 import {createMapPicker} from './map-picker.js?v=night109';
-import {createModePicker} from './modes.js?v=night100';
+import {createModePicker} from './modes.js?v=night110';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
 import {renderRun} from './summary.js?v=night109';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
@@ -634,6 +634,7 @@ function previewProps(scene,course,runner) {
   if (spritePrefix(runner,scene)==='teddy-') images.push('teddy-jogger','teddy-avatar');
   let food;
   if (!isDrinkTrack(course)) {
+    if (pickupKind(scene,runner)==='heart') images.push(loveHeart);
     // Use the whole local menu even when this course has few or no meals.
     const foodList=supplies(scene,scene==='beach' && opensAtNight(course.tide,runner));
     const pool=runner.mermaid && scene==='beach' ? foodList.water : isWaterScene(scene) ? foodList.land
@@ -908,7 +909,7 @@ function syncRoundHud() {
   const park=state.scene==='playland';
   const item=pickupKind(state.scene,state.runner);
   for (const icon of document.querySelectorAll('#homeLevel img,#weights img')) {
-    let src=state.board || state.swimmer?'./assets/trophy.png':state.runner.seal ? penguinIcon(state.scene==='playland') : './assets/'+item+'.png';
+    let src=state.board || state.swimmer?'./assets/trophy.png':state.runner.seal ? penguinIcon(state.scene==='playland') : './assets/'+pickupSprite(item)+'.png';
     if (drinkTrack) {
       const kind=state.course.sport?'sport':state.course.energy?'energy':null;
       src=kind ? boostIcon(kind,park) : './assets/trophy.png';
@@ -2937,8 +2938,9 @@ function drawWeights(t,chicks=false) {
       continue;
     }
     const halo=ctx.createRadialGradient(x,y,1,x,y,size*.94);
-    halo.addColorStop(0,coin || weight.heal ? '#fffed5' : '#a1fff3eb');
-    halo.addColorStop(.5,coin ? '#ffb1288a' : item==='heart' && !weight.heal ? '#ff408b99' : '#25f8fb4a');
+    const gold=coin || (item==='heart' && !weight.heal);
+    halo.addColorStop(0,gold || weight.heal ? '#fffed5' : '#a1fff3eb');
+    halo.addColorStop(.5,gold ? '#ffb1288a' : '#25f8fb4a');
     halo.addColorStop(1,'#45e1fc00');
     ctx.fillStyle=halo;
     ctx.fillRect(x-size,y-size,size*2,size*2);
@@ -2957,7 +2959,7 @@ function drawWeights(t,chicks=false) {
       }
     } else {
       const w=coin ? size*(.65+.35*Math.abs(Math.cos(4*t+weight.phase))) : size;
-      const icon=art[item];
+      const icon=art[pickupSprite(item)];
       if (icon) ctx.drawImage(icon,x-w*.5,y-size*.5,w,size);
     }
     sparkle(x+size*.39,y-size*.23,size*(.18+.06*wave),'#fffa9d');
@@ -3401,7 +3403,7 @@ function drawHero(t,bite) {
   if ((heartPickup || (s.coins && !s.runner.fortune)) && s.reaction>0 && !dying && !s.hurt && !snacking) {
     const rise=1-s.reaction/liftDuration;
     const size=unit*.28;
-    ctx.drawImage(heartPickup?art.heart:art.coin,x+body*.29,y-body*(.64+rise*.54),size,size);
+    ctx.drawImage(heartPickup?art[loveHeart]:art.coin,x+body*.29,y-body*(.64+rise*.54),size,size);
   }
   if (s.magic && !s.sea?.wet && s.magic.value<=20 && !dying)
     drawScales(ctx,x,y,body,t,s.magic.value,reduceMotion);
@@ -4005,7 +4007,9 @@ function prepareRun(snapshot=null) {
     if (runner.chase && course.coffee) images.push(milk);
   }
   if (source.scene==='beach') images.push(...juiceArt(course));
-  const liftSheet=runner.fortune || pickupKind(source.scene,runner)==='dumbbell';
+  const pickup=pickupKind(source.scene,runner);
+  if (pickup==='heart' && !isDrinkTrack(course)) images.push(loveHeart);
+  const liftSheet=runner.fortune || pickup==='dumbbell';
   if (liftSheet && !runner.seal && !runner.diver && course.weights!=='none') images.push(runner.prefix+'dumbbell-lift');
   if (runner.power) images.push(prefix+'punch');
   if (runner.flight) images.push('flight-flight');

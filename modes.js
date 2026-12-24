@@ -3,7 +3,7 @@ import {seaDanger,seaLevels,seaNames,presetLevel} from './tide.js?v=night99';
 import {pickerBack} from './picker-header.js?v=night71';
 import {magicTip,swimRefill} from './mermaid.js?v=night74';
 import {penguinIcon,sealCost} from './seal.js?v=night99';
-import {pinwheelId,pinwheelName} from './prizes.js?v=night56';
+import {pinwheelId,pinwheelName,loveHeart,pickupSprite} from './prizes.js?v=night110';
 import {milk,candies} from './toys.js?v=night71';
 import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, pickupKind, foodSprite, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night102';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
@@ -88,7 +88,7 @@ const parkDetails = {
   endless:['奖券渐多','淘气堡和波波球海交替，每 50 km 折返。'],
   custom:['自由设置','淘气堡和海滩都能下水。选城市就专心跑步。']
 };
-const icons = {love214:'heart',love520:'rose',love770:'snack-love-macarons',love1314:'snack-love-chocolate',beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
+const icons = {love214:loveHeart,love520:'rose',love770:'snack-love-macarons',love1314:'snack-love-chocolate',beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
 // Show the sealed lid from above in both menus. Its track sprite is foreshortened.
 function hazardIcon(park,beach,runner,tide) {
   if (park || beach) return spriteUrl(park?'spring-box':tide==='night'?'night-crab-walk':'urchin');
@@ -623,7 +623,7 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
     }
     if (!love && loveRun(selected)) selected=defaultMode;
     list.querySelector('[data-mode-id="easy"] .mode-icon').style.backgroundImage=
-      runner.seal ? 'url('+penguinIcon(park)+')' : 'url(./assets/'+pickupKind(venue,runner)+'.png)';
+      runner.seal ? 'url('+penguinIcon(park)+')' : 'url(./assets/'+pickupSprite(pickupKind(venue,runner))+'.png)';
     const meal=park?candies[0]:beach?(tide()==='night'?'night-oyster':'lobster'):love?'love-cake':venue==='tokyo'?'sushi':venue==='christmas'?'gingerbread':season?'jiaozi':'burger';
     list.querySelector('[data-mode-id="medium"] .mode-icon').style.backgroundImage='url(./assets/'+foodSprite(venue,meal)+'.png)';
     const hard=list.querySelector('[data-mode-id="hard"] .mode-icon');

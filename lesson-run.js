@@ -3,7 +3,7 @@ import {comboLimit,comboSteps,liftPoints,pickupKind,foodSprite} from './race.js?
 import {sealCost,drawChick} from './seal.js?v=night99';
 import {supplies} from './surf.js?v=night99';
 import {beachLight} from './tide.js?v=night99';
-import {drawPinwheel} from './prizes.js?v=night56';
+import {drawPinwheel,pickupSprite} from './prizes.js?v=night110';
 import {drawJuice} from './juice.js?v=night99';
 import {drawDrink,drinksFor} from './drinks.js?v=night32';
 
@@ -43,7 +43,7 @@ function score(c,s,art,key,t,actor) {
   const y=low-23;
   if (age<0) {
     if (seal) drawChick(c,{toy:s.scene==='playland'},left,wet?y:low,65,t,wet);
-    else c.drawImage(art[kind],left-14,y-14+3*Math.sin(t*5),28,28);
+    else c.drawImage(art[pickupSprite(kind)],left-14,y-14+3*Math.sin(t*5),28,28);
   }
   actor(x,low-(jump>0&&jump<1?140*jump*(1-jump):0),{wet,jump:jump>0&&jump<1?jump:-1});
   const count=tiers?step.count:1,points=liftPoints*(tiers?step.multiplier:1);

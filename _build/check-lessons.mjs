@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {lessonsFor} from '../lessons.js';
 import {builtIns,variants,ziwei} from '../runners.js';
-import {scenes,presets,canSwim,startCourse} from '../race.js';
+import {scenes,presets,canSwim,startCourse,pickupKind} from '../race.js';
+import {pickupSprite} from '../prizes.js';
 import {newSea} from '../surf.js';
 import {swimCourse,newSwim} from '../swim.js';
 import {snowCourse} from '../snowboard.js';
@@ -10,6 +12,12 @@ import {selfKinds,selfRunner} from '../self-runner.js';
 import {seaDanger} from '../tide.js';
 
 const medium=presets.find(c=>c.id==='medium');
+// The score icon sits directly below the life counter.
+const valentine=runner=>pickupSprite(pickupKind('romance',runner));
+const sprite=name=>readFileSync(new URL('../assets/'+name+'.png',import.meta.url));
+assert.notDeepEqual(sprite(valentine(builtIns.find(r=>r.id==='sophia'))),sprite('heart'));
+assert.equal(valentine(builtIns.find(r=>r.id==='cy')),'coin');
+assert.equal(valentine(variants.cy),'penguin');
 let cases=0;
 const covered=new Set();
 function check(runner,scene,course,wet=false,stage) {
@@ -46,6 +54,8 @@ function check(runner,scene,course,wet=false,stage) {
     } else assert(lesson.tip && lesson.tip.length<=20);
   }
   const text=JSON.stringify(list);
+  if (scene==='romance' && s.course.weights!=='none')
+    assert.equal(text.includes('金色爱心'),pickupKind(scene,runner)==='heart');
   assert.doesNotMatch(text,/解锁|彩蛋|undefined/);
   if (s.sea && !seaDanger(course)) assert.doesNotMatch(text,/螃蟹|海胆|水母|鳗鱼|墨汁|小丑盒/);
   if (runner.seal && !s.hungry) assert.doesNotMatch(text,/椰汁|体力消耗|满蓄消耗/);
