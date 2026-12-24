@@ -1,5 +1,5 @@
 import {juice,juiceIcon} from './juice.js?v=night99';
-import {pinwheelId,pinwheelName} from './prizes.js?v=night110';
+import {pinwheelId,pinwheelName} from './prizes.js?v=night112';
 import {milk} from './toys.js?v=night71';
 import {tideNames,tides} from './tide.js?v=night99';
 import {drinkIcon,drinks} from './drinks.js?v=night32';

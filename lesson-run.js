@@ -3,7 +3,7 @@ import {comboLimit,comboSteps,liftPoints,pickupKind,foodSprite} from './race.js?
 import {sealCost,drawChick} from './seal.js?v=night99';
 import {supplies} from './surf.js?v=night99';
 import {beachLight} from './tide.js?v=night99';
-import {drawPinwheel,pickupSprite} from './prizes.js?v=night110';
+import {drawPinwheel,pickupSprite} from './prizes.js?v=night112';
 import {drawJuice} from './juice.js?v=night99';
 import {drawDrink,drinksFor} from './drinks.js?v=night32';
 

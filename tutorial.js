@@ -25,7 +25,7 @@ import {drawDrink} from './drinks.js?v=night32';
 import {sportsDemo} from './lesson-sports.js?v=night111';
 import {landDemo} from './lesson-land.js?v=night104';
 import {seaDemo} from './lesson-sea.js?v=night104';
-import {runDemo} from './lesson-run.js?v=night110';
+import {runDemo} from './lesson-run.js?v=night112';
 
 const w=320,h=136,floor=113,u=48,x=111,line=runningLine(floor,u);
 const phase=t=>Math.max(0,Math.min(1,t));

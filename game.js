@@ -2,8 +2,8 @@ import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim} from './swim.js?v=nig
 import {drawSwim,drawPoolPreview,poolPortrait,swimSound,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night111';
 import {drawTetheredBuddy,buddyLead,buddyDelay} from './companion.js?v=night100';
 import {juice,juiceIcon,drawJuice,takeJuice,showJuice} from './juice.js?v=night99';
-import {lessonActions} from './lessons.js?v=night111';
-import {initPause} from './pause.js?v=night111';
+import {lessonActions} from './lessons.js?v=night112';
+import {initPause} from './pause.js?v=night112';
 import {snowOpponent} from './snow-replay.js?v=night92';
 import {drawSnowStage} from './snow-stage.js?v=night97';
 import {selfKind} from './self-runner.js?v=night101';
@@ -25,12 +25,12 @@ import {drawFoam,foamSeconds} from './mermaid-foam.js?v=night74';
 import {drawDiver} from './diver-art.js?v=night56';
 import {drawPlayland,drawPlayCard,drawBallWipe} from './playland.js?v=night74';
 import {maskAge,drawMask,drawPoolJump} from './pool.js?v=night83';
-import {drawPinwheel,pinwheelId,pinwheelName,loveHeart,pickupSprite} from './prizes.js?v=night110';
+import {drawPinwheel,pinwheelId,pinwheelName,loveHeart,pickupSprite} from './prizes.js?v=night112';
 import {drawGum,gumPop,gumEnd} from './gum.js?v=night58';
 import {gum,milk,toyMenu} from './toys.js?v=night71';
 import {drawChaseCard} from './chase-card.js?v=night54';
 import {chaseCourse,newChase,medkitSprite,chaseScale,pursue,dashOffset,drawHound,drawBarrier,drawEncounter,encounterLead,scheduleHound,advanceHound,wakeHound} from './chase.js?v=night74';
-import {createChasePicker} from './chase-picker.js?v=night110';
+import {createChasePicker} from './chase-picker.js?v=night112';
 import {playDog,prepareDog} from './dog-sound.js?v=night52';
 import {makeChallengeUrl,readChallenge,resultAgainst,showInvitation,drawGhost,swimPose} from './challenge.js?v=night99';
 import {drinksFor,takeDrink,drawDrink,drawBoost,drinkIcon} from './drinks.js?v=night32';
@@ -58,7 +58,7 @@ import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?
 import {canPool, canSnow, isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, mealInterval, mealSeconds, foodFor, pickupKind, punchInterval, punchCapacity} from './race.js?v=night102';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night102';
 import {createMapPicker} from './map-picker.js?v=night111';
-import {createModePicker} from './modes.js?v=night110';
+import {createModePicker} from './modes.js?v=night112';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
 import {renderRun} from './summary.js?v=night111';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
@@ -917,6 +917,7 @@ function syncRoundHud() {
     if (icon.getAttribute('src')!==src) icon.src=src;
   }
   $('weights').firstElementChild.alt=drinkTrack?(park?'风车':state.scene==='beach'?'果汁':'饮料'):state.runner.seal?(park?'玩具企鹅':'企鹅'):state.coins?'金币':item==='heart'?'爱心':park?'奖券':'哑铃';
+  game.classList.toggle('heartScore',item==='heart' && !drinkTrack);
   game.classList.toggle('fortune',state.coins);
   game.classList.toggle('pool',!!state.swimmer);
   game.classList.toggle('coastal',!!state.swimmer || !!state.board || isWaterScene(state.scene));
@@ -1855,7 +1856,7 @@ function reward(weight) {
   }
   state.reaction = liftDuration;
   state.hurt = 0;
-  particles(.28, state.air+.82, 10, state.scene==='romance' && !state.coins?'heart':'star');
+  particles(.28, state.air+.82, 10, state.scene==='romance' && !state.coins?'pink':'star');
   const counter = $('weights');
   counter.classList.remove('pop');
   void counter.offsetWidth;
@@ -2938,10 +2939,10 @@ function drawWeights(t,chicks=false) {
       continue;
     }
     const halo=ctx.createRadialGradient(x,y,1,x,y,size*.94);
-    const gold=coin || (item==='heart' && !weight.heal);
-    halo.addColorStop(0,gold || weight.heal ? '#fffed5' : '#a1fff3eb');
-    halo.addColorStop(.5,gold ? '#ffb1288a' : '#25f8fb4a');
-    halo.addColorStop(1,'#45e1fc00');
+    const pink=item==='heart' && !weight.heal;
+    halo.addColorStop(0,pink ? '#fff2fc' : coin || weight.heal ? '#fffed5' : '#a1fff3eb');
+    halo.addColorStop(.5,pink ? '#ff68bd85' : coin ? '#ffb1288a' : '#25f8fb4a');
+    halo.addColorStop(1,pink ? '#ff68bd00' : '#45e1fc00');
     ctx.fillStyle=halo;
     ctx.fillRect(x-size,y-size,size*2,size*2);
     if (weight.heal) {
@@ -2962,8 +2963,8 @@ function drawWeights(t,chicks=false) {
       const icon=art[pickupSprite(item)];
       if (icon) ctx.drawImage(icon,x-w*.5,y-size*.5,w,size);
     }
-    sparkle(x+size*.39,y-size*.23,size*(.18+.06*wave),'#fffa9d');
-    if (wave>0) sparkle(x-size*.34,y+size*.32,size*.10,'#fffbd4');
+    sparkle(x+size*.39,y-size*.23,size*(.18+.06*wave),pink?'#fff1ff':'#fffa9d');
+    if (wave>0) sparkle(x-size*.34,y+size*.32,size*.10,pink?'#ffcee9':'#fffbd4');
   }
 }
 function landingPoint() {
@@ -3520,7 +3521,7 @@ function paint() {
       ctx.fillStyle='#fff4ce';
       ctx.fillRect(Math.round(x),Math.round(y),size*2,size);
     } else {
-      sparkle(x,y,Math.max(2,size*1.5),p.kind==='hit'?'#ff5379':p.kind==='prism'?'#80f7ff':'#fff973');
+      sparkle(x,y,Math.max(2,size*1.5),p.kind==='hit'?'#ff5379':p.kind==='prism'?'#80f7ff':p.kind==='pink'?'#ffb1df':'#fff973');
     }
   }
   ctx.globalAlpha=1;

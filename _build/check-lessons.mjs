@@ -55,7 +55,7 @@ function check(runner,scene,course,wet=false,stage) {
   }
   const text=JSON.stringify(list);
   if (scene==='romance' && s.course.weights!=='none')
-    assert.equal(text.includes('金色爱心'),pickupKind(scene,runner)==='heart');
+    assert.equal(text.includes('粉红爱心'),pickupKind(scene,runner)==='heart');
   assert.doesNotMatch(text,/解锁|彩蛋|undefined/);
   if (s.sea && !seaDanger(course)) assert.doesNotMatch(text,/螃蟹|海胆|水母|鳗鱼|墨汁|小丑盒/);
   if (runner.seal && !s.hungry) assert.doesNotMatch(text,/椰汁|体力消耗|满蓄消耗/);

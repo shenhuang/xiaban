@@ -167,7 +167,7 @@ export function lessonsFor(s,item) {
   if (clips.length) list.push({id:'rules',label:s.board?'连招':'规则',clips,table:s.board?'trick':null});
   if (!s.board && !s.swimmer && s.course.weights!=='none') {
     const wet=!!s.sea?.wet;
-    const tip=pickupKind(s.scene,s.runner)==='heart' ? '金色爱心只加分，基础分 '+liftPoints : '每个'+item+'基础分 '+liftPoints;
+    const tip=pickupKind(s.scene,s.runner)==='heart' ? '粉红爱心只加分，基础分 '+liftPoints : '每个'+item+'基础分 '+liftPoints;
     list.push({id:'score',label:'计分',table:'combo',clips:[
       {group:'run',key:'pickup',label:item,tip,wet},
       {group:'run',key:'streak',label:'连击',tip:'连续拾取，升档这一件就有加成',wet},

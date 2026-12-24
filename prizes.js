@@ -1,5 +1,5 @@
 // Score hearts have their own sprite. Red hearts still mark lives and healing.
-export const loveHeart='love-heart';
+export const loveHeart='pink-heart';
 export const pickupSprite=kind=>kind==='heart'?loveHeart:kind;
 
 // Share the drink timing and collision box. Only the pinwheel art changes.

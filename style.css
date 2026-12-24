@@ -129,6 +129,7 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   min-height:36px; padding:3px 5px 3px 0;
 }
 #homeLevel img {width:var(--heart);}
+.heartScore #weights img, .heartScore #homeLevel img {width:calc(var(--heart)*1.12);}
 .sceneChoice {
   position:absolute; transform:translateX(-50%); display:flex; align-items:flex-start;
   pointer-events:auto; white-space:nowrap; font-size:clamp(15px,2.85vmin,25px);
