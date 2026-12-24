@@ -1,0 +1,193 @@
+// Draw in screen coordinates. The fixed target and the words stay legible
+// even when the camera is moving or the player has reduced motion enabled.
+const {PI,sin,cos,min,max,round}=Math,tau=PI*2;
+const navy='#081435',gold='#ffcd32',ice='#6ffaff',white='#fffff4',red='#ff795d';
+const clamp=x=>max(0,min(1,x));
+export function words(c,text,x,y,size,color=white,limit) {
+  c.font=round(size)+'px Arcade, sans-serif';
+  c.textAlign='center';
+  c.textBaseline='middle';
+  c.lineJoin='round';
+  c.lineWidth=max(3,round(size*.18));
+  c.strokeStyle=navy;
+  c.fillStyle=color;
+  c.strokeText(text,round(x),round(y+1),limit);
+  c.fillText(text,round(x),round(y),limit);
+}
+function band(c,x,y,w,h,color) {
+  const k=min(h*.34,w*.2);
+  c.fillStyle=color;
+  c.beginPath();
+  c.moveTo(x+k,y);c.lineTo(x+w,y);c.lineTo(x+w-k,y+h);c.lineTo(x,y+h);
+  c.closePath();c.fill();
+}
+function circle(c,r,d,col,start=0,end=tau) {
+  c.beginPath();
+  c.arc(0,0,max(1,r),start,end);
+  c.strokeStyle=col;
+  c.lineWidth=d;
+  c.stroke();
+}
+function tap(c,text,x,y,size,color) {
+  c.save();
+  c.translate(x,y);
+  c.transform(1,0,-.13,1,0,0);
+  words(c,text,0,0,size,color,size*2.3);
+  c.restore();
+}
+function streaks(c,r,phase,strength,impact) {
+  c.save();
+  c.globalAlpha*=strength;
+  for (let i=0;i<40;i++) {
+    const a=i*2.39996,k=(i*.34+phase)%1;
+    const near=r*(impact?.84+phase*1.7+k:1.4+k*2.85),far=near+r*(.28+i%6*.21);
+    const dx=cos(a),dy=sin(a),d=r*(i%4===2?.094:.043);
+    c.fillStyle=i%3===0?(impact?gold:ice):'#ffffffb8';
+    c.beginPath();c.moveTo(near*dx,near*dy);
+    c.lineTo(far*dx-dy*d,far*dy+dx*d);
+    c.lineTo(far*dx+dy*d,far*dy-dx*d);
+    c.fill();
+  }
+  c.restore();
+}
+function focus(c,w,h,r,t) {
+  if (t<=0) return;
+  c.save();
+  c.globalAlpha=t;
+  const shade=c.createRadialGradient(0,0,r*.5,0,0,max(w,h)*.58);
+  shade.addColorStop(0,'#000c2d0a');
+  shade.addColorStop(.48,'#06113581');
+  shade.addColorStop(1,'#040924e6');
+  c.fillStyle=shade;
+  c.fillRect(-w,-h,w*2,h*2);
+  c.restore();
+}
+function target(c,b,r,good,reduced) {
+  const d=max(1.4,r*.067),diff=(b.wallStart+b.wallEnd)/2-b.p;
+  const moving=r*(reduced?1.86:3.65)**(diff/.42),color=good?gold:ice;
+  // Gold strike zone with four inward-pointing marks. The contracting
+  // leading edge passes all the way through and keeps shrinking if missed.
+  circle(c,r,d*3.7,navy);
+  circle(c,r,d*2,gold);
+  circle(c,r-d,d*.56,white);
+  c.save();
+  for(let i=0;i<4;i++) {
+    c.rotate(PI*.5);
+    const x=r+d*(good?1.4:2.8);
+    c.fillStyle=gold;c.strokeStyle=navy;c.lineWidth=d*.67;
+    c.beginPath();c.moveTo(x,0);c.lineTo(x+d*3.4,-d*2.25);
+    c.lineTo(x+d*3.4,d*2.25);c.closePath();c.stroke();c.fill();
+  }
+  c.restore();
+  circle(c,moving,d*4,good?'#ffac344a':'#68f6ff52');
+  circle(c,moving,d*2.2,navy);
+  circle(c,moving,d*1.37,good?white:ice);
+  if(moving>r*1.13) for(let i=0;i<4;i++) {
+    const a=i*PI*.5+.29;
+    circle(c,moving+d*1.97,d*.78,white,a,a+.91);
+  }
+  const pulse=reduced?0:(.5+.5*cos(tau*diff/.21))**2;
+  const size=r*(.56+.225*pulse);
+  if(b.held) tap(c,'松手',0,0,r*.52,red);
+  else if(b.p>=b.wallReady) tap(c,'TAP',0,0,size,good?white:color);
+}
+export function wallCue(c,b,w,h,f,reduced,demo) {
+  const {targetX:x,targetY:y,close}=f,wall=b.phase==='wall';
+  const active=wall&&b.wallTap==null;
+  const r=min(w,h)*(demo?.128:.108),age=b.clock-b.resultAt;
+  const miss=b.result==='MISS',perfect=b.result==='PERFECT';
+  const good=b.p>=b.wallStart && b.p<=b.wallEnd;
+  c.save();
+  c.translate(x,y);
+  if (active) {
+    const show=clamp((b.p-.105)/.092);
+    focus(c,w,h,r,close*.95);
+    if (!reduced) streaks(c,r,b.p*1.6,.44*close,false);
+    c.save();
+    c.globalAlpha*=show;
+    target(c,b,r,good,reduced);
+    c.restore();
+    if (!demo) {
+      const size=min(r*.51,33),label=good?'蹬壁！':'蹬壁';
+      const by=min(h*.885-y,r*1.84);
+      band(c,-size*2.12,by-size*.76,size*4.24,size*1.52,navy);
+      band(c,-size*1.97,by+size*.61,size*3.71,size*.14,good?gold:ice);
+      words(c,label,0,by,size,good?gold:white);
+    }
+  } else if (!miss && !reduced && age>=0 && age<.30) {
+    const t=age/.30;
+    const tint=perfect?gold:ice;
+    focus(c,w,h,r,close*(1-t));
+    streaks(c,r,t,1-t,true);
+    c.globalAlpha*=(1-t)**2;
+    circle(c,r*(1+2*t),r*.27,tint);
+    circle(c,r*(1+2*t),r*.13,white);
+    circle(c,r*(.78+1.1*t),r*.05,white);
+    c.fillStyle=perfect?'#fff5ad75':'#b5f6ff55';
+    c.fillRect(-w,-h,2*w,2*h);
+  }
+  c.restore();
+}
+// Keep the timing lane still as the body surges below it. Brackets converge
+// on the yellow zone before it opens, then the remaining bar is the timer.
+export function breathCue(c,b,w,h,f,reduced,demo) {
+  const {goldStart:a,goldEnd:z,oxygen:n}=b,breathing=b.phase==='breath';
+  const ready=n>=a && n<=z && !breathing;
+  const size=demo?11:min(29,max(15,min(w,h)*.046));
+  const span=min(w*.4,size*8.8),d=max(7,round(size*.65));
+  const r=size*1.26;
+  const left=round(max(8,min(w-span-8,f.meterX-span*.5)));
+  const y=round(f.line-max(f.u*.86,d*3.6));
+  const end=left+n*span;
+  c.save();
+  c.translate(left,y);
+  c.fillStyle=navy;
+  c.fillRect(-3,-3,span+6,d+6);
+  c.fillStyle='#1f4067';c.fillRect(0,0,span,d);
+  c.fillStyle=ready?'#ffbd1c':'#b57518';c.fillRect(a*span,0,span*(z-a),d);
+  if(z<1){c.fillStyle='#c24358';c.fillRect(z*span,0,span*(1-z),d);}
+  c.fillStyle='#3de8e8';c.fillRect(0,0,min(a,n)*span,d);
+  if(n>a){c.fillStyle='#fff397';c.fillRect(a*span,0,(min(n,z)-a)*span,d);}
+  c.fillStyle='#ffffff66';c.fillRect(0,0,span,d*.26);
+  c.fillStyle=gold;c.fillRect(a*span-1,-2,2,d+4);
+  c.fillStyle=navy;c.fillRect(end-left-3,-6,6,d+12);
+  c.fillStyle=white;c.fillRect(end-left-1.5,-5,3,d+10);
+  if (!demo) {
+    const age=b.phaseTime;
+    const label=n>z?'快换气！':ready?'换气！':'氧气';
+    if(!breathing) words(c,label,span*.26,-size*1.13,size,ready?gold:white,span*.54);
+    const progress=clamp((n-a+.24)/.24);
+    const blink=breathing && b.spent>=a && age<.24;
+    if ((!breathing && progress>0)||blink) {
+      // One compact cue at the end of the meter, aligned to the gold
+      // zone. Its rim drains with the actual time left to breathe.
+      const x=min(span+1.12*r,w-left-1.32*r);
+      c.translate(x,d*.5);
+      if (blink) {
+        c.globalAlpha=1-age/.24;
+        circle(c,r*(reduced?1:1+age*4),size*.22,white);
+      } else {
+        c.globalAlpha=clamp(progress*3);
+        const pulse=reduced?0:.5+.5*cos((n-a)*tau*7);
+        const radius=r*(ready||reduced?1:1+.54*(1-progress));
+        c.fillStyle=navy;
+        c.beginPath();c.arc(0,0,r,0,tau);c.fill();
+        circle(c,r,3,'#0c2544');
+        circle(c,r*.90,2,'#457797');
+        if (ready) {
+          circle(c,r*.90,size*.18,gold,-PI/2,-PI/2+tau*(z-n)/(z-a));
+          tap(c,'TAP',0,0,size*(.81+.16*pulse),white);
+        } else {
+          circle(c,radius,2.2,n>z?red:ice);
+          for(const dir of [-1,1]) {
+            c.save();c.scale(dir,1);
+            c.strokeStyle=ice;c.lineWidth=size*.18;
+            c.beginPath();c.moveTo(.54*r,-.29*r);c.lineTo(.24*r,0);c.lineTo(.54*r,.29*r);c.stroke();
+            c.restore();
+          }
+        }
+      }
+    }
+  }
+  c.restore();
+}

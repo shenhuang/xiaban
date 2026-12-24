@@ -141,14 +141,18 @@ function leg(c,[x,y],[kx,ky,ax,ay,tx,ty],far) {
   c.restore();
 }
 
-// For each stroke, track the elbow and fingertips relative to the shoulder.
-// Both arms sweep together. Their projected separation peaks on recovery.
-// Periodic cubic interpolation keeps the arm moving through key frames.
-// The elbow stays high while the hand catches the water and pushes past the hip.
+// Relative elbow and fingertip positions, separation, chest and pelvis.
+// Project the recovery across the shoulders, foreshortened at mid-sweep.
+// Elbows lead the hands clear of the water; fingertips lead the next dive.
 const stroke=[
-  [22,-13,46,-10,2],[21,-10,43,5,3],[19,-4,29,23,4],[13,7,7,34,5],
-  [1,12,-14,30,5],[-12,9,-31,17,4],[-19,0,-42,-1,3],[-20,-9,-39,-17,5],
-  [-12,-18,-25,-32,8],[1,-24,11,-36,10],[15,-23,34,-30,8],[21,-17,44,-21,4]
+  [22,-11,46, -4,2, 4, 0],[22,-10,45,  1,2, 8,-4],
+  [21, -6,40, 11,3,10,-4],[18,  0,28, 22,4, 9, 0],
+  [15,  6,14, 26,5, 5, 5],[ 8, 11, -5,30,5, 0, 9],
+  [-4, 11,-24,25,4,-5, 9],[-16, 7,-38,15,3,-9, 7],
+  [-21, 0,-44, 3,3,-11,5],[-20,-6,-42,-4,3,-11,2],
+  [-14,-10,-33,-5,4,-10,0],[-1,-15,-17,-5,5,-8,-1],
+  [ 12,-19,  5,-5,6,-5, 0],[18,-18,30,-8,5,-3,2],
+  [ 22,-14,43,-9,3,-1, 4],[22,-12,46, -7,2, 1,3]
 ];
 function sweep(p) {
   const n=stroke.length,k=p*n,i=Math.floor(k),t=k-i;
@@ -159,18 +163,44 @@ function sweep(p) {
     return b[j]+(v-b[j])*t*t*(3-2*t)+t*(1-t)*(m*(1-t)-h*t);
   });
 }
+
+// Start a downbeat with the thighs, then open the knees and whip the toes
+// through. Build each segment from its angle to avoid stretching the shins.
+function tail(y,thigh,shin,foot) {
+  const kx=-19.5*Math.cos(thigh),ky=y+19.5*Math.sin(thigh);
+  const ax=kx-20.5*Math.cos(shin),ay=ky+20.5*Math.sin(shin);
+  const tx=ax-12*Math.cos(foot),ty=ay+12*Math.sin(foot);
+  return {leg:[kx,ky,ax,ay,tx,ty],back:[kx+1,ky-3,ax+1,ay-3,tx+1,ty-3]};
+}
 function butterfly(p,breath) {
-  const a=p*tau,rise=(1-Math.cos(a))*.5;
-  const h=breath;
-  const hip=[0,3+6*Math.sin(a*2+2.84)];
-  const shoulder=[24-2*h+1.7*Math.cos(a),4-12*rise-8*h+2.1*Math.sin(a*2)];
-  const face=[shoulder[0]+15-4*rise+4*h,shoulder[1]+4-6*rise-10*h,1.17-.42*rise-.83*h];
-  const [x,y,tx,ty,d]=sweep(p);
-  const hand=m=>[shoulder[0]+x,shoulder[1]+y+d*m,shoulder[0]+tx+d*.3*m,shoulder[1]+ty+d*m];
-  // One downbeat on entry, one as the hands push past the hips.
-  const knee=4+8*Math.sin(2*a+1.57),ankle=3+14*Math.sin(2*a+.52);
-  const leg=[-19,knee,-39,ankle,-51,4+18*Math.sin(2*a)];
-  return {hip,shoulder,face,leg,arm:hand(1),other:hand(-1),gasp:h>.48};
+  const [x,y,tx,ty,d,chest,pelvis]=sweep(p);
+  const sy=chest-3*breath,dy=sy-pelvis;
+  const sx=Math.sqrt(26*26-dy*dy);
+  const hand=m=>[sx+x,sy+y+d*m,sx+tx+d*.4*m,sy+ty+d*m];
+  const lift=(1-Math.cos(tau*p))*.5;
+  const face=[sx+15+breath,sy+4+dy*.27-9*breath,1.20-.34*lift-.82*breath];
+  const a=tau*p*2;
+  const thigh=.15+.35*Math.cos(a-.32);
+  const flex=.68*(.5+.5*Math.cos(a+1.31))**2;
+  const shin=thigh-flex;
+  return {hip:[0,pelvis],shoulder:[sx,sy],face,arm:hand(1),other:hand(-1),gasp:breath>.45,
+    ...tail(pelvis,thigh,shin,shin-.35*Math.cos(a+1.7))};
+}
+function dolphin(a) {
+  // A travelling wave runs from the hands to the feet. Keep a short
+  // streamline across the stroke seam to match the push off the wall.
+  const drive=1-(.5+.5*Math.cos(a))**4;
+  const wave=lag=>drive*Math.sin(a-tau*lag);
+  const sy=-1+8*wave(.03),hy=1+8.5*wave(.29);
+  const sx=Math.sqrt(24*24-(sy-hy)**2);
+  const elbow=-10+10*wave(-.02),tip=-6+11*wave(-.10);
+  const whip=a+.40*Math.sin(a-tau*.615);
+  const thigh=.11+.60*drive*Math.sin(whip-tau*.426);
+  const flex=.2+drive*(1.07*(.5+.5*Math.cos(whip-tau*.523))**2-.18);
+  const shin=thigh-flex;
+  return {hip:[0,hy],shoulder:[sx,sy],face:[sx+15,sy+3+4*wave(-.07),1.14+.2*wave(.1)],
+    arm:[sx+22,elbow,sx+46,tip],other:[sx+22,elbow-4,sx+46,tip-4],
+    ...tail(hy,thigh,shin,shin-.44*drive*Math.sin(whip-tau*.31))};
 }
 const set={
   hip:[-18,-41],shoulder:[4,-31],face:[17,-26,.84],arm:[1,-17,1,2],other:[13,-16,4,2],
@@ -206,22 +236,11 @@ function action(pose,p,t,cycle) {
       gasp:true,rotate:pose==='false'?p*1.36:0};
   }
   if(pose==='kick'){
-    // A short streamlined glide around p=0. The delayed wave travels from
-    // the sternum to the toes, snapping down fastest at p=.62.
-    const amplitude=1-.9*(.5+.5*Math.cos(a))**3;
-    const wave=phase=>{
-      const v=a-phase*tau;
-      return amplitude*Math.sin(v+.37*Math.sin(v));
-    };
-    const chest=-1+2.8*wave(.21),hip=.5+5.4*wave(.37),knee=4+7*wave(.48);
-    const ankle=1+15*wave(.60),toe=23*wave(.62);
-    // Preserve segment lengths even when the heels curl up behind the knees.
-    const span=(length,dy)=>Math.sqrt(length*length-dy*dy);
-    const kx=-span(19.5,knee-hip),ax=kx-span(20.5,ankle-knee),tx=ax-span(11.8,toe-ankle);
-    const elbow=-9+chest*.6;
-    return {hip:[0,hip],shoulder:[24,chest],face:[39,chest+3,1.16],rotate:.135*wave(.10),
-      arm:[46,elbow,70,-7],other:[46,elbow-3,70,-9],
-      leg:[kx,knee,ax,ankle,tx,toe],back:[kx+1,knee-3,ax+1,ankle-3,tx+1,toe-3]};
+    // p covers the whole dive; cycle is one beat. Meet the first catch
+    // with arms extended and carry its velocity through the surface.
+    const v=dolphin((cycle??p)*tau);
+    if(cycle==null||p<=.92)return v;
+    return blend(v,butterfly(1-(1-p)*2,0),ease((p-.92)/.08));
   }
   if(pose==='turn'){
     // The stage reverses direction at mid-turn. Tuck both legs before
@@ -235,7 +254,7 @@ function action(pose,p,t,cycle) {
       v.back=v.leg.map((n,i)=>n+(i%2?3:-3));
       return v;
     }
-    const leave={...reach,leg:[-21,3,-44,0,-53,1],back:[-19,-3,-40,-4,-51,-4]};
+    const leave={...reach,leg:[-21,3,-44,0,-52,1],back:[-19,-3,-40,-4,-51,-4]};
     const v=blend({...tuck,arm:[12,-13,26,-7],other:[-20,-16,-21,0],
       leg:[6,18,-19,3,-21,-5],back:[4,22,-17,8,-20,0]},leave,p*2-1);
     v.leg[1]+=5*Math.sin(Math.PI*(2*p-1));
@@ -290,7 +309,7 @@ function paint(avatar,pose,v,oy,water) {
 }
 
 let lastAvatar,lastPose,lastWater;
-export function drawButterfly(ctx,avatar,x,y,u,pose,p,t,reduced,waterY=Infinity,cycle=p) {
+export function drawButterfly(ctx,avatar,x,y,u,pose,p,t,reduced,waterY=Infinity,cycle=pose==='kick'?null:p) {
   const oy=pose==='block'||pose==='set'?111:72;
   const water=Math.round(2*(oy+100*(waterY-y)/u));
   // Waiting on the block and gliding up to a turn use the same sprite

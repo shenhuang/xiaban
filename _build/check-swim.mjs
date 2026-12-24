@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {poolFrame} from '../swim-camera.js';
 import {builtIns,surfer} from '../runners.js';
 import {createSelections,allowedMap,defaultMap,defaultMode} from '../selections.js';
 import {sceneFor} from '../race.js';
@@ -47,7 +48,7 @@ function legacy(b) {
 // the timer or rewarding a finger held from before the gun.
 const events=[],sound=kind=>events.push(kind);
 const staged=newSwim(easy);
-assert.equal(staged.version,2);
+assert.equal(staged.version,3);
 assert.deepEqual([staged.goldStart,staged.goldEnd],[.72,1]);
 until(staged,'set',sound);
 assert.ok(staged.delay>=1.35 && staged.delay<=2.55);
@@ -214,6 +215,38 @@ tick(wall);
 assert.equal(wall.phase,'wall');
 assert.equal(wall.meters,48);
 assert.equal(wall.chokes,0);
+// At the same stroke phase there is no backward lurch at 48 m.
+// Both ends zoom to the same contact point, without exposing blank edges.
+for (const [w,h] of [[320,480],[390,844],[410,270],[844,390],[768,1024]]) {
+  const frame=(meters,lengths,phase,p=0,reduced=false)=>
+    poolFrame({...wall,meters:meters+lengths*50,lengths,phase,p,stroke:.3},w,h,reduced);
+  let previous=frame(42,0,'fly');
+  for (let i=1;i<=60;i++) {
+    const next=frame(42+i*.1,0,i===60?'wall':'fly');
+    assert.ok(next.x>=previous.x-1,'camera overtook swimmer before wall');
+    previous=next;
+  }
+  for (const p of [0,.14,.2,.38,.62,.86]) {
+    const m=50-2*(1-p)**2;
+    const a=frame(m,0,'wall',p),b=frame(m,1,'wall',p);
+    near(a.x+b.x,w);
+    near(a.targetX+b.targetX,w);
+    near(a.targetY,b.targetY);
+    near(a.origin+50*a.ppm,a.wallX);
+    near(b.origin,b.wallX);
+    assert.ok(a.targetX+(w-a.wallX)*a.zoom>=w-1e-8);
+    if(p>=.38) {
+      near(a.targetX,w*.5);
+      assert.ok(a.zoom>2);
+      if (p>=.4) assert.equal(a.dir,-1);
+    }
+    near(frame(m,1,'wall',p,true).zoom,1);
+  }
+  const turned=frame(0,1,'turn',1),launched=frame(0,1,'kick');
+  near(turned.origin,launched.origin);
+  near(turned.x,launched.x);
+  near(turned.dy,launched.dy);
+}
 const speeds={};
 for (const [ticks,grade] of [[null,'MISS'],[12,'MISS'],[29,'GOOD'],[62,'GREAT'],[72,'PERFECT'],[106,'PERFECT'],[115,'GREAT'],[143,'GOOD']]) {
   const b=snapshot(wall);
@@ -244,7 +277,7 @@ for (const [ticks,grade] of [[null,'MISS'],[12,'MISS'],[29,'GOOD'],[62,'GREAT'],
 }
 assert.ok(speeds.MISS<speeds.GOOD && speeds.GOOD<speeds.GREAT && speeds.GREAT<speeds.PERFECT);
 function pushAt(p,source=wall) {
-  const b={...source,p,phaseTime:1.2*p,meters:50-2*(1-p)**2};
+  const b={...source,p,clock:source.clock+1.2*p,time:source.time+1.2*p,phaseTime:1.2*p,meters:50-2*(1-p)**2};
   tap(b);
   const saved=snapshot(b);
   until(saved,'kick');
@@ -252,6 +285,12 @@ function pushAt(p,source=wall) {
 }
 const center=pushAt(.62);
 near(center.drive,1);
+near(center.clock-wall.clock,.62*1.2+dt+.225);
+const v2=pushAt(.62,{...wall,version:2});
+assert.ok(Math.abs(v2.clock-wall.clock-1.2-.48)<dt*2);
+near(v2.speed,center.speed);
+assert.ok(pushAt(.2).clock>=center.clock-dt);
+assert.ok(pushAt(.75).clock>center.clock);
 near(center.speed,8.8*1.2);
 let previousPush=center.speed;
 for (const [offset,grade] of [[.05,'PERFECT'],[.10,'PERFECT'],[.16,'GREAT'],[.21,'GREAT'],[.29,'GOOD'],[.37,'GOOD']]) {
@@ -267,7 +306,7 @@ for (const [offset,grade] of [[.05,'PERFECT'],[.10,'PERFECT'],[.16,'GREAT'],[.21
 assert.ok(pushAt(.20).speed>speeds.MISS && pushAt(.20).speed<previousPush);
 
 for (const patch of [{target:201},{phase:'unknown'},{meters:-1},{oxygen:1.01},{reaction:NaN},
-  {time:Infinity},{lengths:2},{wallTap:.19},{goldEnd:.93},{perfectBreaths:4},{speed:200},{version:3},{version:undefined}])
+  {time:Infinity},{lengths:2},{wallTap:.19},{goldEnd:.93},{perfectBreaths:4},{speed:200},{version:4},{version:undefined}])
   assert.equal(validSwim({...wall,...patch},easy),false);
 assert.equal(validSwim(wall,swimCourse('hard')),false);
 assert.equal(validSwim(wall,{...easy,scene:'beach'}),false);

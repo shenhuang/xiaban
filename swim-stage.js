@@ -1,14 +1,16 @@
-import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night103';
-import {drawButterfly} from './butterfly-art.js?v=night103';
+import {poolFrame,kickCycle} from './swim-camera.js?v=night105';
+import {words,wallCue,breathCue} from './swim-qte.js?v=night105';
+import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night105';
+import {drawButterfly} from './butterfly-art.js?v=night105';
 import {pickerBack} from './picker-header.js?v=night71';
-import {swimCourse} from './swim.js?v=night103';
+import {swimCourse} from './swim.js?v=night105';
 
-const {sin,cos,PI,round,min,max,floor}=Math;
+const {sin,PI,round,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
 const navy='#10183c',gold='#ffdd53',mint='#80ffef',white='#fffdf0',red='#ff7868';
 const pad=n=>String(n).padStart(2,'0');
-export const swimKey=b=>(b.version===2?'swim-best-v2-':'swim-best-')+b.target;
+export const swimKey=b=>(b.version?'swim-best-v'+b.version+'-':'swim-best-')+b.target;
 export function swimTime(seconds) {
   const n=round(seconds*100);
   return pad(floor(n/6000))+':'+pad(floor(n/100)%60)+'.'+pad(n%100);
@@ -91,20 +93,6 @@ function box(c,x,y,w,h,color) {
   c.fillStyle=color;
   c.fillRect(round(x),round(y),max(1,round(w)),max(1,round(h)));
 }
-function words(c,text,x,y,size,color=white,limit) {
-  c.font=round(size)+'px Arcade, sans-serif';
-  c.textAlign='center';
-  c.textBaseline='middle';
-  c.lineJoin='round';
-  c.lineWidth=max(3,round(size*.18));
-  c.strokeStyle=navy;
-  c.fillStyle=color;
-  c.strokeText(text,round(x),round(y+1),limit);
-  c.fillText(text,round(x),round(y),limit);
-}
-
-const kickCycle=p=>p*(5.2-1.2*p)%1;
-
 // Water particles move in lane coordinates so the wake always points aft.
 // The two surface fans follow hand entry and the push past the hips.
 function spray(c,u,dy,pose,p,t,cycle,intensity) {
@@ -112,6 +100,27 @@ function spray(c,u,dy,pose,p,t,cycle,intensity) {
   const sink=pose==='choke'||pose==='false',push=pose==='turn';
   const pixel=max(1,round(u/64));
   const fleck=(x,y,len,color,h=1)=>box(c,x*u,y*u,len*u,pixel*h,color);
+  if ((kick||fly)&&intensity>.1) {
+    // A broken crest and a pair of bubbly jets follow the previous path
+    // of the swimmer. The newest water stays at the heels while the
+    // earlier beats unroll behind them, even when the camera pans.
+    c.save();
+    c.globalAlpha=intensity*(pose==='glide'?1-p:1);
+    for(let i=0;i<58;i++) {
+      const q=(i*.618+t*3.45)%1;
+      const lag=q*(kick?.153:.275),s=p-lag;
+      if(kick&&s<0)continue;
+      const a=2*PI*((kick?kickCycle(s):cycle-lag)-.62);
+      const crest=kick?.56*(sin(PI*s)-sin(PI*p))+.21*sin(a):.046*sin(a*2);
+      const x=-.39-(kick?2.45:1.98)*q;
+      const v=(kick?dy+.1*q:.015)+crest*(1-.25*q);
+      const spread=(.035+q*.17)*sin(i*67);
+      fleck(x,v+spread,.15*(1-q)+.05,'#73eaff9e',3);
+      fleck(x,v+spread,.113*(1-q)+.017,'#f1fffe',1.25);
+      if(i%3===0) fleck(x-.15,v+spread*1.7,.20*(1-q),'#c7ffffbe');
+    }
+    c.restore();
+  }
   if (kick||fly) {
     const length=kick?2.8:1.7,depth=kick?dy:0;
     for (let i=0;i<(kick?65:40);i++) {
@@ -125,22 +134,7 @@ function spray(c,u,dy,pose,p,t,cycle,intensity) {
       fleck(x,v,len,i%2?'#f2ffffc4':'#acffffb5',1+i%2);
       if (i%3===1) fleck(x-.04,v+.028,.024,'#66f8ffb8');
     }
-    if (kick) {
-      // Every downbeat sheds a curved trail of bubbles at the soles.
-      // Sample the previous kick angles along the trail, so it unrolls
-      // behind the swimmer instead of moving up and down as one piece.
-      for (let i=0;i<44;i++) {
-        const q=(t*2.85+i*.618)%1,s=p-q*.24;
-        if (s<0) continue;
-        const wave=sin(2*PI*(kickCycle(s)-.62));
-        const v=dy+wave*.205*(1-.58*q)+sin(i*3.5)*(.032+.085*q)-q*.12;
-        if (v<0) continue;
-        const x=-.45-q*(.8+1.24*intensity);
-        fleck(x,v,.065*(1-q),'#77efffcf',3);
-        fleck(x,v,.042*(1-q),'#f3ffff',1.45);
-        if (i%4===0) fleck(x-.16,v-.05,.17*(1-q),'#d1ffffed',1.25);
-      }
-    } else {
+    if (!kick) {
       for (let i=0;i<24;i++) {
         const q=(t*2.4+i*.382)%1;
         const y=-.01-.13*(1-q)*Math.abs(sin(i*5+cycle*PI*2));
@@ -159,9 +153,9 @@ function spray(c,u,dy,pose,p,t,cycle,intensity) {
       const q=fly?(cycle+(entry?.025:.52)+1-i%7*.016)%1*2.45:(t*2.7+i*.381)%1;
       if (q>=1) continue;
       const amount=kick?max(0,1-p*4,p*5-4):1;
-      const x=(entry?.65:-.3)+q*(entry?.34-i%6*.16:-.37-i%7*.1)+sin(i*23)*.09;
-      const v=-4*q*(1-q)*(.09+.24*(1+i%5)/5)*amount;
-      fleck(x,v,.016+.01*(i%4),i%3?'#eaffff':'#90f7ff',1+i%2);
+      const x=(entry?.65:-.3)+q*(entry?.11-i%6*.24:-.63-i%7*.14)+sin(i*23)*.09;
+      const v=-4*q*(1-q)*(.09+.32*(1+i%5)/5)*amount;
+      fleck(x,v,.027+.016*(i%4),i%3?'#eaffff':'#90f7ff',1+i%2);
       fleck(x,.022*sin(i*33+t*4),.07,'#eeffffb8',2);
     }
   }
@@ -174,7 +168,7 @@ export function poolPortrait(avatar) {
 }
 function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas.width,cycle=p,intensity=1) {
   c.save();
-  c.translate(round(x),line);
+  c.translate(x,line);
   c.scale(dir,1);
   if (!reduced) {
     c.save();
@@ -184,7 +178,7 @@ function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas
     spray(c,u,dy,pose,p,t,cycle,intensity);
     c.restore();
   }
-  drawButterfly(c,avatar,0,u*dy,u,pose,pose==='kick'?cycle:p,t,reduced,0,cycle);
+  drawButterfly(c,avatar,0,u*dy,u,pose,p,t,reduced,0,cycle);
   c.restore();
 }
 export function drawPoolPreview(c,w,h,avatar,t,reduced,show=true,style='map') {
@@ -200,115 +194,8 @@ export function drawPoolPreview(c,w,h,avatar,t,reduced,show=true,style='map') {
   drawPoolSurface(c,w,h,line,u,left,ppm,t,reduced);
 }
 
-// The wide view covers a longer stretch of water. Keep the wall stationary
-// through the turn, including the frame where the swimmer changes direction.
-function frame(b,w,u,ppm,reduced) {
-  let {phase:pose,p,lengths,stroke:cycle}=b;
-  const intensity=clamp(b.speed/5.4);
-  if (pose==='block'||pose==='set'||pose==='start'||pose==='false') {
-    const x=w*.28;
-    if (pose==='false') return {origin:x,x:x+u*(-.09+1.08*ease(p*1.6)),dir:1,dy:-.76+1.21*ease(p*1.85),pose,p};
-    return {origin:x,x,dir:1,dy:-.36,pose:pose==='start'?'set':pose,p};
-  }
-  const end=pose==='turn'||pose==='finish';
-  if (end) lengths--;
-  let dir=lengths%2?-1:1;
-  const m=b.meters-lengths*b.poolLength,span=ppm*b.poolLength;
-  const final=(lengths+1)*b.poolLength===b.target;
-  let path=m*ppm+u*(.56-1.28*ease(m/b.poolLength)),dy=0,surge=0;
-  if (pose==='dive') {
-    path=m*ppm+u*(-.18+.74*p);
-    dy=-.77+1.01*p-1.96*p*(1-p);
-  } else if (pose==='kick') {
-    cycle=kickCycle(p);
-    const pulse=sin(2*PI*(cycle-.62));
-    dy=(lengths?.20:.24)*(1-p)+.47*sin(PI*p)-.084*pulse*sin(PI*p);
-    surge=.115*u*pulse*intensity*ease(p*9)*ease((1-p)*6);
-  } else if (pose==='wall'||pose==='turn') {
-    // Reach with both hands, tuck and plant the feet where the rings meet.
-    if (pose==='wall' && p<.34) {
-      const q=p/.34;
-      path=span-u*(.72+.76*(1-q)**2);
-      cycle+=(1-cycle)*ease(q);
-      pose='glide';
-      p=q;
-    } else {
-      p=pose==='turn'?.60+.40*ease(p):p<.62?.5*ease((p-.34)/.28):.50+.10*ease((p-.62)/.38);
-      pose='turn';
-      path=span-u*(p<.5?.72-.92*p:.26+.60*(p-.5));
-      dy=.20*p;
-    }
-  } else {
-    if (!final) path+=(2*ppm-.76*u)*ease((m-42)/6);
-    if (pose==='choke') dy=.55*sin(PI*p)+.025*sin(PI*p*8);
-    else if (pose==='finish'||b.target-b.meters<1.5) {
-      pose='glide';
-      p=1-clamp((b.target-b.meters)/1.5);
-    } else {
-      const q=b.breathCycle;
-      pose=q!=null&&q>0?'breath':'fly';
-      p=pose==='breath'?.18+(q-.18)*ease((b.clock-b.resultAt)/.09):cycle;
-      // Accelerate on the pull, then carry the recovery into a second beat.
-      const pulse=sin(2*PI*(cycle-.41))+.42*sin(4*PI*(cycle-.48));
-      surge=.085*u*pulse*intensity*ease((m-5)/3)*ease((47.9-m)/2);
-    }
-  }
-  if (reduced) surge=0;
-  const stop=.81*w-span,focus=w*(.40+.20*ease((m-9)/32));
-  const pan=min((lengths?.19:.28)*w,max(stop,focus-path-.42*surge));
-  const camera=pan+(stop-pan)*ease((m-(final?48:46))/2);
-  const origin=dir===1?camera:w-camera-span;
-  const x=dir===1?camera+path+surge:w-camera-path-surge;
-  if (pose==='turn' && p>=.5) dir=-dir;
-  return {origin,x,dir,dy,pose,p,cycle,intensity};
-}
-function oxygen(c,b,x,y,w) {
-  const h=round(w*.10),left=round(x-w/2),top=round(y-h/2);
-  const a=b.goldStart,z=b.goldEnd,n=b.oxygen;
-  const tint=n>z?red:n>=a?gold:mint;
-  box(c,left-3,top-3,w+6,h+6,navy);
-  box(c,left,top,w,h,'#20406a');
-  box(c,left+w*a,top,w*(z-a),h,'#c39132');
-  if (z<1) box(c,left+w*z,top,w*(1-z),h,'#b34857');
-  if (n>0) {
-    box(c,left,top,w*min(n,a),h,mint);
-    if(n>a) box(c,left+w*a,top,w*(min(z,n)-a),h,gold);
-    if(n>z) box(c,left+w*z,top,w*(n-z),h,red);
-  }
-  box(c,left,top,w,h*.23,'#ffffff59');
-  box(c,left+w*a-1,top-1,2,h+2,gold);
-  box(c,left+w*z-1,top-1,2,h+2,navy);
-  box(c,left+n*w-2,top-5,4,h+10,navy);
-  box(c,left+n*w-1,top-4,2,h+8,white);
-  for (let i=0;i<3;i++) box(c,left+n*w-4+i,top-10+i*2,8-i*2,2,tint);
-}
-function ring(c,x,y,r,color,d) {
-  // Pixel-stepped circles keep the target crisp even at a low pixel ratio.
-  const size=max(1,round(r/15));
-  for (let i=0;i<112;i++) {
-    const a=2*PI*i/112;
-    box(c,x+round(cos(a)*r/size)*size-d/2,y+round(sin(a)*r/size)*size-d/2,d,d,color);
-  }
-}
-function wallCue(c,b,w,h,line,u,x,demo) {
-  const center=(b.wallStart+b.wallEnd)/2,early=b.p<b.wallReady;
-  const good=b.p>=b.wallStart && b.p<=b.wallEnd;
-  const y=line+u*.09;
-  const r=demo?min(14,w*.08,h*.108):min(w*.077,h*.104,64);
-  const d=max(2,round(r*.145)),size=min(30,max(17,r*.68));
-  const moving=r*(1+1.96*(center-b.p));
-  const color=good?gold:early?'#bedafc':mint;
-  ring(c,x,y,r,navy,d+5);
-  ring(c,x,y,r,gold,d+1);
-  ring(c,x,y,moving,navy,d+3);
-  ring(c,x,y,moving,good?white:color,d);
-  if (!demo) {
-    const text=b.held?'松手准备蹬壁':good?'蹬壁！':'两圈重合时按下';
-    words(c,text,w/2,min(h*.866,line+u*.82),size,color,w*.86);
-  }
-}
-
-function prompt(c,b,w,h,line,u,x,reduced) {
+function prompt(c,b,w,h,f,reduced) {
+  const {line,u}=f;
   const phase=b.phase,center=w/2;
   const size=min(36,max(19,min(w,h)*.057));
   const top=max(h*.29,88),bottom=h<460?h*.865:line+min(h*.255,u*1.04);
@@ -335,53 +222,43 @@ function prompt(c,b,w,h,line,u,x,reduced) {
     return;
   }
   if (phase==='fly'||phase==='drift'||phase==='breath') {
-    const bar=min(w*.34,max(88,u*1.08));
-    const bx=max(bar*.55,min(w-bar*.55,x));
-    const y=line-u*.72;
-    oxygen(c,b,bx,y,bar);
-    if (phase!=='breath') {
-      const label=b.oxygen>b.goldEnd?'快换气！':b.oxygen>=b.goldStart?'换气！':'氧气';
-      words(c,label,bx,y-size*1.38,size*.91,b.oxygen>b.goldEnd?red:b.oxygen>=b.goldStart?gold:white);
-      if (!b.breaths && !b.chokes && b.lengths===0) hint('轻点换气，黄区保速',gold);
-    }
+    breathCue(c,b,w,h,f,reduced,false);
+    if (!b.breaths && !b.chokes && b.lengths===0) hint('轻点换气，黄区保速',gold);
   }
   const age=b.clock-b.resultAt;
   if (b.result && (age<.86 || phase==='turn' || phase==='wall')) {
     const name={start:'跳发',breath:'换气',wall:'蹬壁'}[b.resultKind];
     const color=b.result==='PERFECT'?gold:b.result==='MISS'?red:mint;
-    const ty=b.resultKind==='breath'||(h<620 && phase==='dive')?bottom:top;
+    const low=h<620 && (phase==='dive'||b.resultKind==='wall');
+    const ty=b.resultKind==='breath'||low?bottom:top;
     const label=phase==='breath' && b.result!=='PERFECT'?
       (b.spent<b.goldStart?'换气早了':'换气晚了'):name+' '+b.result;
-    words(c,label,center,ty,size*1.16,color,w*.88);
+    const pop=reduced?1:1+.33*sin(PI*clamp(age/.22));
+    words(c,label,center,ty,size*1.16*pop,color,w*.88);
   }
 }
 
 export function drawSwim(c,w,h,avatar,b,reduced,demo=false) {
-  const {phase,p,lengths,clock}=b;
-  const line=round(h*.58),u=min(w*.255,h*.264,260),ppm=reduced?max(u*.45,w*.07):max(u*.88,w*.15);
-  const f=frame(b,w,u,ppm,reduced);
+  const {phase,clock}=b;
+  const f=poolFrame(b,w,h,reduced);
+  const {line,u,ppm,origin,zoom,wallX,wallY,targetX,targetY}=f;
   const wall=phase==='wall',turn=phase==='turn';
-  const close=wall?ease(p/.52):turn?1-ease(p*.57):phase==='kick'&&lengths?1-ease(.57+p*3):0;
-  const zoom=reduced?1:1+.62*close;
-  // Scale the entire hall around the outside edge of the wall. The HUD
-  // and the fixed aiming ring stay at their native, constant pixel sizes.
-  const atLeft=wall?lengths%2===1:lengths%2===0;
-  const edge=atLeft?0:w;
-  const anchor=edge===0?f.origin:f.origin+b.poolLength*ppm;
   c.save();
   c.imageSmoothingEnabled=false;
   c.save();
-  c.translate(edge,line);
-  c.scale(zoom,zoom);
-  c.translate(-edge,-line);
-  drawNatatorium(c,w,h,line,u,f.origin,ppm,clock,reduced);
-  swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,clock,reduced,f.origin,f.origin+b.poolLength*ppm,f.cycle,f.intensity);
-  drawPoolSurface(c,w,h,line,u,f.origin,ppm,clock,reduced);
+  if (zoom!==1) {
+    c.translate(targetX,targetY);
+    c.scale(zoom,zoom);
+    c.translate(-wallX,-wallY);
+  }
+  drawNatatorium(c,w,h,line,u,origin,ppm,clock,reduced,f.rush);
+  swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,clock,reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity);
+  drawPoolSurface(c,w,h,line,u,origin,ppm,clock,reduced);
   c.restore();
-  if (wall && b.wallTap===null) wallCue(c,b,w,h,line,u*zoom,edge+(anchor-edge)*zoom,demo);
-  else if (demo) {
-    if (phase==='fly'||phase==='breath') oxygen(c,b,f.x,line-.73*u,72);
-  } else prompt(c,b,w,h,line,u,f.x,reduced);
+  if (wall||turn) wallCue(c,b,w,h,f,reduced,demo);
+  if (demo) {
+    if (phase==='fly'||phase==='breath') breathCue(c,b,w,h,f,reduced,true);
+  } else if (!wall || b.wallTap!=null) prompt(c,b,w,h,f,reduced);
   c.restore();
 }
 
@@ -404,17 +281,20 @@ export function swimDemo(c,w,h,avatar,state,id,elapsed) {
   } else {
     const p=clamp((t-.5)/1.2);
     if (t<.5) stage('fly',t,46+t*4);
-    else if (p<1) stage('wall',p,50-2*(1-p)**2);
+    else if (p<.62) stage('wall',p,50-2*(1-p)**2);
     else {
       b.lengths=1;
-      if (t<2.18) stage('turn',(t-1.7)/.48,50);
-      else stage('kick',(t-2.18)/1.45,50+(t-2.18)*6);
+      b.wallTap=.62;
+      if (t<1.469) stage('turn',(t-1.244)/.225,50);
+      else if (t<2.919) stage('kick',(t-1.469)/1.45,50+(t-1.469)*6);
+      else stage('fly',0,50+(t-1.469)*6);
     }
     label=t<.5?'':p<.62?'等两圈重合':t<1.72?'轻点':'';
   }
   b.stroke=(t*1.45)%1;
   b.breathCycle=id==='breath'&&t>=1.55&&t<1.89?b.stroke:null;
-  b.resultAt=-1;
+  b.resultAt=b.wallTap==null?-1:elapsed-t+1.244;
+  b.result='PERFECT';b.held=false;
   b.speed=5;
   drawSwim(c,w,h,avatar,b,false,true);
   return label;

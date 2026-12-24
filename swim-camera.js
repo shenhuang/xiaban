@@ -1,0 +1,100 @@
+// The race uses real metres. Project them to a long lane, easing the last
+// eight metres into a shorter glide so the wall arrives without a camera cut.
+const {min,max,sin,cos,PI,round}=Math,tau=2*PI;
+const clamp=x=>min(1,max(0,x));
+const ease=x=>clamp(x)**2*(3-2*clamp(x));
+export const kickCycle=p=>p*(5.2-1.2*p)%1;
+function distance(m,scale,near) {
+  const d=max(0,m-42);
+  return m*scale-(scale-near)*(d<=6?d*d/12:d-3);
+}
+function follow(x,limit,margin) {
+  const t=clamp((x-limit+margin)/(2*margin));
+  return x<limit-margin?x:limit-margin*(1-t)**2;
+}
+export function poolFrame(b,w,h,reduced) {
+  const {phase,stroke,speed}=b,wall=phase==='wall',turn=phase==='turn';
+  const line=round(h*.58),u=min(w*.227,h*.25,270);
+  const scale=reduced?max(u*.54,w*.08):max(u*1.92,w*.27);
+  const near=min(.39*u,scale),span=distance(b.poolLength,scale,near);
+  const ppm=span/b.poolLength;
+  const staging=phase==='set'||phase==='block'||phase==='start'||phase==='false';
+  const end=turn||phase==='finish',length=b.lengths-(end?1:0);
+  const dir=length%2?-1:1;
+  const m=b.meters-length*b.poolLength,final=(length+1)*b.poolLength===b.target;
+  const approach=final?b.poolLength:b.poolLength-2;
+  const intensity=clamp(speed/5.4);
+  let p=b.p,cycle=stroke,pose=phase,dy=0,impulse=0;
+  let path=distance(m,scale,near)+u*(.56-1.28*ease(m/approach));
+  let rush=.72*intensity,close=0,flip=false;
+  if (staging) {
+    if (phase==='start') pose='set';
+    dy=phase==='false'?-.76+1.21*ease(p*1.85):-.36;
+    path=phase==='false'?u*(-.09+1.08*ease(p*1.6)):0;
+  } else if (phase==='dive') {
+    path=m*scale+u*(-.18+.74*p);
+    dy=-.77+1.01*p-1.96*p*(1-p);
+    rush=ease(p*2);
+  } else if (phase==='kick') {
+    cycle=kickCycle(p);
+    const snap=sin(tau*(cycle-.62)),arc=sin(PI*p);
+    dy=(length?.20:.24)*(1-p)+arc*(.67+.164*sin(tau*(cycle-.13)));
+    impulse=.17*u*snap*intensity*ease(p*9)*ease((1-p)*6);
+    rush=min(1,speed/7.5);
+  } else if (wall||turn) {
+    // Plant both soles before the rings meet. Keep the foot position fixed
+    // at the centre throughout the QTE. On contact recoil, then snap wide.
+    close=wall?ease((p-.025)/.23):1-ease((p-.19)/.78);
+    rush=0;
+    if (wall && p<.14) {
+      const q=p/.14;
+      path=span-u*.72-2*near*(1-q)**2;
+      pose='glide';
+      cycle=stroke+(1-stroke)*ease(q);
+      p=q;
+    } else {
+      const plant=k=>.50+.095*ease((k-.40)/.60);
+      const locked=b.version===3 && b.wallTap!=null?max(.62,b.wallTap):1;
+      p=turn?plant(locked)+(1-plant(locked))*ease((p-.13)/.87)
+        :p<.40?.5*ease((p-.14)/.26):plant(p);
+      pose='turn';
+      flip=p>=.5;
+      path=span-u*(flip?.26+.60*(p-.5):.72-.92*p);
+      dy=.20*p;
+    }
+  } else if (phase==='choke') {
+    dy=.55*sin(PI*p)+.025*sin(PI*p*8);
+  } else if (end||b.target-b.meters<1.5) {
+    pose='glide';
+    p=1-clamp((b.target-b.meters)/1.5);
+    rush*=1-ease(p);
+  } else {
+    const q=b.breathCycle;
+    pose=q!=null&&q>0?'breath':'fly';
+    p=pose==='breath'?.18+(q-.18)*ease((b.clock-b.resultAt)/.09):cycle;
+    const strength=ease((m-5)/3)*ease(((final?48.5:48)-m)/1.55)*intensity;
+    // Coast into the catch, drive through the pull and skim into entry.
+    // The forward impulse is split between swimmer travel and scrolling.
+    const a=tau*(cycle-.435);
+    impulse=u*strength*(.171*sin(a)+.078*sin(2*a+.65));
+    dy=strength*(.137*cos(tau*(cycle-.135))+.037*sin(2*a)-.051*cos(tau*cycle));
+    if (pose==='breath') dy-=.045*sin(PI*clamp((p-.18)/.54))**2;
+    rush*=ease(((final?48.5:48)-m)/1.45);
+  }
+  if (reduced) {impulse=0;close=0;rush=0;}
+  // Approach the wall framing in screen space. Interpolating a large
+  // world offset near the end would drag the swimmer backwards on phones.
+  const stop=.76*w-span,start=(length?.24:.28)*w;
+  const arrival=.76*w-.72*u-(final?0:2*near);
+  const focus=.425*w+(arrival-.425*w)*ease((m-14)/(approach-14));
+  const pan=follow(focus-path-.48*impulse,start,w*.054);
+  const cam=staging?start:wall||end?stop:max(stop,pan);
+  const origin=dir>0?cam:w-cam-span;
+  const x=dir>0?cam+path+impulse:w-cam-path-impulse;
+  const meterX=x-dir*.52*impulse;
+  const zoom=1+close*(min(h<440?2.43:3.18,.632*w/u)-1);
+  const wallX=(dir>0?.76:.24)*w,wallY=line+.087*u;
+  const targetX=wallX+(w*.5-wallX)*close,targetY=wallY+(h*(h<440?.568:.536)-wallY)*close;
+  return {line,u,ppm,origin,x,meterX,dy,dir:flip?-dir:dir,pose,p,cycle,intensity,
+    rush:dir*rush,zoom,close,wallX,wallY,targetX,targetY};
+}

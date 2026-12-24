@@ -202,6 +202,46 @@ function lanes() {
   return c.canvas;
 }
 
+// Broad colour groups keep the closest lane divider readable when the
+// camera crosses more than one float in a single frame.
+function divider() {
+  const c=layer(288,9);
+  for(let x=0;x<288;x+=12) {
+    const white=x%96<24,tip=x<24;
+    box(c,'#10468177',x,5,12,4);
+    box(c,'#246694',x,2,12,5);
+    box(c,tip?'#fff699':white?'#faffee':'#ffd691',x,0,12,4);
+    box(c,tip?'#ffc431':white?'#bbfaff':'#ff7941',x,2,12,3);
+    box(c,tip?'#e58930':white?'#67cadc':'#cf4a37',x,5,12);
+    box(c,'#ffffeee6',x+1,0,9);
+    box(c,'#83276140',x+11,1,1,5);
+  }
+  return c.canvas;
+}
+
+// Pre-filter the fast layers horizontally. Keep sharp vertical edges and
+// the tracks aligned with the same world positions as the stationary art.
+function shutter(tile,radius) {
+  const c=layer(tile.width,tile.height);
+  for(let x=-radius;x<=radius;x++) {
+    c.globalAlpha=1/(radius+x+1);
+    repeat(c,tile,x,0);
+  }
+  return c.canvas;
+}
+
+function streams() {
+  const c=layer(384,112),random=rng(824);
+  for(let i=0;i<26;i++) {
+    const w=14+random(68),x=random(382-w),y=i<10?random(18):21+random(90);
+    const g=c.createLinearGradient(x,0,x+w,0);
+    g.addColorStop(0,'#c8ffffce');g.addColorStop(1,'#a3faff00');
+    box(c,g,x,y,w);
+    if(i%3===0) box(c,'#e5fffe',x-2,y,4);
+  }
+  return c.canvas;
+}
+
 // Refracted light, with the bright lines joining up at the edges of the tile.
 function water() {
   const c=layer(256,196),random=rng(255);
@@ -296,10 +336,15 @@ function platform(side) {
 }
 let art;
 const screens=new WeakMap();
-export function drawNatatorium(ctx,w,h,line,u,origin,ppm,t,reduced=false) {
+export function drawNatatorium(ctx,w,h,line,u,origin,ppm,t,reduced=false,rush=null) {
   if(w<=0 || h<=line || line<=0 || u<=0) return;
   art||={hall:glasshouse(),flags:flags(),stands:stands(),lanes:lanes(),sun:sun(),water:water(),
     floor:floorTiles(),glints:glints(),tiles:tileWall(),start:platform(1),finish:platform(-1)};
+  // Previews omit rush. During races the sign gives the travel direction,
+  // and the magnitude controls exposure without changing any world offsets.
+  const race=rush!==null,fast=reduced?0:min(1,Math.abs(rush));
+  if (race && !art.racing) art.racing={divider:divider(),streams:streams(),
+    lanes:shutter(art.lanes,2),water:shutter(art.water,3),floor:shutter(art.floor,4)};
   const scale=surface/line,width=round(w*scale),height=round(h*scale);
   let c=screens.get(ctx);
   if(!c || c.canvas.width!==width || c.canvas.height!==height) {
@@ -308,19 +353,46 @@ export function drawNatatorium(ctx,w,h,line,u,origin,ppm,t,reduced=false) {
   const left=origin*scale,right=(origin+50*ppm)*scale,unit=u*scale;
   const pan=reduced?0:left,time=reduced?0:t;
   c.imageSmoothingEnabled=false;
-  repeat(c,art.hall,pan*.08,0);
-  repeat(c,art.flags,pan*.16,52);
-  repeat(c,art.stands,pan*.28,104);
-  repeat(c,art.lanes,pan*.66,152);
-  repeat(c,art.sun,pan*.08,38);
+  const distance=race?pan*.63:pan;
+  repeat(c,art.hall,distance*.08,0);
+  repeat(c,art.flags,distance*.16,52);
+  repeat(c,art.stands,distance*.28,104);
+  repeat(c,art.lanes,distance*.66,152);
+  if(fast) {
+    c.globalAlpha=min(.90,fast*1.10);
+    repeat(c,art.racing.lanes,distance*.66,152);
+    c.globalAlpha=1;
+  }
+  if(race) repeat(c,art.racing.divider,pan*.79,171);
+  repeat(c,art.sun,distance*.08,38);
   const depth=height-surface;
   if(depth>196) box(c,'#102a72',0,surface+196,width,depth-196);
   repeat(c,art.water,left,surface);
   repeat(c,art.floor,left,height-34);
+  if(fast) {
+    c.globalAlpha=min(1,fast*1.1);
+    repeat(c,art.racing.water,left,surface);
+    repeat(c,art.racing.floor,left,height-34);
+    c.globalAlpha=1;
+  }
   c.save();c.translate(0,surface);
   const end=round(2*ppm*scale),stripe=depth-18;
   box(c,'#08285d',left+end,stripe,right-left-end*2,6);
   for(const x of [left+end,right-end]) box(c,'#08285d',x-3,stripe-8,6,22);
+  if(race) {
+    const step=ppm*scale;
+    // Elongated one-metre inlays, softer at launch to avoid flashing.
+    c.globalAlpha=.8-.24*fast;
+    for(let m=3;m<48;m++) {
+      const x=left+m*step;
+      if(x < -step || x>width) continue;
+      const len=step*.28;
+      box(c,'#0399d6',x,stripe+8,len+4,4);
+      box(c,'#63e2f2',x,stripe+8,len,2);
+      box(c,'#99fbff97',x,stripe-5,len*.48,2);
+    }
+    c.globalAlpha=1;
+  }
   // Five-metre tile groups and paired lane marks make pace legible even
   // where the hall and the underwater light pattern are nearly uniform.
   for(let m=5;m<50;m+=5) {
@@ -334,10 +406,22 @@ export function drawNatatorium(ctx,w,h,line,u,origin,ppm,t,reduced=false) {
       box(c,'#79daea',x+offset*d-1,stripe-5,3,2);
     }
   }
-  c.globalAlpha=.14;
+  c.globalAlpha=.14-.10*fast;
   repeat(c,art.glints,left+sin(1.5*time)*4,0);
-  c.globalAlpha=.07;
+  c.globalAlpha=.07-.05*fast;
   repeat(c,art.glints,left+25+cos(2*time)*4,0);
+  if(fast) {
+    // The streaks are in front of the pool tiles but behind the swimmer.
+    c.save();
+    if(rush<0) { c.translate(width,0); c.scale(-1,1); }
+    const travel=rush<0?-left:left;
+    c.globalAlpha=.78*fast;
+    repeat(c,art.racing.streams,travel*1.15,3);
+    c.beginPath();c.rect(0,-32,width,30);c.clip();
+    c.globalAlpha=.48*fast;
+    repeat(c,art.racing.streams,travel*.71,-32);
+    c.restore();
+  }
   c.globalAlpha=1;
   box(c,'#9afbf6',0,0,width,2);
   for(let i=-2;i<width/9+2;i++) {

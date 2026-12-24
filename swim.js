@@ -5,8 +5,14 @@ const wallReady=.20, wallStart=.50, wallEnd=.74;
 // Keep the pace, oxygen window and record category of in-progress night102 races.
 const original={speed:4.5,accel:.8,kick:1,stroke:.24,goldStart:.74,goldEnd:.93,great:.92,good:.76};
 const current={speed:5.4,accel:.58,kick:1.2,stroke:.20,goldStart:.72,goldEnd:1,great:.95,good:.88};
-const rules=b=>b.version===2?current:original;
+const rules=b=>b.version>=2?current:original;
 const seconds={block:.75,false:1.2,dive:.68,kick:1.45,breath:.45,choke:1.5,wall:1.2,turn:.48};
+// Older races used the entire window followed by a 480 ms turn.
+function durationOf(b) {
+  if (b.phase==='set') return b.delay;
+  if (b.phase==='turn' && b.version===3) return .225;
+  return seconds[b.phase];
+}
 const stages=['block','set','false','start','dive','kick','fly','breath','drift','choke','wall','turn'];
 const idle=()=>{};
 const setDelay=()=>1.35+Math.random()*1.2;
@@ -20,7 +26,7 @@ export function swimCourse(id) {
 
 export function newSwim(course) {
   const {goldStart,goldEnd}=current;
-  return {version:2,phase:'block',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
+  return {version:3,phase:'block',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
     delay:setDelay(),falseStarts:0,reaction:null,drive:0,speed:0,meters:0,lengths:0,
     target:course.target,poolLength,oxygen:0,spent:0,goldStart,goldEnd,
     wallReady,wallStart,wallEnd,wallTap:null,result:'',resultKind:'',resultAt:0,
@@ -73,7 +79,7 @@ export function pressSwim(b,cue=idle) {
     // The rings meet halfway through the gold window. Their separation
     // sets the impulse continuously, even between taps with the same grade.
     const center=(wallStart+wallEnd)/2;
-    b.drive=b.version===2 ? 1-2.3*Math.abs(b.p-center)
+    b.drive=b.version>=2 ? 1-2.3*Math.abs(b.p-center)
       : grade==='PERFECT'?1:grade==='GREAT'?.72:.38;
     feedback(b,'wall',grade);
     cue('tap');
@@ -126,7 +132,7 @@ export function stepSwim(b,dt,cue=idle) {
   if (b.phase==='drift') b.phase='fly';
   b.clock+=dt;
   b.phaseTime+=dt;
-  const duration=b.phase==='set'?b.delay:seconds[b.phase];
+  const duration=durationOf(b);
   if (duration) b.p=b.phaseTime+1e-9>=duration?1:b.phaseTime/duration;
   if (b.phase==='block'||b.phase==='set'||b.phase==='false') {
     if (b.p===1) {
@@ -159,7 +165,11 @@ export function stepSwim(b,dt,cue=idle) {
       const wall=(b.lengths+1)*poolLength;
       b.meters=wall-approach*(1-b.p)**2;
       b.speed=2*approach*(1-b.p)/seconds.wall;
-      if (b.p===1) {
+      // As soon as both feet are planted, a locked tap releases the
+      // push. An early press never buys an earlier departure.
+      if (b.p===1 || (b.version===3 && b.wallTap!==null && b.p>=(wallStart+wallEnd)/2)) {
+        b.meters=wall;
+        b.speed=0;
         if (b.wallTap===null) feedback(b,'wall','MISS');
         if (b.result==='PERFECT') b.perfectTurns++;
         b.turns++;
@@ -199,13 +209,13 @@ export function stepSwim(b,dt,cue=idle) {
 // Validate only resumable states. A finish is terminal even if the enclosing
 // save was interrupted before it could clear its in-progress flag.
 export function validSwim(b,c) {
-  if (!b || !c || !stages.includes(b.phase) || (b.version!==undefined && b.version!==2)) return false;
+  if (!b || !c || !stages.includes(b.phase) || (b.version!==undefined && b.version!==2 && b.version!==3)) return false;
   const {goldStart,goldEnd,kick}=rules(b);
   const preset=swimCourse(c.level);
   const before=b.phase==='block'||b.phase==='false'||b.phase==='set';
   const nonnegative=n=>Number.isFinite(n)&&n>=0;
   const progress=b.meters-b.lengths*poolLength;
-  const duration=b.phase==='set'?b.delay:seconds[b.phase];
+  const duration=durationOf(b);
   if (duration && (b.phaseTime>=duration || Math.abs(b.phaseTime/duration-b.p)>1e-8)) return false;
   if (b.phase==='wall') {
     const remaining=approach*(1-b.p)**2;
