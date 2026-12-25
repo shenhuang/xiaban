@@ -1,9 +1,10 @@
-import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim} from './swim.js?v=night116';
-import {drawSwim,drawPoolPreview,poolPortrait,swimSound,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night116';
+import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim} from './swim.js?v=night117';
+import {createSwimAudio,poolMix,poolUnderwater} from './swim-audio.js?v=night117';
+import {drawSwim,drawPoolPreview,poolPortrait,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night117';
 import {drawTetheredBuddy,buddyLead,buddyDelay} from './companion.js?v=night100';
 import {juice,juiceIcon,drawJuice,takeJuice,showJuice} from './juice.js?v=night99';
-import {lessonActions} from './lessons.js?v=night114';
-import {initPause} from './pause.js?v=night116';
+import {lessonActions} from './lessons.js?v=night117';
+import {initPause} from './pause.js?v=night117';
 import {snowOpponent} from './snow-replay.js?v=night92';
 import {drawSnowStage} from './snow-stage.js?v=night97';
 import {selfKind} from './self-runner.js?v=night101';
@@ -42,12 +43,12 @@ import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,creat
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night116';
+import {createPersistence} from './persistence.js?v=night117';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,chargeCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night99';
 import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night83';
-import {createMusic,playSealJump,playBeachCue} from './music.js?v=night114';
+import {createMusic,playSealJump,playBeachCue} from './music.js?v=night117';
 import {tideNames,tides,beachLight,opensAtNight,diveEvents,startSpray} from './tide.js?v=night99';
 import {drawFlyingFish,drawOctopus,nightMenu,nightWater} from './nocturne-art.js?v=night83';
 import {foeArt,seaImages} from './sea-assets.js?v=night100';
@@ -57,10 +58,10 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,crawlCr
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {canPool, canSnow, isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, mealInterval, mealSeconds, foodFor, pickupKind, punchInterval, punchCapacity} from './race.js?v=night102';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night102';
-import {createMapPicker} from './map-picker.js?v=night116';
+import {createMapPicker} from './map-picker.js?v=night117';
 import {createModePicker} from './modes.js?v=night112';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night116';
+import {renderRun} from './summary.js?v=night117';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night102';
 import {drawStadium} from './stadium.js?v=night74';
@@ -135,6 +136,7 @@ const prepare=createLoader(art);
 const waves=createWaves();
 const snowSteps=createSnowSteps();
 const boardAudio=createBoardAudio();
+const swimAudio=createSwimAudio(tone,sweep,startCue);
 const music=$('tokyoMusic');
 const selectMusic=createMusic(music,readPreference,storePreference,(recover=false,stale=null)=>{
   if (recover && soundOn && !document.hidden) {
@@ -152,12 +154,14 @@ function syncMusic(newRun=false) {
   if (!active || menu || levels.effects===0) {waves.stop();snowSteps.stop();}
   if (!active || mode!=='running' || !levels.effects) boardAudio.stop();
   if (state?.board && synth && soundOn && levels.effects && (newRun || mode==='running' || mode==='countdown')) boardAudio.prepare(synth,selectedRunner);
+  if (state?.swimmer && active && levels.effects) swimAudio.prepare(synth);
   const beach=!menu && state?.scene==='beach';
   const night=beach && newRun ? Number(opensAtNight(state.course.tide,selectedRunner)) : beach ? beachLight(state).night : 0;
   // The seal's home preview is ashore. Start filtering the opening stream
   // on the Start gesture instead of waiting for the course art to load.
-  const under=state?.swimmer ? ['kick','choke'].includes(state.swimmer.phase) : beach && (newRun ? selectedRunner.seal || selectedRunner.mermaid : state.sea?.wet);
-  selectMusic(selectedRunner,active && levels.music>0,newRun,menu?'home':state?.scene,night,beach && state.course.tide==='cycle',under,newRun?0:state?.board?.chain || 0);
+  const under=state?.swimmer ? !newRun && poolUnderwater(state.swimmer) : beach && (newRun ? selectedRunner.seal || selectedRunner.mermaid : state.sea?.wet);
+  selectMusic(selectedRunner,active && levels.music>0,newRun,menu?'home':state?.scene,night,beach && state.course.tide==='cycle',under,
+    newRun?0:state?.board?.chain || 0,state?.swimmer && poolMix(newRun ? null : state.swimmer));
   if (menu) selectMusic.preparePool(state?.scene==='pool');
 }
 function beachCue(kind) {
@@ -303,7 +307,7 @@ function canPlayCue() {
   return soundOn && levels.effects && !document.hidden && synth && synth.state!=='closed' &&
     (synth.state==='running' || $('audioSettings').open);
 }
-function startCue(source,level,t,duration) {
+function startCue(source,level,t,duration,offset=0) {
   level.connect(effectsBus);
   voices.add(source);
   source.onended=()=>{
@@ -311,7 +315,8 @@ function startCue(source,level,t,duration) {
     source.disconnect();
     level.disconnect();
   };
-  source.start(t);
+  if (offset) source.start(t,offset);
+  else source.start(t);
   source.stop(t+duration);
 }
 function stopCues() {
@@ -2226,10 +2231,10 @@ function updateSnow(s,dt) {
   }
 }
 function poolCue(kind) {
-  if (canPlayCue()) swimSound(kind,state.swimmer,tone,sweep);
+  if (canPlayCue()) swimAudio.cue(synth,kind,state.swimmer);
 }
 function updatePool(s,dt) {
-  const b=s.swimmer,phase=b.phase,stroke=b.stroke;
+  const b=s.swimmer,phase=b.phase,stroke=b.stroke,p=b.p,breath=b.breathCycle;
   if (s.finished) {
     s.touchTime+=dt;
     if (s.touchTime>=.75) modeTo('over');
@@ -2238,8 +2243,9 @@ function updatePool(s,dt) {
   stepSwim(b,dt,poolCue);
   s.time=b.time;
   s.meters=b.meters;
-  if (b.phase!==phase) selectMusic.setUnderwater(b.phase==='kick' || b.phase==='choke');
-  if ((b.phase==='fly'||b.phase==='breath') && b.stroke<stroke) poolCue('stroke');
+  if (b.phase!==phase) selectMusic.setUnderwater(poolUnderwater(b));
+  selectMusic.setPoolMix(poolMix(b));
+  if (canPlayCue()) swimAudio.motion(synth,b,phase,p,stroke,breath,dt);
   if (b.phase==='finish') {
     s.finished=true;
     s.touchTime=0;

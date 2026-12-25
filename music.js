@@ -1,7 +1,7 @@
-import {decodeBeach,decodeTracks,startBeach} from './beach-audio.js?v=night97';
+import {decodeBeach,decodeTracks,startBeach} from './beach-audio.js?v=night117';
 import {trickTier} from './snowboard.js?v=night92';
 import {waterMusic} from './underwater.js?v=night79';
-export {playBeachCue} from './beach-audio.js?v=night97';
+export {playBeachCue} from './beach-audio.js?v=night117';
 
 // Remote tracks 0–2 form the festival playlist. Bao's vocal is track 3.
 // A new run only requests the selected soundtrack, never the whole library.
@@ -64,6 +64,9 @@ const local = {
   shanghai: ['外滩霓虹','bund-lights'],
   home:     ['滨江晚风','night-lobby'],
   stadium:  ['江湾起跑','jiangwan-sprint'],
+  pool:     ['破浪','pool-current'],
+  poolPulse:['破浪','pool-pulse'],
+  poolRush: ['破浪','pool-rush'],
   tokyo:    ['海风到站','tokyo-groove'],
   beach:    ['椰风假日','island-sway'],
   beachNight: ['月下潮汐','moon-tide'],
@@ -85,7 +88,7 @@ function themeFor(runner,scene) {
   if (scene==='romance') return scene;
   if (runner?.seal) return 'seal';
   if (scene==='snow') return runner?.id==='self-heli'?'skyline':runner?.id==='self-bag'?'waltz':scene;
-  if (scene==='pool') return 'stadium';
+  if (scene==='pool') return 'pool';
   if (scene==='stadium') return scene;
   if (scene==='christmas') return 'christmas';
   if (scene==='festival' || runner?.fortune) return 'festival';
@@ -371,9 +374,14 @@ export function createMusic(player,read,store,getContext) {
       }
     },delay);
   }
-  // The pool uses one track on the same looping bus. Prepare it while
-  // the confirmed pool is on the home screen, without changing the song.
-  const poolScore=()=>({pool:true,rotate:false,alternate:'stadium',mix:0,controller:new AbortController()});
+  // Keep the backing playable by itself during streaming. Once decoded, all
+  // three stems start at the same sample and only their gains change.
+  const poolScore=()=>({pool:true,rotate:false,mix:[1,0,0],controller:new AbortController()});
+  function setPoolMix(gains) {
+    if (!arrangement?.pool || arrangement.mix===gains) return;
+    arrangement.mix=gains;
+    source?.mix?.(gains);
+  }
   function preparePool(enabled) {
     if (!enabled || !audible()) {
       poolPreview?.controller.abort();
@@ -383,19 +391,19 @@ export function createMusic(player,read,store,getContext) {
     const ctx=getContext?.();
     if (poolPreview || !ctx?.decodeAudioData || ctx===stale) return;
     poolPreview=poolScore();
-    prepareScore(ctx,poolPreview,'stadium');
+    prepareScore(ctx,poolPreview,'pool');
   }
   function prepareScore(ctx,pair,main) {
     if (pair.loading || pair.audio) return;
-    // Keep only the most recent arrangement (two long stereo buffers).
+    // Keep only the most recent arrangement.
     // Replaying a course should not decode the same music over and over.
     const key=main+'-'+pair.rotate+'-'+ctx.sampleRate;
     if (lastPair?.key!==key) lastPair=null;
     pair.audio??=lastPair?.audio;
     if (!pair.audio) {
       pair.loading=true;
-      const tracks=pair.rotate ? [main,pair.alternate] : [pair.alternate];
-      const minSeconds=pair.pool?57:pair.snow?38.35:undefined;
+      const tracks=pair.pool ? [main,'poolPulse','poolRush'] : pair.rotate ? [main,pair.alternate] : [pair.alternate];
+      const minSeconds=pair.pool?51.1:pair.snow?38.35:undefined;
       Promise.resolve().then(()=>decodeBeach(ctx,tracks.map(localUrl),pair.controller,minSeconds))
         .then(audio=>{
           if (pair!==arrangement && pair!==poolPreview) return;
@@ -424,7 +432,7 @@ export function createMusic(player,read,store,getContext) {
       if (audible()) play(true);
     };
     let loop;
-    try {loop=startBeach(ctx,bus(ctx),pair.audio,offset,pair.mix,interrupted,streaming,pair.snow?.23:undefined);}
+    try {loop=startBeach(ctx,bus(ctx),pair.audio,offset,pair.mix,interrupted,streaming,pair.pool?.11:pair.snow?.23:undefined);}
     catch {pair.failed=true;return false;}
     source=loop;
     started=source.started;
@@ -665,7 +673,7 @@ export function createMusic(player,read,store,getContext) {
     });
   }
   bindMedia();
-  function select(runner,enabled,newRun=false,scene,night=0,rotate=false,underwater=false,chain=0) {
+  function select(runner,enabled,newRun=false,scene,night=0,rotate=false,underwater=false,chain=0,poolMix) {
     const tidal=scene==='beach' && (rotate || night>0);
     const swimmer=scene==='pool' || scene==='beach' && !!(runner?.seal || runner?.mermaid || runner?.surf || runner?.diver);
     const next=tidal ? (runner?.mermaid?'mermaid':runner?.seal?'seal':'beach') : themeFor(runner,scene);
@@ -702,6 +710,7 @@ export function createMusic(player,read,store,getContext) {
     setUnderwater(active && underwater,true);
     if (tidal) setNight(night);
     if (snow) setSnowChain(chain);
+    if (pool && poolMix) setPoolMix(poolMix);
     if(!active){session('auto');return;}
     if(!selected()) {
       if(playlist()){
@@ -719,6 +728,7 @@ export function createMusic(player,read,store,getContext) {
   select.setVolume=setVolume;
   select.setNight=setNight;
   select.setSnowChain=setSnowChain;
+  select.setPoolMix=setPoolMix;
   select.setUnderwater=setUnderwater;
   return select;
 }

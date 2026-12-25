@@ -1,4 +1,4 @@
-import {diveAngle,diveGrade,diveBands,breathTarget,breathGrade} from './swim.js?v=night116';
+import {diveAngle,diveGrade,diveBands,breathTarget,breathGrade} from './swim.js?v=night117';
 
 // Draw in screen coordinates. The fixed target and the words stay legible
 // even when the camera is moving or the player has reduced motion enabled.
@@ -45,6 +45,11 @@ function tap(c,text,x,y,size,color) {
 export function diveCue(c,b,w,h,f,reduced,demo) {
   const r=min(w*.455,h*.38,280),unit=max(1,r/138);
   const x=f.x+f.u*.52,y=f.line-f.u*.66;
+  const size=min(32,max(15,min(w,h)*.054)),hintY=min(.89*h,f.line+max(1.25*f.u,r*.77));
+  if (b.phase==='ready') {
+    if (!demo) words(c,b.held?'先松手，再点一下':'只有一次，进红区轻点',w*.5,hintY,size,white,w*.9);
+    return;
+  }
   const {greatStart:a,perfectStart:g,perfectEnd:z,greatEnd:e}=diveBands(b.version);
   const angle=p=>diveAngle(p)*PI/180;
   const grade=diveGrade(b.p,b.version),perfect=grade==='PERFECT';
@@ -83,15 +88,14 @@ export function diveCue(c,b,w,h,f,reduced,demo) {
   circle(c,6*unit,3*unit,tint);
   circle(c,1.5*unit,3*unit,white);
   if (!demo) {
-    const size=min(32,max(15,min(w,h)*.054));
     const tx=.49*r;
     band(c,tx-1.42*size,-1.55*size,2.84*size,1.47*size,navy);
     words(c,round(diveAngle(b.p))+'°',tx,-.78*size,size,tint);
     const pulse=perfect&&!reduced?sin(PI*(b.p-g)/(z-g)):0;
-    if (perfect) tap(c,'TAP',(r+size*2.46)*cos(angle(.5)),(r+size*2.46)*sin(angle(.5)),
+    if (perfect && !b.held) tap(c,'TAP',(r+size*2.46)*cos(angle(.5)),(r+size*2.46)*sin(angle(.5)),
       size*(.91+.17*pulse),scarlet);
-    const hintY=min(.89*h,f.line+max(1.25*f.u,r*.77));
-    words(c,'指针进红区，轻点跳发',w*.5-x,hintY-y,size,perfect?scarlet:white,w*.9);
+    const hint=b.held?'先松手，再点一下':b.version>=11?'只有一次，进红区轻点':'指针进红区，轻点跳发';
+    words(c,hint,w*.5-x,hintY-y,size,perfect?scarlet:white,w*.9);
   }
   c.restore();
 }

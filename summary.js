@@ -1,4 +1,4 @@
-import {swimTime} from './swim-stage.js?v=night116';
+import {swimTime} from './swim-stage.js?v=night117';
 import {defaultSelfName} from './self-runner.js?v=night101';
 import {snowName,goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night92';
 import {drinksFor} from './drinks.js?v=night32';
@@ -354,9 +354,9 @@ export function renderRun(run) {
     write('durationLabel','完赛用时');
     write('duration',swimTime(b.time));
     const aimed=b.angle!=null;
-    write('paceLabel',aimed?'入水角度':'出发反应');
-    write('pace',aimed?b.angle.toFixed(1):b.reaction.toFixed(2));
-    write('paceUnit',aimed?'°':'秒');
+    write('paceLabel',b.slipped?'跳发':aimed?'入水角度':'出发反应');
+    write('pace',b.slipped?'脚滑':aimed?b.angle.toFixed(1):b.reaction.toFixed(2));
+    write('paceUnit',b.slipped?'':aimed?'°':'秒');
     write('calorieLabel','平均速度');
     write('calories',(distance/b.time).toFixed(2));
     write('calorieUnit','m/s');
@@ -368,7 +368,7 @@ export function renderRun(run) {
     write('bestLabel','同程最快');
     write('personalBest',swimTime(run.poolBest));
     write('bestUnit','');
-    write('energyDetails',(aimed?'':'抢跳 '+b.falseStarts+' 次 · ')+'呛水 '+b.chokes+' 次');
+    write('energyDetails',(b.reaction==null?'':'抢跳 '+b.falseStarts+' 次 · ')+'呛水 '+b.chokes+' 次');
     document.querySelector('#retry span').textContent='再游一次';
     const route=document.getElementById('route');
     run.drawBackdrop(route.getContext('2d'),route.width,route.height);

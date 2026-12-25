@@ -1,11 +1,15 @@
 // The race uses real metres. Project them to a long lane, easing the last
 // eight metres into a shorter glide so the wall arrives without a camera cut.
-import {swimTempo} from './swim.js?v=night116';
+import {swimTempo,diveAngle} from './swim.js?v=night117';
 
 const {min,max,sin,cos,PI,round}=Math,tau=2*PI;
 const clamp=x=>min(1,max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
 export const kickCycle=(p,beats=4)=>p*(1.3-.3*p)*beats%1;
+export const kickBeats=b=>b.version>=4&&!b.perfectFlow?(b.drive<.4?2:3):4;
+// Approximate when the extended fingertips cross the surface, from
+// 91% through a shallow dive to 58% through a steep one.
+export const diveContact=b=>b.angle==null?.67:.56+.35*Math.exp(-(b.angle-12)/17);
 function distance(m,scale,near) {
   const d=max(0,m-42);
   return m*scale-(scale-near)*(d<=6?d*d/12:d-3);
@@ -22,7 +26,7 @@ export function poolFrame(b,w,h,reduced) {
   const scale=reduced?max(u*.54,w*.08):max(u*1.92,w*.27);
   const near=min(.39*u,scale),span=distance(b.poolLength,scale,near);
   const ppm=span/b.poolLength;
-  const staging=phase==='aim'||phase==='set'||phase==='block'||phase==='start'||phase==='false';
+  const staging=phase==='ready'||phase==='aim'||phase==='set'||phase==='block'||phase==='start'||phase==='false';
   const end=turn||phase==='finish',length=b.lengths-(end?1:0);
   const dir=length%2?-1:1;
   const m=b.meters-length*b.poolLength,final=(length+1)*b.poolLength===b.target;
@@ -31,7 +35,7 @@ export function poolFrame(b,w,h,reduced) {
   // of the tiles. The fade also smooths a sudden loss of momentum.
   const power=b.version>=4?.58*ease((speed-1)/4)+.42*ease(b.flow):1;
   const intensity=clamp(speed/5.4)*(.33+.67*power);
-  const beats=b.version>=4&&!b.perfectFlow?(b.drive<.4?2:3):4;
+  const beats=kickBeats(b);
   let p=b.p,cycle=stroke,pose=phase,dy=0,impulse=0,pitch;
   // Keep the hand entry and the first underwater beat on the same arc.
   // Only the opening dive takes its angle from the pointer.
@@ -41,9 +45,16 @@ export function poolFrame(b,w,h,reduced) {
   let path=distance(m,scale,near)+u*(.56-1.28*ease(m/approach));
   let rush=.72*intensity,close=0,flip=false;
   if (staging) {
-    if (phase==='start' || phase==='aim') pose='set';
+    if (phase==='start' || phase==='aim' && b.version<11) pose='set';
     dy=phase==='false'?-.76+1.21*ease(p*1.85):-.36;
     path=phase==='false'?u*(-.09+1.08*ease(p*1.6)):0;
+  } else if (phase==='slip') {
+    // Lose the back foot first. Let the hips pass the edge before dropping.
+    path=u*(-.14+.7*ease(p));
+    const skid=-.78+.075*ease(p/.43);
+    dy=skid+(-.78+.68*p*p-.045*sin(PI*p)-skid)*ease((p-.34)/.35);
+  } else if (phase==='splash') {
+    dy=-.1+.58*ease(p/.27)-.48*ease((p-.44)/.56);
   } else if (phase==='dive') {
     path=m*scale+u*(-.18+.74*p);
     dy=-.77+(.77+depth)*p-(angled?.3+2.7*steep:1.96)*p*(1-p);
@@ -52,6 +63,16 @@ export function poolFrame(b,w,h,reduced) {
       const enter=ease((p-.27)/.38);
       pitch=thrust*(1-enter)+angle*enter*(1-.52*ease((p-.83)/.17));
     }
+    if (b.version>=11) {
+      // The front toes stay on the edge while the hips drive forwards.
+      // Project the rest of the flight from the point of full extension.
+      cycle=(b.angle-diveAngle(0))/(diveAngle(1)-diveAngle(0));
+      const release=ease((p-.16)/.18);
+      path=p<=.16?u*(-.18+.51*(p/.16)**2):
+        .33*u+(m*scale/p+.23*u)*(p-.16)/.84;
+      dy=-.77+(dy+.77)*release;
+      pitch*=release;
+    } else cycle=null;
     rush=power*ease(p*2);
   } else if (phase==='kick') {
     cycle=kickCycle(p,beats);

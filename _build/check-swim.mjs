@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {poolFrame,kickCycle} from '../swim-camera.js';
+import {swimKey} from '../swim-stage.js';
 import {dolphinLight} from '../dolphin.js';
 import {builtIns,surfer} from '../runners.js';
 import {createSelections,allowedMap,defaultMap,defaultMode} from '../selections.js';
@@ -93,17 +94,114 @@ for (const [ticks,grade] of [[0,'PERFECT'],[24,'PERFECT'],[25,'GREAT'],[42,'GREA
   assert.equal(b.oxygen,0);
 }
 
-// No gun, no waiting penalty. The same angle on the return sweep gives
-// the same trajectory and impulse. Check both boundaries of each band.
-const aim=newSwim(easy);
+// One wind-up and exactly one pass. A press before the gauge appears
+// cannot be carried across the boundary or retriggered by restoring a save.
+const ready=newSwim(easy);
+assert.equal(ready.version,11);
+assert.equal(ready.phase,'ready');
+const aim=snapshot(ready),launchEvents=[],record=kind=>launchEvents.push(kind);
+tick(aim,77,record);
+assert.equal(aim.phase,'ready');
+const winding=snapshot(aim);
+tick(aim,1,record);tick(winding);
+assert.deepEqual(aim,winding);
 assert.equal(aim.phase,'aim');
-assert.equal(aim.version,10);
+assert.equal(aim.time,0);
+near(aim.p,0);
+assert.deepEqual(launchEvents,['aim']);
+const earlyHold=copy(ready);
+pressSwim(earlyHold);
+tick(earlyHold,78+72);
+pressSwim(earlyHold);
+assert.equal(earlyHold.phase,'aim');
+near(earlyHold.p,.5);
+releaseSwim(earlyHold);
+const resumed=snapshot(earlyHold);
+tap(resumed,record);
+assert.equal(resumed.phase,'dive');
+near(resumed.angle,36);
+assert.equal(resumed.result,'PERFECT');
+assert.equal(resumed.time,0);
+tick(resumed,15);
+const locked=snapshot(resumed);
+tap(resumed,record);
+assert.deepEqual(resumed,locked);
+assert.deepEqual(launchEvents,['aim','dive']);
+
+// The last live tick is still playable. One tick later the slip, impact
+// and recovery are committed. Neither tapping nor restoring can skip them.
+const last=snapshot(aim);
+tick(last,143);
+assert.equal(last.phase,'aim');
+near(last.p,143/144);
+assert.equal(validSwim({...last,phaseTime:1.2,clock:1.85,p:1},easy),false);
+const missed=snapshot(last);
+tap(last);
+assert.equal(last.phase,'dive');
+assert.equal(last.result,'GOOD');
+near(last.angle,12+48*143/144);
+const missEvents=[],onMiss=kind=>missEvents.push(kind);
+tick(missed,1,onMiss);
+assert.equal(missed.time,0);
+assert.equal(missed.slipped,true);
+assert.equal(missed.resultKind,'start');
+assert.equal(missed.result,'MISS');
+const fallen=snapshot(missed);
+for (const [phase,duration] of [['slip',72],['splash',126]]) {
+  for(let i=0;i<duration;i++) {
+    assert.equal(missed.phase,phase);
+    assert.equal(missed.angle,null);
+    assert.equal(missed.speed,0);
+    assert.equal(missed.meters,0);
+    assert.equal(dolphinLight(missed).level,0);
+    const view=poolFrame(missed,390,844,false);
+    assert.equal(view.pose,phase);
+    assert.ok(view.x>0 && view.x<390 && Number.isFinite(view.dy));
+    const save=snapshot(missed);
+    tap(missed,onMiss);
+    tick(missed,1,onMiss);
+    tick(save);
+    assert.deepEqual(missed,save);
+  }
+}
+assert.deepEqual(missEvents,['slip','splash','fly']);
+near(missed.time,1.65);
+assert.equal(missed.speed,0);
+assert.equal(missed.oxygen,0);
+assert.equal(missed.chokes+missed.breaths+missed.perfects,0);
+tick(missed);
+assert.ok(missed.speed>0 && missed.speed<.1);
+assert.equal(snapshot(missed).phase,'fly');
+for (const patch of [{version:10},{slipped:false},{angle:12},{phase:'dive'},{time:.3},{meters:1},{speed:1}])
+  assert.equal(validSwim({...fallen,...patch},easy),false);
+
+// Old races keep the oscillating gauge and the same results in both
+// directions. With the new gauge, check actual inputs across all bands.
+const oldAim=(course,version)=>({...newSwim(course),phase:'aim',version,goldEnd:version<8?1/1.08:.88});
+for (const version of [6,7,8,9,10]) {
+  const b=oldAim(easy,version);
+  tick(b,72);
+  const forward=snapshot(b);
+  tick(b,144);
+  const reverse=snapshot(b);
+  tick(b,72);
+  near(b.p,0);
+  assert.equal(b.time,0);
+  for (const shot of [forward,reverse]) {
+    tap(shot);
+    near(shot.angle,36);
+    assert.equal(shot.result,'PERFECT');
+    until(shot,'kick');
+  }
+  near(forward.speed,reverse.speed);
+  near(forward.meters,reverse.meters);
+}
 for(const [k,grade] of [[0,'GOOD'],[.219,'GOOD'],[.22,'GREAT'],[.379,'GREAT'],[.38,'PERFECT'],[.5,'PERFECT']]) {
   assert.equal(diveGrade(k),grade);
   assert.equal(diveGrade(1-k),grade);
 }
 const shots=[];
-for (const n of [0,20,45,60,72,84,99,124,144,216,288,396]) {
+for (const n of [1,20,45,60,72,84,99,124,143]) {
   const b=copy(aim);
   tick(b,n);
   assert.equal(b.time,0);
@@ -123,11 +221,9 @@ for (const n of [0,20,45,60,72,84,99,124,144,216,288,396]) {
   assert.deepEqual(saved,b);
   assert.equal(b.breaths,0);
   shots.push({speed:b.speed,dist:b.meters,dy});
-  if(n<=144) {
-    near(b.time,109/120);
-    if(n===72){near(b.speed,7.92);near(b.meters,4.75);}
-    if(n===0){near(b.meters,2.5);assert.ok(b.speed<5);}
-  }
+  near(b.time,109/120);
+  if(n===72){near(b.speed,7.92);near(b.meters,4.75);}
+  if(n===1){near(b.meters,2.5);assert.ok(b.speed<5);}
 }
 for(let i=0;i<4;i++){
   if (i===0 || i===3) {
@@ -138,8 +234,6 @@ for(let i=0;i<4;i++){
   near(shots[i].dist,shots[8-i].dist);
   assert.ok(shots[i].dy<shots[i+1].dy && shots[8-i].dy>shots[7-i].dy);
 }
-near(shots[9].speed,shots[4].speed);
-near(shots[10].speed,shots[0].speed);
 // Both edges of each colour give the same impulse and trajectory length.
 for (const [grade,points] of [['GOOD',[0,.219,.781,1]],['GREAT',[.22,.379,.621,.78]],['PERFECT',[.38,.5,.62]]]) {
   let expected;
@@ -160,7 +254,7 @@ for (const [grade,points] of [['GOOD',[0,.219,.781,1]],['GREAT',[.22,.379,.621,.
 for (const version of [6,7]) {
   let prev=0;
   for (const [n,grade] of [[0,'GOOD'],[33,'GOOD'],[56,'GREAT'],[60,'PERFECT'],[72,'PERFECT']]) {
-    const b=snapshot({...aim,version,goldEnd:1/1.08});
+    const b=snapshot(oldAim(easy,version));
     tick(b,n);tap(b);tick(b,40);
     assert.equal(b.result,grade);
     const saved=snapshot(b);
@@ -182,8 +276,8 @@ const currentFly=copy(aim);
 tick(currentFly,72);tap(currentFly);until(currentFly,'fly');
 // A slower stroke covers the same distance on the same oxygen budget.
 // Measure elapsed time on the real race clock, including the underwater leg.
-for (const [version,tempo,diveTicks,kickTicks,breathTicks] of [[8,1,82,174,54],[9,.9,91,194,60],[10,.75,109,232,72]]) {
-  const b=snapshot({...aim,version});
+for (const [version,tempo,diveTicks,kickTicks,breathTicks] of [[8,1,82,174,54],[9,.9,91,194,60],[10,.75,109,232,72],[11,.75,109,232,72]]) {
+  const b=snapshot(version===11?aim:oldAim(easy,version));
   tick(b,72);
   near(b.p,.5);
   tap(b);
@@ -607,7 +701,7 @@ function race(course,breathAt=.96,b=newSwim(course)) {
   assert.ok(!events.includes('drift'));
   assert.equal(events.filter(e=>e==='wall').length,b.turns);
   assert.equal(events.filter(e=>e==='tap').length,b.turns);
-  assert.equal(events.filter(e=>e==='kick').length,b.lengths);
+  assert.equal(events.filter(e=>e==='kick').length,b.lengths-(b.slipped?1:0));
   assert.equal(events.at(-1),'finish');
   assert.equal(validSwim(b,course),false);
   const final=copy(b);
@@ -623,21 +717,28 @@ for (const [level,metres] of [['easy',200],['medium',400],['hard',800]]) {
   const course=swimCourse(level);
   assert.equal(course.target,metres);
   const b=race(course);
+  assert.equal(swimKey(b),'swim-best-v11-'+metres);
+  assert.equal(swimKey(legacy(b)),'swim-best-'+metres);
+  for(let version=2;version<=10;version++) assert.equal(swimKey({...b,version}),'swim-best-v'+version+'-'+metres);
   assert.equal(b.chokes,0);
   assert.equal(b.perfectBreaths,b.breaths);
-  const previous=race(course,.96,{...newSwim(course),version:8});
+  const previous=race(course,.96,oldAim(course,8));
   assert.ok(previous.time/previous.lengths>9 && previous.time/previous.lengths<11);
-  const v9=race(course,.96,{...newSwim(course),version:9});
+  const v9=race(course,.96,oldAim(course,9));
   assert.equal(v9.breaths,previous.breaths);
   assert.ok(v9.time>previous.time*1.09 && v9.time<previous.time*1.11);
   assert.equal(b.breaths,v9.breaths);
   assert.ok(b.time>v9.time*1.17 && b.time<v9.time*1.20);
+  near(b.time,race(course,.96,oldAim(course,10)).time);
   const yellowRun=race(course,.82);
   assert.ok(yellowRun.time>b.time && yellowRun.breaths>0 && !yellowRun.perfectBreaths && !yellowRun.chokes);
   const old=race(course,.82,legacy(oldStart(course)));
   assert.ok(old.time/old.lengths>11 && old.time/old.lengths<13);
   assert.equal(old.version,undefined);
   if (level==='easy') {
+    const slipped=race(course,.96,snapshot(fallen));
+    assert.ok(slipped.time>b.time && slipped.perfectBreaths>0 && !slipped.chokes);
+    assert.equal(slipped.angle,null);
     const v3=prior(oldStart(course),3);
     delete v3.flow;
     delete v3.perfectFlow;

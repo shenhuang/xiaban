@@ -23,6 +23,8 @@ function obstacle(s) {
 export function lessonActions(s) {
   const {runner:r,scene}=s;
   if (s.swimmer) return [
+    s.swimmer.version>=11?
+      {id:'dive',label:'跳发',tip:'指针只走一次，进红区时轻点',note:'同色同速，没点会脚滑'}:
     s.swimmer.version>=6?
       {id:'dive',label:'跳发',tip:'指针进红区时轻点，起跳开始计时',note:s.swimmer.version>=8?'红区最快，同色同速':'红区中心最快，黄区次之'}:
       {id:'dive',label:'跳发',tip:'看到「出发」或听到枪响再轻点',note:'越快越好，抢跳会重新出发'},
@@ -61,6 +63,7 @@ function rules(s) {
   const sea=(...args)=>add('sea',...args);
   const run=(...args)=>add('run',...args);
   if (s.swimmer) {
+    if (s.swimmer.version>=11) sport('poolSlip','脚滑','指针走完还没点，会脚滑落水');
     sport('poolFinish','计时','每趟 50 米，最后触壁停表');
     sport('poolAir','氧气','越快越费氧，呛水后重新加速');
     sport('poolBreath','换气',s.swimmer.version>=7?'红区保速，黄区保留 95% 速度':'红区轻点保速，早按会减速');

@@ -1,10 +1,10 @@
-import {poolFrame,kickCycle} from './swim-camera.js?v=night116';
-import {words,wallCue,breathCue,diveCue,gradeInk} from './swim-qte.js?v=night116';
+import {poolFrame,kickCycle,diveContact} from './swim-camera.js?v=night117';
+import {words,wallCue,breathCue,diveCue,gradeInk} from './swim-qte.js?v=night117';
 import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night105';
-import {drawButterfly} from './butterfly-art.js?v=night111';
-import {drawDolphin} from './dolphin.js?v=night116';
+import {drawButterfly} from './butterfly-art.js?v=night117';
+import {drawDolphin} from './dolphin.js?v=night117';
 import {pickerBack} from './picker-header.js?v=night71';
-import {swimCourse,diveAngle,breathTarget,swimTempo} from './swim.js?v=night116';
+import {swimCourse,diveAngle,breathTarget,swimTempo,newSwim,stepSwim,pressSwim,releaseSwim} from './swim.js?v=night117';
 
 const {sin,PI,round,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x));
@@ -31,7 +31,7 @@ export function createSwimPicker(done) {
             <b>${c.target} 米</b><small>${c.target/50} 趟</small>
           </button>`).join('')}</div>
         <div id="swimTips">
-          <p><b>跳发</b> 指针进红区轻点</p>
+          <p><b>跳发</b> 指针一次，红区轻点</p>
           <p><b>换气</b> 黄区准备，红区轻点</p>
           <p><b>蹬壁</b> 两圈重合再按下</p>
         </div>
@@ -58,38 +58,6 @@ export function createSwimPicker(done) {
   }};
 }
 
-// Sound follows each action once. The game's effects bus owns volume and pause.
-export function swimSound(kind,b,tone,sweep) {
-  if (kind==='set') tone(495,495,.16,0,'sine',.12);
-  if (kind==='start') {
-    sweep(4800,540,.25,0,.002,.33);
-    tone(235,54,.23,0,'triangle',.2);
-    tone(1130,1100,.23,.018,'square',.045);
-  }
-  if (kind==='stroke' || kind==='kick' || kind==='false' || kind==='choke') {
-    const d=kind==='false'?.47:0,light=kind==='stroke';
-    sweep(1500,370,.34,d,.013,light?.08:.22);
-    sweep(390,2400,.36,d+.04,.055,light?.035:.11);
-    if (!light) for(let i=0;i<6;i++) {
-      const f=330+i*95%240;
-      tone(f,f*1.72,.075,d+.09+i*.056,'sine',.055);
-    }
-  }
-  if (kind==='false' || kind==='choke') tone(261,78,.35,0,'triangle',.12);
-  if (kind==='breath') sweep(560,3200,.32,0,.11,.105);
-  if (kind==='wall') {
-    tone(660,660,.14,0,'sine',.13);
-    tone(880,880,.13,.13,'sine',.13);
-  }
-  if (kind==='turn') tone(178,65,.16,0,'triangle',.17);
-  if (kind==='tap' || kind==='breath' || kind==='dive') {
-    if (b.result==='PERFECT') {
-      for(const [i,f] of (kind==='breath'?[988,1318]:[784,988,1175,1568]).entries())
-        tone(f,f,.18,.04+i*.05,'sine',.085);
-    } else if (kind==='tap') tone(640,440,.14,0,'triangle',.09);
-  }
-}
-
 function box(c,x,y,w,h,color) {
   c.fillStyle=color;
   c.fillRect(round(x),round(y),max(1,round(w)),max(1,round(h)));
@@ -98,7 +66,7 @@ function box(c,x,y,w,h,color) {
 // The two surface fans follow hand entry and the push past the hips.
 function spray(c,u,dy,pose,p,t,cycle,intensity,beats) {
   const kick=pose==='kick',fly=pose==='fly'||pose==='breath'||pose==='glide';
-  const sink=pose==='choke'||pose==='false',push=pose==='turn';
+  const sink=pose==='choke'||pose==='false',push=pose==='turn',splash=pose==='splash';
   const pixel=max(1,round(u/64));
   const fleck=(x,y,len,color,h=1)=>box(c,x*u,y*u,len*u,pixel*h,color);
   if ((kick||fly)&&intensity>.1) {
@@ -144,10 +112,24 @@ function spray(c,u,dy,pose,p,t,cycle,intensity,beats) {
       }
     }
   }
-  if (sink||push) for (let i=0;i<20;i++) {
+  if (sink||push||splash) for (let i=0;i<20;i++) {
     const q=(t*(.85+i%4*.18)+i*.618)%1;
     const v=dy+.15+sin(i*7+t*4)*.14-q*.46;
     if (v>0) fleck(.15-q*.22+sin(i*2.7)*.25,v,.012+.02*(i%2),'#d9ffffcf',1+i%2);
+  }
+  if (splash) {
+    // The belly hits all at once. A broad fan collapses into two ripples.
+    for (let i=0;i<72;i++) {
+      const q=(p-.006*(i%13))*(1.77+.11*(i%9));
+      if (q<0||q>1) continue;
+      const x=.19+(i%2?1:-1)*(.1+q*(.44+.13*(i%7)))+.09*sin(i*39);
+      const y=-4*q*(1-q)*(.14+.072*(i%10));
+      fleck(x,y,.038+.019*(i%5),i%3?'#edffff':'#77eaff',1+i%4);
+    }
+    for(let i=0;i<24;i++) {
+      const x=.18+(i%2?1:-1)*p*(.95+.09*(i%8));
+      fleck(x,.038*sin(i*13+p*8),.33*(1-p),'#ebffffca',2);
+    }
   }
   if (fly||sink||push||kick&&(p<.25||p>.8)) {
     for (let i=0;i<34;i++) {
@@ -171,7 +153,8 @@ function entrySpray(c,b,f) {
   const height=(shallow?.32:.62)*(1.28-b.drive);
   const front=clamp(.5-dy/Math.max(.18,sin(pitch)));
   const t=b.phase==='kick'?1+b.phaseTime*2:b.p;
-  const amount=ease((t-.62)*4)*(1-ease((t-1)*6));
+  const contact=diveContact(b);
+  const amount=ease((t-contact)/min(.14,1-contact))*(1-ease((t-1)*6));
   if(!amount)return;
   for(let i=0;i<38;i++) {
     const q=(t*3+i*.618)%1;
@@ -222,6 +205,10 @@ function prompt(c,b,w,h,f,reduced) {
   const size=min(36,max(19,min(w,h)*.057));
   const top=max(h*.29,88),bottom=h<460?h*.865:line+min(h*.255,u*1.27);
   const hint=(text,color=white)=>words(c,text,center,bottom,size*.85,color,w*.91);
+  if (phase==='slip'||phase==='splash') {
+    if (phase==='slip'||b.p<.58) words(c,'脚滑！',center,h<480?bottom:top,size*1.25,red);
+    return;
+  }
   if (phase==='block' || phase==='set' || phase==='start' || phase==='false') {
     const go=phase==='start';
     if (go && b.time<.13 && !reduced) box(c,0,0,w,h,'#fffbd44a');
@@ -281,7 +268,7 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false) {
   swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,clock*swimTempo(b),reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity,f.power,f.beats,halo,f.pitch);
   drawPoolSurface(c,w,h,line,u,origin,ppm,clock,reduced);
   c.restore();
-  if (phase==='aim') diveCue(c,b,w,h,f,reduced,demo);
+  if (phase==='aim'||phase==='ready') diveCue(c,b,w,h,f,reduced,demo);
   if (wall||turn) wallCue(c,b,w,h,f,reduced,demo);
   if (demo) {
     if (phase==='fly'||phase==='breath') breathCue(c,b,w,h,f,reduced,true);
@@ -291,6 +278,22 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false) {
 
 // The teaching loops are illustrations, not copies of the live timeline.
 export function swimDemo(c,w,h,avatar,state,id,elapsed) {
+  if (state.version>=11 && (id==='dive'||id==='poolSlip')) {
+    // Both demonstrations play the real, single-pass launch from the
+    // same stance. Only the successful one receives a tap.
+    const b=newSwim(swimCourse()),steps=round((elapsed%5)*120);
+    for(let i=0;i<steps;i++) {
+      if(id==='dive' && b.phase==='aim' && b.p>=.5-1e-9) {
+        pressSwim(b);
+        releaseSwim(b);
+      }
+      stepSwim(b,1/120);
+    }
+    drawSwim(c,w,h,avatar,b,false,true);
+    if (b.phase==='ready') return '准备';
+    if (id==='poolSlip') return b.phase==='aim'?'没点':b.phase==='fly'?'重新加速':'脚滑！';
+    return b.phase==='aim'&&b.p<.38?'看红区':b.time<.36?'轻点跳发':'';
+  }
   const b={...state,perfectFlow:true,flow:1,lengths:0,clock:elapsed,meters:0,wallTap:null};
   // Leave the pointer and the wall rings on their original clocks.
   const tempo=swimTempo(b),start=id==='dive'?1:id==='breath'?0:1.469;

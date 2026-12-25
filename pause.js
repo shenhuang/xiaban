@@ -1,8 +1,8 @@
 import {comboSteps} from './race.js?v=night102';
 import {grades,trickTier,trickPoints} from './snowboard.js?v=night92';
-import {lessonsFor} from './lessons.js?v=night114';
-import {makeDemo} from './tutorial.js?v=night116';
-import {swimTempo} from './swim.js?v=night116';
+import {lessonsFor} from './lessons.js?v=night117';
+import {makeDemo} from './tutorial.js?v=night117';
+import {swimTempo} from './swim.js?v=night117';
 
 function steps(container,columns) {
   for (const [label,amount] of columns) {
@@ -65,6 +65,8 @@ export function initPause($,art,motion,profile) {
     poster=motion.matches;
     elapsed=poster?(still[clip.id]??2.5):0;
     if (poster && state.swimmer && clip.id==='breath') elapsed/=swimTempo(state.swimmer);
+    if (poster && state.swimmer?.version>=11 && clip.id==='dive') elapsed=1.22;
+    if (poster && clip.key==='poolSlip') elapsed=2.2;
     cycle=autoplay && clips?.length>1 && !poster;
     progress.hidden=!cycle;
     play(!poster);

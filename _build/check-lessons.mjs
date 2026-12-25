@@ -94,6 +94,13 @@ for (const r of [builtIns[0],variants.lufei,builtIns.find(r=>r.id==='shiwu')]) {
 }
 check(variants.chen,'shanghai',{...chaseCourse,coffee:false});
 const groups=(list,id)=>list.find(l=>l.id===id)?.clips.map(l=>l.key)||[];
+// Saved races still use their original gun or repeating gauge.
+for (const version of [5,10,11]) {
+  const course=swimCourse('easy');
+  const pool=lessonsFor({course,swimmer:{...newSwim(course),version},scene:'pool'},'道具');
+  assert.equal(groups(pool,'rules').includes('poolSlip'),version===11);
+  assert.match(pool[0].tip,version===5?/枪响/:version===10?/指针/:/只走一次/);
+}
 assert.equal(groups(night,'rules')[0],'eel');
 for (const [stage,wet,key] of [[0,false,'urchin'],[1,true,'jelly'],[3,true,'eel'],[4,false,'crab']]) {
   const list=check(variants.cy,'beach',{...medium,tide:'cycle'},wet,stage);
@@ -105,7 +112,7 @@ for (const key of ['eel','ink','crab','seaPearl','seaFood','coconut','mango','se
 const bare=testRun(variants.cy,'beach',{id:'custom',weights:'none',food:'none',fruit:false,energy:false,sport:false});
 assert.deepEqual(groups(bare,'rules'),['free']);
 assert.deepEqual(groups(bare,'score'),[]);
-for (const key of ['snowCombo','snowSpeed','snowBreak','snowFall','poolFinish','poolAir','poolBreath','poolWall',
+for (const key of ['snowCombo','snowSpeed','snowBreak','snowFall','poolSlip','poolFinish','poolAir','poolBreath','poolWall',
   'hurdle','punch','buddyGuard','buddyEat','crush','magic','dog','rescue','wine','rose','well','food','couple','cracker','coffee','immune',
   'urchin','jelly','seaHeart','seaMagic','meal','chargeCost','diveCost','priority','lives','sprint','noDrink'])
   assert(covered.has(key),'Missing demonstration '+key);

@@ -128,6 +128,7 @@ async function test(engine) {
         await tap('[data-lesson="'+key+'"]');
         assert(await shown('#lessonMovie'),query+' '+key+' missing demonstration');
         assert.equal(await page.getAttribute('#lessonMovie','aria-label'),'播放演示');
+        if (key==='dive') assert.equal(await page.textContent('#lessonCue'),'轻点跳发');
         if (key==='breath') assert.equal(await page.textContent('#lessonCue'),'轻点换气');
         const paused=await image();
         await layout();
@@ -150,6 +151,10 @@ async function test(engine) {
           if (key==='score') assert.deepEqual([...keys],['pickup','streak','break']);
           else {
             assert(keys.has(query.startsWith('seal')?'eel':query==='ziwei'?'snowCombo':'poolWall'));
+            if (query==='surf&scene=pool') {
+              assert.equal(first,'poolSlip');
+              assert.equal(await page.textContent('#lessonCue'),'脚滑！');
+            }
             await tap('#lessonMovie');
             await moving(first);
           }

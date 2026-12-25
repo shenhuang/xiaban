@@ -23,7 +23,7 @@ export async function decodeTracks(ctx,urls,controller,timeout) {
   }
 }
 
-// Each arrangement shares the tempo, bar count and loop length of its partner.
+// Each arrangement shares the tempo, bar count and loop length of its partners.
 // Play both on the same hardware clock. A frame drop can delay a mix update,
 // but cannot shift either arrangement out of phase.
 export async function decodeBeach(ctx,urls,controller,minSeconds=72) {
@@ -72,9 +72,10 @@ export function startBeach(ctx,bus,audio,offset,night,interrupt,handoff=false,fa
   function mix(t,initial=false) {
     // The shared tune is slightly correlated. Ease the equal-power pair
     // down a little at the midpoint so a sunset never gets louder.
-    const trim=1-.09*Math.sin(Math.PI*t);
+    // The pool instead supplies per-stem gains for a single additive score.
+    const stems=Array.isArray(t),trim=stems?1:1-.09*Math.sin(Math.PI*t);
     voices.forEach(({level},i)=>{
-      const gain=voices.length===1 ? 1 : trim*(i ? Math.sin(t*Math.PI/2) : Math.cos(t*Math.PI/2));
+      const gain=stems ? t[i] : voices.length===1 ? 1 : trim*(i ? Math.sin(t*Math.PI/2) : Math.cos(t*Math.PI/2));
       if (initial) level.gain.value=gain;
       else level.gain.setTargetAtTime(gain,ctx.currentTime,fade);
     });

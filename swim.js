@@ -1,5 +1,5 @@
 // Pool physics uses metres and seconds throughout. The animation clock
-// advances while aiming. Only the tap that launches the dive starts the race.
+// advances on the block. Start the clock on push-off or loss of footing.
 const poolLength=50, approach=2, diveDistance=4.75, maxPush=8.8;
 const wallReady=.20, wallStart=.50, wallEnd=.74;
 // Keep the pace, oxygen window and record category of in-progress night102 races.
@@ -17,7 +17,7 @@ const rules=b=>b.version>=4 && !b.perfectFlow?(b.version>=7?recovery:cruise):b.v
 // Keep the stopwatch and timing cues in real time. Scale the moving
 // phases together to preserve distance and oxygen spent per stroke.
 export const swimTempo=b=>b.version>=10 ? .75 : b.version===9 ? .9 : 1;
-const seconds={block:.75,false:1.2,dive:.68,kick:1.45,breath:.45,choke:1.5,wall:1.2,turn:.48};
+const seconds={ready:.65,slip:.6,splash:1.05,block:.75,false:1.2,dive:.68,kick:1.45,breath:.45,choke:1.5,wall:1.2,turn:.48};
 // Older races used the entire window followed by a 480 ms turn.
 function durationOf(b) {
   if (b.phase==='set') return b.delay;
@@ -25,7 +25,7 @@ function durationOf(b) {
   if (b.phase==='dive'||b.phase==='kick'||b.phase==='breath') return seconds[b.phase]/swimTempo(b);
   return seconds[b.phase];
 }
-const stages=['aim','block','set','false','start','dive','kick','fly','breath','drift','choke','wall','turn'];
+const stages=['ready','aim','slip','splash','block','set','false','start','dive','kick','fly','breath','drift','choke','wall','turn'];
 const idle=()=>{};
 const setDelay=()=>1.35+Math.random()*1.2;
 
@@ -69,7 +69,7 @@ export function swimCourse(id) {
 
 export function newSwim(course) {
   const {goldStart,goldEnd}=wider;
-  return {version:10,perfectFlow:false,flow:0,phase:'aim',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
+  return {version:11,perfectFlow:false,flow:0,phase:'ready',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
     angle:null,delay:0,falseStarts:0,reaction:null,drive:0,speed:0,meters:0,lengths:0,
     target:course.target,poolLength,oxygen:0,spent:0,goldStart,goldEnd,
     wallReady,wallStart,wallEnd,wallTap:null,result:'',resultKind:'',resultAt:0,
@@ -195,11 +195,19 @@ export function stepSwim(b,dt,cue=idle) {
   b.clock+=dt;
   b.phaseTime+=dt;
   if (b.phase==='aim') {
-    b.p=sweepAt(b.phaseTime);
+    if (b.version>=11 && b.phaseTime+1e-9>=diveGauge.sweep) {
+      b.slipped=true;
+      feedback(b,'start','MISS');
+      enter(b,'slip',cue);
+    } else b.p=sweepAt(b.phaseTime);
     return;
   }
   const duration=durationOf(b);
   if (duration) b.p=b.phaseTime+1e-9>=duration?1:b.phaseTime/duration;
+  if (b.phase==='ready') {
+    if (b.p===1) enter(b,'aim',cue);
+    return;
+  }
   if (b.phase==='block'||b.phase==='set'||b.phase==='false') {
     if (b.p===1) {
       if (b.phase==='false') b.delay=setDelay();
@@ -210,6 +218,9 @@ export function stepSwim(b,dt,cue=idle) {
   b.time+=dt;
   switch (b.phase) {
     case 'start': break;
+    case 'slip':
+      if (b.p===1) enter(b,'splash',cue);
+      break;
     case 'dive':
       b.meters=flight(b)*b.p;
       if (b.p===1) kick(b,cue);
@@ -222,6 +233,7 @@ export function stepSwim(b,dt,cue=idle) {
       b.meters+=b.speed*dt;
       if (b.p===1) surface(b,cue);
       break;
+    case 'splash':
     case 'choke':
       if (b.p===1) surface(b,cue);
       break;
@@ -276,19 +288,29 @@ export function stepSwim(b,dt,cue=idle) {
 // Validate only resumable states. A finish is terminal even if the enclosing
 // save was interrupted before it could clear its in-progress flag.
 export function validSwim(b,c) {
-  if (!b || !c || !stages.includes(b.phase) || ![undefined,2,3,4,5,6,7,8,9,10].includes(b.version)) return false;
+  if (!b || !c || !stages.includes(b.phase) || ![undefined,2,3,4,5,6,7,8,9,10,11].includes(b.version)) return false;
   if (b.version>=4 && (b.perfectFlow!==(b.result==='PERFECT') ||
       !Number.isFinite(b.flow) || b.flow<0 || b.flow>1)) return false;
   const peak=maxPush*rules(b).kick*swimTempo(b);
   const {goldStart,goldEnd}=b.version>=8?wider:b.version>=5?extended:rules(b);
   const preset=swimCourse(c.level);
   const before=b.phase==='block'||b.phase==='false'||b.phase==='set';
+  const once=b.version>=11,falling=b.phase==='slip'||b.phase==='splash';
+  if ((!once && (falling || b.phase==='ready')) || (b.slipped!=null && (!once || b.slipped!==true))) return false;
   const nonnegative=n=>Number.isFinite(n)&&n>=0;
   if (b.version>=6) {
     if (before || b.phase==='start' || b.delay!==0 || b.falseStarts!==0 || b.reaction!==null) return false;
-    if (b.phase==='aim') {
-      if (b.angle!==null || b.time!==0 || b.meters!==0 || b.speed!==0 || b.result!=='' ||
-          b.phaseTime!==b.clock || Math.abs(b.p-sweepAt(b.phaseTime))>1e-8) return false;
+    if (b.phase==='ready' || b.phase==='aim') {
+      const aiming=b.phase==='aim',lead=once&&aiming?seconds.ready:0;
+      if (b.slipped || b.angle!==null || b.time!==0 || b.meters!==0 || b.speed!==0 || b.result!=='' ||
+          Math.abs(b.clock-lead-b.phaseTime)>1e-8 ||
+          (aiming && (once && b.phaseTime>=diveGauge.sweep || Math.abs(b.p-sweepAt(b.phaseTime))>1e-8))) return false;
+    } else if (falling || b.slipped) {
+      if (!b.slipped || b.angle!==null || b.phase==='dive' || (b.phase==='kick' && !b.lengths) ||
+          Math.abs(b.clock-b.time-seconds.ready-diveGauge.sweep)>1e-8) return false;
+      const elapsed=b.phaseTime+(b.phase==='splash'?seconds.slip:0);
+      if (falling ? b.meters!==0 || b.speed!==0 || b.drive!==0 || b.resultKind!=='start' || b.result!=='MISS' ||
+          Math.abs(b.time-elapsed)>1e-8 : b.time+1e-9<seconds.slip+seconds.splash) return false;
     } else if (!Number.isFinite(b.angle) || b.angle<diveGauge.shallow || b.angle>diveGauge.deep) return false;
   } else if (b.phase==='aim' || b.angle!=null || !(b.delay>=1.35 && b.delay<=2.55) ||
     !(before||b.phase==='start'?b.reaction===null && b.meters===0 && (!before||b.time===0)

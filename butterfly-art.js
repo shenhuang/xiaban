@@ -208,8 +208,41 @@ const set={
   hip:[-18,-41],shoulder:[4,-31],face:[17,-26,.84],arm:[1,-17,1,-1],other:[13,-16,4,-1],
   leg:[-2,-24,-10,-4,-2,-3.5],back:[-19,-20,-37,-7,-30,-3.5]
 };
+// Block poses share planted feet and hooked fingertips. The swimmer
+// lowers his chest first, then raises the hips and rolls over the toes.
+const stand={
+  hip:[-19,-42],shoulder:[-14,-68],face:[-6,-82,.18],arm:[-22,-50,-18,-27],other:[-2,-51,3,-30],
+  leg:[-7,-24,-10,-4,-2,-3.5],back:[-20,-21,-37,-7,-30,-3.5]
+};
+const fold={...stand,hip:[-22,-37],shoulder:[-2,-53],face:[12,-55,.48],
+  arm:[-9,-34,-1,-12],other:[9,-34,6,-12],leg:[-4,-23,-10,-4,-2,-3.5]};
+const crouch={...set,hip:[-23,-34],shoulder:[-1,-35],face:[13,-30,.8],
+  leg:[-5,-22,-10,-4,-2,-3.5],back:[-18,-18,-37,-7,-30,-3.5]};
+const lean={...set,hip:[-14,-42],shoulder:[9,-30],face:[22,-25,1],arm:[3,-17,1,-1],
+  leg:[1,-24,-10,-4,-2,-3.5],back:[-18,-21,-37,-7,-30,-3.5]};
+const aim=p=>p<.5?blend(crouch,set,p*2):blend(set,lean,p*2-1);
 const reach={hip:[0,1],shoulder:[24,-1],face:[39,2,1.14],
   arm:[46,-10,70,-6],other:[46,-14,70,-10],leg:[-21,4,-43,2,-52.5,1]};
+// Change from block coordinates to the moving hip pivot, preserving
+// the joint positions at release (the last face coordinate is an angle).
+function fromBlock(v,x,y) {
+  const out={};
+  for(const key in v) out[key]=v[key].map((n,i)=>key==='face'&&i===2?n:n+(i%2?y:x));
+  return out;
+}
+const skid=fromBlock(lean,14,42);
+const takeoff={
+  hip:[0,0],shoulder:[26,-1],face:[40,2,.92],arm:[40,13,61,21],other:[44,5,66,13],
+  leg:[-12,17,-27,31,-35,37.5],back:[-16,14,-35,20,-44,24]
+};
+const flail={
+  hip:[0,0],shoulder:[24,2],face:[37,-6,.08],arm:[6,-12,-15,-22],other:[36,-14,55,-26],
+  leg:[3,21,-17,28,-24,31],back:[-21,6,-37,-9,-44,-16]
+};
+const belly={
+  hip:[0,0],shoulder:[25,5],face:[40,8,.85],arm:[12,-13,-3,-29],other:[46,2,66,9],
+  leg:[-21,3,-39,-8,-46,-14],back:[-17,-13,-23,-33,-29,-41]
+};
 function blend(a,b,k) {
   const v={};
   for(const f of ['hip','shoulder','face','arm','leg','back','other']){
@@ -220,6 +253,28 @@ function blend(a,b,k) {
 }
 function action(pose,p,t,cycle,power) {
   const a=p*tau;
+  if(pose==='ready'){
+    const q=ease(p);
+    return q<.5?blend(stand,fold,q*2):blend(fold,crouch,q*2-1);
+  }
+  if(pose==='aim')return aim(p);
+  if(pose==='slip'){
+    const k=ease(p/.43),swing=Math.sin(Math.PI*k);
+    const v=p<.43?blend(skid,flail,k):blend(flail,belly,ease((p-.43)/.57));
+    v.arm[0]-=5*swing; v.arm[2]-=9*swing; v.arm[3]+=11*swing;
+    v.other[0]+=10*swing; v.other[2]+=24*swing; v.other[3]+=5*swing;
+    v.leg[0]+=3*swing; v.leg[1]+=2*swing;
+    v.gasp=p>.14;
+    return v;
+  }
+  if(pose==='splash'){
+    const pull=Math.sin(a*2);
+    const sink={hip:[0,1],shoulder:[22,-11],face:[32,-22,.15],arm:[7,-2,15,17],
+      other:[39,2,55,-8],leg:[-7,21,-28,24,-36,19],back:[-20,11,-38,1,-45,-5]};
+    const v=blend(belly,sink,ease(p/.42));
+    v.arm[2]+=12*pull; v.other[3]-=9*pull; v.leg[3]+=8*pull; v.leg[5]+=9*pull;
+    return blend(v,butterfly(0,0,0),ease((p-.52)/.48));
+  }
   if(pose==='set')return set;
   if(pose==='block'){
     const lift=ease(p*4)*(1-ease((p-.72)*4)),sway=Math.sin(t*4);
@@ -263,8 +318,17 @@ function action(pose,p,t,cycle,power) {
     return v;
   }
   if(pose==='dive') {
-    const launch={hip:[0,0],shoulder:[22,10],face:[35,15,.84],arm:[19,24,19,40],
-      other:[31,25,22,40],leg:[16,17,8,37,16,38],back:[-1,21,-19,34,-12,38]};
+    if(cycle!=null) {
+      if(p>=.16)return blend(takeoff,reach,ease((p-.16)/.17));
+      // The board ends two units beyond the front toe. Rotate both
+      // knees towards extension while driving the arms from the grips.
+      const k=(p/.16)**2,bend=Math.sin(Math.PI*k);
+      const v=blend(fromBlock(aim(cycle),18,41),takeoff,k);
+      v.leg[0]+=5*bend; v.leg[1]+=3*bend;
+      v.arm[1]+=4*bend; v.arm[3]+=8*bend; v.other[3]+=6*bend;
+      return v;
+    }
+    const launch=fromBlock(set,18,41);
     return {...blend(launch,reach,ease(p*3)),
       rotate:-.35*ease(p*3)+.89*ease((p-.31)/.47)-.54*ease((p-.8)/.2)};
   }
@@ -316,7 +380,7 @@ function paint(avatar,pose,v,oy,water) {
 
 let lastAvatar,lastPose,lastWater,lastJoints;
 export function drawButterfly(ctx,avatar,x,y,u,pose,p,t,reduced,waterY=Infinity,cycle=pose==='kick'?null:p,power=1,underlay=null,pitch) {
-  const oy=pose==='block'||pose==='set'?111:72;
+  const oy=pose==='block'||pose==='ready'||pose==='set'||pose==='aim'?111:72;
   const water=Math.round(2*(oy+100*(waterY-y)/u));
   // Waiting on the block and gliding up to a turn use the same sprite
   // for many frames. Reuse the working canvas without keeping an atlas.
