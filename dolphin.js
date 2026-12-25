@@ -1,5 +1,7 @@
 // The halo shares the swimmer's 100-unit skeleton and camera. A single
 // translucent layer keeps overlapping fins from turning opaque.
+import {swimTempo} from './swim.js?v=night115';
+
 const {min,max,abs,hypot}=Math;
 const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -14,9 +16,9 @@ export function dolphinLight(b) {
   if (!b.flow || b.phase==='finish' || b.phase==='choke' ||
       (b.phase==='dive' && b.p<.12)) return dark;
   if (!b.perfectFlow) return b.flow>.45?ghost:dark;
-  const entry=b.wallPace??5.4;
-  const pace=b.phase==='turn'?mix(entry,4.38+6.18*b.drive,ease(b.p)):b.phase==='wall'?entry:b.speed;
-  return b.flow<.65 || pace<5.05?ghost:full;
+  const tempo=swimTempo(b),entry=b.wallPace??5.4*tempo;
+  const pace=b.phase==='turn'?mix(entry,(4.38+6.18*b.drive)*tempo,ease(b.p)):b.phase==='wall'?entry:b.speed;
+  return b.flow<.65 || pace<5.05*tempo?ghost:full;
 }
 
 // Mid-turn the sprite changes facing. Keep all guides in the incoming

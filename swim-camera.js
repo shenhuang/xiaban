@@ -1,5 +1,7 @@
 // The race uses real metres. Project them to a long lane, easing the last
 // eight metres into a shorter glide so the wall arrives without a camera cut.
+import {swimTempo} from './swim.js?v=night115';
+
 const {min,max,sin,cos,PI,round}=Math,tau=2*PI;
 const clamp=x=>min(1,max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
@@ -13,7 +15,9 @@ function follow(x,limit,margin) {
   return x<limit-margin?x:limit-margin*(1-t)**2;
 }
 export function poolFrame(b,w,h,reduced) {
-  const {phase,stroke,speed}=b,wall=phase==='wall',turn=phase==='turn';
+  const {phase,stroke}=b,wall=phase==='wall',turn=phase==='turn';
+  // Keep the same stroke amplitude and wake at the new top speed.
+  const speed=b.speed/swimTempo(b);
   const line=round(h*.58),u=min(w*.227,h*.25,270);
   const scale=reduced?max(u*.54,w*.08):max(u*1.92,w*.27);
   const near=min(.39*u,scale),span=distance(b.poolLength,scale,near);

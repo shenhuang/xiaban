@@ -14,11 +14,15 @@ const wider={...extended,goldEnd:.88};
 const cruise={...current,speed:3.65,great:.82,good:.68};
 const recovery={...cruise,great:.95};
 const rules=b=>b.version>=4 && !b.perfectFlow?(b.version>=7?recovery:cruise):b.version>=2?current:original;
+// Keep the stopwatch and timing cues in real time. Scale the moving
+// phases together to preserve distance and oxygen spent per stroke.
+export const swimTempo=b=>b.version>=9?.9:1;
 const seconds={block:.75,false:1.2,dive:.68,kick:1.45,breath:.45,choke:1.5,wall:1.2,turn:.48};
 // Older races used the entire window followed by a 480 ms turn.
 function durationOf(b) {
   if (b.phase==='set') return b.delay;
   if (b.phase==='turn' && b.version>=3) return .225;
+  if (b.phase==='dive'||b.phase==='kick'||b.phase==='breath') return seconds[b.phase]/swimTempo(b);
   return seconds[b.phase];
 }
 const stages=['aim','block','set','false','start','dive','kick','fly','breath','drift','choke','wall','turn'];
@@ -65,7 +69,7 @@ export function swimCourse(id) {
 
 export function newSwim(course) {
   const {goldStart,goldEnd}=wider;
-  return {version:8,perfectFlow:false,flow:0,phase:'aim',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
+  return {version:9,perfectFlow:false,flow:0,phase:'aim',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
     angle:null,delay:0,falseStarts:0,reaction:null,drive:0,speed:0,meters:0,lengths:0,
     target:course.target,poolLength,oxygen:0,spent:0,goldStart,goldEnd,
     wallReady,wallStart,wallEnd,wallTap:null,result:'',resultKind:'',resultAt:0,
@@ -92,7 +96,7 @@ export function pressSwim(b,cue=idle) {
   if (b.phase==='aim') {
     b.angle=diveAngle(b.p);
     b.drive=1-.84*launchLoss(b);
-    b.speed=flight(b)/seconds.dive;
+    b.speed=flight(b)*swimTempo(b)/seconds.dive;
     feedback(b,'start',diveGrade(b.p,b.version));
     enter(b,'dive',cue);
   } else if (b.phase==='block'||b.phase==='set') {
@@ -145,7 +149,7 @@ function kickSpeed(b) {
   // Preserve the centre and both edges of the PERFECT impulse. Outside
   // that zone, a poor plant transfers progressively less of the push.
   const drive=b.version>=4?b.drive*Math.min(1,.28+b.drive):b.drive;
-  return rules(b).kick*(1.65+2.3*drive+(2+2.85*drive)*(1-b.p)**2);
+  return swimTempo(b)*rules(b).kick*(1.65+2.3*drive+(2+2.85*drive)*(1-b.p)**2);
 }
 function kick(b,cue) {
   if (b.wallPace!=null) b.wallPace=null;
@@ -185,7 +189,7 @@ export function stepSwim(b,dt,cue=idle) {
   if (b.version>=4) {
     const launch=b.phase==='dive'||b.phase==='turn'||b.phase==='kick'||
       (b.phase==='wall' && b.wallTap!==null);
-    const show=b.perfectFlow && (launch || b.flow>0 || b.speed>=4);
+    const show=b.perfectFlow && (launch || b.flow>0 || b.speed>=4*swimTempo(b));
     b.flow=show?Math.min(1,b.flow+dt/.16):b.flow<=dt/.20+1e-9?0:b.flow-dt/.20;
   }
   b.clock+=dt;
@@ -242,15 +246,16 @@ export function stepSwim(b,dt,cue=idle) {
       break;
     }
     default: {
-      const pace=rules(b);
+      const pace=rules(b),tempo=swimTempo(b);
+      if (b.phase==='fly') b.speed+=(pace.speed*tempo-b.speed)*pace.accel*tempo*dt;
+      const cadence=.45*tempo+pace.stroke*b.speed;
       if (b.phase==='fly') {
-        b.speed+=(pace.speed-b.speed)*pace.accel*dt;
         // The bar reaches yellow just after two pulls. A well-timed tap
         // plus the breath itself takes about one more stroke at race pace.
-        const duration=b.version>=2?Math.min(5,2.9/(.45+pace.stroke*b.speed)):5-2*b.speed/pace.speed;
+        const duration=b.version>=2?Math.min(5/tempo,2.9/cadence):5-2*b.speed/pace.speed;
         b.oxygen=Math.min(1,b.oxygen+dt/(b.version>=5?duration*reserve:duration));
       } else b.oxygen=b.spent*(1-b.p);
-      const strokeStep=dt*(.45+pace.stroke*b.speed);
+      const strokeStep=dt*cadence;
       b.stroke=(b.stroke+strokeStep)%1;
       if (b.breathCycle!=null) {
         b.breathCycle+=strokeStep;
@@ -271,10 +276,10 @@ export function stepSwim(b,dt,cue=idle) {
 // Validate only resumable states. A finish is terminal even if the enclosing
 // save was interrupted before it could clear its in-progress flag.
 export function validSwim(b,c) {
-  if (!b || !c || !stages.includes(b.phase) || ![undefined,2,3,4,5,6,7,8].includes(b.version)) return false;
+  if (!b || !c || !stages.includes(b.phase) || ![undefined,2,3,4,5,6,7,8,9].includes(b.version)) return false;
   if (b.version>=4 && (b.perfectFlow!==(b.result==='PERFECT') ||
       !Number.isFinite(b.flow) || b.flow<0 || b.flow>1)) return false;
-  const {kick}=rules(b);
+  const peak=maxPush*rules(b).kick*swimTempo(b);
   const {goldStart,goldEnd}=b.version>=8?wider:b.version>=5?extended:rules(b);
   const preset=swimCourse(c.level);
   const before=b.phase==='block'||b.phase==='false'||b.phase==='set';
@@ -300,8 +305,8 @@ export function validSwim(b,c) {
     b.target===preset.target && b.poolLength===poolLength && b.goldStart===goldStart &&
     b.goldEnd===goldEnd && b.wallReady===wallReady && b.wallStart===wallStart && b.wallEnd===wallEnd &&
     typeof b.held==='boolean' && [b.clock,b.time,b.phaseTime,b.meters,b.speed,b.resultAt,b.delay].every(nonnegative) &&
-    (b.wallPace==null || (nonnegative(b.wallPace)&&b.wallPace<=maxPush*kick)) &&
-    b.time<=b.clock && b.phaseTime<=b.clock && b.resultAt<=b.clock && b.speed<=maxPush*kick+1e-9 &&
+    (b.wallPace==null || (nonnegative(b.wallPace)&&b.wallPace<=peak)) &&
+    b.time<=b.clock && b.phaseTime<=b.clock && b.resultAt<=b.clock && b.speed<=peak+1e-9 &&
     b.meters<b.target && progress>=0 && progress<poolLength &&
     (b.breathCycle==null || (Number.isFinite(b.breathCycle)&&b.breathCycle>=-.58&&b.breathCycle<=.74)) &&
     [b.p,b.drive,b.stroke,b.oxygen,b.spent].every(n=>nonnegative(n)&&n<=1) &&
@@ -311,6 +316,6 @@ export function validSwim(b,c) {
     ['','start','wall','breath'].includes(b.resultKind) && ['','PERFECT','GREAT','GOOD','MISS'].includes(b.result) &&
     (b.wallTap===null || (nonnegative(b.wallTap)&&b.wallTap>=wallReady&&b.wallTap<1)) &&
     (b.phase!=='dive'||Math.abs(b.meters-flight(b)*b.p)<1e-8) &&
-    (b.phase!=='kick'||progress<=(b.lengths?0:flight(b))+maxPush*kick*seconds.kick) &&
+    (b.phase!=='kick'||progress<=(b.lengths?0:flight(b))+peak*duration) &&
     (b.phase!=='turn'||(b.lengths>0&&progress===0));
 }

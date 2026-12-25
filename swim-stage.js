@@ -1,10 +1,10 @@
-import {poolFrame,kickCycle} from './swim-camera.js?v=night111';
-import {words,wallCue,breathCue,diveCue,gradeInk} from './swim-qte.js?v=night114';
+import {poolFrame,kickCycle} from './swim-camera.js?v=night115';
+import {words,wallCue,breathCue,diveCue,gradeInk} from './swim-qte.js?v=night115';
 import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night105';
 import {drawButterfly} from './butterfly-art.js?v=night111';
-import {drawDolphin} from './dolphin.js?v=night113';
+import {drawDolphin} from './dolphin.js?v=night115';
 import {pickerBack} from './picker-header.js?v=night71';
-import {swimCourse,diveAngle,breathTarget} from './swim.js?v=night114';
+import {swimCourse,diveAngle,breathTarget,swimTempo} from './swim.js?v=night115';
 
 const {sin,PI,round,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x));
@@ -278,7 +278,7 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false) {
   drawNatatorium(c,w,h,line,u,origin,ppm,clock,reduced,f.rush);
   if (!reduced && f.pitch!=null && (phase==='dive'||b.phaseTime<.09)) entrySpray(c,b,f);
   const halo=!demo && b.flow>0?(ctx,v)=>drawDolphin(ctx,b,f,v,reduced):null;
-  swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,clock,reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity,f.power,f.beats,halo,f.pitch);
+  swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,clock*swimTempo(b),reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity,f.power,f.beats,halo,f.pitch);
   drawPoolSurface(c,w,h,line,u,origin,ppm,clock,reduced);
   c.restore();
   if (phase==='aim') diveCue(c,b,w,h,f,reduced,demo);
@@ -292,7 +292,11 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false) {
 // The teaching loops are illustrations, not copies of the live timeline.
 export function swimDemo(c,w,h,avatar,state,id,elapsed) {
   const b={...state,perfectFlow:true,flow:1,lengths:0,clock:elapsed,meters:0,wallTap:null};
-  const t=elapsed%3,stage=(phase,p,meters)=>Object.assign(b,{phase,p,meters});
+  // Leave the pointer and the wall rings on their original clocks.
+  const tempo=swimTempo(b),start=id==='dive'?1:id==='breath'?0:1.469;
+  const loop=elapsed%(start+(3-start)/tempo);
+  const t=loop<=start?loop:start+(loop-start)*tempo;
+  const stage=(phase,p,meters)=>Object.assign(b,{phase,p,meters});
   let label;
   if (id==='dive') {
     const p=clamp((t-1)/.68);
@@ -327,9 +331,9 @@ export function swimDemo(c,w,h,avatar,state,id,elapsed) {
   }
   b.stroke=(t*1.45)%1;
   b.breathCycle=id==='breath'&&t>=1.55&&t<1.89?b.stroke:null;
-  b.resultAt=b.wallTap==null?-1:elapsed-t+1.244;
+  b.resultAt=b.wallTap==null?-1:elapsed-loop+1.244;
   b.result='PERFECT';b.held=false;
-  b.speed=5;
+  b.speed=5*tempo;
   drawSwim(c,w,h,avatar,b,false,true);
   return label;
 }
