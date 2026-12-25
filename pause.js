@@ -1,8 +1,8 @@
 import {comboSteps} from './race.js?v=night102';
 import {grades,trickTier,trickPoints} from './snowboard.js?v=night92';
-import {lessonsFor} from './lessons.js?v=night117';
-import {makeDemo} from './tutorial.js?v=night118';
-import {swimTempo} from './swim.js?v=night117';
+import {lessonsFor} from './lessons.js?v=night119';
+import {makeDemo} from './tutorial.js?v=night119';
+import {swimTempo,nextFinish} from './swim.js?v=night119';
 
 function steps(container,columns) {
   for (const [label,amount] of columns) {
@@ -66,6 +66,8 @@ export function initPause($,art,motion,profile) {
     elapsed=poster?(still[clip.id]??2.5):0;
     if (poster && state.swimmer && clip.id==='breath') elapsed/=swimTempo(state.swimmer);
     if (poster && state.swimmer?.version>=11 && clip.id==='dive') elapsed=1.22;
+    if (poster && state.swimmer?.version>=12 && clip.id==='wall') elapsed=2.46;
+    if (poster && state.swimmer?.version>=12 && clip.key==='poolWall') elapsed=2.74;
     if (poster && clip.key==='poolSlip') elapsed=2.2;
     cycle=autoplay && clips?.length>1 && !poster;
     progress.hidden=!cycle;
@@ -142,9 +144,12 @@ export function initPause($,art,motion,profile) {
     state=s;
     show(false);
     $('pauseActions').hidden=!s;
+    const end=$('endSwim');
+    end.hidden=s?.swimmer?.target!==null || !!s.swimmer.stopAt;
     if (!s) return;
-    const {target,timeLimit}=s.course;
-    const title=timeLimit?'还剩 '+clock:target?'还剩 '+Math.ceil(Math.max(0,target-s.meters))+' 米':'已跑 '+Math.floor(s.meters)+' 米';
+    if (!end.hidden) end.textContent=nextFinish(s.swimmer)+' 米触壁结束';
+    const target=s.swimmer?.stopAt??s.course.target,timeLimit=s.course.timeLimit;
+    const title=timeLimit?'还剩 '+clock:target?'还剩 '+Math.ceil(Math.max(0,target-s.meters))+' 米':(s.swimmer?'已游 ':'已跑 ')+Math.floor(s.meters)+' 米';
     $('dialogTitle').textContent=title;
     $('dialogTitle').classList.toggle('long',title.length>12);
   }

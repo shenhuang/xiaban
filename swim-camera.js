@@ -1,6 +1,6 @@
 // The race uses real metres. Project them to a long lane, easing the last
 // eight metres into a shorter glide so the wall arrives without a camera cut.
-import {swimTempo,diveAngle} from './swim.js?v=night117';
+import {swimEnd,swimTempo,diveAngle} from './swim.js?v=night119';
 
 const {min,max,sin,cos,PI,round}=Math,tau=2*PI;
 const clamp=x=>min(1,max(0,x));
@@ -10,6 +10,9 @@ export const kickBeats=b=>b.version>=4&&!b.perfectFlow?(b.drive<.4?2:3):4;
 // Approximate when the extended fingertips cross the surface, from
 // 91% through a shallow dive to 58% through a steep one.
 export const diveContact=b=>b.angle==null?.67:.56+.35*Math.exp(-(b.angle-12)/17);
+// Shallow entries skim forward. A steep entry needs more lift off the
+// block before the hips roll over. Positive screen angles point down.
+export const launchHeading=entry=>(18-.75*entry)*PI/180;
 function distance(m,scale,near) {
   const d=max(0,m-42);
   return m*scale-(scale-near)*(d<=6?d*d/12:d-3);
@@ -29,7 +32,7 @@ export function poolFrame(b,w,h,reduced,finishTime=0) {
   const staging=phase==='ready'||phase==='aim'||phase==='set'||phase==='block'||phase==='start'||phase==='false';
   const end=turn||finish,length=b.lengths-(end?1:0);
   const dir=length%2?-1:1;
-  const m=b.meters-length*b.poolLength,final=(length+1)*b.poolLength===b.target;
+  const m=b.meters-length*b.poolLength,final=(length+1)*b.poolLength===swimEnd(b);
   const approach=final?b.poolLength:b.poolLength-2;
   // Keep a constant lane scale. Speed changes the action, not the position
   // of the tiles. The fade also smooths a sudden loss of momentum.
@@ -58,21 +61,23 @@ export function poolFrame(b,w,h,reduced,finishTime=0) {
   } else if (phase==='dive') {
     path=m*scale+u*(-.18+.74*p);
     dy=-.77+(.77+depth)*p-(angled?.3+2.7*steep:1.96)*p*(1-p);
-    if (angled) {
-      const thrust=-(.12+.35*steep)*ease(p*3);
-      const enter=ease((p-.27)/.38);
-      pitch=thrust*(1-enter)+angle*enter*(1-.52*ease((p-.83)/.17));
-    }
     if (b.version>=11) {
       // The front toes stay on the edge while the hips drive forwards.
       // Project the rest of the flight from the point of full extension.
       cycle=(b.angle-diveAngle(0))/(diveAngle(1)-diveAngle(0));
-      const release=ease((p-.16)/.18);
       path=p<=.16?u*(-.18+.51*(p/.16)**2):
         .33*u+(m*scale/p+.23*u)*(p-.16)/.84;
-      dy=-.77+(dy+.77)*release;
-      pitch*=release;
     } else cycle=null;
+    if (angled) {
+      // Keep the toes planted through extension. The first free movement
+      // follows the needle, then the body tips into the chosen entry.
+      const heading=launchHeading(b.angle),push=b.version>=11?.16:0;
+      const run=max(0,path/u-(push?.33:-.18));
+      const arc=-.77+Math.tan(heading)*follow(run,.62,.24);
+      dy=arc+(dy-arc)*ease((p-.30)/.26);
+      const enter=ease((p-.34)/.27);
+      pitch=heading*ease((p-push)/(.33-push))*(1-enter)+angle*enter*(1-.52*ease((p-.83)/.17));
+    }
     rush=power*ease(p*2);
   } else if (phase==='kick') {
     cycle=kickCycle(p,beats);
@@ -84,7 +89,7 @@ export function poolFrame(b,w,h,reduced,finishTime=0) {
   } else if (wall||turn) {
     // Plant both soles before the rings meet. Keep the foot position fixed
     // at the centre throughout the QTE. On contact recoil, then snap wide.
-    close=wall?ease((p-.025)/.23):1-ease((p-.19)/.78);
+    close=wall?ease((p-.025)/(b.version>=12?.30:.23)):1-ease((p-.19)/.78);
     rush=0;
     if (wall && p<.14) {
       const q=p/.14;
@@ -112,9 +117,9 @@ export function poolFrame(b,w,h,reduced,finishTime=0) {
     p=clamp(finishTime/.84);
     close=ease((finishTime-.06)/.74);
     rush=0;
-  } else if (b.target-b.meters<1.5) {
+  } else if (swimEnd(b)-b.meters<1.5) {
     pose='glide';
-    p=1-clamp((b.target-b.meters)/1.5);
+    p=1-clamp((swimEnd(b)-b.meters)/1.5);
     rush*=1-ease(p);
   } else {
     const q=b.breathCycle;

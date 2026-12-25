@@ -1,4 +1,4 @@
-import {swimTime} from './swim-stage.js?v=night118';
+import {swimTime} from './swim-stage.js?v=night119';
 import {defaultSelfName} from './self-runner.js?v=night101';
 import {snowName,goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night92';
 import {drinksFor} from './drinks.js?v=night32';
@@ -230,7 +230,7 @@ function pad(value) { return String(value).padStart(2,'0'); }
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 async function loadRecap() {
-  const suffix='?v=night111'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night119'+(exportAttempt ? '&retry='+exportAttempt : '');
   // Keep the export tools lazy. A concatenation inside import() creates a bundle glob.
   const recap='./recap.js'+suffix, qr='./vendor/qrcode-generator.js'+suffix;
   // A stalled import cannot be aborted. Let the user retry under a fresh
@@ -338,6 +338,7 @@ export function renderRun(run) {
   write('calorieLabel',snow?'障碍滑行':'净消耗');
   write('calorieUnit',snow?'米':'千卡');
   write('bestLabel',snow?'同目标最高':'最佳距离');
+  write('jumpUnit',run.swimmer && !run.swimmer.turns?'趟':'次');
   write('bestUnit',snow?'分':'km');
   document.querySelector('#retry span').textContent=snow?'再滑一次':'再跑一次';
   write('duration',[Math.floor(total/3600), Math.floor(total/60)%60, total%60].map(pad).join(':'));
@@ -350,7 +351,7 @@ export function renderRun(run) {
     write('resultScore',swimTime(b.time));
     write('comboBest',b.lengths+' 趟');
     document.getElementById('pitCount').hidden=true;
-    write('comment',b.chokes?'下一趟，进红区就换气！':b.perfectTurns===b.turns?'每次都蹬准了，像海豚一样快！':'触壁！下次再快一点。');
+    write('comment',b.chokes?'下一趟，进红区就换气！':b.turns && b.perfectTurns===b.turns?'每次都蹬准了，像海豚一样快！':'触壁！下次再快一点。');
     write('durationLabel','完赛用时');
     write('duration',swimTime(b.time));
     const aimed=b.angle!=null;
@@ -361,13 +362,13 @@ export function renderRun(run) {
     write('calories',(distance/b.time).toFixed(2));
     write('calorieUnit','m/s');
     write('liftLabel','完美换气');
-    write('finalLifts',b.perfectBreaths+' / '+b.breaths);
+    write('finalLifts',b.breaths?b.perfectBreaths+' / '+b.breaths:'0');
     write('liftUnit','次');
-    write('actionType','完美蹬壁');
-    write('jumps',b.perfectTurns+' / '+b.turns);
-    write('bestLabel','同程最快');
-    write('personalBest',swimTime(run.poolBest));
-    write('bestUnit','');
+    write('actionType',b.turns?'完美蹬壁':'游泳趟数');
+    write('jumps',b.turns?b.perfectTurns+' / '+b.turns:b.lengths);
+    write('bestLabel',b.target===null?'最远距离':'同程最快');
+    write('personalBest',b.target===null?run.poolBest:swimTime(run.poolBest));
+    write('bestUnit',b.target===null?'米':'');
     write('energyDetails',(b.reaction==null?'':'抢跳 '+b.falseStarts+' 次 · ')+'呛水 '+b.chokes+' 次');
     document.querySelector('#retry span').textContent='再游一次';
     const route=document.getElementById('route');

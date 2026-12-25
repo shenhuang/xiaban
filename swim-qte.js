@@ -1,4 +1,5 @@
-import {diveAngle,diveGrade,diveBands,breathTarget,breathGrade} from './swim.js?v=night117';
+import {diveAngle,diveGrade,diveBands,breathTarget,breathGrade} from './swim.js?v=night119';
+import {launchHeading} from './swim-camera.js?v=night119';
 
 // Draw in screen coordinates. The fixed target and the words stay legible
 // even when the camera is moving or the player has reduced motion enabled.
@@ -93,30 +94,31 @@ function tap(c,x,y,r,tint,beat,reduced) {
   c.drawImage(hand,round(-width*.425),round(tip-.36*r*(1-press)),width,height);
   c.restore();
 }
-// The needle points along the same angle the swimmer will take into
-// the water. Use the simulation clock even when extra motion is off.
+// Point along the push off the block. Label the later angle of entry
+// separately, clear of both ends of the sweep.
 export function diveCue(c,b,w,h,f,reduced,demo) {
-  const r=min(w*.455,h*.38,280),unit=max(1,r/138);
-  const x=f.x+f.u*.52,y=f.line-f.u*.66;
-  const size=min(32,max(15,min(w,h)*.054)),hintY=min(.89*h,f.line+max(1.25*f.u,r*.77));
+  const size=min(32,max(15,min(w,h)*.054));
+  const x=f.x+max(f.u*.52,f.u*.35+13),y=f.line-f.u*.77;
+  const r=max(1,min(w-x-size*4.05,h*(demo?.4:.34),280)),unit=max(demo?.72:1,r/138);
+  const hintY=min(.89*h,f.line+max(1.25*f.u,r*.77));
   if (b.phase==='ready') {
     if (!demo) words(c,b.held?'先松手，再点一下':'只有一次，进红区轻点',w*.5,hintY,size,white,w*.9);
     return;
   }
   const {greatStart:a,perfectStart:g,perfectEnd:z,greatEnd:e}=diveBands(b.version);
-  const angle=p=>diveAngle(p)*PI/180;
+  const angle=p=>launchHeading(diveAngle(p));
   const grade=diveGrade(b.p,b.version),perfect=grade==='PERFECT';
   const tint=gradeInk(grade);
   const bandWidth=max(10,.105*r);
   c.save();
   c.translate(x,y);
   c.beginPath();c.moveTo(0,0);
-  c.arc(0,0,r,angle(0),angle(1));c.closePath();
+  c.arc(0,0,r,angle(1),angle(0));c.closePath();
   c.fillStyle='#03133475';c.fill();
-  circle(c,r,bandWidth+7*unit,navy,angle(0)-.025,angle(1)+.025);
+  circle(c,r,bandWidth+7*unit,navy,angle(1)-.025,angle(0)+.025);
   for (const [lo,hi,col] of [[0,a,ice],[a,g,gold],[g,z,hot],[z,e,gold],[e,1,ice]]) {
-    circle(c,r,bandWidth,col,angle(lo)+.008,angle(hi)-.008);
-    circle(c,r+bandWidth*.33,bandWidth*.22,'#fff9',angle(lo)+.008,angle(hi)-.008);
+    circle(c,r,bandWidth,col,angle(hi)+.008,angle(lo)-.008);
+    circle(c,r+bandWidth*.33,bandWidth*.22,'#fff9',angle(hi)+.008,angle(lo)-.008);
   }
   // A fixed sight mark on the far side of the rail leaves room for
   // the moving arrowhead. Its tip touches the centre of the red arc.
@@ -146,9 +148,9 @@ export function diveCue(c,b,w,h,f,reduced,demo) {
       sin(PI*(b.p-g)/(z-g))**2,reduced);
   }
   if (!demo) {
-    const tx=.49*r;
-    band(c,tx-1.42*size,-1.55*size,2.84*size,1.47*size,navy);
-    words(c,round(diveAngle(b.p))+'°',tx,-.78*size,size,tint);
+    const tx=.52*r,ty=.15*r+1.35*size;
+    band(c,tx-2.65*size,ty-.74*size,5.3*size,1.48*size,navy);
+    words(c,'入水 '+round(diveAngle(b.p))+'°',tx,ty,size,tint);
     const hint=b.held?'先松手，再点一下':b.version>=11?'只有一次，进红区轻点':'指针进红区，轻点跳发';
     words(c,hint,w*.5-x,hintY-y,size,perfect?scarlet:white,w*.9);
   }
@@ -179,6 +181,28 @@ function focus(c,w,h,r,t) {
   shade.addColorStop(1,'#040924e6');
   c.fillStyle=shade;
   c.fillRect(-w,-h,w*2,h*2);
+  c.restore();
+}
+// Replace the oxygen display before zooming in. The moving chevrons
+// point to this length's wall. The hand appears only once a tap can count.
+export function approachCue(c,b,w,h,f,reduced,demo,finish) {
+  const s=demo?13:min(32,max(16,min(w,h)*.054)),d=f.dir;
+  const y=f.line-max(f.u*.93,s*2.62);
+  const x=max(s*3.9,min(w-s*3.9,f.meterX));
+  c.save();
+  c.translate(round(x),round(y));
+  const color=finish?ice:gold;
+  band(c,-s*3.65,-s*.84,s*7.3,s*1.68,navy);
+  band(c,-s*3.55,s*.69,s*6.96,s*.15,color);
+  words(c,finish?'最后冲刺':'准备蹬壁',-d*.84*s,-s*.06,s,white,s*4.25);
+  c.scale(d,1);
+  for(let i=0;i<3;i++) {
+    const offset=s*(1.5+i*.49);
+    c.globalAlpha=reduced?1:.32+.68*(.5+.5*cos(b.phaseTime*11-i*1.5));
+    c.strokeStyle=color;c.lineWidth=s*.21;c.beginPath();
+    c.moveTo(offset,-.43*s);c.lineTo(offset+.31*s,-.06*s);c.lineTo(offset,.31*s);
+    c.stroke();
+  }
   c.restore();
 }
 function target(c,b,r,good,reduced) {

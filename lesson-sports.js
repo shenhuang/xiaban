@@ -1,7 +1,7 @@
 // Short, reproducible examples. Replay only a local swimmer or a fixed set of
 // rails. Never advance the race, consume its random sequence or play sounds.
-import {stepSwim,pressSwim,releaseSwim,breathTarget,swimTempo} from './swim.js?v=night117';
-import {drawSwim,swimTime,swimDemo} from './swim-stage.js?v=night118';
+import {stepSwim,pressSwim,releaseSwim,breathTarget,swimTempo} from './swim.js?v=night119';
+import {drawSwim,swimTime,swimDemo} from './swim-stage.js?v=night119';
 import {drawPark} from './snow-park.js?v=night100';
 import {drawBoarder} from './boarder-art.js?v=night97';
 import {grades,trickTier,trickPoints,stepSnow,jumpSnow} from './snowboard.js?v=night92';
@@ -27,7 +27,9 @@ function pool(c,s,art,key,t) {
   const tempo=swimTempo(s.swimmer),pace=(s.swimmer.version>=2?5.4:4.5)*tempo;
   const b={...s.swimmer,perfectFlow:true,flow:1,phase:'fly',p:0,held:false,phaseTime:0,clock:0,time:0,speed:pace,
     lengths:0,meters:8,stroke:0,oxygen:0,breaths:0,chokes:0,result:'',wallTap:null,breathCycle:null};
+  delete b.stopAt;
   if (finish) {
+    b.target??=s.swimmer.stopAt??(s.swimmer.lengths+1)*b.poolLength;
     b.lengths=b.target/b.poolLength-1;
     b.meters=b.target-8;
   } else if (wall) b.meters=b.poolLength-2-1.76*pace;
@@ -58,6 +60,7 @@ function pool(c,s,art,key,t) {
   for(let i=0;i<bars;i++) c.fillRect(109+i*9,114,7,8);
   label(c,'速度',74,118,color,16);
   if (wall) {
+    if (b.phase==='approach') return '先松手';
     if (b.phase==='wall') return b.p<.5?'等重合':b.wallTap===null?'轻点':'命中';
     return b.phase==='turn'?'转身':b.result?'蹬壁加速':'靠近池壁';
   }

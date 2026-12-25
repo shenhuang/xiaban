@@ -94,6 +94,13 @@ for (const r of [builtIns[0],variants.lufei,builtIns.find(r=>r.id==='shiwu')]) {
 }
 check(variants.chen,'shanghai',{...chaseCourse,coffee:false});
 const groups=(list,id)=>list.find(l=>l.id===id)?.clips.map(l=>l.key)||[];
+for (const target of [50,250,'endless']) {
+  const course=swimCourse(target);
+  const pool=lessonsFor({course,swimmer:newSwim(course),scene:'pool'},'道具');
+  assert.equal(pool.some(l=>l.id==='wall'),target!==50);
+  assert.equal(groups(pool,'rules').includes('poolWall'),target!==50);
+  if (target==='endless') assert.match(JSON.stringify(pool),/触壁结束/);
+}
 // Saved races still use their original gun or repeating gauge.
 for (const version of [5,10,11]) {
   const course=swimCourse('easy');

@@ -1,7 +1,7 @@
 import {decodeTracks} from './beach-audio.js?v=night117';
-import {swimTempo} from './swim.js?v=night117';
-import {dolphinLight} from './dolphin.js?v=night117';
-import {kickCycle,kickBeats,diveContact} from './swim-camera.js?v=night118';
+import {swimTempo,swimEnd} from './swim.js?v=night119';
+import {dolphinLight} from './dolphin.js?v=night119';
+import {kickCycle,kickBeats,diveContact} from './swim-camera.js?v=night119';
 
 // Backing, bass and drum accents, then the bright lead and fast subdivisions.
 // One gain change per transition, including a brief break at the wall.
@@ -18,8 +18,7 @@ export const poolUnderwater=b=>b.phase==='kick'||b.phase==='choke'||b.phase==='s
 // One short mono atlas. Offsets are seconds, independent of device sample rate.
 const clips={
   block:[0,.2],entry:[.24,.56],flop:[.8416,.78],
-  left:[1.6626,.46],right:[2.1626,.55],plant:[2.7526,.34],flow:[3.1326,1.74],
-  air0:[4.9126,.294],air1:[5.2469,.302],air2:[5.5892,.302]
+  left:[1.6626,.46],right:[2.1626,.55],plant:[2.7526,.34],flow:[3.1326,1.74]
 };
 export function createSwimAudio(tone,sweep,startCue) {
   let bank,loading=false,strokeIndex=0;
@@ -27,7 +26,7 @@ export function createSwimAudio(tone,sweep,startCue) {
     if (bank || loading || !ctx?.decodeAudioData || ctx.state==='closed') return;
     loading=true;
     decodeTracks(ctx,[new URL('./assets/pool-water.wav',import.meta.url)],new AbortController(),8000)
-      .then(([buffer])=>{if(buffer.duration>=5.89) bank=buffer;})
+      .then(([buffer])=>{if(buffer.duration>=4.88) bank=buffer;})
       .catch(()=>{}) // A dry start or failed fetch still has synthesized cues.
       .finally(()=>{loading=false;});
   }
@@ -83,7 +82,7 @@ export function createSwimAudio(tone,sweep,startCue) {
     if (kind==='wall') {
       tone(660,660,.14,0,'sine',.095);
       tone(880,880,.13,.13,'sine',.095);
-      for (const t of [.15,.56]) {
+      for (const t of (b.version>=12?[.24,.76]:[.15,.56])) {
         tone(111,54,.15,t,'sine',.11);
         tone(92,50,.11,t+.095,'sine',.055);
       }
@@ -102,7 +101,7 @@ export function createSwimAudio(tone,sweep,startCue) {
     }
   }
   // Cross the same motion markers as the artwork. No timers survive a pause.
-  function motion(ctx,b,phase,p,stroke,breath,dt) {
+  function motion(ctx,b,phase,p,stroke) {
     if (b.phase==='dive') {
       const touch=diveContact(b);
       if (p<touch && b.p>=touch) {
@@ -113,8 +112,8 @@ export function createSwimAudio(tone,sweep,startCue) {
       const beats=kickBeats(b);
       if (phase==='kick' && kickCycle(p,beats)<.62 && kickCycle(b.p,beats)>=.62)
         sweep(360,1030,.28,0,.06,(.085+.11*b.drive)*(1-.55*b.p));
-    } else if (b.phase==='fly'||b.phase==='breath') {
-      if (b.target-b.meters<1.5) return; // The last stroke is a glide into the wall.
+    } else if (b.phase==='fly'||b.phase==='breath'||b.phase==='approach') {
+      if (swimEnd(b)-b.meters<1.5) return; // The last stroke is a glide into the wall.
       if (phase==='kick'||phase==='splash'||phase==='choke') play(ctx,'left',.105,1.13);
       if (b.stroke<stroke) {
         const power=Math.min(1,b.speed/(5.4*swimTempo(b)));
@@ -124,13 +123,6 @@ export function createSwimAudio(tone,sweep,startCue) {
         const rate=.86+.23*power+.062*Math.sin(take*2.4);
         if (!play(ctx,take%2?'right':'left',.029+.035*power,rate))
           sweep(1500,370,.34,0,.013,.065);
-      }
-      // A late press can place the inhale on the next pull, after 'breath'
-      // has already ended. Wait for the mouth to clear the water.
-      const age=b.clock-b.resultAt;
-      if (b.breathCycle>=.32 && age>=.065 && (breath<.32 || age-dt<.065)) {
-        if (!play(ctx,'air'+(b.breaths%3),.128,.92+.04*(b.breaths%3)))
-          sweep(560,3200,.26,0,.075,.105);
       }
     }
   }

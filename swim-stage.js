@@ -1,17 +1,17 @@
-import {poolFrame,kickCycle,diveContact} from './swim-camera.js?v=night118';
-import {words,wallCue,breathCue,diveCue,gradeInk} from './swim-qte.js?v=night118';
+import {poolFrame,kickCycle,diveContact} from './swim-camera.js?v=night119';
+import {words,wallCue,breathCue,diveCue,gradeInk,approachCue} from './swim-qte.js?v=night119';
 import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night118';
 import {drawButterfly} from './butterfly-art.js?v=night118';
-import {drawDolphin} from './dolphin.js?v=night117';
+import {drawDolphin} from './dolphin.js?v=night119';
 import {pickerBack} from './picker-header.js?v=night71';
-import {swimCourse,diveAngle,breathTarget,swimTempo,newSwim,stepSwim,pressSwim,releaseSwim} from './swim.js?v=night117';
+import {poolLimits,swimCourse,diveAngle,breathTarget,swimTempo,newSwim,stepSwim,pressSwim,releaseSwim,swimEnd} from './swim.js?v=night119';
 
 const {sin,PI,round,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
 const navy='#10183c',gold='#ffdd53',mint='#80ffef',white='#fffdf0',red='#ff7868';
 const pad=n=>String(n).padStart(2,'0');
-export const swimKey=b=>(b.version?'swim-best-v'+b.version+'-':'swim-best-')+b.target;
+export const swimKey=b=>(b.version?'swim-best-v'+b.version+'-':'swim-best-')+(b.target??'endless');
 export function swimTime(seconds) {
   const n=round(seconds*100);
   return pad(floor(n/6000))+':'+pad(floor(n/100)%60)+'.'+pad(n%100);
@@ -21,38 +21,70 @@ export function createSwimPicker(done) {
   const modal=document.createElement('dialog');
   modal.id='swimPicker';
   modal.setAttribute('aria-labelledby','swimTitle');
-  const levels=['easy','medium','hard'].map(swimCourse);
+  const {min:shortest,max:longest,step}=poolLimits;
   modal.innerHTML=`
     <div class="chase-panel choicePanel">
       <header><h2 id="swimTitle">蝶泳</h2></header>
       <div id="swimOptions">
-        <div role="group" aria-label="游泳难度">${levels.map(c=>`
-          <button type="button" class="choiceTile" data-level="${c.level}">${c.name}
-            <b>${c.target} 米</b><small>${c.target/50} 趟</small>
-          </button>`).join('')}</div>
+        <div class="choiceGroup" role="group" aria-label="游泳距离">
+          <button type="button" id="swimMinus"><span></span></button>
+          <div>
+            <output id="swimAmount" aria-label="游泳距离"></output><span id="swimUnit"> 米</span>
+            <small><span id="swimLengths"></span> 趟 × ${step} 米</small>
+            <small id="swimUnbounded">每趟 ${step} 米</small>
+          </div>
+          <button type="button" id="swimPlus"><span></span><small>无限</small></button>
+        </div>
         <div id="swimTips">
           <p><b>跳发</b> 指针一次，红区轻点</p>
           <p><b>换气</b> 黄区准备，红区轻点</p>
-          <p><b>蹬壁</b> 两圈重合再按下</p>
+          <p id="swimTurnTip"><b>蹬壁</b> 两圈重合再按下</p>
+          <p id="swimFinishTip"><b>终点</b> 触壁停表</p>
+          <p id="swimEndlessTip"><b>无限</b> 暂停可选触壁结束</p>
         </div>
       </div>
       <button type="button" class="action" id="swimSave"><span>确认模式</span></button>
     </div>`;
   document.body.append(modal);
-  const buttons=modal.querySelectorAll('[data-level]');
-  let choice;
-  function select(level) {
-    choice=levels.find(c=>c.level===level);
-    for (const b of buttons) b.setAttribute('aria-pressed',String(b.dataset.level===level));
+  const minus=modal.querySelector('#swimMinus'),plus=modal.querySelector('#swimPlus');
+  const amount=modal.querySelector('#swimAmount'),lengths=modal.querySelector('#swimLengths');
+  const turn=modal.querySelector('#swimTurnTip'),finish=modal.querySelector('#swimFinishTip');
+  let metres;
+  function select(target) {
+    metres=target;
+    const endless=metres===null;
+    amount.value=metres??'无限';
+    modal.querySelector('#swimUnit').hidden=endless;
+    lengths.textContent=endless?'':metres/step;
+    lengths.parentElement.hidden=endless;
+    modal.querySelector('#swimUnbounded').hidden=!endless;
+    modal.querySelector('#swimEndlessTip').hidden=!endless;
+    turn.hidden=metres===step;
+    finish.hidden=!turn.hidden;
+    // Disabling a focused button can send the next arrow key outside the dialog.
+    if ((metres===shortest && document.activeElement===minus) ||
+        (endless && document.activeElement===plus)) modal.focus();
+    minus.disabled=metres===shortest;
+    plus.disabled=endless;
+    plus.querySelector('small').hidden=metres!==longest;
+    minus.setAttribute('aria-label',endless?'选择 '+longest+' 米':'减少 '+step+' 米');
+    plus.setAttribute('aria-label',metres===longest?'选择无限':'增加 '+step+' 米');
   }
   function close(value) {modal.close();done(value);}
   pickerBack(modal.querySelector('h2'),'swimBack',()=>close());
-  for (const b of buttons) b.onclick=()=>select(b.dataset.level);
-  modal.querySelector('#swimSave').onclick=()=>close(choice);
-  modal.onkeydown=e=>e.stopPropagation();
+  minus.onclick=()=>select(metres===null?longest:metres-step);
+  plus.onclick=()=>select(metres===longest?null:metres+step);
+  modal.querySelector('#swimSave').onclick=()=>close(swimCourse(metres??'endless'));
+  modal.onkeydown=e=>{
+    e.stopPropagation();
+    if (e.key==='ArrowLeft'||e.key==='ArrowRight') {
+      e.preventDefault();
+      (e.key==='ArrowLeft'?minus:plus).click();
+    }
+  };
   modal.oncancel=e=>{e.preventDefault();close();};
   return {open(course){
-    select(course.level);
+    select(course.target);
     modal.showModal();
     modal.querySelector('#swimOptions').scrollTop=0;
   }};
@@ -186,12 +218,13 @@ function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas
   drawButterfly(c,avatar,0,u*dy,u,pose,p,t,reduced,0,cycle,power,underlay,pitch);
   c.restore();
 }
-export function drawPoolPreview(c,w,h,avatar,t,reduced,show=true,style='map') {
+export function drawPoolPreview(c,w,h,avatar,t,reduced,show=true,style='map',farEnd=false) {
   // The result card freezes the same grip as the end of the race.
   if (style==='report' && show) {
-    const line=round(h*.43),u=min(.85*h,.68*w),left=round(w*.5-.24*u),ppm=.4*u;
+    const line=round(h*.43),u=min(.85*h,.68*w),dir=farEnd?1:-1,ppm=.4*u;
+    const wall=round(w*.5+dir*.24*u),left=farEnd?wall-50*ppm:wall;
     drawNatatorium(c,w,h,line,u,left,ppm,t,true);
-    swimmer(c,avatar,left+.72*u,line,u,-1,0,'hang',1,0,true);
+    swimmer(c,avatar,wall-dir*.72*u,line,u,dir,0,'hang',1,0,true);
     drawPoolSurface(c,w,h,line,u,left,ppm,t,true);
     return;
   }
@@ -306,6 +339,7 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false,finishTime=0) {
   if (finish && !reduced && finishTime<1.75) finishWake(c,f,finishTime);
   c.restore();
   if (phase==='aim'||phase==='ready') diveCue(c,b,w,h,f,reduced,demo);
+  if (phase==='approach') approachCue(c,b,w,h,f,reduced,demo,(b.lengths+1)*b.poolLength===swimEnd(b));
   if (wall||turn) wallCue(c,b,w,h,f,reduced,demo);
   if (demo) {
     if (phase==='fly'||phase==='breath') breathCue(c,b,w,h,f,reduced,true);
@@ -315,6 +349,18 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false,finishTime=0) {
 
 // The teaching loops are illustrations, not copies of the live timeline.
 export function swimDemo(c,w,h,avatar,state,id,elapsed) {
+  if (state.version>=12 && id==='wall') {
+    const b={...newSwim(swimCourse()),phase:'fly',meters:42,speed:4.05,flow:1,perfectFlow:true};
+    for(let i=0;i<round(elapsed%5*120);i++) {
+      if (b.phase==='wall' && b.wallTap===null && b.p>=(b.wallStart+b.wallEnd)/2) {
+        pressSwim(b);
+        releaseSwim(b);
+      }
+      stepSwim(b,1/120);
+    }
+    drawSwim(c,w,h,avatar,b,false,true);
+    return b.phase==='approach'?'准备':b.phase==='wall'?'等两圈重合':b.phase==='turn'?'轻点':'';
+  }
   if (state.version>=11 && (id==='dive'||id==='poolSlip')) {
     // Both demonstrations play the real, single-pass launch from the
     // same stance. Only the successful one receives a tap.

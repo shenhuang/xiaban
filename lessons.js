@@ -29,7 +29,8 @@ export function lessonActions(s) {
       {id:'dive',label:'跳发',tip:'指针进红区时轻点，起跳开始计时',note:s.swimmer.version>=8?'红区最快，同色同速':'红区中心最快，黄区次之'}:
       {id:'dive',label:'跳发',tip:'看到「出发」或听到枪响再轻点',note:'越快越好，抢跳会重新出发'},
     {id:'breath',label:'换气',tip:'自动游，轻点一次换一口气',note:s.swimmer.version>=7?'黄区准备，红区保速，耗尽呛水':'进红区再点能保速，耗尽就会呛水'},
-    {id:'wall',label:'蹬壁',tip:'到墙边，两圈重合时点一下',note:'一直按着不算，转身后自动游'}
+    ...s.swimmer.target===50?[]:[{id:'wall',label:'蹬壁',tip:'到墙边，两圈重合时点一下',
+      note:s.swimmer.version>=12?'预告时先松手，看到圈再点':'一直按着不算，转身后自动游'}]
   ];
   if (s.board) return [
     {id:'rail',label:'上轨',tip:'轻点跳上障碍，滑到斜纹再跳',note:'斜纹起跳 +'+edgePoints+' 分，提速 2 km/h'},
@@ -64,10 +65,10 @@ function rules(s) {
   const run=(...args)=>add('run',...args);
   if (s.swimmer) {
     if (s.swimmer.version>=11) sport('poolSlip','脚滑','指针走完还没点，会脚滑落水');
-    sport('poolFinish','计时','每趟 50 米，最后触壁停表');
+    sport('poolFinish','计时',s.swimmer.target===null?'无限游，暂停可选触壁结束':'每趟 50 米，最后触壁停表');
     sport('poolAir','氧气','越快越费氧，呛水后重新加速');
     sport('poolBreath','换气',s.swimmer.version>=7?'红区保速，黄区保留 95% 速度':'红区轻点保速，早按会减速');
-    sport('poolWall','转身','只判第一下，双圈越近蹬得越快');
+    if (s.swimmer.target!==50) sport('poolWall','转身','只判第一下，双圈越近蹬得越快');
     return clips;
   }
   if (s.board) {

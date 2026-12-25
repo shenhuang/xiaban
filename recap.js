@@ -107,7 +107,7 @@ function poster(run,qrcode,link,code) {
   c.drawImage($('route'),20,327,320,112);
   const fields=run.swimmer?[
     ['完赛用时',value('duration')],[value('paceLabel'),value('pace')+value('paceUnit')],['平均速度',value('calories')+' m/s'],
-    ['完美换气',value('finalLifts')],['完美蹬壁',value('jumps')],['同程最快',value('personalBest')]
+    ['完美换气',value('finalLifts')],[value('actionType'),value('jumps')+value('jumpUnit')],[value('bestLabel'),value('personalBest')+value('bestUnit')]
   ]:run.board?[
     ['滑雪时长',value('duration')],['空中转体',value('pace')+'圈'],['障碍滑行',value('calories')+'米'],
     ['滑上障碍',value('finalLifts')+'次'],['跳跃次数',value('jumps')+'次'],['同目标最高',value('personalBest')+'分']

@@ -1,11 +1,11 @@
-import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim} from './swim.js?v=night117';
+import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim,nextFinish} from './swim.js?v=night119';
 import {nextPoolPose,poolHomeFrame,drawPoolHome} from './swim-home.js?v=night118';
-import {createSwimAudio,poolMix,poolUnderwater} from './swim-audio.js?v=night118';
-import {drawSwim,drawPoolPreview,poolPortrait,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night118';
+import {createSwimAudio,poolMix,poolUnderwater} from './swim-audio.js?v=night119';
+import {drawSwim,drawPoolPreview,poolPortrait,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night119';
 import {drawTetheredBuddy,buddyLead,buddyDelay} from './companion.js?v=night100';
 import {juice,juiceIcon,drawJuice,takeJuice,showJuice} from './juice.js?v=night99';
-import {lessonActions} from './lessons.js?v=night117';
-import {initPause} from './pause.js?v=night118';
+import {lessonActions} from './lessons.js?v=night119';
+import {initPause} from './pause.js?v=night119';
 import {snowOpponent} from './snow-replay.js?v=night92';
 import {drawSnowStage} from './snow-stage.js?v=night97';
 import {selfKind} from './self-runner.js?v=night101';
@@ -44,7 +44,7 @@ import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,creat
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night117';
+import {createPersistence} from './persistence.js?v=night119';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,chargeCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night99';
@@ -59,10 +59,10 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,crawlCr
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {canPool, canSnow, isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, mealInterval, mealSeconds, foodFor, pickupKind, punchInterval, punchCapacity} from './race.js?v=night102';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night102';
-import {createMapPicker} from './map-picker.js?v=night118';
+import {createMapPicker} from './map-picker.js?v=night119';
 import {createModePicker} from './modes.js?v=night112';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night118';
+import {renderRun} from './summary.js?v=night119';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night102';
 import {drawStadium} from './stadium.js?v=night74';
@@ -202,11 +202,11 @@ function showMaps(scene) {
   },selections.tide());
 }
 let poolPose,poolLayout;
-let poolMode=swimCourse(readPreference('pool-mode','easy'));
+let poolMode=swimCourse(readPreference('pool-mode','200'));
 const poolPicker=createSwimPicker(course=>{
   if (course) {
     poolMode=course;
-    storePreference('pool-mode',course.level);
+    storePreference('pool-mode',String(course.level));
   }
   returnHome();
 });
@@ -1189,6 +1189,7 @@ function modeTo(value,initialRunner=selectedRunner) {
   $('punchMeter').hidden=!onTrack || sprint || !state.runner.power;
   $('points').hidden = !state.board && state.course.weights==='none';
   $('homeLevel').hidden = value !== 'ready';
+  $('score').querySelector('.unit').hidden=value==='ready' && !!state.swimmer && state.course.target===null;
   if (state.swimmer) {
     $('record').hidden=onTrack;
     $('raceClock').hidden=!onTrack;
@@ -1196,7 +1197,7 @@ function modeTo(value,initialRunner=selectedRunner) {
   }
   syncMusic();
   if (value === 'ready') {
-    if (state.swimmer) $('distance').textContent=state.course.target;
+    if (state.swimmer) $('distance').textContent=state.course.target??'无限';
     scareAt=state.seal && state.scene!=='playland' && !isDrinkTrack(state.course) && !motionPreference.matches ? idle+8+Math.random()*4 : Infinity;
     choose.setAttribute('aria-label','选择角色，当前角色'+state.runner.name);
     const mapButton=$('chooseMap');
@@ -1204,12 +1205,12 @@ function modeTo(value,initialRunner=selectedRunner) {
     const mapLabel=mapNames[state.scene]+(state.course.tide?'·'+tideNames[state.course.tide]:'');
     mapButton.querySelector('small').textContent=mapLabel;
     mapButton.setAttribute('aria-label','地图选择，当前为'+mapLabel+(sprint?'，切换地图将退出竞速':''));
-    $('homeLevel').querySelector('span').textContent = rival ? '退出挑战' : sprint && selectedMode.hurdles ? '跨栏' : state.board?snowName(state.runner):state.course.name;
+    $('homeLevel').querySelector('span').textContent = rival ? '退出挑战' : sprint && selectedMode.hurdles ? '跨栏' : state.swimmer?'距离':state.board?snowName(state.runner):state.course.name;
     $('launch').classList.toggle('duel',!!rival);
     start.querySelector('span').textContent=rival?'开始挑战':state.swimmer?'开始游泳':state.board?'开始滑雪':state.chase?'快跑！':'现在出发';
     difficulty.querySelector('span').textContent=rival?'挑战详情':state.chase || state.board?'自定义':'模式选择';
-    const target=state.swimmer?state.course.target+' 米蝶泳':state.course.timeLimit ? durationLabel(state.course.timeLimit) : state.course.target===null ? '无限' : state.course.target/1000+' 公里';
-    const label=state.board?(rival?'挑战详情，':'自定义')+snowName(state.runner)+'，当前为'+goalName(state.course):(rival?'挑战详情，':state.chase?'自定义，当前为':'模式选择，当前为')+state.course.name+(state.course.hurdles?'跨栏':'')+'，'+target;
+    const target=state.swimmer?state.course.name+'蝶泳':state.course.timeLimit ? durationLabel(state.course.timeLimit) : state.course.target===null ? '无限' : state.course.target/1000+' 公里';
+    const label=state.swimmer?'选择距离，当前为'+target:state.board?(rival?'挑战详情，':'自定义')+snowName(state.runner)+'，当前为'+goalName(state.course):(rival?'挑战详情，':state.chase?'自定义，当前为':'模式选择，当前为')+state.course.name+(state.course.hurdles?'跨栏':'')+'，'+target;
     canvas.setAttribute('aria-label',state.runner.name+'。'+trackInstructions(state));
     difficulty.setAttribute('aria-label',label);
     $('homeLevel').setAttribute('aria-label',rival?'退出挑战':label);
@@ -1259,14 +1260,14 @@ function modeTo(value,initialRunner=selectedRunner) {
     $('reportAvatar').src=state.swimmer || state.board?avatar.toDataURL():avatarUrl(state.runner,state.scene);
     $('reportAvatar').alt=state.runner.name;
     renderRun({
-      swimmer:state.swimmer,poolBest:state.swimmer && readPreference(swimKey(state.swimmer),state.time),
+      swimmer:state.swimmer,poolBest:state.swimmer && readPreference(swimKey(state.swimmer),state.course.target===null?state.meters:state.time),
       board:state.board,personalScore:state.board?readPreference(goalKey(state.course,state.board),0):null,
       chase:state.chase,challengeUrl:state.chase || state.swimmer?null:makeChallengeUrl(state),duelResult:resultAgainst(state,rival),
       district: state.swimmer?'室内泳池':state.board?'室内雪场':state.scene==='stadium'?'江湾体育场':state.scene==='playland'?'淘气堡':state.scene==='beach'?'海岛':districtAt(meters(),state.course.target===null,state.scene==='tokyo',state.scene==='festival',state.scene==='christmas',state.scene==='romance'), distance:meters(), best,
       lightShow:state.loveShow, runner:state.runner, scene:state.scene, culprit:state.culprit, lives:state.lives, thoughtHeals:state.thoughtHeals,
       avatar,
       drawBackdrop(ctx,w,h,header=false) {
-        if (state.swimmer) drawPoolPreview(ctx,w,h,art['surf-avatar'],.25,true,!header,'report');
+        if (state.swimmer) drawPoolPreview(ctx,w,h,art['surf-avatar'],.25,true,!header,'report',state.swimmer.lengths%2===1);
         else if (state.board) drawSnowHall(ctx,w,h,h*.84,h*.23,state.time,state.distance,w*.22);
         else if (state.scene==='stadium') drawStadium(ctx,w,h,Math.round(h*.85),0,0,state.time,state.course.duel?.seed);
         else if (state.scene==='playland') drawPlayland(ctx,w,h,h*.88,80,state.time,state.distance,state.sea?.wet);
@@ -1341,7 +1342,8 @@ function updateProgress() {
   if (s.swimmer) {
     const value=swimTime(s.time);
     if ($('remainingTime').textContent!==value) $('remainingTime').textContent=value;
-    const split=$('poolSplit'),lap=Math.min(s.swimmer.lengths+1,s.course.target/50)+' / '+s.course.target/50+' 趟';
+    const split=$('poolSplit'),leg=s.swimmer.lengths+(s.finished?0:1);
+    const lap=s.swimmer.stopAt?'最后一趟':s.course.target===null?'第 '+leg+' 趟':leg+' / '+s.course.target/50+' 趟';
     if (split.textContent!==lap) split.textContent=lap;
     const speed=$('poolSpeed');
     const text=s.swimmer.speed.toFixed(1);
@@ -1402,7 +1404,7 @@ function updateLiftCount() {
 function updateHud() {
   updateLiftCount();
   const record=state.swimmer && Number(readPreference(swimKey(state.swimmer),0));
-  $('recordTotal').textContent = state.swimmer?(record?swimTime(record):'蝶泳'):state.board?goalName(state.course):km(best)+' km';
+  $('recordTotal').textContent = state.swimmer?(record?(state.course.target===null?record+' 米':swimTime(record)):'蝶泳'):state.board?goalName(state.course):km(best)+' km';
   updateProgress();
   if (state.swimmer || isSprint(state.course)) return;
   heartRow(hearts,state.lives,state.board?4:state.runner.maxLives);
@@ -1655,7 +1657,7 @@ function offerRun(scan=false,resolved=null) {
   $('resumeWho').textContent=runner.name+' · '+map[s.scene];
   $('resumeTitle').textContent=s.swimmer?'上次游泳还没结束':s.board?'上次滑雪还没结束':'上次夜跑还没结束';
   $('continueRun').querySelector('span').textContent=s.swimmer?'继续游泳':s.board?'继续滑雪':'继续夜跑';
-  $('resumeKm').textContent=s.swimmer?Math.floor(s.meters)+' / '+course.target+' 米':s.board?s.score+' 分':km(s.meters)+' km';
+  $('resumeKm').textContent=s.swimmer?Math.floor(s.meters)+(course.target===null?'':' / '+course.target)+' 米':s.board?s.score+' 分':km(s.meters)+' km';
   const title=s.board?(course.duel?.locked?'滑雪挑战':snowName(runner))+' · '+goalName(course):course.duel?.locked?'幽灵挑战':course.id==='sprint'?'竞速':course.timeLimit?'限时':course.name;
   $('resumeMeta').textContent=title+(course.hurdles?'跨栏':'')+' · '+(s.swimmer?swimTime(s.time):course.timeLimit ? '还剩 '+remainingTime(s) : '剩余 '+s.lives+' 颗心');
   restoreDialog.showModal();
@@ -2244,7 +2246,7 @@ function poolCue(kind) {
   if (canPlayCue()) swimAudio.cue(synth,kind,state.swimmer);
 }
 function updatePool(s,dt) {
-  const b=s.swimmer,phase=b.phase,stroke=b.stroke,p=b.p,breath=b.breathCycle;
+  const b=s.swimmer,phase=b.phase,stroke=b.stroke,p=b.p;
   if (s.finished) {
     // Only the wall hold advances. The race and its record ended on contact.
     if (document.hidden) return;
@@ -2257,13 +2259,14 @@ function updatePool(s,dt) {
   s.meters=b.meters;
   if (b.phase!==phase) selectMusic.setUnderwater(poolUnderwater(b));
   selectMusic.setPoolMix(poolMix(b));
-  if (canPlayCue()) swimAudio.motion(synth,b,phase,p,stroke,breath,dt);
+  if (canPlayCue()) swimAudio.motion(synth,b,phase,p,stroke);
   if (b.phase==='finish') {
     s.finished=true;
     s.touchTime=0;
     pause.hidden=true;
     const key=swimKey(b),previous=Number(readPreference(key,0));
-    if (!(previous>0) || previous>b.time) storePreference(key,b.time);
+    if (b.target===null) storePreference(key,Math.max(previous,b.meters));
+    else if (!(previous>0) || previous>b.time) storePreference(key,b.time);
     saves.clear();
     releaseInput();
     updateProgress();
@@ -3738,6 +3741,14 @@ function returnHome(prepared) {
   show();
 }
 pause.addEventListener('click',suspend);
+$('endSwim').addEventListener('click',()=>{
+  const b=state?.swimmer;
+  if (mode!=='paused' || b?.target!==null || b.stopAt) return;
+  b.stopAt=nextFinish(b);
+  checkpoint(true);
+  updateProgress();
+  resume();
+});
 $('pauseHome').addEventListener('click',()=>{
   if (mode!=='paused') return;
   unlockGuest(state);

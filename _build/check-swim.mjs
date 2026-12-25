@@ -6,7 +6,7 @@ import {dolphinLight} from '../dolphin.js';
 import {builtIns,surfer} from '../runners.js';
 import {createSelections,allowedMap,defaultMap,defaultMode} from '../selections.js';
 import {sceneFor} from '../race.js';
-import {newSwim,diveGrade,swimCourse,pressSwim,releaseSwim,stepSwim,validSwim} from '../swim.js';
+import {newSwim,diveGrade,swimCourse,pressSwim,releaseSwim,stepSwim,validSwim,nextFinish,wallDuration} from '../swim.js';
 
 const dt=1/120, easy=swimCourse();
 // Picking a new poolside action belongs to entering the menu. Reflow
@@ -119,7 +119,7 @@ for (const [ticks,grade] of [[0,'PERFECT'],[24,'PERFECT'],[25,'GREAT'],[42,'GREA
 // One wind-up and exactly one pass. A press before the gauge appears
 // cannot be carried across the boundary or retriggered by restoring a save.
 const ready=newSwim(easy);
-assert.equal(ready.version,11);
+assert.equal(ready.version,12);
 assert.equal(ready.phase,'ready');
 const aim=snapshot(ready),launchEvents=[],record=kind=>launchEvents.push(kind);
 tick(aim,77,record);
@@ -299,7 +299,7 @@ tick(currentFly,72);tap(currentFly);until(currentFly,'fly');
 // A slower stroke covers the same distance on the same oxygen budget.
 // Measure elapsed time on the real race clock, including the underwater leg.
 for (const [version,tempo,diveTicks,kickTicks,breathTicks] of [[8,1,82,174,54],[9,.9,91,194,60],[10,.75,109,232,72],[11,.75,109,232,72]]) {
-  const b=snapshot(version===11?aim:oldAim(easy,version));
+  const b=snapshot(version===11?{...aim,version}:oldAim(easy,version));
   tick(b,72);
   near(b.p,.5);
   tap(b);
@@ -739,9 +739,9 @@ for (const [level,metres] of [['easy',200],['medium',400],['hard',800]]) {
   const course=swimCourse(level);
   assert.equal(course.target,metres);
   const b=race(course);
-  assert.equal(swimKey(b),'swim-best-v11-'+metres);
+  assert.equal(swimKey(b),'swim-best-v12-'+metres);
   assert.equal(swimKey(legacy(b)),'swim-best-'+metres);
-  for(let version=2;version<=10;version++) assert.equal(swimKey({...b,version}),'swim-best-v'+version+'-'+metres);
+  for(let version=2;version<=11;version++) assert.equal(swimKey({...b,version}),'swim-best-v'+version+'-'+metres);
   assert.equal(b.chokes,0);
   assert.equal(b.perfectBreaths,b.breaths);
   const previous=race(course,.96,oldAim(course,8));
@@ -749,9 +749,11 @@ for (const [level,metres] of [['easy',200],['medium',400],['hard',800]]) {
   const v9=race(course,.96,oldAim(course,9));
   assert.equal(v9.breaths,previous.breaths);
   assert.ok(v9.time>previous.time*1.09 && v9.time<previous.time*1.11);
-  assert.equal(b.breaths,v9.breaths);
-  assert.ok(b.time>v9.time*1.17 && b.time<v9.time*1.20);
-  near(b.time,race(course,.96,oldAim(course,10)).time);
+  const v11=race(course,.96,{...newSwim(course),version:11});
+  assert.equal(v11.breaths,v9.breaths);
+  assert.ok(v11.time>v9.time*1.17 && v11.time<v9.time*1.20);
+  near(v11.time,race(course,.96,oldAim(course,10)).time);
+  assert.ok(b.time<v11.time && b.breaths<=v11.breaths);
   const yellowRun=race(course,.82);
   assert.ok(yellowRun.time>b.time && yellowRun.breaths>0 && !yellowRun.perfectBreaths && !yellowRun.chokes);
   const old=race(course,.82,legacy(oldStart(course)));
@@ -798,6 +800,85 @@ for (const [level,metres] of [['easy',200],['medium',400],['hard',800]]) {
     const late=race(course,1);
     assert.ok(late.time>b.time && late.chokes>0);
   }
+}
+
+// Every length, including a finish at the far end, is playable. Preserve
+// the original three course descriptors when resuming a pre-stepper save.
+assert.equal(swimCourse().target,200);
+for (const [level,name,target] of [['easy','简单',200],['medium','中等',400],['hard','困难',800]]) {
+  const c=swimCourse(level);
+  assert.deepEqual(c,swimCourse(String(target)));
+  snapshot({...newSwim(c),version:11},{...c,name,level});
+}
+for (const meters of [0,49,51,225,850,'bogus']) assert.deepEqual(swimCourse(meters),easy);
+for(let meters=50;meters<=800;meters+=50) {
+  const course=swimCourse(meters),b=race(course);
+  assert.equal(b.meters,meters);
+  assert.equal(swimKey(b),'swim-best-v12-'+meters);
+  const f=poolFrame(b,390,844,false,1.4);
+  assert.equal(f.dir,meters%100?1:-1);
+  near(f.x+f.dir*.72*f.u,f.wallX);
+}
+
+// A PERFECT at either edge of the wall window still exits at top speed.
+// A warning never steals a yellow/red breath or accepts a stale press.
+for (const point of [.50,.62,.74]) {
+  const b=copy(currentFly);
+  near(b.speed,4.05);
+  let warning;
+  while (b.phase!=='wall') {
+    control(b,.98);
+    const before=b.oxygen;
+    tick(b);
+    if (b.phase==='approach' && !warning) {
+      assert.ok(before<b.goldStart);
+      warning=snapshot(b);
+      pressSwim(b);
+    }
+    near(b.speed,4.05);
+    assert.equal(dolphinLight(b).level,2);
+  }
+  assert.ok(b.time-warning.time>=1.08);
+  assert.equal(b.breaths,warning.breaths);
+  assert.equal(b.oxygen,0);
+  near(wallDuration(b),1.6);
+  tick(b,96);
+  pressSwim(b);
+  assert.equal(b.wallTap,null);
+  releaseSwim(b);
+  tick(b,Math.floor(point*wallDuration(b)/dt)-96);
+  tap(b);
+  assert.equal(b.result,'PERFECT');
+  const saved=snapshot(b);
+  until(saved,'kick');
+  assert.ok(saved.speed>6);
+  while(saved.phase==='kick') {
+    assert.ok(saved.speed>=4.05);
+    assert.equal(dolphinLight(saved).level,2);
+    tick(saved);
+  }
+  near(saved.speed,4.05);
+}
+{
+  const course=swimCourse('endless'),b=newSwim(course);
+  assert.equal(b.target,null);
+  assert.equal(swimKey(b),'swim-best-v12-endless');
+  assert.equal(validSwim({...b,stopAt:25},course),false);
+  for(let i=0;i<40000 && b.meters<855;i++) {
+    control(b,.95);
+    tick(b);
+  }
+  assert.equal(b.lengths,17);
+  b.stopAt=nextFinish(b);
+  const saved=snapshot(b,course);
+  for(let i=0;i<4000 && saved.phase!=='finish';i++){
+    control(saved,.95);
+    tick(saved);
+  }
+  assert.equal(saved.phase,'finish');
+  assert.equal(saved.meters,900);
+  assert.equal(saved.turns,17);
+  assert.equal(swimKey(saved),swimKey(b));
 }
 
 // Optional CPU measurement, separate from correctness checks. No pass/fail
