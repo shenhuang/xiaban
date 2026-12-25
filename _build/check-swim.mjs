@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {poolFrame,kickCycle} from '../swim-camera.js';
 import {swimKey} from '../swim-stage.js';
+import {nextPoolPose,poolHomeFrame} from '../swim-home.js';
 import {dolphinLight} from '../dolphin.js';
 import {builtIns,surfer} from '../runners.js';
 import {createSelections,allowedMap,defaultMap,defaultMode} from '../selections.js';
@@ -8,6 +9,27 @@ import {sceneFor} from '../race.js';
 import {newSwim,diveGrade,swimCourse,pressSwim,releaseSwim,stepSwim,validSwim} from '../swim.js';
 
 const dt=1/120, easy=swimCourse();
+// Picking a new poolside action belongs to entering the menu. Reflow
+// during a visit must not consume a pick or repeat the previous action.
+{
+  let last;
+  for(let i=0;i<30;i++) {
+    const seen=new Set();
+    for(let j=0;j<3;j++) {
+      const pose=nextPoolPose();
+      assert.notEqual(pose,last);
+      seen.add(pose);
+      last=pose;
+      for(const [w,h,limit] of [[390,844,738],[320,480,401],[410,270,205],[768,1024,887]]) {
+        const f=poolHomeFrame(w,h,pose,limit);
+        assert.equal(f.pose,pose);
+        assert.ok(f.top<f.y && f.y<f.bottom && f.bottom<limit);
+        assert.ok(f.x-(pose==='stretch'?.53:.39)*f.u>0 && f.wall<w*.5);
+      }
+    }
+    assert.deepEqual(seen,new Set(['bench','edge','stretch']));
+  }
+}
 assert.equal(defaultMap(surfer),'beach');
 for (const runner of builtIns) {
   assert.equal(allowedMap(runner,'pool'),runner===surfer);
@@ -736,6 +758,33 @@ for (const [level,metres] of [['easy',200],['medium',400],['hard',800]]) {
   assert.ok(old.time/old.lengths>11 && old.time/old.lengths<13);
   assert.equal(old.version,undefined);
   if (level==='easy') {
+    // The stopwatch and swimmer freeze on contact. Only the presentation
+    // clock moves the camera and brings the legs underneath the swimmer.
+    const stopped=Object.freeze(copy(b));
+    const incoming={...b,phase:'fly',lengths:b.lengths-1};
+    for (const [w,h] of [[320,136],[320,480],[390,844],[410,270],[844,390],[768,1024],[1366,290]]) {
+      for (const reduced of [false,true]) {
+        const approach=poolFrame(incoming,w,h,reduced);
+        assert.equal(approach.pose,'glide');
+        let previous=1;
+        for (const t of [0,.18,.4,.65,.84,1.9,9]) {
+          const f=poolFrame(stopped,w,h,reduced,t);
+          assert.equal(f.pose,'hang');
+          assert.equal(f.dir,approach.dir);
+          near(f.x,approach.x);
+          near(f.origin,f.wallX);
+          near(f.x+f.dir*.72*f.u,f.wallX);
+          if (!t) near(f.p,0);
+          if (t>=.84) near(f.p,1);
+          if (reduced||!t) near(f.zoom,1);
+          else if (t>=.84) assert.ok(f.zoom>1.5);
+          assert.ok(f.zoom>=previous);
+          previous=f.zoom;
+          assert.ok(f.targetX-f.wallX*f.zoom<=1e-8 && f.targetX+(w-f.wallX)*f.zoom>=w-1e-8);
+          assert.ok(f.targetY-f.wallY*f.zoom<=1e-8 && f.targetY+(h-f.wallY)*f.zoom>=h-1e-8);
+        }
+      }
+    }
     const slipped=race(course,.96,snapshot(fallen));
     assert.ok(slipped.time>b.time && slipped.perfectBreaths>0 && !slipped.chokes);
     assert.equal(slipped.angle,null);

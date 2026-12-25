@@ -33,11 +33,64 @@ function circle(c,r,d,col,start=0,end=tau) {
   c.lineWidth=d;
   c.stroke();
 }
-function tap(c,text,x,y,size,color) {
+// The same pixel glove for all three gestures. Keep the fingertip over
+// the mark while the wrist lifts, compresses and springs back.
+let hand;
+function glove() {
+  const img=document.createElement('canvas');
+  img.width=20;img.height=22;
+  const c=img.getContext('2d'),ink={x:'#161431',w:'#fffff7',s:'#a3c2eb',d:'#5677ac'};
+  [
+    '       xxx',
+    '      xwwwx',
+    '      xwwwx',
+    '      xwwwx',
+    '      xwwwx',
+    '      xwwwxxxx',
+    '      xwwwxwwxxxx',
+    '      xwwwxwwxwwxxx',
+    '  xxx xwwwxwwxwwxwsx',
+    ' xwwwxxwwwswwswwswsx',
+    ' xwwwwxwwwwwwwwwwwsx',
+    ' xswwwwwwwwwwwwwwwsx',
+    '  xswwwwwwwwwwwwwssx',
+    '   xswwwwwwwwwwwwssx',
+    '    xswwwwwwwwwwssx',
+    '     xwwwwwwwwwssx',
+    '      xssssssssdxx',
+    '      xxxxxxxxxxx',
+    '      xwwwwwwwwsx',
+    '      xssssssssdx',
+    '      xxxxxxxxxxx'
+  ].forEach((row,y)=>[...row].forEach((key,x)=>{
+    if(key!==' ') {c.fillStyle=ink[key];c.fillRect(x,y,1,1);}
+  }));
+  return img;
+}
+function tap(c,x,y,r,tint,beat,reduced) {
+  const press=reduced?1:clamp(beat),tip=-.27*r;
+  const width=round(max(18,r*1.17)*(1-.09*press)),height=round(width*1.1);
   c.save();
   c.translate(x,y);
-  c.transform(1,0,-.13,1,0,0);
-  words(c,text,0,0,size,color,size*2.3);
+  c.imageSmoothingEnabled=false;
+  c.save();
+  c.globalAlpha*=clamp(press*3);
+  c.translate(0,tip);
+  const radius=r*(.18+.09*press);
+  circle(c,radius,max(3,.16*r),navy);
+  circle(c,radius,max(1.5,.084*r),tint);
+  if (press>.38) {
+    c.beginPath();
+    for(const a of [-1,0,1]) {
+      const u=sin(a),v=-cos(a),end=r*(.44+.15*press);
+      c.moveTo(u*r*.37,v*r*.37);c.lineTo(u*end,v*end);
+    }
+    c.lineWidth=max(3,r*.15);c.strokeStyle=navy;c.stroke();
+    c.lineWidth=max(1.6,r*.075);c.strokeStyle=tint;c.stroke();
+  }
+  c.restore();
+  hand ||= glove();
+  c.drawImage(hand,round(-width*.425),round(tip-.36*r*(1-press)),width,height);
   c.restore();
 }
 // The needle points along the same angle the swimmer will take into
@@ -87,13 +140,15 @@ export function diveCue(c,b,w,h,f,reduced,demo) {
   circle(c,6*unit,9*unit,navy);
   circle(c,6*unit,3*unit,tint);
   circle(c,1.5*unit,3*unit,white);
+  if (perfect && !b.held) {
+    const mark=r+size*2.46;
+    tap(c,mark*cos(angle(.5)),mark*sin(angle(.5)),size*(demo?1.22:1.56),scarlet,
+      sin(PI*(b.p-g)/(z-g))**2,reduced);
+  }
   if (!demo) {
     const tx=.49*r;
     band(c,tx-1.42*size,-1.55*size,2.84*size,1.47*size,navy);
     words(c,round(diveAngle(b.p))+'°',tx,-.78*size,size,tint);
-    const pulse=perfect&&!reduced?sin(PI*(b.p-g)/(z-g)):0;
-    if (perfect && !b.held) tap(c,'TAP',(r+size*2.46)*cos(angle(.5)),(r+size*2.46)*sin(angle(.5)),
-      size*(.91+.17*pulse),scarlet);
     const hint=b.held?'先松手，再点一下':b.version>=11?'只有一次，进红区轻点':'指针进红区，轻点跳发';
     words(c,hint,w*.5-x,hintY-y,size,perfect?scarlet:white,w*.9);
   }
@@ -150,10 +205,8 @@ function target(c,b,r,good,reduced) {
     const a=i*PI*.5+.29;
     circle(c,moving+d*1.97,d*.78,white,a,a+.91);
   }
-  const pulse=reduced?0:(.5+.5*cos(tau*diff/.21))**2;
-  const size=r*(.56+.225*pulse);
-  if(b.held) tap(c,'松手',0,0,r*.52,red);
-  else if(b.p>=b.wallReady) tap(c,'TAP',0,0,size,good?white:color);
+  if(b.held) words(c,'松手',0,0,r*.52,red);
+  else if(b.p>=b.wallReady) tap(c,0,0,r*.88,color,(.5+.5*cos(tau*diff/.21))**2,reduced);
 }
 export function wallCue(c,b,w,h,f,reduced,demo) {
   const {targetX:x,targetY:y,close}=f,wall=b.phase==='wall';
@@ -201,8 +254,8 @@ export function breathCue(c,b,w,h,f,reduced,demo) {
   const late=!breathing && n>stop,prepare=!breathing && n>=a && n<target;
   const size=demo?11:min(29,max(15,min(w,h)*.046));
   const span=min(w*.48,size*10),d=max(7,round(size*.65));
-  const r=size*1.26;
-  const left=round(max(8,min(w-span-(demo?8:2.65*r),f.meterX-span*.5)));
+  const r=demo?16:size*1.26;
+  const left=round(max(8,min(w-span-2.65*r,f.meterX-span*.5)));
   const y=round(f.line-max(f.u*(demo?.86:.98),d*3.6));
   c.save();
   c.translate(left,y);
@@ -222,10 +275,10 @@ export function breathCue(c,b,w,h,f,reduced,demo) {
   for (const edge of [a,z]) if(edge<1)c.fillRect(round(edge*span)-1,0,2,d);
   c.fillRect(n*span-2.5,-5,5,d+10);
   c.fillStyle=white;c.fillRect(n*span-1,-4,2,d+8);
-  if (!demo) {
+  if (!demo || ready || late) {
     const age=b.phaseTime;
     const label=late?'快换气！':ready?'换气！':prepare?'准备换气':'氧气';
-    if(!breathing) words(c,label,span*.28,-size*1.13,size,ready?scarlet:late||prepare?gold:white,span*.64);
+    if(!demo && !breathing) words(c,label,span*.28,-size*1.13,size,ready?scarlet:late||prepare?gold:white,span*.64);
     const progress=clamp((n-a+.16)/.16);
     const blink=breathing && b.spent>=a && age<.24;
     if ((!breathing && progress>0)||blink) {
@@ -242,11 +295,10 @@ export function breathCue(c,b,w,h,f,reduced,demo) {
         circle(c,r*.90,2,'#457797');
         if (ready||late) {
           const remaining=late?(1-n)/(1-stop):(stop-n)/(stop-target);
-          const pulse=reduced?0:sin(PI*remaining);
           const tint=late?gold:scarlet;
           circle(c,r,2.5,tint);
           circle(c,r*.90,size*.18,tint,-PI/2,-PI/2+tau*remaining);
-          tap(c,'TAP',0,0,size*(.81+.16*pulse),tint);
+          tap(c,0,0,r*.9,tint,sin(PI*remaining)**2,reduced);
         } else {
           const lead=prepare?(target-n)/(target-a):1,tint=prepare?gold:ice;
           const radius=r*(reduced?1:1+.24*(1-progress+lead));

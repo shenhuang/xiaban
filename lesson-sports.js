@@ -1,7 +1,7 @@
 // Short, reproducible examples. Replay only a local swimmer or a fixed set of
 // rails. Never advance the race, consume its random sequence or play sounds.
 import {stepSwim,pressSwim,releaseSwim,breathTarget,swimTempo} from './swim.js?v=night117';
-import {drawSwim,swimTime,swimDemo} from './swim-stage.js?v=night117';
+import {drawSwim,swimTime,swimDemo} from './swim-stage.js?v=night118';
 import {drawPark} from './snow-park.js?v=night100';
 import {drawBoarder} from './boarder-art.js?v=night97';
 import {grades,trickTier,trickPoints,stepSnow,jumpSnow} from './snowboard.js?v=night92';
@@ -33,8 +33,8 @@ function pool(c,s,art,key,t) {
   } else if (wall) b.meters=b.poolLength-2-1.76*pace;
   // Show an early tap first, then wait for red. Use the actual oxygen
   // window and wall timing, including the older pace of a resumed race.
-  const ticks=Math.round(t*(finish?3.4/pace:1)/dt);
-  for (let i=0;i<ticks;i++) {
+  const rate=finish?3.4/pace:1,ticks=Math.round(t*rate/dt);
+  for (let i=0;i<ticks && b.phase!=='finish';i++) {
     if (wall && b.phase==='wall' && b.wallTap===null && b.p>=(b.wallStart+b.wallEnd)/2 ||
         key==='poolBreath' && b.phase==='fly' && (b.breaths===0?b.time>=.53:b.oxygen>=breathTarget(b)+.035)) {
       pressSwim(b);
@@ -42,11 +42,12 @@ function pool(c,s,art,key,t) {
     }
     stepSwim(b,dt);
   }
-  drawSwim(c,320,136,art['surf-avatar'],b,false,true);
+  const finishTime=b.phase==='finish'?Math.max(0,t-b.time/rate):0;
+  drawSwim(c,320,136,art['surf-avatar'],b,false,true,finishTime);
   if (finish) {
     const done=b.phase==='finish';
     label(c,Math.floor(b.meters)+' / '+b.target+' m',145,19,done?gold:mint);
-    label(c,swimTime((b.target-8)/(5*tempo)+b.time),160,116,done?gold:mint,24);
+    label(c,swimTime((b.target-8)/(5*tempo)+b.time),225,116,done?gold:mint,24);
     return done?'触壁停表':'最后一趟';
   }
   const color=b.phase==='choke' || b.result==='GOOD'?coral:b.result==='PERFECT'?gold:mint;

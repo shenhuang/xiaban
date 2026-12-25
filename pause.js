@@ -1,7 +1,7 @@
 import {comboSteps} from './race.js?v=night102';
 import {grades,trickTier,trickPoints} from './snowboard.js?v=night92';
 import {lessonsFor} from './lessons.js?v=night117';
-import {makeDemo} from './tutorial.js?v=night117';
+import {makeDemo} from './tutorial.js?v=night118';
 import {swimTempo} from './swim.js?v=night117';
 
 function steps(container,columns) {

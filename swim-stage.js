@@ -1,7 +1,7 @@
-import {poolFrame,kickCycle,diveContact} from './swim-camera.js?v=night117';
-import {words,wallCue,breathCue,diveCue,gradeInk} from './swim-qte.js?v=night117';
-import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night105';
-import {drawButterfly} from './butterfly-art.js?v=night117';
+import {poolFrame,kickCycle,diveContact} from './swim-camera.js?v=night118';
+import {words,wallCue,breathCue,diveCue,gradeInk} from './swim-qte.js?v=night118';
+import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night118';
+import {drawButterfly} from './butterfly-art.js?v=night118';
 import {drawDolphin} from './dolphin.js?v=night117';
 import {pickerBack} from './picker-header.js?v=night71';
 import {swimCourse,diveAngle,breathTarget,swimTempo,newSwim,stepSwim,pressSwim,releaseSwim} from './swim.js?v=night117';
@@ -187,14 +187,22 @@ function swimmer(c,avatar,x,line,u,dir,dy,pose,p,t,reduced,left=0,right=c.canvas
   c.restore();
 }
 export function drawPoolPreview(c,w,h,avatar,t,reduced,show=true,style='map') {
-  const home=style==='home',report=style==='report';
-  const line=round(h*(home?.69:.62)),u=min(w*(home?.272:.36),h*(home?.224:report?.62:.46));
+  // The result card freezes the same grip as the end of the race.
+  if (style==='report' && show) {
+    const line=round(h*.43),u=min(.85*h,.68*w),left=round(w*.5-.24*u),ppm=.4*u;
+    drawNatatorium(c,w,h,line,u,left,ppm,t,true);
+    swimmer(c,avatar,left+.72*u,line,u,-1,0,'hang',1,0,true);
+    drawPoolSurface(c,w,h,line,u,left,ppm,t,true);
+    return;
+  }
+  const report=style==='report';
+  const line=round(h*.62),u=min(w*.36,h*(report?.62:.46));
   const ppm=max(.39*u,.06*w),left=-ppm*22;
   if (reduced) t=.36;
   drawNatatorium(c,w,h,line,u,left,ppm,t,reduced);
   if (show) {
-    const breath=report || floor(t)%4===3;
-    swimmer(c,avatar,w*(home?.215:.45),line,u,1,0,breath?'breath':'fly',report?.4:t%1,t,reduced);
+    const breath=floor(t)%4===3;
+    swimmer(c,avatar,w*.45,line,u,1,0,breath?'breath':'fly',t%1,t,reduced);
   }
   drawPoolSurface(c,w,h,line,u,left,ppm,t,reduced);
 }
@@ -224,7 +232,7 @@ function prompt(c,b,w,h,f,reduced) {
     words(c,label,tx,line-u*.58,size*1.5,color,w*.47);
     return hint(phase==='false'?'重新上台':b.held?(go?'先松手，再点一下':'先松手，等枪响'):go?'轻点跳发':'枪响后点一下',color);
   }
-  if (phase==='finish') return words(c,'触壁完赛！',center,top,size*1.4,gold);
+  if (phase==='finish') return words(c,'触壁完赛！',center,h<480?h*.90:h*.25,size*1.4,gold);
   if (phase==='choke') {
     words(c,'呛水了！',center,top,size*1.14,red);
     if (h>440) hint('缓一缓，重新加速');
@@ -249,9 +257,36 @@ function prompt(c,b,w,h,f,reduced) {
   }
 }
 
-export function drawSwim(c,w,h,avatar,b,reduced,demo=false) {
-  const {phase,clock}=b;
-  const f=poolFrame(b,w,h,reduced);
+// Water rebounds from the touch pad once, then small ripples carry
+// away the wake while the swimmer catches his breath.
+function finishWake(c,{wallX,line,u,dir},t) {
+  const pixel=max(1,round(u/78));
+  c.save();
+  c.translate(wallX,line);
+  c.scale(-dir,1);
+  for(let i=0;i<30;i++) {
+    const q=(t-.014*(i%8))*(1.86+.18*(i%7));
+    if(q<0||q>=1) continue;
+    const x=.07+q*(.34+.105*(i%9));
+    const y=-4*q*(1-q)*(.045+.024*(i%6));
+    box(c,i%3?'#dfffff':'#78e7ff',x*u,y*u,pixel*(2+i%3),pixel);
+  }
+  for(let i=0;i<4;i++) {
+    const q=(t-i*.175)/1.21;
+    if(q<0||q>=1) continue;
+    c.globalAlpha=(1-q)**2;
+    const x=u*(.12+1.43*q),y=.037*u*sin(i*2+3*q);
+    box(c,'#91eeff',x,y,u*.27,pixel*2);
+    box(c,white,x,y,u*.15,pixel);
+    box(c,white,x+u*.19,y,u*.05,pixel);
+  }
+  c.restore();
+}
+
+export function drawSwim(c,w,h,avatar,b,reduced,demo=false,finishTime=0) {
+  const {phase}=b,finish=phase==='finish';
+  const clock=b.clock+(finish?finishTime:0);
+  const f=poolFrame(b,w,h,reduced,finishTime);
   const {line,u,ppm,origin,zoom,wallX,wallY,targetX,targetY}=f;
   const wall=phase==='wall',turn=phase==='turn';
   c.save();
@@ -265,8 +300,10 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false) {
   drawNatatorium(c,w,h,line,u,origin,ppm,clock,reduced,f.rush);
   if (!reduced && f.pitch!=null && (phase==='dive'||b.phaseTime<.09)) entrySpray(c,b,f);
   const halo=!demo && b.flow>0?(ctx,v)=>drawDolphin(ctx,b,f,v,reduced):null;
-  swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,clock*swimTempo(b),reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity,f.power,f.beats,halo,f.pitch);
+  const motion=finish?finishTime:clock*swimTempo(b);
+  swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,motion,reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity,f.power,f.beats,halo,f.pitch);
   drawPoolSurface(c,w,h,line,u,origin,ppm,clock,reduced);
+  if (finish && !reduced && finishTime<1.75) finishWake(c,f,finishTime);
   c.restore();
   if (phase==='aim'||phase==='ready') diveCue(c,b,w,h,f,reduced,demo);
   if (wall||turn) wallCue(c,b,w,h,f,reduced,demo);

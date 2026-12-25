@@ -336,7 +336,7 @@ function platform(side) {
 }
 let art;
 const screens=new WeakMap();
-export function drawNatatorium(ctx,w,h,line,u,origin,ppm,t,reduced=false,rush=null) {
+export function drawNatatorium(ctx,w,h,line,u,origin,ppm,t,reduced=false,rush=null,blocks=true) {
   if(w<=0 || h<=line || line<=0 || u<=0) return;
   art||={hall:glasshouse(),flags:flags(),stands:stands(),lanes:lanes(),sun:sun(),water:water(),
     floor:floorTiles(),glints:glints(),tiles:tileWall(),start:platform(1),finish:platform(-1)};
@@ -433,10 +433,12 @@ export function drawNatatorium(ctx,w,h,line,u,origin,ppm,t,reduced=false,rush=nu
   c.restore();
   ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.drawImage(c.canvas,0,0,w,h);
-  // Use the swimmer's exact foot coordinates, even on a fractional pixel.
-  const top=line-.36*u;
-  if(origin>0) ctx.drawImage(art.start,origin-.56*u,top,.56*u,.28*u);
-  if(origin+ppm*50<w) ctx.drawImage(art.finish,origin+ppm*50,top,.56*u,.28*u);
+  if (blocks) {
+    // Use the swimmer's exact foot coordinates, even on a fractional pixel.
+    const top=line-.36*u;
+    if(origin>0) ctx.drawImage(art.start,origin-.56*u,top,.56*u,.28*u);
+    if(origin+ppm*50<w) ctx.drawImage(art.finish,origin+ppm*50,top,.56*u,.28*u);
+  }
   ctx.restore();
 }
 

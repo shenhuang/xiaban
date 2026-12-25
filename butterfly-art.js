@@ -110,10 +110,12 @@ function muscle(c,x,y,tx,ty,r,s,far,outline) {
   }
   c.restore();
 }
-function arm(c,[x,y],[ex,ey,tx,ty],far) {
-  const a=Math.atan2(ty-ey,tx-ex),wx=tx-6*Math.cos(a),wy=ty-6*Math.sin(a);
+function arm(c,[x,y],[ex,ey,tx,ty,grip=0],far,folded=false) {
+  const a=(1-grip)*Math.atan2(ty-ey,tx-ex),wx=tx-6*Math.cos(a),wy=ty-6*Math.sin(a);
+  // A folded forearm needs its own contour where it passes the biceps.
+  if (folded) for(const outline of [true,false]) muscle(c,x,y,ex,ey,4.5,3,far,outline);
   for(const outline of [true,false]) {
-    muscle(c,x,y,ex,ey,4.5,3,far,outline);
+    if (!folded) muscle(c,x,y,ex,ey,4.5,3,far,outline);
     muscle(c,ex,ey,wx,wy,3.2,1.95,far,outline);
     line(c,outline?ink:far?shade:tan,outline?6.5:3.9,wx,wy,tx-2.4*Math.cos(a),ty-2.4*Math.sin(a));
   }
@@ -251,8 +253,39 @@ function blend(a,b,k) {
   }
   return v;
 }
+// The wall is at x=72 and the lip at y=-10. Settle the palms flat on
+// that edge, then bend the elbows as the chest comes in under the hands.
+function hang(p,t) {
+  const grip=ease(p/.22),rise=ease((p-.035)/.69),lift=ease((p-.06)/.78);
+  const breath=rise*Math.sin(tau*(t-.47)/1.22);
+  const sx=24+20*rise,sy=-1-11*rise-1.65*breath;
+  const hip=[sx-24*Math.cos(lift*1.33),sy+2+24*Math.sin(lift*1.33)];
+  const hand=far=>{
+    const start=far?reach.other:reach.arm;
+    const tx=far?78:75.5,ty=far?-14.5:-12.15;
+    const x=sx-(far?0:2),y=sy-4,dx=tx-6-x,dy=ty-y;
+    const bend=Math.sqrt(Math.max(0,(far?16.5:20)**2/(dx*dx+dy*dy)-.25));
+    const elbow=[x+dx*.5-dy*bend,y+dy*.5+dx*bend];
+    return [...tween(start,[...elbow,tx,ty],grip),grip];
+  };
+  // The knees fold first. The lower legs trail and drift apart as
+  // forward momentum dies away. Leave the toes free to float.
+  const leg=far=>{
+    const trail=far?.085:0,settle=ease((p-.58)/.42);
+    const thigh=.14+(far?1.74:2.23)*ease((p-trail)/.66)-.18*settle+.05*breath;
+    const shin=-.09+(far?.71:1.02)*ease((p-.12-trail)/.71)-.09*breath;
+    const foot=shin-.32+.12*breath;
+    const x=hip[0]-21.5*Math.cos(thigh),y=hip[1]+21.5*Math.sin(thigh);
+    const ax=x-21.5*Math.cos(shin),ay=y+21.5*Math.sin(shin);
+    return tween(reach.leg,[x,y,ax,ay,ax-9*Math.cos(foot),ay+9*Math.sin(foot)],ease(p*6));
+  };
+  const face=[sx+15-10*rise,sy+3-19*rise-1.4*breath,1.14-.98*rise-.12*breath];
+  return {hip,shoulder:[sx,sy],face,gasp:rise>.62&&breath>-.28,
+    arm:hand(false),other:hand(true),leg:leg(false),back:leg(true)};
+}
 function action(pose,p,t,cycle,power) {
   const a=p*tau;
+  if(pose==='hang')return hang(p,t);
   if(pose==='ready'){
     const q=ease(p);
     return q<.5?blend(stand,fold,q*2):blend(fold,crouch,q*2-1);
@@ -351,16 +384,17 @@ function paint(avatar,pose,v,oy,water) {
   const c=grid;
   c.clearRect(0,0,168,144);layer.clearRect(0,0,336,288);
   c.save();c.translate(84,oy);c.rotate(v.rotate||0);
-  const front=pose==='block';
+  const front=pose==='block'||pose==='stretch';
   leg(c,front?[hx-4,hy+3]:[hx,hy-1.5],back,true);
-  arm(c,front?[sx+15,sy+3]:[sx,sy-4],other,!front);
+  if (pose!=='stretch') arm(c,front?[sx+15,sy+3]:[sx,sy-4],other,!front);
   const [fx,fy]=v.face;
   line(c,ink,11,sx,sy,fx,fy);
   line(c,shade,8.5,sx,sy,fx,fy);
   line(c,tan,5,sx,sy-2,fx,fy-2);
   torso(c,v.hip,v.shoulder,front);
   leg(c,front?[hx+4,hy+3]:[hx,hy+1],v.leg,false);
-  const near=target=>arm(target,front?[sx-15,sy+3]:[sx-2,sy-4],v.arm,false);
+  if (pose==='stretch') arm(c,[sx+15,sy+3],other,false,true);
+  const near=target=>arm(target,front?[sx-15,sy+3]:[sx-2,sy-4],v.arm,false,pose==='stretch');
   // The camera sees the right arm crossing the temple on recovery.
   layer.drawImage(c.canvas,0,0,336,288);
   layer.save();layer.scale(2,2);layer.translate(84,oy);layer.rotate(v.rotate||0);
@@ -395,4 +429,12 @@ export function drawButterfly(ctx,avatar,x,y,u,pose,p,t,reduced,waterY=Infinity,
   const k=u/100;
   ctx.drawImage(layer.canvas,x-84*k,y-oy*k,168*k,144*k);
   ctx.restore();
+}
+
+// Poolside poses share the racing suit, face, limb proportions and water tint.
+export function drawPoolside(ctx,avatar,pose,joints,x,y,u,line) {
+  const k=u/100;
+  paint(avatar,pose,joints,72,Math.round(2*(72+(line-y)/k)));
+  lastPose=null;
+  ctx.drawImage(layer.canvas,x-84*k,y-72*k,168*k,144*k);
 }

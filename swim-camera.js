@@ -18,8 +18,8 @@ function follow(x,limit,margin) {
   const t=clamp((x-limit+margin)/(2*margin));
   return x<limit-margin?x:limit-margin*(1-t)**2;
 }
-export function poolFrame(b,w,h,reduced) {
-  const {phase,stroke}=b,wall=phase==='wall',turn=phase==='turn';
+export function poolFrame(b,w,h,reduced,finishTime=0) {
+  const {phase,stroke}=b,wall=phase==='wall',turn=phase==='turn',finish=phase==='finish';
   // Keep the same stroke amplitude and wake at the new top speed.
   const speed=b.speed/swimTempo(b);
   const line=round(h*.58),u=min(w*.227,h*.25,270);
@@ -27,7 +27,7 @@ export function poolFrame(b,w,h,reduced) {
   const near=min(.39*u,scale),span=distance(b.poolLength,scale,near);
   const ppm=span/b.poolLength;
   const staging=phase==='ready'||phase==='aim'||phase==='set'||phase==='block'||phase==='start'||phase==='false';
-  const end=turn||phase==='finish',length=b.lengths-(end?1:0);
+  const end=turn||finish,length=b.lengths-(end?1:0);
   const dir=length%2?-1:1;
   const m=b.meters-length*b.poolLength,final=(length+1)*b.poolLength===b.target;
   const approach=final?b.poolLength:b.poolLength-2;
@@ -104,7 +104,15 @@ export function poolFrame(b,w,h,reduced) {
     }
   } else if (phase==='choke') {
     dy=.55*sin(PI*p)+.025*sin(PI*p*8);
-  } else if (end||b.target-b.meters<1.5) {
+  } else if (finish) {
+    // Stay in the last length's coordinate system. The hands keep the
+    // same contact point as the final glide while the hips swing under.
+    path=span-.72*u;
+    pose='hang';
+    p=clamp(finishTime/.84);
+    close=ease((finishTime-.06)/.74);
+    rush=0;
+  } else if (b.target-b.meters<1.5) {
     pose='glide';
     p=1-clamp((b.target-b.meters)/1.5);
     rush*=1-ease(p);
@@ -132,9 +140,12 @@ export function poolFrame(b,w,h,reduced) {
   const origin=dir>0?cam:w-cam-span;
   const x=dir>0?cam+path+impulse:w-cam-path-impulse;
   const meterX=x-dir*.52*impulse;
-  const zoom=1+close*(min(h<440?2.43:3.18,.632*w/u)-1);
+  const magnification=finish?min(2.14,.48*h/u):min(h<440?2.43:3.18,.632*w/u);
+  const zoom=1+close*(magnification-1);
   const wallX=(dir>0?.76:.24)*w,wallY=line+.087*u;
-  const targetX=wallX+(w*.5-wallX)*close,targetY=wallY+(h*(h<440?.568:.536)-wallY)*close;
+  const centerX=finish?w*.5+dir*max(.33*u*magnification,w*(.5-.24*magnification)):w*.5;
+  const centerY=finish?h*.53+.087*u*magnification:h*(h<440?.568:.536);
+  const targetX=wallX+(centerX-wallX)*close,targetY=wallY+(centerY-wallY)*close;
   return {line,u,ppm,origin,x,meterX,dy,dir:flip?-dir:dir,pose,p,pitch,cycle,intensity,power,beats,
     rush:dir*rush,zoom,close,wallX,wallY,targetX,targetY};
 }

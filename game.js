@@ -1,10 +1,11 @@
 import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim} from './swim.js?v=night117';
-import {createSwimAudio,poolMix,poolUnderwater} from './swim-audio.js?v=night117';
-import {drawSwim,drawPoolPreview,poolPortrait,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night117';
+import {nextPoolPose,poolHomeFrame,drawPoolHome} from './swim-home.js?v=night118';
+import {createSwimAudio,poolMix,poolUnderwater} from './swim-audio.js?v=night118';
+import {drawSwim,drawPoolPreview,poolPortrait,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night118';
 import {drawTetheredBuddy,buddyLead,buddyDelay} from './companion.js?v=night100';
 import {juice,juiceIcon,drawJuice,takeJuice,showJuice} from './juice.js?v=night99';
 import {lessonActions} from './lessons.js?v=night117';
-import {initPause} from './pause.js?v=night117';
+import {initPause} from './pause.js?v=night118';
 import {snowOpponent} from './snow-replay.js?v=night92';
 import {drawSnowStage} from './snow-stage.js?v=night97';
 import {selfKind} from './self-runner.js?v=night101';
@@ -58,10 +59,10 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,crawlCr
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {canPool, canSnow, isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, mealInterval, mealSeconds, foodFor, pickupKind, punchInterval, punchCapacity} from './race.js?v=night102';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night102';
-import {createMapPicker} from './map-picker.js?v=night117';
+import {createMapPicker} from './map-picker.js?v=night118';
 import {createModePicker} from './modes.js?v=night112';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night117';
+import {renderRun} from './summary.js?v=night118';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night102';
 import {drawStadium} from './stadium.js?v=night74';
@@ -200,6 +201,7 @@ function showMaps(scene) {
     returnHome();
   },selections.tide());
 }
+let poolPose,poolLayout;
 let poolMode=swimCourse(readPreference('pool-mode','easy'));
 const poolPicker=createSwimPicker(course=>{
   if (course) {
@@ -945,9 +947,16 @@ function layoutChoices() {
   const spacing = Math.min(unit*.47, width*.13);
   const base = wide ? .72 : Math.min(1.27, height*.232/unit);
   if (state.swimmer) {
-    const surface=height*.69;
-    target(choose,width*.215,surface-unit*.23,surface+unit*.32,width*.34);
-    target(difficulty,width*.54,surface-unit*.48,surface,width*.26);
+    const bounds=game.getBoundingClientRect(),logo=$('logo').parentElement.getBoundingClientRect();
+    const limit=$('launch').getBoundingClientRect().top-bounds.top;
+    const label=choose.firstElementChild;
+    poolLayout=poolHomeFrame(width,height,poolPose,limit,{
+      beside:logo.left-bounds.left-label.offsetWidth/2-8,
+      below:logo.bottom-bounds.top+label.offsetHeight+28
+    });
+    const {center,top,bottom}=poolLayout;
+    target(choose,center,top,bottom,width*.36);
+    target(difficulty,width*.55,height*.62,Math.min(bottom,height*.72),width*.25);
     return;
   }
   if (state.board) {
@@ -1074,6 +1083,7 @@ function homePreview(prepared) {
   }
   selectedRunner=courseRunner(selectedMode);
   newRound(planCourse(),true);
+  if (state.swimmer) poolPose=nextPoolPose();
   // On boot and role confirmation, display exactly the sprite we preloaded.
   // Relayouts (font loading or rotation) reuse that same choice.
   const props=prepared?.scene===state.scene ? prepared : previewProps(state.scene,state.course,state.runner);
@@ -2236,8 +2246,10 @@ function poolCue(kind) {
 function updatePool(s,dt) {
   const b=s.swimmer,phase=b.phase,stroke=b.stroke,p=b.p,breath=b.breathCycle;
   if (s.finished) {
+    // Only the wall hold advances. The race and its record ended on contact.
+    if (document.hidden) return;
     s.touchTime+=dt;
-    if (s.touchTime>=.75) modeTo('over');
+    if (s.touchTime+1e-9>=1.9) modeTo('over');
     return;
   }
   stepSwim(b,dt,poolCue);
@@ -2249,6 +2261,7 @@ function updatePool(s,dt) {
   if (b.phase==='finish') {
     s.finished=true;
     s.touchTime=0;
+    pause.hidden=true;
     const key=swimKey(b),previous=Number(readPreference(key,0));
     if (!(previous>0) || previous>b.time) storePreference(key,b.time);
     saves.clear();
@@ -3452,8 +3465,8 @@ function paint() {
   const s = state;
   if (s.swimmer) {
     if (mode==='ready' || mode==='modes' || mode==='choosing')
-      return drawPoolPreview(ctx,width,height,art['surf-avatar'],idle,reduceMotion,true,'home');
-    return drawSwim(ctx,width,height,art['surf-avatar'],s.swimmer,reduceMotion);
+      return drawPoolHome(ctx,width,height,art['surf-avatar'],idle,reduceMotion,poolLayout);
+    return drawSwim(ctx,width,height,art['surf-avatar'],s.swimmer,reduceMotion,false,s.touchTime);
   }
   const t = mode==='ready' ? idle : s.time;
   ctx.save();
