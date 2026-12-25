@@ -1,4 +1,4 @@
-import {diveAngle,diveGrade,diveBands,breathTarget,breathGrade} from './swim.js?v=night115';
+import {diveAngle,diveGrade,diveBands,breathTarget,breathGrade} from './swim.js?v=night116';
 
 // Draw in screen coordinates. The fixed target and the words stay legible
 // even when the camera is moving or the player has reduced motion enabled.

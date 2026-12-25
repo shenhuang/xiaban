@@ -128,6 +128,7 @@ async function test(engine) {
         await tap('[data-lesson="'+key+'"]');
         assert(await shown('#lessonMovie'),query+' '+key+' missing demonstration');
         assert.equal(await page.getAttribute('#lessonMovie','aria-label'),'播放演示');
+        if (key==='breath') assert.equal(await page.textContent('#lessonCue'),'轻点换气');
         const paused=await image();
         await layout();
         assert.equal(await image()===paused,true,'Reduced motion autoplay');

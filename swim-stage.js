@@ -1,10 +1,10 @@
-import {poolFrame,kickCycle} from './swim-camera.js?v=night115';
-import {words,wallCue,breathCue,diveCue,gradeInk} from './swim-qte.js?v=night115';
+import {poolFrame,kickCycle} from './swim-camera.js?v=night116';
+import {words,wallCue,breathCue,diveCue,gradeInk} from './swim-qte.js?v=night116';
 import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night105';
 import {drawButterfly} from './butterfly-art.js?v=night111';
-import {drawDolphin} from './dolphin.js?v=night115';
+import {drawDolphin} from './dolphin.js?v=night116';
 import {pickerBack} from './picker-header.js?v=night71';
-import {swimCourse,diveAngle,breathTarget,swimTempo} from './swim.js?v=night115';
+import {swimCourse,diveAngle,breathTarget,swimTempo} from './swim.js?v=night116';
 
 const {sin,PI,round,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x));

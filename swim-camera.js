@@ -1,6 +1,6 @@
 // The race uses real metres. Project them to a long lane, easing the last
 // eight metres into a shorter glide so the wall arrives without a camera cut.
-import {swimTempo} from './swim.js?v=night115';
+import {swimTempo} from './swim.js?v=night116';
 
 const {min,max,sin,cos,PI,round}=Math,tau=2*PI;
 const clamp=x=>min(1,max(0,x));

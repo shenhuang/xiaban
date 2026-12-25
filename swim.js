@@ -16,7 +16,7 @@ const recovery={...cruise,great:.95};
 const rules=b=>b.version>=4 && !b.perfectFlow?(b.version>=7?recovery:cruise):b.version>=2?current:original;
 // Keep the stopwatch and timing cues in real time. Scale the moving
 // phases together to preserve distance and oxygen spent per stroke.
-export const swimTempo=b=>b.version>=9?.9:1;
+export const swimTempo=b=>b.version>=10 ? .75 : b.version===9 ? .9 : 1;
 const seconds={block:.75,false:1.2,dive:.68,kick:1.45,breath:.45,choke:1.5,wall:1.2,turn:.48};
 // Older races used the entire window followed by a 480 ms turn.
 function durationOf(b) {
@@ -69,7 +69,7 @@ export function swimCourse(id) {
 
 export function newSwim(course) {
   const {goldStart,goldEnd}=wider;
-  return {version:9,perfectFlow:false,flow:0,phase:'aim',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
+  return {version:10,perfectFlow:false,flow:0,phase:'aim',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
     angle:null,delay:0,falseStarts:0,reaction:null,drive:0,speed:0,meters:0,lengths:0,
     target:course.target,poolLength,oxygen:0,spent:0,goldStart,goldEnd,
     wallReady,wallStart,wallEnd,wallTap:null,result:'',resultKind:'',resultAt:0,
@@ -276,7 +276,7 @@ export function stepSwim(b,dt,cue=idle) {
 // Validate only resumable states. A finish is terminal even if the enclosing
 // save was interrupted before it could clear its in-progress flag.
 export function validSwim(b,c) {
-  if (!b || !c || !stages.includes(b.phase) || ![undefined,2,3,4,5,6,7,8,9].includes(b.version)) return false;
+  if (!b || !c || !stages.includes(b.phase) || ![undefined,2,3,4,5,6,7,8,9,10].includes(b.version)) return false;
   if (b.version>=4 && (b.perfectFlow!==(b.result==='PERFECT') ||
       !Number.isFinite(b.flow) || b.flow<0 || b.flow>1)) return false;
   const peak=maxPush*rules(b).kick*swimTempo(b);

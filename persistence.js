@@ -1,4 +1,4 @@
-import {validSwim} from './swim.js?v=night115';
+import {validSwim} from './swim.js?v=night116';
 import {validJuice} from './juice.js?v=night99';
 import {validSnow,restoreSnow} from './snowboard.js?v=night92';
 import {validChase,validEncounter} from './chase.js?v=night74';
