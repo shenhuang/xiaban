@@ -124,12 +124,18 @@ async function test(engine) {
       await open('&debug=on&runner='+query);
       await start();
       assert.deepEqual(await page.locator('#lessonMenu button').evaluateAll(bs=>bs.map(b=>b.dataset.lesson)),expected);
+      const pool=query==='surf&scene=pool';
+      const cues={dive:'轻点跳发',breath:'轻点换气',wall:'蹬壁！',poolSlip:'脚滑！',
+        poolFinish:'触壁停表',poolAir:'呛水了！',poolBreath:'轻点换气',poolWall:'蹬壁！'};
+      async function poolPoster(key) {
+        assert.equal(await page.textContent('#lessonCue'),'');
+        assert.equal(await page.getAttribute('#lessonMovie','aria-description'),cues[key],key);
+      }
       for (const key of expected) {
         await tap('[data-lesson="'+key+'"]');
         assert(await shown('#lessonMovie'),query+' '+key+' missing demonstration');
         assert.equal(await page.getAttribute('#lessonMovie','aria-label'),'播放演示');
-        if (key==='dive') assert.equal(await page.textContent('#lessonCue'),'轻点跳发');
-        if (key==='breath') assert.equal(await page.textContent('#lessonCue'),'轻点换气');
+        if (pool && key!=='rules') await poolPoster(key);
         const paused=await image();
         await layout();
         assert.equal(await image()===paused,true,'Reduced motion autoplay');
@@ -140,8 +146,15 @@ async function test(engine) {
           for (let i=0;i<total;i++) {
             assert(await shown('#lessonMovie'));
             assert.equal(await page.getAttribute('#lessonMovie','aria-label'),'播放演示');
-            assert(await page.textContent('#lessonCue'));
             const id=await demo();
+            if (pool) await poolPoster(id);
+            else {
+              const cue=await page.getAttribute('#lessonMovie','aria-description');
+              assert(cue,id);
+              const text=await page.textContent('#lessonCue');
+              if (/^(轻点|按住|松手)/.test(cue)) assert.equal(text,'',id);
+              else if (text) assert.equal(text,cue,id);
+            }
             assert(id && !keys.has(id),'Missing or repeated demo '+id);
             keys.add(id);
             await tap('#lessonNext');
@@ -153,7 +166,7 @@ async function test(engine) {
             assert(keys.has(query.startsWith('seal')?'eel':query==='ziwei'?'snowCombo':'poolWall'));
             if (query==='surf&scene=pool') {
               assert.equal(first,'poolSlip');
-              assert.equal(await page.textContent('#lessonCue'),'脚滑！');
+              await poolPoster(first);
             }
             await tap('#lessonMovie');
             await moving(first);

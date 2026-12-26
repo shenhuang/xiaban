@@ -69,8 +69,8 @@ export function poolFrame(b,w,h,reduced,finishTime=0) {
         .33*u+(m*scale/p+.23*u)*(p-.16)/.84;
     } else cycle=null;
     if (angled) {
-      // Keep the toes planted through extension. The first free movement
-      // follows the needle, then the body tips into the chosen entry.
+      // Keep the toes planted through extension. After the push from the
+      // block, tip down to the angle of entry shown on the gauge.
       const heading=launchHeading(b.angle),push=b.version>=11?.16:0;
       const run=max(0,path/u-(push?.33:-.18));
       const arc=-.77+Math.tan(heading)*follow(run,.62,.24);

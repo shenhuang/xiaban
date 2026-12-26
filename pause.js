@@ -1,8 +1,8 @@
 import {comboSteps} from './race.js?v=night102';
 import {grades,trickTier,trickPoints} from './snowboard.js?v=night92';
-import {lessonsFor} from './lessons.js?v=night119';
-import {makeDemo} from './tutorial.js?v=night119';
-import {swimTempo,nextFinish} from './swim.js?v=night119';
+import {lessonsFor} from './lessons.js?v=night120';
+import {makeDemo,lessonCaption} from './tutorial.js?v=night120';
+import {nextFinish} from './swim.js?v=night119';
 
 function steps(container,columns) {
   for (const [label,amount] of columns) {
@@ -16,7 +16,7 @@ export function initPause($,art,motion,profile) {
   const panel=$('pauseRules'),help=$('pauseHelp'),menu=$('lessonMenu');
   const movie=$('lessonMovie'),cue=$('lessonCue'),rules=$('lessonRules');
   const pager=$('lessonPager'),pick=$('lessonPick'),progress=$('lessonProgress');
-  const still={dive:.96,breath:1.56,wall:1.24,rail:2.4,spin:1.84,swim:1.05,charge:1.16,punch:1.34,jump:1.26,hover:1.85};
+  const still={rail:2.4,spin:1.84,swim:1.05,charge:1.16,punch:1.34,jump:1.26,hover:1.85};
   let state,lesson,draw,playing=false,elapsed=0,last=0,index=0,cycle=false,poster=false,highlight;
   const seconds=5;
   steps($('comboSteps'),comboSteps.map(({count,multiplier})=>[count+'连',multiplier+'×']));
@@ -28,8 +28,10 @@ export function initPause($,art,motion,profile) {
     movie.setAttribute('aria-label',value?'暂停演示':'播放演示');
   }
   function paint() {
-    const label=draw(elapsed);
-    if (cue.textContent!==label) cue.textContent=label;
+    const label=draw(elapsed,poster);
+    const text=state.swimmer?'':lessonCaption(label);
+    if (movie.getAttribute('aria-description')!==label) movie.setAttribute('aria-description',label);
+    if (cue.textContent!==text) cue.textContent=text;
     if (!progress.hidden) progress.style.transform='scaleX('+elapsed/seconds+')';
     if (highlight) {
       for (const cell of highlight.children) cell.classList.toggle('lit',cell===highlight.children[Math.floor(elapsed)]);
@@ -64,11 +66,6 @@ export function initPause($,art,motion,profile) {
     draw=makeDemo(movie.querySelector('canvas'),state,art,state.runner.self?profile()?.photo:null,clip);
     poster=motion.matches;
     elapsed=poster?(still[clip.id]??2.5):0;
-    if (poster && state.swimmer && clip.id==='breath') elapsed/=swimTempo(state.swimmer);
-    if (poster && state.swimmer?.version>=11 && clip.id==='dive') elapsed=1.22;
-    if (poster && state.swimmer?.version>=12 && clip.id==='wall') elapsed=2.46;
-    if (poster && state.swimmer?.version>=12 && clip.key==='poolWall') elapsed=2.74;
-    if (poster && clip.key==='poolSlip') elapsed=2.2;
     cycle=autoplay && clips?.length>1 && !poster;
     progress.hidden=!cycle;
     play(!poster);
@@ -114,6 +111,10 @@ export function initPause($,art,motion,profile) {
     menu.replaceChildren();
     pick.replaceChildren();
     if (!open) return;
+    cue.textContent='';
+    movie.removeAttribute('aria-description');
+    if (state.swimmer) movie.removeAttribute('aria-describedby');
+    else movie.setAttribute('aria-describedby','lessonTip');
     const lessons=lessonsFor(state,$('weights').firstElementChild.alt);
     $('card').classList.toggle('hasTable',lessons.some(l=>l.table));
     menu.hidden=lessons.length<2;

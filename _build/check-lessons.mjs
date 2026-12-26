@@ -5,7 +5,10 @@ import {builtIns,variants,ziwei} from '../runners.js';
 import {scenes,presets,canSwim,startCourse,pickupKind} from '../race.js';
 import {pickupSprite} from '../prizes.js';
 import {newSea} from '../surf.js';
-import {swimCourse,newSwim} from '../swim.js';
+import {swimCourse,newSwim,breathGrade} from '../swim.js';
+import {swimExample} from '../swim-lesson.js';
+import {landScroll} from '../lesson-land.js';
+import {runScroll} from '../lesson-run.js';
 import {snowCourse} from '../snowboard.js';
 import {chaseCourse} from '../chase.js';
 import {selfKinds,selfRunner} from '../self-runner.js';
@@ -49,6 +52,17 @@ function check(runner,scene,course,wet=false,stage) {
       for (const clip of lesson.clips) {
         assert(clip.label && clip.tip && clip.key && ['sports','sea','land','run'].includes(clip.group));
         assert(!clip.wet || s.sea?.canSwim);
+        if (clip.group==='land'||clip.group==='run') {
+          const travel=clip.group==='land'?landScroll:runScroll;
+          let px=0;
+          for (let i=0;i<100;i++) {
+            const next=travel(s,clip.key,i/20);
+            assert(Number.isFinite(next) && next>=px,clip.key+' must not slide backwards');
+            px=next;
+          }
+          const fixed=runner.seal && !clip.wet;
+          assert.equal(px===0,!!fixed,clip.key+' camera for '+runner.id);
+        }
         covered.add(clip.key);
       }
     } else assert(lesson.tip && lesson.tip.length<=20);
@@ -123,4 +137,32 @@ for (const key of ['snowCombo','snowSpeed','snowBreak','snowFall','poolSlip','po
   'hurdle','punch','buddyGuard','buddyEat','crush','magic','dog','rescue','wine','rose','well','food','couple','cracker','coffee','immune',
   'urchin','jelly','seaHeart','seaMagic','meal','chargeCost','diveCost','priority','lives','sprint','noDrink'])
   assert(covered.has(key),'Missing demonstration '+key);
+// The runner has stopped but the clock and fall animation are still running.
+const regular={runner:builtIns[0],course:medium};
+for (const key of ['hurdle','crush']) {
+  const scroll=t=>landScroll(regular,key,t);
+  assert(scroll(1)<scroll(2));
+  assert.equal(scroll(2),scroll(3));
+  assert(scroll(4)>scroll(3));
+}
+// A demo must reach the same timing windows as a real swim, without
+// borrowing the live swimmer's held input, clock or current lap.
+const sample={...newSwim(swimCourse('endless')),held:true,phase:'wall',lengths:1};
+const original=structuredClone(sample);
+const poster=id=>swimExample(sample,id,0,true).b;
+assert(Math.abs(poster('dive').p-.5)<.01);
+assert.equal(poster('poolSlip').phase,'slip');
+assert.equal(poster('poolAir').phase,'choke');
+assert.equal(poster('poolFinish').meters,150);
+for (const key of ['breath','poolBreath']) assert.equal(breathGrade(poster(key)),'PERFECT');
+for (const key of ['wall','poolWall']) assert(Math.abs(poster(key).p-.62)<.01);
+for (const [time,grade,retained] of [[1.05,'GREAT',95],[4.05,'PERFECT',100]]) {
+  const {b,pace}=swimExample(sample,'poolBreath',time);
+  assert.equal(b.phase,'breath');
+  assert.equal(b.result,grade);
+  assert.equal(Math.round(b.speed/pace*100),retained);
+}
+assert.equal(swimExample(sample,'poolWall',1.12).b.result,'GOOD');
+assert.equal(swimExample(sample,'poolWall',4.2).b.result,'PERFECT');
+assert.deepEqual(sample,original);
 console.log('tutorial:',cases,'contexts,',covered.size,'animated rules and scoring examples');

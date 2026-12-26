@@ -1,10 +1,11 @@
-import {poolFrame,kickCycle,diveContact} from './swim-camera.js?v=night119';
-import {words,wallCue,breathCue,diveCue,gradeInk,approachCue} from './swim-qte.js?v=night119';
+import {wallSign} from './swim-icons.js?v=night120';
+import {poolFrame,kickCycle,diveContact} from './swim-camera.js?v=night120';
+import {words,wallCue,breathCue,diveCue,gradeInk,approachCue,stumble,startLights} from './swim-qte.js?v=night120';
 import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night118';
 import {drawButterfly} from './butterfly-art.js?v=night118';
 import {drawDolphin} from './dolphin.js?v=night119';
 import {pickerBack} from './picker-header.js?v=night71';
-import {poolLimits,swimCourse,diveAngle,breathTarget,swimTempo,newSwim,stepSwim,pressSwim,releaseSwim,swimEnd} from './swim.js?v=night119';
+import {poolLimits,swimCourse,diveAngle,diveGrade,breathGrade,swimTempo,swimEnd} from './swim.js?v=night119';
 
 const {sin,PI,round,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x));
@@ -36,7 +37,7 @@ export function createSwimPicker(done) {
           <button type="button" id="swimPlus"><span></span><small>无限</small></button>
         </div>
         <div id="swimTips">
-          <p><b>跳发</b> 指针一次，红区轻点</p>
+          <p><b>跳发</b> 指针向下，红区轻点</p>
           <p><b>换气</b> 黄区准备，红区轻点</p>
           <p id="swimTurnTip"><b>蹬壁</b> 两圈重合再按下</p>
           <p id="swimFinishTip"><b>终点</b> 触壁停表</p>
@@ -240,54 +241,73 @@ export function drawPoolPreview(c,w,h,avatar,t,reduced,show=true,style='map',far
   drawPoolSurface(c,w,h,line,u,left,ppm,t,reduced);
 }
 
-function prompt(c,b,w,h,f,reduced) {
-  const {line,u}=f;
-  const phase=b.phase,center=w/2;
-  const size=min(36,max(19,min(w,h)*.057));
-  const top=max(h*.29,88),bottom=h<460?h*.865:line+min(h*.255,u*1.27);
-  const hint=(text,color=white)=>words(c,text,center,bottom,size*.85,color,w*.91);
-  if (phase==='slip'||phase==='splash') {
-    if (phase==='slip'||b.p<.58) words(c,'脚滑！',center,h<480?bottom:top,size*1.25,red);
-    return;
+// The same overlay drives the race and its demonstrations. Its return
+// value describes the visual cue for players using assistive technology.
+function prompt(c,b,w,h,f,reduced,demo) {
+  const {phase}=b,center=w/2;
+  const size=demo?16:min(36,max(19,min(w,h)*.057));
+  const top=demo?17:max(h*.29,88),bottom=h<460?h*.865:f.line+min(h*.255,f.u*1.27);
+  if (phase==='ready'||phase==='aim') {
+    diveCue(c,b,w,h,f,reduced,demo,demo==='poolSlip');
+    if (b.held) return '先松手，再点一下';
+    if (phase==='ready') return '准备';
+    const red=diveGrade(b.p,b.version)==='PERFECT';
+    if (demo && red) return demo==='poolSlip'?'没点':'轻点跳发';
+    return b.version>=11?'指针只走一次，进红区轻点':'指针进红区，轻点跳发';
   }
-  if (phase==='block' || phase==='set' || phase==='start' || phase==='false') {
-    const go=phase==='start';
-    if (go && b.time<.13 && !reduced) box(c,0,0,w,h,'#fffbd44a');
-    const label=go?'出发！':phase==='false'?'抢跳！':phase==='set'?'各就位':'准备';
-    const color=go?mint:phase==='false'?red:gold;
-    const tx=w*.7;
-    if (phase!=='false') for (let i=-1;i<=1;i++) {
-      const d=round(size*.63),left=tx+i*d*1.6-d*.5,y=line-u*.57-size*2.06;
-      box(c,left-3,y-3,d+6,d+6,navy);
-      box(c,left,y,d,d,phase==='block'?'#5475a3':color);
-      box(c,left+2,y+2,d-4,d*.26,'#ffffff96');
+  if (phase==='block'||phase==='set'||phase==='start'||phase==='false') {
+    if (phase==='start' && b.time<.13 && !reduced) box(c,0,0,w,h,'#fffbd44a');
+    startLights(c,b,w*.67,f.line-f.u*.82,size,reduced);
+    return phase==='start'?'出发！':phase==='false'?'抢跳！':phase==='set'?'各就位':'准备';
+  }
+  if (phase==='slip'||phase==='splash'||phase==='choke') {
+    const slip=phase!=='choke';
+    if (phase!=='splash'||b.p<.58) {
+      stumble(c,b,demo?w*.75:center,!demo && h<480?bottom:top,size*1.34,reduced);
     }
-    words(c,label,tx,line-u*.58,size*1.5,color,w*.47);
-    return hint(phase==='false'?'重新上台':b.held?(go?'先松手，再点一下':'先松手，等枪响'):go?'轻点跳发':'枪响后点一下',color);
+    return slip?'脚滑！':'呛水了！';
   }
-  if (phase==='finish') return words(c,'触壁完赛！',center,h<480?h*.90:h*.25,size*1.4,gold);
-  if (phase==='choke') {
-    words(c,'呛水了！',center,top,size*1.14,red);
-    if (h>440) hint('缓一缓，重新加速');
-    return;
+  if (phase==='finish') {
+    wallSign(c,demo?w-41:center,demo?19:h<480?h*.86:h*.25,size*1.45,1,true,0,reduced,true);
+    return demo?'触壁停表':'触壁完赛！';
   }
-  if (phase==='fly'||phase==='drift'||phase==='breath') {
-    breathCue(c,b,w,h,f,reduced,false);
-    if (!b.breaths && !b.chokes && b.lengths===0) hint('进红区，轻点换气',white);
+  if (phase==='approach') {
+    const last=(b.lengths+1)*b.poolLength===swimEnd(b);
+    approachCue(c,b,w,h,f,reduced,demo,last);
+    return last?demo?'最后一趟':'最后冲刺':'准备蹬壁';
   }
+  if (phase==='wall'||phase==='turn') {
+    wallCue(c,b,w,h,f,reduced,demo);
+    if (phase==='wall' && b.wallTap==null) {
+      if (b.held) return '松手';
+      return b.p>=b.wallStart && b.p<=b.wallEnd?'蹬壁！':'蹬壁';
+    }
+  }
+  const swimming=phase==='fly'||phase==='drift'||phase==='breath';
+  if (swimming) breathCue(c,b,w,h,f,reduced,demo,demo==='poolAir');
   const age=b.clock-b.resultAt;
   if (b.result && (age<.86 || phase==='turn' || phase==='wall')) {
-    const name={start:'跳发',breath:'换气',wall:'蹬壁'}[b.resultKind];
-    const color=b.resultKind==='wall'?(b.result==='PERFECT'?gold:b.result==='MISS'?red:mint):gradeInk(b.result);
-    const low=h<620 && (b.resultKind==='start'||b.resultKind==='wall');
-    const ty=b.resultKind==='breath'||low?bottom:top;
-    const label=b.resultKind==='breath' && (b.result==='GOOD'||b.version<7 && b.result==='GREAT')?
-      (b.spent<b.goldStart?'换气早了':'换气晚了'):name+' '+b.result;
+    const wall=b.resultKind==='wall';
+    const color=wall?(b.result==='PERFECT'?gold:b.result==='MISS'?red:mint):gradeInk(b.result);
+    const low=h<620 && b.resultKind!=='breath';
+    const y=demo?top:b.resultKind==='breath'||low?bottom:top;
+    const pop=reduced||demo?1:1+.33*sin(PI*clamp(age/.22));
     const entry=b.resultKind==='start' && b.angle!=null && b.result==='GOOD';
-    const pop=reduced?1:1+.33*sin(PI*clamp(age/.22));
-    const feedback=entry?(b.angle<diveAngle(.5)?'入水太浅':'入水太深'):label;
-    words(c,feedback,center,ty,size*1.16*pop,color,w*.88);
+    const grade=entry?b.result+'  '+round(b.angle)+'°':b.result;
+    words(c,grade,demo?258:center,y,size*1.16*pop,color,demo?105:w*.88);
+    if (b.resultKind==='breath' && (b.result==='GOOD'||b.version<7 && b.result==='GREAT'))
+      return b.spent<b.goldStart?'换气早了':'换气晚了';
+    if (entry)
+      return b.angle<diveAngle(.5)?'入水太浅':'入水太深';
+    return {start:'跳发',breath:'换气',wall:'蹬壁'}[b.resultKind]+' '+b.result;
   }
+  if (swimming) {
+    if (demo==='poolFinish') return '最后一趟';
+    if (breathGrade(b)==='PERFECT') return demo?(demo==='poolAir'?'没点':'轻点换气'):'换气！';
+    if (!(b.version>=7) && b.oxygen>b.goldEnd) return '快换气！';
+    return b.oxygen>=b.goldStart?'准备换气':'氧气';
+  }
+  return phase==='dive'?'入水':'水下推进';
 }
 
 // Water rebounds from the touch pad once, then small ripples carry
@@ -321,7 +341,6 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false,finishTime=0) {
   const clock=b.clock+(finish?finishTime:0);
   const f=poolFrame(b,w,h,reduced,finishTime);
   const {line,u,ppm,origin,zoom,wallX,wallY,targetX,targetY}=f;
-  const wall=phase==='wall',turn=phase==='turn';
   c.save();
   c.imageSmoothingEnabled=false;
   c.save();
@@ -332,94 +351,13 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false,finishTime=0) {
   }
   drawNatatorium(c,w,h,line,u,origin,ppm,clock,reduced,f.rush);
   if (!reduced && f.pitch!=null && (phase==='dive'||b.phaseTime<.09)) entrySpray(c,b,f);
-  const halo=!demo && b.flow>0?(ctx,v)=>drawDolphin(ctx,b,f,v,reduced):null;
+  const halo=b.flow>0?(ctx,v)=>drawDolphin(ctx,b,f,v,reduced):null;
   const motion=finish?finishTime:clock*swimTempo(b);
   swimmer(c,avatar,f.x,line,u,f.dir,f.dy,f.pose,f.p,motion,reduced,origin,origin+b.poolLength*ppm,f.cycle,f.intensity,f.power,f.beats,halo,f.pitch);
   drawPoolSurface(c,w,h,line,u,origin,ppm,clock,reduced);
   if (finish && !reduced && finishTime<1.75) finishWake(c,f,finishTime);
   c.restore();
-  if (phase==='aim'||phase==='ready') diveCue(c,b,w,h,f,reduced,demo);
-  if (phase==='approach') approachCue(c,b,w,h,f,reduced,demo,(b.lengths+1)*b.poolLength===swimEnd(b));
-  if (wall||turn) wallCue(c,b,w,h,f,reduced,demo);
-  if (demo) {
-    if (phase==='fly'||phase==='breath') breathCue(c,b,w,h,f,reduced,true);
-  } else if (!wall || b.wallTap!=null) prompt(c,b,w,h,f,reduced);
+  const description=prompt(c,b,w,h,f,reduced,demo);
   c.restore();
-}
-
-// The teaching loops are illustrations, not copies of the live timeline.
-export function swimDemo(c,w,h,avatar,state,id,elapsed) {
-  if (state.version>=12 && id==='wall') {
-    const b={...newSwim(swimCourse()),phase:'fly',meters:42,speed:4.05,flow:1,perfectFlow:true};
-    for(let i=0;i<round(elapsed%5*120);i++) {
-      if (b.phase==='wall' && b.wallTap===null && b.p>=(b.wallStart+b.wallEnd)/2) {
-        pressSwim(b);
-        releaseSwim(b);
-      }
-      stepSwim(b,1/120);
-    }
-    drawSwim(c,w,h,avatar,b,false,true);
-    return b.phase==='approach'?'准备':b.phase==='wall'?'等两圈重合':b.phase==='turn'?'轻点':'';
-  }
-  if (state.version>=11 && (id==='dive'||id==='poolSlip')) {
-    // Both demonstrations play the real, single-pass launch from the
-    // same stance. Only the successful one receives a tap.
-    const b=newSwim(swimCourse()),steps=round((elapsed%5)*120);
-    for(let i=0;i<steps;i++) {
-      if(id==='dive' && b.phase==='aim' && b.p>=.5-1e-9) {
-        pressSwim(b);
-        releaseSwim(b);
-      }
-      stepSwim(b,1/120);
-    }
-    drawSwim(c,w,h,avatar,b,false,true);
-    if (b.phase==='ready') return '准备';
-    if (id==='poolSlip') return b.phase==='aim'?'没点':b.phase==='fly'?'重新加速':'脚滑！';
-    return b.phase==='aim'&&b.p<.38?'看红区':b.time<.36?'轻点跳发':'';
-  }
-  const b={...state,perfectFlow:true,flow:1,lengths:0,clock:elapsed,meters:0,wallTap:null};
-  // Leave the pointer and the wall rings on their original clocks.
-  const tempo=swimTempo(b),start=id==='dive'?1:id==='breath'?0:1.469;
-  const loop=elapsed%(start+(3-start)/tempo);
-  const t=loop<=start?loop:start+(loop-start)*tempo;
-  const stage=(phase,p,meters)=>Object.assign(b,{phase,p,meters});
-  let label;
-  if (id==='dive') {
-    const p=clamp((t-1)/.68);
-    const aim=b.version>=6;
-    if (aim) {
-      b.angle=t<1?null:diveAngle(.5);
-      b.drive=1;
-      b.phaseTime=t-1.68;
-    }
-    if (t<1) stage(aim?'aim':'set',aim?.5*t:t,0);
-    else if (p<1) stage('dive',p,4.75*p);
-    else stage('kick',(t-1.68)/1.45,4.75+(t-1.68)*5);
-    label=t<1?(aim?'看红区':'等枪响'):t<1.42?'轻点':'';
-  } else if (id==='breath') {
-    const p=clamp((t-1.55)/.45);
-    stage(t<1.55||p===1?'fly':'breath',t<1.55||p===1?t%1:p,15+t*4);
-    const aim=breathTarget(b)+.035;
-    b.oxygen=t<1.55?aim*t/1.55:p===1?(t-2)*.50:aim*(1-p);
-    label=t<1.55?(b.oxygen>=b.goldStart?'看红区':'自动游'):t<1.98?'轻点换气':'';
-  } else {
-    const p=clamp((t-.5)/1.2);
-    if (t<.5) stage('fly',t,46+t*4);
-    else if (p<.62) stage('wall',p,50-2*(1-p)**2);
-    else {
-      b.lengths=1;
-      b.wallTap=.62;
-      if (t<1.469) stage('turn',(t-1.244)/.225,50);
-      else if (t<2.919) stage('kick',(t-1.469)/1.45,50+(t-1.469)*6);
-      else stage('fly',0,50+(t-1.469)*6);
-    }
-    label=t<.5?'':p<.62?'等两圈重合':t<1.72?'轻点':'';
-  }
-  b.stroke=(t*1.45)%1;
-  b.breathCycle=id==='breath'&&t>=1.55&&t<1.89?b.stroke:null;
-  b.resultAt=b.wallTap==null?-1:elapsed-loop+1.244;
-  b.result='PERFECT';b.held=false;
-  b.speed=5*tempo;
-  drawSwim(c,w,h,avatar,b,false,true);
-  return label;
+  return description;
 }

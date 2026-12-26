@@ -1,11 +1,11 @@
 import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim,nextFinish} from './swim.js?v=night119';
 import {nextPoolPose,poolHomeFrame,drawPoolHome} from './swim-home.js?v=night118';
-import {createSwimAudio,poolMix,poolUnderwater} from './swim-audio.js?v=night119';
-import {drawSwim,drawPoolPreview,poolPortrait,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night119';
+import {createSwimAudio,poolMix,poolUnderwater} from './swim-audio.js?v=night120';
+import {drawSwim,drawPoolPreview,poolPortrait,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night120';
 import {drawTetheredBuddy,buddyLead,buddyDelay} from './companion.js?v=night100';
 import {juice,juiceIcon,drawJuice,takeJuice,showJuice} from './juice.js?v=night99';
-import {lessonActions} from './lessons.js?v=night119';
-import {initPause} from './pause.js?v=night119';
+import {lessonActions} from './lessons.js?v=night120';
+import {initPause} from './pause.js?v=night120';
 import {snowOpponent} from './snow-replay.js?v=night92';
 import {drawSnowStage} from './snow-stage.js?v=night97';
 import {selfKind} from './self-runner.js?v=night101';
@@ -59,10 +59,10 @@ import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,crawlCr
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {canPool, canSnow, isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, mealInterval, mealSeconds, foodFor, pickupKind, punchInterval, punchCapacity} from './race.js?v=night102';
 import {defaultMap,createSelections,mapNames} from './selections.js?v=night102';
-import {createMapPicker} from './map-picker.js?v=night119';
+import {createMapPicker} from './map-picker.js?v=night120';
 import {createModePicker} from './modes.js?v=night112';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night119';
+import {renderRun} from './summary.js?v=night120';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
 import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night102';
 import {drawStadium} from './stadium.js?v=night74';
@@ -1211,6 +1211,7 @@ function modeTo(value,initialRunner=selectedRunner) {
     difficulty.querySelector('span').textContent=rival?'挑战详情':state.chase || state.board?'自定义':'模式选择';
     const target=state.swimmer?state.course.name+'蝶泳':state.course.timeLimit ? durationLabel(state.course.timeLimit) : state.course.target===null ? '无限' : state.course.target/1000+' 公里';
     const label=state.swimmer?'选择距离，当前为'+target:state.board?(rival?'挑战详情，':'自定义')+snowName(state.runner)+'，当前为'+goalName(state.course):(rival?'挑战详情，':state.chase?'自定义，当前为':'模式选择，当前为')+state.course.name+(state.course.hurdles?'跨栏':'')+'，'+target;
+    canvas.removeAttribute('aria-description');
     canvas.setAttribute('aria-label',state.runner.name+'。'+trackInstructions(state));
     difficulty.setAttribute('aria-label',label);
     $('homeLevel').setAttribute('aria-label',rival?'退出挑战':label);
@@ -3469,7 +3470,9 @@ function paint() {
   if (s.swimmer) {
     if (mode==='ready' || mode==='modes' || mode==='choosing')
       return drawPoolHome(ctx,width,height,art['surf-avatar'],idle,reduceMotion,poolLayout);
-    return drawSwim(ctx,width,height,art['surf-avatar'],s.swimmer,reduceMotion,false,s.touchTime);
+    const cue=drawSwim(ctx,width,height,art['surf-avatar'],s.swimmer,reduceMotion,false,s.touchTime);
+    if (canvas.getAttribute('aria-description')!==cue) canvas.setAttribute('aria-description',cue);
+    return;
   }
   const t = mode==='ready' ? idle : s.time;
   ctx.save();

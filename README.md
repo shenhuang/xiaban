@@ -6,7 +6,9 @@
 
 大聪明可以选室内泳池。首次默认 200 米，点「−」或「＋」每次调 50 米，最短 50 米。800 米再加一档就是无限，想收尾时在暂停里选「触壁结束」。定距记最快时间，无限记最远距离。
 
-跳发箭头指向离台方向，指针只扫一次，进红区出现手势时轻点，漏点会脚滑落水。出水后自动游蝶泳。氧气条进黄区时准备，进红区时轻点换气。跳发和换气都是红区 PERFECT、黄区 GREAT，同色区内提速效果相同，氧气耗尽就会呛水。看到「准备蹬壁」就不用再换气。靠墙时看脚掌处的两圈，重合时轻点一次蹬出。最后一趟触壁停表，大聪明会扶住池沿喘口气。完美提速后，大聪明周围会出现一只若隐若现的海豚虚影，高速时显出整条半透明海豚。点暂停里的「玩法教学」看本局的动作、规则和计分演示。点画面可以暂停，点演示标题可以直接挑一条看。
+跳发指针从浅到深向水面扫一次，进红区出现手势时轻点，漏点会脚滑落水。出水后自动游蝶泳。氧气条进黄区时准备，进红区时轻点换气。跳发和换气都是红区 PERFECT、黄区 GREAT，同色区内提速效果相同，氧气耗尽就会呛水。看到金色回转箭头就不用再换气。靠墙时看脚掌处的两圈，重合时轻点一次蹬出。方格旗代表最后一趟，触壁停表，大聪明会扶住池沿喘口气。完美提速后，大聪明周围会出现一只若隐若现的海豚虚影，高速时显出整条半透明海豚。
+
+点暂停里的「玩法教学」看本局的动作、规则和计分演示。手指点出波纹时轻点，蓝圈里的手指表示按住，手指旁的向上箭头表示松手。点画面可以暂停，点演示标题可以直接挑一条看。
 
 在[自定义角色](https://shenhuang.github.io/xiaban/self.html)里填写「角色名」并保存，清空后恢复「自己」。名字和照片保存在这台设备的浏览器里，分享战报图时会显示。好友房昵称在房间里单独设置。
 
@@ -18,9 +20,9 @@
 | --- | --- | --- |
 | 单人运行、界面与存档 | [game.js](game.js) · [race.js](race.js) · [persistence.js](persistence.js) | [构建、验证与发布](_build/README.md) |
 | 选角、地图与模式 | [runners.js](runners.js) · [selections.js](selections.js) | [交互规范](_build/interface.md) · [字体](_build/font.md) |
-| 暂停与玩法教学 | [pause.js](pause.js) · [lessons.js](lessons.js) · [tutorial.js](tutorial.js) | [逐条演示与验证](_build/interface.md#暂停与教学) |
+| 暂停与玩法教学 | [pause.js](pause.js) · [lessons.js](lessons.js) · [tutorial.js](tutorial.js) · [gestures.js](gestures.js) | [逐条演示与验证](_build/interface.md#暂停与教学) |
 | 水陆玩法 | [surf.js](surf.js) · [tide.js](tide.js) · [sea-assets.js](sea-assets.js) | [海滩与人鱼](_build/sea.md) |
-| 室内泳池 | [swim.js](swim.js) · [swim-home.js](swim-home.js) · [swim-stage.js](swim-stage.js) · [swim-audio.js](swim-audio.js) · [swim-camera.js](swim-camera.js) · [swim-qte.js](swim-qte.js) · [butterfly-art.js](butterfly-art.js) · [dolphin.js](dolphin.js) · [natatorium.js](natatorium.js) | [蝶泳](_build/swim.md) |
+| 室内泳池 | [swim.js](swim.js) · [swim-home.js](swim-home.js) · [swim-stage.js](swim-stage.js) · [swim-audio.js](swim-audio.js) · [swim-camera.js](swim-camera.js) · [swim-qte.js](swim-qte.js) · [swim-icons.js](swim-icons.js) · [swim-lesson.js](swim-lesson.js) · [butterfly-art.js](butterfly-art.js) · [dolphin.js](dolphin.js) · [natatorium.js](natatorium.js) | [蝶泳](_build/swim.md) |
 | 滑雪与演出 | [snowboard.js](snowboard.js) · [snow-park.js](snow-park.js) | [雪场](_build/snow.md) |
 | 自定义角色与名字 | [self-editor.js](self-editor.js) · [self-runner.js](self-runner.js) · [player-name.js](player-name.js) | [名字和照片](_build/interface.md#名字和照片) |
 | 战报、挑战与回放 | [summary.js](summary.js) · [challenge.js](challenge.js) | [挑战服务](_worker/README.md) |
