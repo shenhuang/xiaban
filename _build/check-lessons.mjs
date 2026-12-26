@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {lessonsFor} from '../lessons.js';
+import {modeInfo} from '../modes.js';
+import {resultAgainst} from '../challenge.js';
+import {runGuide} from '../run-guide.js';
+import {lessonsFor,runningTips} from '../lessons.js';
 import {builtIns,variants,ziwei} from '../runners.js';
-import {scenes,presets,canSwim,startCourse,pickupKind} from '../race.js';
+import {scenes,presets,romancePresets,canSwim,startCourse,pickupKind,sprintAllowed,paceScale} from '../race.js';
 import {pickupSprite} from '../prizes.js';
 import {newSea} from '../surf.js';
 import {swimCourse,newSwim,breathGrade} from '../swim.js';
@@ -96,6 +99,72 @@ for (const runner of [...builtIns,...selfKinds.map(selfRunner)]) {
     }
   }
 }
+// The picker, track description and pause menu must agree on what the
+// player can actually do and collect, including map-specific overrides.
+let previews=0;
+for (const runner of [...builtIns,...selfKinds.map(selfRunner)]) {
+  if (runner.chase) continue;
+  for (const scene of scenes) {
+    const menu=scene==='romance'?[...presets,...romancePresets]:presets;
+    for (const tide of scene==='beach'?['day','night','cycle']:['day']) for (const preset of menu) {
+      if (preset.id==='sprint' && (scene!=='stadium' || !sprintAllowed(runner.id))) continue;
+      const id=[runner.id,scene,tide,preset.id].join('/');
+      const {course,heading,note}=modeInfo(runner,scene,Object.freeze({...preset}),tide);
+      const s={runner,time:0,distance:0};
+      startCourse(s,{...preset,scene,tide,duel:{seed:1,ownerId:runner.id,scene}});
+      if (scene==='beach' || scene==='playland') s.sea=newSea(true,s);
+      for (const key of ['weights','food','coffee','sport','energy']) assert.equal(course[key],s.course[key],id);
+      const {prize,scoring,heal}=runGuide(runner,scene,s.course);
+      const tips=runningTips(s),list=lessonsFor(s,prize),score=list.find(l=>l.id==='score');
+      assert.equal(!!score,scoring,id);
+      assert.equal(tips.includes('收集'+prize+'加分'),scoring,id);
+      if (score) assert(score.clips[0].tip.includes(prize),id);
+      if (heal) assert(tips.includes(heal),id);
+      if (runner.seal && scene==='beach') {
+        const preview={...s,sea:newSea(true,s,true)};
+        assert.equal(preview.sea.wet,false,id);
+        assert.match(runningTips(preview),/^水下，按住上浮.*岸上，按住蓄力/,id);
+      }
+      if (preset.id!=='sprint' && preset.id!=='custom') {
+        assert(heading.includes(prize),id);
+        assert.equal(heading.includes('无'+prize),!scoring,id);
+        assert(note && !note.includes('undefined'),id);
+        if (runner.power) {
+          assert.doesNotMatch(note,/跳/,id);
+          if (scene==='festival' || scene==='romance' || s.sea && seaDanger(preset)) {
+            assert.match(note,/出拳/,id);
+            assert.match(tips,/出拳|挡住爱心/,id);
+          }
+        }
+        if (runner.fortune && !scoring) assert.doesNotMatch(tips+note,/捡金币|收集金币|变金币/,id);
+      }
+      previews++;
+    }
+  }
+}
+const nezha=builtIns.find(r=>r.id==='nezha');
+assert.equal(runGuide(nezha,'festival',medium).heal,'');
+assert.equal(runGuide(nezha,'christmas',medium).heal,'平安果');
+assert.equal(runGuide(nezha,'romance',medium).heal,'玫瑰');
+assert.equal(runGuide(nezha,'playland',medium).heal,'AD 钙奶');
+assert.equal(runGuide(nezha,'beach',{...medium,fruit:false}).heal,'');
+assert.equal(runGuide(variants.cy,'playland',medium).prize,'玩具企鹅');
+// On a locked warm-up the host owns the layout. Never reapply a guest's
+// normal solo overrides when describing the saved route.
+for (const ownerId of ['lufei','cy']) {
+  const runner=ownerId==='cy'?builtIns[0]:builtIns.find(r=>r.id==='cy');
+  const s={runner,time:0,distance:0},scene='shanghai';
+  startCourse(s,{...presets.find(p=>p.id==='warmup'),scene,duel:{seed:8,scene,ownerId,locked:true}});
+  assert.equal(s.course.weights,ownerId==='cy'?'none':'few');
+  assert.equal(runningTips(s).includes('收集金币'),ownerId==='lufei');
+  assert.equal(lessonsFor(s,'金币').some(l=>l.id==='score'),ownerId==='lufei');
+  const tied={...s,time:2,meters:80,protectedStop:0};
+  const rival={runner,meters:80,total:Math.round(2*paceScale),score:0};
+  assert.equal(resultAgainst(tied,rival).detail.includes('得分'),ownerId==='lufei');
+  assert.equal(resultAgainst(tied,{...rival,score:10}).title,'挑战惜败');
+  assert.match(resultAgainst({...tied,score:10},{...rival,score:10}).detail,/得分/);
+}
+console.log('mode hints:',previews,'runner, scene, tide and mode combinations');
 const night=check(variants.cy,'beach',{...medium,tide:'night'},true);
 assert.deepEqual(night.map(l=>l.id),['swim','charge','rules','score']);
 assert.match(JSON.stringify(night),/椰汁.*芒果汁/);

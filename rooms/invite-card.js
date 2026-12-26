@@ -1,7 +1,5 @@
-import {qrcode} from '../vendor/qrcode-generator.js';
-
 // Only the public invitation is encoded. The lobby's session stays on this device.
-export async function createInviteCard({code,url,course}){
+export async function createInviteCard({code,url,course,qrcode}){
   const qr=qrcode(0,'Q');
   qr.addData(url,'Byte');
   qr.make();

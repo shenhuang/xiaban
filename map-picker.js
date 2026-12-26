@@ -3,7 +3,7 @@ import {pickerBack} from './picker-header.js?v=night71';
 import {drawPoolPreview} from './swim-stage.js?v=night123';
 import {mapNames,allowedMap} from './selections.js?v=night121';
 import {romanceDay} from './calendar.js?v=night74';
-import {drawRiver,openingScene,riverTiles,drawRiverTrack} from './scenery.js?v=night121';
+import {drawRiver,openingScene,riverTiles,drawRiverTrack} from './scenery.js?v=night124';
 import {drawCoast} from './coast.js?v=night121';
 import {tides,tideNames,opensAtNight} from './tide.js?v=night99';
 import {drawPlayland} from './playland.js?v=night74';
@@ -146,8 +146,8 @@ export function createMapPicker(art,prefetchImage,preview,profile) {
   let current,runner,seed,home,done,drag,active,qixi,token=0,frame=0,started=0,painted=-Infinity;
   function warm(scene,loaded) {
     const entry=openingScene(scene);
-    if (entry && !entry.ready()) entry.load().then(loaded,()=>{});
     if (entry) {
+      entry.prefetch()?.then(loaded);
       Promise.all(riverTiles(scene).map(prefetchImage)).then(loaded);
       if (!art.ferry) prefetchImage('ferry').then(loaded);
     }
@@ -163,8 +163,8 @@ export function createMapPicker(art,prefetchImage,preview,profile) {
     picture(canvas,at(current+index-1),art,t,runner,preview,seed,qixi,lightAt(now),index===1,runner.self?profile():null);
   }
   function loop(now) {
-    if (!modal.open) return;
-    if (!low.matches && now-painted>=1000/24-1) {draw(1,now);painted=now;}
+    if (!modal.open || low.matches) return;
+    if (now-painted>=1000/24-1) {draw(1,now);painted=now;}
     frame=requestAnimationFrame(loop);
   }
   function render() {
@@ -208,7 +208,11 @@ export function createMapPicker(art,prefetchImage,preview,profile) {
     done(value,tide);
   }
   low.addEventListener('change',()=>{
-    if (modal.open) {active?.cancel();render();}
+    if (modal.open) {
+      active?.cancel();render();
+      cancelAnimationFrame(frame);
+      if (!low.matches) frame=requestAnimationFrame(loop);
+    }
   });
   new ResizeObserver(()=>{if (modal.open) render();}).observe(view);
   get('mapPrev').onclick=()=>change(-1);
@@ -250,7 +254,7 @@ export function createMapPicker(art,prefetchImage,preview,profile) {
     modal.showModal();
     started=performance.now();
     render();
-    frame=requestAnimationFrame(loop);
+    if (!low.matches) frame=requestAnimationFrame(loop);
   }
   return {open};
 }

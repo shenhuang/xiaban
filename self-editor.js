@@ -17,7 +17,10 @@ export function openSelfEditor({kind,photo,name,onSave,onDelete,onClose}) {
   dialog.innerHTML=`
     <section class="self-panel">
       <header>
-        <button class="control pickerBack" id="selfBack" aria-label="返回角色选择"><span></span></button>
+        <div class="self-nav">
+          <button class="control pickerBack" id="selfBack" aria-label="返回角色选择"><span></span></button>
+          <span id="selfScroll" hidden>上下滑动</span>
+        </div>
         <h2 id="selfTitle">自定义角色</h2>
         <button id="selfDelete" hidden>
           <svg viewBox="0 0 14 16" aria-hidden="true"><path fill-rule="evenodd" d="M4 0h6v2h4v2H0V2h4zM1 5h12v10h-1v1H2v-1H1zM4 7v6h2V7zM8 7v6h2V7z"/></svg>
@@ -86,7 +89,7 @@ export function openSelfEditor({kind,photo,name,onSave,onDelete,onClose}) {
             </div>
             <p id="selfPrivacy">
               <svg viewBox="0 0 14 16" aria-hidden="true"><path fill-rule="evenodd" d="M4 0h6v2h2v5h2v9H0V7h2V2h2zm0 7h6V3H9V2H5v1H4zm2 3v3h2v-3z"/></svg>
-              名字和照片只存本机，会显示在战报图里。
+              <span>名字和照片只存本机，</span><span>会显示在战报图里。</span>
             </p>
           </footer>
         </div>
@@ -368,7 +371,17 @@ export function openSelfEditor({kind,photo,name,onSave,onDelete,onClose}) {
   el('Back').onclick=back;
   dialog.oncancel=e=>{e.preventDefault();back()};
   dialog.addEventListener('keydown',e=>e.stopPropagation());
+  const body=el('Body');
+  function scrollHint() {
+    el('Scroll').hidden=body.scrollTop+body.clientHeight>=body.scrollHeight-2;
+  }
+  const sizes=new ResizeObserver(scrollHint);
+  sizes.observe(body);
+  sizes.observe(dialog.querySelector('.self-options'));
+  sizes.observe(dialog.querySelector('.self-stage'));
+  body.addEventListener('scroll',scrollHint);
   dialog.addEventListener('close',()=>{
+    sizes.disconnect();
     stopCamera();
     window.removeEventListener('pagehide',background);
     document.removeEventListener('visibilitychange',visibility);

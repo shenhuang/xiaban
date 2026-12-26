@@ -76,6 +76,37 @@ async function test(engine) {
         assert.deepEqual(issues,[],engine+' '+width+'×'+height+' '+issues);
       }
     }
+    // A direct guest invitation should never download the ordinary city.
+    // Use a fixed 200 m replay so this test needs no challenge service.
+    const invite='&c=DAYGBAAAAHoElgAAF5AADAAAhQB3AK8AADQAUAAA4wAANAB3AABCAAA1AHeBwVDd';
+    const requests=[];
+    const observe=req=>requests.push(new URL(req.url()).pathname);
+    page.on('request',observe);
+    await open(invite);
+    await tap('#acceptDuel');
+    await page.locator('#game.pool[data-mode=ready]').waitFor();
+    page.off('request',observe);
+    assert(!requests.some(path=>/\/(qiantan-.*|home-lufei)\.webp$/.test(path)));
+    await tap('#homeLevel');await mode('ready');
+    await tap('#difficulty');await tap('[data-mode-id=warmup]');await tap('#modeStart');await mode('ready');
+    await tap('#joinRace');await page.fill('#joinCode',base+'?v='+version+invite);
+    await tap('#joinSubmit');await tap('#leaveDuel');
+    assert.match(await page.getAttribute('#difficulty','aria-label'),/热身，1 公里/);
+    await tap('#start');await mode('running');await tap('#pause');
+    assert.match(await page.innerText('#dialogTitle'),/还剩 (?:1,?000|9\d\d) 米/);
+    await tap('#pauseHome');await mode('ready');
+    await page.evaluate(()=>{
+      localStorage.setItem('xiaban:runner','bao');
+      localStorage.setItem('xiaban:unlocked-lufei','yes');
+    });
+    await open('');await tap('#choose');
+    await tap('[data-runner=lufei]');await tap('[data-runner=lufei]');
+    assert.match(await page.getAttribute('[data-runner=lufei]','aria-label'),/璐姐/);
+    await tap('#rosterBack');await tap('#choose');
+    assert.match(await page.getAttribute('[data-runner=lufei]','aria-label'),/路飞/);
+    await tap('#again');await mode('ready');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('xiaban:form-lufei')),null);
+    await page.evaluate(()=>localStorage.clear());
     await open('');
     await tap('#chooseMap');await tap('#mapNext');await tap('#mapBack');await mode('ready');
     assert.equal(await page.evaluate(()=>localStorage.getItem('xiaban:last-map')),null);
@@ -122,6 +153,14 @@ async function test(engine) {
       ['ziwei',['rail','spin','rules']]
     ]) {
       await open('&debug=on&runner='+query);
+      if (query==='ziwei') {
+        const viewport=page.viewportSize();
+        await page.setViewportSize({width:410,height:270});
+        await page.evaluate(()=>document.fonts.ready.then(()=>true));
+        assert(await page.evaluate(()=>document.getElementById('score').getBoundingClientRect().bottom <
+          document.getElementById('logo').getBoundingClientRect().top),'Snow timer overlaps logo');
+        await page.setViewportSize(viewport);
+      }
       if (query==='surf&scene=pool') {
         // A static pool must wake up and settle again without a reload.
         await page.evaluate(()=>document.fonts.ready.then(()=>true));
@@ -219,7 +258,7 @@ async function test(engine) {
     }
     await tap('#sprintHurdles');assert.equal(await page.getAttribute('#sprintHurdles','aria-pressed'),'true');
     assert.deepEqual(errors,[]);
-    console.log('PASS',engine,browser.version(),base,version,'selection, tutorial, resume, debug, studio, lobby');
+    console.log('PASS',engine,browser.version(),base,version,'invitations, selection, tutorial, resume, debug, studio, lobby');
   } catch (error) {
     if (errors.length) console.error(errors);
     throw error;

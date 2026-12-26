@@ -1,11 +1,12 @@
 import {juice,juiceIcon} from './juice.js?v=night99';
 import {seaDanger,seaLevels,seaNames,presetLevel} from './tide.js?v=night99';
 import {pickerBack} from './picker-header.js?v=night71';
-import {magicTip,swimRefill} from './mermaid.js?v=night74';
-import {penguinIcon,sealCost} from './seal.js?v=night99';
+import {magicTip} from './mermaid.js?v=night74';
+import {penguinIcon} from './seal.js?v=night99';
 import {pinwheelId,pinwheelName,loveHeart,pickupSprite} from './prizes.js?v=night112';
 import {milk,candies} from './toys.js?v=night71';
-import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, pickupKind, foodSprite, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night123';
+import {runGuide,avoidObstacle} from './run-guide.js?v=night124';
+import {effectiveCourse,isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, pickupKind, foodSprite, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night124';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
 import {spriteUrl} from './assets.js?v=night75';
 import {defaultMode,loveRun} from './selections.js?v=night121';
@@ -33,61 +34,69 @@ function drinkLabel(kind,amount='',scene,seal=false,noFood=false) {
 }
 
 const timedNote='比谁跑得远！心用完提前结束，暂停不计时。';
-const details = {
-  love214:['慢速 · 少量爱心','甜点补体力，跳过情侣。终点看爱心烟花。'],
-  love520:['慢速 · 少量爱心','甜点补体力，玫瑰补心。跳过情侣去看告白。'],
-  love770:['中速 · 适量爱心','吃甜点，跳过情侣。跑到 7.70 km 看鹊桥。'],
-  love1314:['快速 · 大量爱心','甜点补体力，跳过井盖和情侣。终点看无人机。'],
-  sprint: ['江湾体育场', '跳起来捡饮料加速'],
-  warmup: ['慢速 · 少量哑铃', '先跑 1 公里热热身，跳起来捡哑铃。'],
-  timed: ['中速 · 大量哑铃', timedNote],
-  beginner: ['慢速 · 少量哑铃', '没有食物挡路，跳起来捡哑铃。'],
-  easy: ['慢速 · 少量哑铃', '跳过小吃，偶尔能捡到冰美式补一心。'],
-  medium: ['中速 · 适量哑铃', '半马夜市小吃更多，冰美式能补一心。'],
-  hard: ['快速 · 大量哑铃', '跳过井盖，从空中食物下跑过。冰美式加血。'],
-  endless: ['哑铃渐多', '8–10、18–20 km 提速，每 50 km 折返。'],
-  custom: ['自由设置', '自选距离、时间、配速和沿途道具。']
+const amountsText={none:'无',few:'少量',normal:'适量',many:'大量'};
+const paceText={slow:'慢速',medium:'中速',fast:'快速'};
+const loveNotes={
+  love214:'甜点补体力，跳过情侣。终点看爱心烟花。',
+  love520:'甜点补体力，玫瑰补心。跳过情侣去看告白。',
+  love770:'吃甜点，跳过情侣。跑到 7.70 km 看鹊桥。',
+  love1314:'甜点补体力，跳过井盖和情侣。终点看无人机。'
 };
-const fortuneDetails = {
-  warmup:['慢速 · 有小吃，无金币','先跑 1 公里，吃年货补充体力。'],
-  timed:['中速 · 大量金币',timedNote],
-  beginner:['慢速 · 有小吃，无金币','年货补到 10 秒，大餐补到 15 秒。'],
-  easy:['慢速 · 少量金币','吃年货，跳过鞭炮，偶尔有冰美式补一心。'],
-  medium:['中速 · 适量金币','年货管饱，冰美式补一心，金币要捡齐！'],
-  hard:['快速 · 大量金币','掉井每 5 秒恢复一档，体力照常消耗。'],
-  endless:['金币渐多','8–10、18–20 km 提速，每 50 km 折返。'],
-  custom:['金币数量可选','食物选「无」时不消耗体力。']
+const ordinaryNotes={
+  warmup:'先跑 1 公里热热身，跳起来捡哑铃。',
+  beginner:'没有食物挡路，跳起来捡哑铃。',
+  easy:'跳过小吃，偶尔能捡到冰美式补一心。',
+  medium:'半马夜市小吃更多，冰美式能补一心。',
+  hard:'跳过井盖，从空中食物下跑过。冰美式加血。',
+  endless:'8–10、18–20 km 提速，每 50 km 折返。'
 };
-const sealDetails = {
-  warmup:['慢速 · 企鹅','从水下出发，按住上浮，松开下潜。吃企鹅补满体力。'],
-  timed:['限时 · 企鹅','蓄满自动弹跳，落地后再按。金罐补满体力。'],
-  beginner:['慢速 · 企鹅','上岸蓄力跳，水下按住上浮，松开下潜。'],
-  easy:['慢速 · 企鹅','躲开海胆和水母。水果补心，鱼和企鹅补体力。'],
-  medium:['中速 · 企鹅','蓄满消耗 '+sealCost.charge+'% 体力，吃鱼或企鹅补满。'],
-  hard:['快速 · 企鹅','小心落点！蓄满或松手起跳，海鲜和企鹅补体力。'],
-  endless:['逐渐加速 · 企鹅','先游 12 秒，上岸跳满 500 米再下水。'],
-  custom:['自由设置','海滩和淘气堡能下水。关闭食物就不消耗体力。']
-};
-const coastDetails = {
-  warmup:['慢速 · 少量哑铃','沙滩吃美食，入海吃鱼。热身没有海胆和水母。'],
-  timed:details.timed,
-  beginner:['慢速 · 少量哑铃','沙滩吃美食，入海吃鱼。小白没有海胆和水母。'],
-  easy:['慢速 · 少量哑铃','避开海胆和水母，沙滩上的热带水果补一心。'],
-  medium:['中速 · 适量哑铃','10 秒不吃扣一心。沙滩吃美食，海里吃鱼。'],
-  hard:['快速 · 大量哑铃','跳过海胆，按住上浮、松开下潜躲水母。'],
-  endless:['哑铃渐多','海陆交替，逐渐加速。每 50 km 折返。'],
-  custom:['自由设置','海滩和淘气堡都能下水，选城市就专心跑步。']
-};
-const parkDetails = {
-  warmup:['慢速 · 少量奖券','吃糖果，跳进波波球海抓充气鱼。全程没有障碍。'],
-  timed:['中速 · 大量奖券',timedNote],
-  beginner:['慢速 · 少量奖券','岸上吃糖果，球池里按住上浮，松开下潜。'],
-  easy:['慢速 · 少量奖券','岸上和球池里的 AD 钙奶都能补一心。'],
-  medium:['中速 · 适量奖券','吃糖果和充气鱼补体力。按住上浮，松开下潜。'],
-  hard:['快速 · 大量奖券','跳过弹簧小丑盒，潜进波波球海躲开充气水母。'],
-  endless:['奖券渐多','淘气堡和波波球海交替，每 50 km 折返。'],
-  custom:['自由设置','淘气堡和海滩都能下水。选城市就专心跑步。']
-};
+
+// Never use a preset's nominal pickups to describe a different runner or map.
+export function modeInfo(runner,venue,selected,tide='cycle') {
+  const scene=selected.id==='sprint'?'stadium':venue;
+  const course=effectiveCourse(runner,{...selected,scene,...(scene==='beach'?{tide}:{})});
+  const {prize,action,scoring,swim,danger,shore,heal}=runGuide(runner,scene,course);
+  if (course.id==='sprint') return {course,heading:'江湾体育场',note:course.hurdles?'撞栏会坐倒减速':'跳起来捡饮料加速'};
+  if (course.id==='custom') return {course,heading:'自由设置',note:'自选距离、时间、配速和沿途道具。'};
+  const heading=course.id==='endless'?prize+'渐多':paceText[course.pace]+' · '+amountsText[course.weights]+prize;
+  const park=scene==='playland',water=isWaterScene(scene);
+  const punch=action==='punch',charge=action==='charge';
+  let note;
+  if (water && !swim) {
+    const meal=park?'糖果':'海鲜';
+    note=(park?'沿球池跑':'沿岸跑')+'，吃'+meal+'补体力。'+(danger?avoidObstacle(action,shore)+'。':'全程没有障碍。');
+  } else if (park) {
+    note=charge?'吃糖果和玩具企鹅补体力，跳满 500 米入球池。':
+      !danger?'全程没有障碍。入球池后按住上浮，松手下潜。':
+      course.id==='easy'?'岸上和球池里的 AD 钙奶都能补一心。':
+      course.id==='hard'?'跳过弹簧小丑盒，入球池躲开充气水母。':'吃糖果和充气鱼补体力。按住上浮，松手下潜。';
+  } else if (scene==='beach') {
+    if (!danger) note='本局没有障碍。按住上浮，松手下潜。';
+    else {
+      const level=course.id==='endless'?'水下难度提高':'水下'+seaNames[presetLevel(course)];
+      const play=charge?'游 12 秒，跳满 500 米。':runner.mermaid?'魔法满了就上岸。':'';
+      const hazards=tide==='cycle'?'白天躲水母，夜里躲鳗鱼。':tide==='night'?'岸上躲螃蟹，水下躲鳗鱼。':'岸上躲海胆，水下躲水母。';
+      note=level+' · '+play+hazards;
+    }
+  } else if (runner.mermaid) note=magicTip(scene);
+  else if (scene==='festival') note='新年上海 · 吃年货补体力，'+avoidObstacle(action,'鞭炮')+'。';
+  else if (scene==='christmas') note='圣诞上海 · 吃点心补体力，小心热红酒。';
+  else if (scene==='romance') {
+    const rule='吃甜点补体力，'+avoidObstacle(action,'情侣')+'。'+(heal?'玫瑰补一心。':'');
+    note=punch || charge ? rule : loveNotes[course.id] || rule;
+  } else if (punch) {
+    note=course.food==='none'?'高低两处的哑铃都会自动捡起。':'点击出拳打飞小吃，每 1 秒补一拳。';
+  } else if (charge) {
+    note='长按蓄力，松开起跳。'+(course.food==='none'?'不消耗体力。':'食物和企鹅补满体力。');
+  } else if (runner.fortune) note=(scoring?'捡金币，':'')+'吃小吃补体力。';
+  else if (course.timeLimit) note=timedNote;
+  else if (runner.noCoffee && course.coffee) note='哪吒不能喝冰美式，路过咖啡不会回血。';
+  else {
+    note=ordinaryNotes[course.id];
+    if (scene==='tokyo') note=note.replace('夜市小吃','日式小吃').replace('跳过小吃','跳过寿司和团子');
+  }
+  return {course,heading,note};
+}
 const icons = {love214:loveHeart,love520:'rose',love770:'snack-love-macarons',love1314:'snack-love-chocolate',beginner:'avatar', easy:'dumbbell', medium:'burger', hard:'well', endless:'trophy'};
 // Show the sealed lid from above in both menus. Its track sprite is foreshortened.
 function hazardIcon(park,beach,runner,tide) {
@@ -275,68 +284,36 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
   get('sprintMinus').addEventListener('click',()=>adjustSprint(-30));
   get('sprintPlus').addEventListener('click',()=>adjustSprint(30));
 
-  function setDescription(heading, note) {
-    const course = selected.id === 'custom' ? custom : selected;
-    const windowLabel = runner.seal && course.id!=='sprint' ? '20 秒连击' : course.id === 'endless'
-      ? '10 公里后连击 10→5 秒'
-      : comboLimit({course}) + ' 秒连击';
-    const seasonal=season && form.hidden && course.id!=='custom' && course.id!=='sprint';
-    const noReward=course.weights==='none' || ((seasonal || runner?.fortune) && (course.id==='warmup' || course.id==='beginner'));
-    get('modeSummary').textContent = start.disabled || noReward ? heading : heading + ' · ' + windowLabel;
-    if (seasonal) {
-      note=season==='christmas' ? '圣诞上海 · 吃点心补体力，小心热红酒。' : '新年上海 · 吃年货补体力，跳过鞭炮。';
-      if (course.timeLimit) note+= '时间到或心用完就结束。';
-    } else if (form.hidden && course.id!=='sprint' && venue==='romance') {
-      if (!loveRun(course)) note='吃甜点补体力，跳过亲热的情侣。'+(course.coffee?'玫瑰补一心。':'');
-      if (runner.power) note='吃甜点补体力，出拳挡住狗粮。'+(course.coffee?'玫瑰补一心。':'');
-      if (course.timeLimit) note+='时间到或心用完就结束。';
-    } else if (form.hidden && !course.timeLimit && runner?.power && !isWaterScene(venue)) {
-      note=course.food==='none' ? '自动捡起高低两处的哑铃，井盖已封好。' :
-        '点击出拳打飞小吃，每 1 秒补一拳。';
-    } else if (form.hidden && !course.timeLimit && runner?.noCoffee && !isWaterScene(venue)) {
-      if (course.id==='hard') note='跳井盖，躲食物。哪吒不能喝冰美式。';
-      else if (course.coffee && course.id!=='endless') note='哪吒不能喝冰美式，路过咖啡不会回血。';
-    }
+  function setDescription(heading,note,course=custom) {
     const competitive=course.id==='sprint';
+    const windowLabel=course.id==='endless' && !runner.seal
+      ? '10公里后连击10→5秒'
+      : comboLimit({course,runner})+' 秒连击';
+    get('modeSummary').textContent=start.disabled || course.weights==='none'?heading:heading+' · '+windowLabel;
     get('sprintControls').hidden=!competitive;
     get('modeNotes').hidden=competitive;
     if (competitive) {
       showDiscipline('sprint',course.hurdles);
-      if (course.hurdles) note='撞栏会坐倒减速';
       const tip=document.createElement('span');
       tip.textContent=note;
       get('modeSummary').append(tip);
     }
-    if (runner.mermaid && !competitive && !start.disabled) note=venue==='beach'?
-      '水下每秒回 '+swimRefill+'% 魔法，满了上岸，用完回海。':magicTip(venue);
-    if (venue==='beach' && !competitive && !start.disabled && tide()!=='day') {
-      const safe=!seaDanger(course);
-      if (safe) note=note.replace('海胆和水母','障碍');
-      else if (canSwim(venue,runner)) {
-        // Keep the short preview readable. The pause tutorial covers timing.
-        note=tide()==='cycle'?'白天躲水母，夜里躲鳗鱼。':'岸上跳过螃蟹，水下躲鳗鱼。';
-        if (runner.seal) note='先游 12 秒，上岸跳满 500 米。'+note;
-        if (runner.mermaid) note='魔法满了就上岸。'+note;
-      } else note=note.replace('海胆',tide()==='night'?'螃蟹':'海胆和螃蟹').replace('肚子长刺','休息');
+    if (!form.hidden && !start.disabled) {
+      if (venue==='beach' && canSwim(venue,runner)) {
+        if (!seaDanger(course)) note='本局没有障碍。按住上浮，松手下潜。';
+        else {
+          const hazards=tide()==='night'?'鳗鱼':tide()==='day'?'水母':'白天的水母和夜里的鳗鱼';
+          const meal=runner.seal ? (course.weights==='none'?'吃鱼':'吃鱼或企鹅')+'补满体力。' : '吃东西补体力。';
+          note=hazards+'随水下难度增加。'+(course.food==='none'?'本局不消耗体力。':meal);
+        }
+      } else if (runner.mermaid) note=magicTip(venue);
     }
-    if (venue==='beach' && !competitive && !start.disabled && canSwim(venue,runner)) {
-      if (!seaDanger(course)) note='本局没有障碍。按住上浮，松手下潜。';
-      else if (form.hidden) {
-        const level=course.id==='endless'?'水下难度逐渐提高':'水下'+seaNames[presetLevel(course)];
-        note=level+' · '+note;
-      } else {
-        const hazards=tide()==='night'?'鳗鱼':tide()==='day'?'水母':'白天的水母和夜里的鳗鱼';
-        const meal=runner.seal ? (custom.weights==='none'?'吃鱼':'吃鱼或企鹅')+'补满体力。' : '吃东西补体力。';
-        note=hazards+'随水下难度增加。'+(custom.food==='none'?'本局不消耗体力。':meal);
-      }
-    }
-    if (venue==='beach' && runner.seal && !competitive) note=note.replace('金罐','金飞鱼');
     get('modeNotes').textContent = note;
     get('modeNotes').scrollTop=0;
     if (form.hidden) {
       const park=!competitive && venue==='playland', beach=!competitive && venue==='beach';
       const supplies=['sport','energy'].filter(kind=>course[kind]).map(kind=>
-        `<span class="mode-${kind}">${drinkLabel(kind,drinkAmounts[course.id]?.[kind],competitive?'stadium':venue,runner.seal)}</span>`);
+        `<span class="mode-${kind}">${drinkLabel(kind,drinkAmounts[course.id]?.[kind],competitive?'stadium':venue,runner.seal,course.food==='none')}</span>`);
       const rule=competitive?'全员同配速 · 金罐优先 · 同款刷新':beach?juiceRule(course):drinkRule;
       get('modeSupply').innerHTML=supplies.length
         ? supplies.join('')+'<p class="mode-rule">'+rule+'</p>'
@@ -354,27 +331,8 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
       option.setAttribute('aria-pressed',String(option.dataset.modeId === selected.id));
     }
     start.disabled = false;
-    const copy=venue==='playland'?parkDetails:venue==='beach'?(runner.seal?sealDetails:coastDetails):
-      runner.fortune || season ? fortuneDetails : details;
-    let [heading,note]=copy[selected.id] || details[selected.id];
-    if (selected.id!=='sprint') {
-      if (runner.seal) heading=heading.replace(/哑铃|金币|奖券|爱心/g,'企鹅');
-      else if (runner.fortune) heading=heading.replace(/哑铃|奖券|爱心/g,'金币');
-      else if (venue==='romance') heading=heading.replace('哑铃','爱心');
-      if (isWaterScene(venue) && !canSwim(venue,runner) && selected.id!=='timed') {
-        const safe=selected.id==='warmup' || selected.id==='beginner';
-        const food=venue==='playland'?'糖果':'海鲜', danger=venue==='playland'?'小丑盒':'海胆';
-        note='沿岸跑，吃'+food+'补体力。'+(safe?'全程没有障碍。':'跳过'+danger+'。');
-      }
-      if (runner.seal && venue==='playland' && selected.id==='medium')
-        note='糖果、充气鱼和玩具企鹅补满体力。按住上浮，松开下潜。';
-      if (runner.seal && !isWaterScene(venue) && !season && venue!=='romance')
-        note='长按蓄力，松开起跳。'+(selected.food==='none'?'不消耗体力。':'食物和企鹅补满体力。');
-      if (runner.fortune && !season && !isWaterScene(venue) && venue!=='romance')
-        note='捡金币，吃小吃补体力。';
-      if (venue==='tokyo') note=note.replace('夜市小吃','日式小吃').replace('跳过小吃','跳过寿司和团子');
-    }
-    setDescription(heading,note);
+    const {heading,note,course}=modeInfo(runner,venue,selected.id==='custom'?custom:selected,tide());
+    setDescription(heading,note,course);
     start.querySelector('span').textContent = '确认模式';
   }
 
@@ -384,7 +342,8 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
       if (course.id==='custom' && course.food==='none') return '无需体力 · 水下吃飞鱼加速';
       return '岸上喝果汁 · 水下吃飞鱼加速';
     }
-    return canSwim('beach',runner)?'水下变成蓝、金飞鱼 · 加速不叠加':'喝果汁加速 · 加速不叠加';
+    const fish=course.sport && course.energy?'蓝、金飞鱼':course.sport?'蓝飞鱼':'金飞鱼';
+    return canSwim('beach',runner)?'水下变成'+fish+' · 加速不叠加':'喝果汁加速 · 加速不叠加';
   }
 
   function syncScene() {
@@ -392,8 +351,8 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
     const beach=isWaterScene(scene), park=scene==='playland';
     eventRow.hidden=scene!=='stadium';
     if (!eventRow.hidden) showDiscipline('custom',custom.hurdles);
-    const reward={penguin:'企鹅',coin:'金币',ticket:'奖券',heart:'爱心',dumbbell:'哑铃'}[pickupKind(scene,runner)];
-    rewardRow.firstElementChild.textContent=reward;
+    const {prize:reward}=runGuide(runner,scene,custom);
+    rewardRow.firstElementChild.textContent=runner.seal?'企鹅':reward;
     rewardRow.setAttribute('aria-label',reward);
     modal.classList.toggle('beachSettings',beach);
     const swimming=canSwim(scene,runner);
@@ -426,6 +385,11 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
   }
 
   function customNote(scene) {
+    const {action,shore,danger}=runGuide(runner,scene,{...custom,tide:tide()});
+    if (runner.power && danger) {
+      const meal=custom.food==='none'?'不消耗体力。':'直接吃才补体力。';
+      return avoidObstacle(action,shore)+'。'+meal;
+    }
     if (scene==='playland') {
       const play=runner.seal?'跳满 500 米入球池。':canSwim(scene,runner)?'按住上浮，松开下潜。':'沿岸跑，不能下水。';
       if (custom.food==='none') return '无食物，不消耗体力。'+play;
@@ -447,8 +411,8 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
       return '在江湾体育场自由跑，保留角色原有能力。';
     }
     if (scene==='beach') {
-      if (runner.power) return custom.wells ? '海鲜管饱，食物和海胆都能打飞。' : '吃海鲜管饱。打飞的食物不算吃到。';
-      if (runner.duo && custom.wells) return '海鲜管饱。同伴吞海胆后，肚子长刺 10 秒。';
+      if (runner.power) return '吃海鲜管饱。打飞的食物不算吃到。';
+      if (runner.duo && danger) return '海鲜管饱。同伴可挡'+shore+'，休息 10 秒。';
       if (runner.surf || runner.diver) return '上岸吃海鲜，入海吃鱼。按住上浮，松开下潜。';
       return custom.fruit ? '沿海滩跑，吃海鲜管饱，热带水果补一心。' : '沿海滩跑，每 10 秒要吃一次海鲜。';
     }
@@ -460,20 +424,20 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
     if (scene==='festival') {
       if (runner.duo) return '吃年货补体力。同伴代吃不管饱，小心鞭炮！';
       if (runner.noCoffee && custom.coffee) return '吃年货补体力，躲鞭炮。哪吒不能喝冰美式。';
-      return '躲开鞭炮。年货管饱 10 秒，大餐 15 秒。';
+      return avoidObstacle(action,'鞭炮')+'。年货管饱 10 秒，大餐 15 秒。';
     }
     if (scene==='romance') {
-      const tip=runner.power?'出拳挡住狗粮。':'跳过亲热的情侣。';
+      const tip=avoidObstacle(action,'情侣')+'。';
       return '甜点补体力，留意热红酒。'+tip+(custom.coffee?'玫瑰补心。':'');
     }
     const meal=scene==='tokyo'?'寿司和团子':'夜市小吃';
     if (runner.fortune) return '记得吃'+meal+'补充体力。';
-    if (custom.weights==='none' && !custom.wells) {
+    if (!runner.power && custom.weights==='none' && !custom.wells) {
       return custom.food==='none' ? '沿途没有食物和井盖。' : '跳过'+meal+'，避开空中食物。';
     }
     if (runner.power) {
       if (custom.food!=='none') return '出拳打飞'+meal+'，每秒补一拳。';
-      return custom.weights==='none' ? '井盖已封好。' : '沿途自动捡哑铃，井盖已封好。';
+      return (custom.weights==='none'?'沿途没有哑铃。':'沿途自动捡哑铃。')+(custom.wells?'井盖已封好。':'');
     }
     if (custom.wells && runner.steadyPace) return runner.name+'掉井起身后，保持原来的配速。';
     if (custom.wells) return custom.pace==='slow' ? '掉进井盖后停下哭一会儿，计时继续。' :
@@ -535,18 +499,19 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
     if (timed) {
       minutes=value;
       custom.timeLimit=minutes*60;
-      setDescription('限时 '+durationLabel(custom.timeLimit),scene==='stadium'||scene==='playland'?customNote(scene):timedNote);
+      setDescription('限时 '+durationLabel(custom.timeLimit),scene==='stadium'||scene==='playland'||runner.power?customNote(scene):timedNote);
       return;
     }
     if (!unlimited) {
       finiteKm=value;
       custom.target=Number.isInteger(value) ? value*1000 : tenths/10;
     }
-    const amount=({none:'无',few:'少量',normal:'适量',many:'大量'})[custom.weights]+reward;
+    const amount=amountsText[custom.weights]+reward;
     const coffee=custom.coffee && !beach;
-    const healing=scene==='romance' ? '玫瑰补心' : scene==='christmas' ? '平安果补心' : runner.noCoffee ? '' : '咖啡加血';
-    const heading=coffee && healing ? amount+' · '+healing : amount;
-    const note=coffee && runner.noCoffee && scene!=='romance' && !isHoliday(scene)
+    const heal=runGuide(runner,scene,custom).heal;
+    const healing=heal==='冰美式'?'咖啡加血':heal+'补心';
+    const heading=coffee && heal ? amount+' · '+healing : amount;
+    const note=coffee && !heal
       ? '哪吒不能喝冰美式，路过咖啡不会回血。' : customNote(scene);
     setDescription(heading,note);
   }
@@ -557,17 +522,13 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
       // Copy the selected course and its effective scene, including character
       // rules. Switching to a preset must replace any prior custom draft.
       const scene=venue;
-      custom={...selected,id:template.id,name:template.name,scene};
+      custom={...effectiveCourse(runner,{...selected,scene}),id:template.id,name:template.name,scene};
       const safe=selected.id==='warmup' || selected.id==='beginner';
       if (isWaterScene(scene)) {
         custom.coffee=false;
         custom.fruit=true;
         custom.wells=!safe;
         if (scene==='beach') custom.seaLevel=presetLevel(selected);
-        if (custom.food==='none') custom.food='few';
-      } else if (safe && (runner.fortune || isHoliday(scene))) {
-        custom.food='few';
-        if (scene!=='romance' || runner.fortune) custom.weights='none';
       }
     }
     custom.scene=venue;
@@ -628,8 +589,9 @@ export function createModePicker(onStart,onBack,map,tide=()=> 'cycle') {
     list.querySelector('[data-mode-id="medium"] .mode-icon').style.backgroundImage='url(./assets/'+foodSprite(venue,meal)+'.png)';
     const hard=list.querySelector('[data-mode-id="hard"] .mode-icon');
     hard.style.backgroundImage='url('+hazardIcon(park,beach,runner,tide())+')';
-    hard.style.backgroundSize=beach?'400% 100%':'';
-    hard.style.backgroundPosition=beach?'0 0':'';
+    // The spring box uses the same four-frame strip as the sea hazards.
+    hard.style.backgroundSize=park || beach?'400% 100%':'';
+    hard.style.backgroundPosition=park || beach?'0 0':'';
     if (!modal.open) return;
     if (form.hidden) showModes();
     else {

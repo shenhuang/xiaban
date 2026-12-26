@@ -2,7 +2,9 @@
 
 [单人夜跑](https://shenhuang.github.io/xiaban/) · [江湾好友竞速](https://shenhuang.github.io/xiaban/rooms.html) · [自定义角色](https://shenhuang.github.io/xiaban/self.html)
 
-这是一个直接在浏览器里玩的像素跑酷游戏。选好角色、地图和模式就能出发。跑步时轻点跳跃，在海滩水下按住上浮。
+这是一个直接在浏览器里玩的像素跑酷游戏。选好角色、地图和模式就能出发。多数角色轻点跳跃，璐姐轻点出拳。海滩潜水时按住上浮，松开下潜。
+
+有战报上的 8 位挑战码，可以点首页「加入挑战」或粘贴完整链接。想和好友同时开跑，点「实时竞速」创建房间，也可以输入 6 位房间码加入。
 
 室内泳池只用大聪明。还没解锁也能接受好友的游泳挑战，退出挑战就会回到原角色。首次默认 200 米，点「−」或「＋」每次调 50 米，最短 50 米。800 米再加一档就是无限，想收尾时在暂停里选「触壁结束」。定距记最快时间，无限记最远距离。
 
@@ -20,8 +22,8 @@
 
 | 改动范围 | 主要源码 | 维护说明 |
 | --- | --- | --- |
-| 单人运行、界面与存档 | [game.js](game.js) · [race.js](race.js) · [persistence.js](persistence.js) | [构建、验证与发布](_build/README.md) |
-| 选角、地图与模式 | [runners.js](runners.js) · [selections.js](selections.js) | [交互规范](_build/interface.md) · [字体](_build/font.md) |
+| 单人运行、界面与存档 | [game.js](game.js) · [race.js](race.js) · [home-assets.js](home-assets.js) · [persistence.js](persistence.js) | [构建、验证与发布](_build/README.md) |
+| 选角、地图与模式 | [runners.js](runners.js) · [selections.js](selections.js) · [run-guide.js](run-guide.js) | [交互规范](_build/interface.md) · [字体](_build/font.md) |
 | 暂停与玩法教学 | [pause.js](pause.js) · [lessons.js](lessons.js) · [tutorial.js](tutorial.js) · [gestures.js](gestures.js) | [逐条演示与验证](_build/interface.md#暂停与教学) |
 | 水陆玩法 | [surf.js](surf.js) · [tide.js](tide.js) · [sea-assets.js](sea-assets.js) | [海滩与人鱼](_build/sea.md) |
 | 室内泳池 | [swim.js](swim.js) · [swim-duel.js](swim-duel.js) · [swim-replay.js](swim-replay.js) · [swim-home.js](swim-home.js) · [swim-stage.js](swim-stage.js) · [swim-audio.js](swim-audio.js) · [swim-camera.js](swim-camera.js) · [swim-qte.js](swim-qte.js) · [swim-icons.js](swim-icons.js) · [swim-lesson.js](swim-lesson.js) · [butterfly-art.js](butterfly-art.js) · [dolphin.js](dolphin.js) · [natatorium.js](natatorium.js) | [蝶泳](_build/swim.md) |

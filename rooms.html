@@ -23,16 +23,16 @@
     .entryLoad a {color:#e3fcff}
     .entryLoad [hidden] {display:none!important}
   </style>
-  <link id="pageStyle" data-game-style rel="stylesheet" href="./rooms/lobby.css?v=night123" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'">
+  <link id="pageStyle" data-game-style rel="stylesheet" href="./rooms/lobby.css?v=night124" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'">
   <link rel="stylesheet" href="./choices.css?v=night101" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="./rooms/lobby.css?v=night123"></noscript>
+  <noscript><link rel="stylesheet" href="./rooms/lobby.css?v=night124"></noscript>
 </head>
 <body data-phase="home">
-  <dialog id="entryPage" class="entryLoad" aria-label="准备多人竞速">
+  <dialog id="entryPage" class="entryLoad" aria-label="准备实时竞速">
     <div class="entryPanel">
       <img src="./assets/night-title.webp" alt="漫游家夜跑">
-      <p role="status" tabindex="-1" autofocus>正在准备多人竞速…</p>
+      <p role="status" tabindex="-1" autofocus>正在准备实时竞速…</p>
       <i aria-hidden="true"></i>
       <div class="entryActions"><a href="./">返回夜跑</a><button type="button" class="action" hidden>重试</button></div>
     </div>
@@ -84,67 +84,73 @@
           <button id="resumeRoom" class="primary" hidden>返回原房间</button>
           <div class="venue"><span>江湾体育场</span><span>2–4 人</span></div>
           <div id="hostOptions">
-            <div class="options choiceGroup" role="group" aria-label="竞速项目">
-              <h2>项目</h2>
-              <button id="sprintRun" aria-pressed="true">跑步</button>
-              <button id="sprintHurdles" aria-pressed="false">跨栏</button>
+            <div id="hostSettings">
+              <div class="options choiceGroup" role="group" aria-label="竞速项目">
+                <h2>项目</h2>
+                <button id="sprintRun" aria-pressed="true">跑步</button>
+                <button id="sprintHurdles" aria-pressed="false">跨栏</button>
+              </div>
+              <div class="options duration">
+                <h2>时长</h2>
+                <button id="sprintMinus" aria-label="减少 30 秒">-</button>
+                <output id="sprintDuration" aria-label="竞速时长">1 分钟</output>
+                <button id="sprintPlus" aria-label="增加 30 秒">+</button>
+              </div>
+              <p class="caption" id="rule">全员同速，跳起拿饮料，时间到比距离。</p>
+              <div class="options dinnerOption choiceGroup" role="group" aria-label="赛后抢菜">
+                <h2>赛后抢菜</h2>
+                <button id="dinnerOn" aria-pressed="true">开启</button>
+                <button id="dinnerOff" aria-pressed="false">关闭</button>
+              </div>
+              <div class="options duration" id="dinnerSteps">
+                <h2>轮数</h2>
+                <button id="dinnerMinus" aria-label="减少一轮">-</button>
+                <output id="dinnerRounds" aria-label="抢菜轮数">5 轮</output>
+                <button id="dinnerPlus" aria-label="增加一轮">+</button>
+              </div>
             </div>
-            <div class="options duration">
-              <h2>时长</h2>
-              <button id="sprintMinus" aria-label="减少 30 秒">-</button>
-              <output id="sprintDuration" aria-label="竞速时长">1 分钟</output>
-              <button id="sprintPlus" aria-label="增加 30 秒">+</button>
-            </div>
-            <p class="caption" id="rule">全员同速，跳起拿饮料，时间到比距离。</p>
-            <div class="options dinnerOption choiceGroup" role="group" aria-label="赛后抢菜">
-              <h2>赛后抢菜</h2>
-              <button id="dinnerOn" aria-pressed="true">开启</button>
-              <button id="dinnerOff" aria-pressed="false">关闭</button>
-            </div>
-            <div class="options duration" id="dinnerSteps">
-              <h2>轮数</h2>
-              <button id="dinnerMinus" aria-label="减少一轮">-</button>
-              <output id="dinnerRounds" aria-label="抢菜轮数">5 轮</output>
-              <button id="dinnerPlus" aria-label="增加一轮">+</button>
-            </div>
+            <span class="roomScrollHint" hidden>上下滑动</span>
             <button class="primary" id="createRoom" disabled>创建房间</button>
             <div class="divider">加入好友房间</div>
           </div>
           <form id="joinForm">
-            <input id="roomInput" type="text" aria-label="六位邀请码或邀请链接" placeholder="6 位邀请码或链接" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="1024" enterkeyhint="go">
+            <input id="roomInput" type="text" aria-label="六位房间码或邀请链接" placeholder="6 位房间码或链接" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="1024" enterkeyhint="go">
             <button id="joinRoom" class="mint" disabled>加入房间</button>
           </form>
           <button id="instead" class="quiet" hidden>我也要创建房间</button>
           <noscript>需启用 JavaScript 才能进入好友房。</noscript>
         </section>
         <section id="lobby" hidden>
-          <div id="roomOverview">
-            <div class="heading">
-              <h2>邀请码</h2>
-              <div class="invite">
-                <button id="copy" class="chip">复制邀请码</button>
-                <button id="shareLink" class="chip" aria-haspopup="dialog">
-                  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path fill-rule="evenodd" d="M0 0h6v6H0zM2 2v2h2V2zM8 0h6v6H8zM10 2v2h2V2zM0 8h6v6H0zM2 10v2h2v-2zM8 8h2v2H8zM12 8h2v4h-2zM8 12h2v2H8zM10 10h2v2h-2zM12 12h2v2h-2z"/></svg>
-                  邀请好友
-                </button>
+          <div id="lobbyDetails">
+            <div id="roomOverview">
+              <div class="heading">
+                <h2>邀请码</h2>
+                <div class="invite">
+                  <button id="copy" class="chip">复制邀请码</button>
+                  <button id="shareLink" class="chip" aria-haspopup="dialog">
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path fill-rule="evenodd" d="M0 0h6v6H0zM2 2v2h2V2zM8 0h6v6H8zM10 2v2h2V2zM0 8h6v6H0zM2 10v2h2v-2zM8 8h2v2H8zM12 8h2v4h-2zM8 12h2v2H8zM10 10h2v2h-2zM12 12h2v2h-2z"/></svg>
+                    邀请好友
+                  </button>
+                </div>
               </div>
+              <strong id="roomCode"></strong>
+              <p id="courseDetail"></p>
             </div>
-            <strong id="roomCode"></strong>
-            <p id="courseDetail"></p>
+            <div id="identity">
+              <label for="nickname">昵称</label>
+              <input id="nickname" type="text" placeholder="留空用角色名" aria-describedby="nameHint" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="64">
+              <small id="nameHint" aria-live="polite">4 个汉字或 8 个字母</small>
+            </div>
+            <div id="roomRoster">
+              <div class="heading"><h2>选择角色</h2><span id="progress" aria-live="polite"></span></div>
+              <div id="roles" role="group" aria-label="选择角色"></div>
+            </div>
+            <div id="roomSeats">
+              <div class="heading"><h2 id="roomSize"></h2><span id="readyCount"></span></div>
+              <div id="players"></div>
+            </div>
           </div>
-          <div id="identity">
-            <label for="nickname">昵称</label>
-            <input id="nickname" type="text" placeholder="留空用角色名" aria-describedby="nameHint" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="64">
-            <small id="nameHint" aria-live="polite">4 个汉字或 8 个字母</small>
-          </div>
-          <div id="roomRoster">
-            <div class="heading"><h2>选择角色</h2><span id="progress" aria-live="polite"></span></div>
-            <div id="roles" role="group" aria-label="选择角色"></div>
-          </div>
-          <div id="roomSeats">
-            <div class="heading"><h2 id="roomSize"></h2><span id="readyCount"></span></div>
-            <div id="players"></div>
-          </div>
+          <span class="roomScrollHint" hidden>上下滑动</span>
           <div id="actions">
             <button id="readyRoom" class="mint" aria-pressed="false" disabled>准备</button>
             <button id="startRoom" class="primary" disabled>等待好友</button>
@@ -207,7 +213,10 @@
       <button id="inviteClose" aria-label="关闭邀请" autofocus>×</button>
     </section>
     <img id="inviteImage" alt="好友竞速邀请二维码" hidden>
-    <small id="inviteTip" role="status"></small>
+    <div class="inviteStatus">
+      <small id="inviteTip" role="status"></small>
+      <button id="inviteRetry" class="chip" hidden>重试</button>
+    </div>
     <div class="inviteActions">
       <button id="inviteCopyLink" class="chip">复制链接</button>
       <button id="inviteShareLink" class="mint" hidden>分享链接</button>
@@ -215,6 +224,6 @@
       <a id="inviteSave" class="primary" hidden>保存图片</a>
     </div>
   </dialog>
-  <script type="module" src="./rooms/lobby.js?v=night121" onerror="window.entryFailed()"></script>
+  <script type="module" src="./rooms/lobby.js?v=night124" onerror="window.entryFailed()"></script>
 </body>
 </html>

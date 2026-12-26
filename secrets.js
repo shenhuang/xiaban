@@ -10,7 +10,7 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
     canvas.className='portrait';
     return canvas;
   }
-  const options=new Map(), faces=new Map();
+  const options=new Map(), faces=new Map(), changedForms=new Set();
   const baseId=r=>r.self ? 'self' : r.base || r.id;
   const active=r=>faces.get(baseId(r));
   function sort() {
@@ -37,14 +37,19 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
   // A delayed unlock may finish after another tap, a sprint selection or
   // closing the picker. Only update the card if it still shows that form.
   const displayed=new WeakMap();
-  function portrait(card,runner) {
+  function portrait(card,runner,warmed=false) {
     displayed.set(card,runner);
     const key=portraitKey(runner), image=art[key], canvas=card.querySelector('.portrait');
+    if (image && !runner.self && !warmed) warmPreview(runner);
     if (!image) {
       card.dataset.loading='•••';
+      if (canvas.dataset.runnerId!==runner.id) {
+        delete canvas.dataset.runnerId;
+        canvas.width=canvas.width;
+      }
       warmPreview(runner).then(loaded=>{
         if (displayed.get(card)!==runner) return;
-        if (loaded) portrait(card,runner);
+        if (loaded) portrait(card,runner,true);
         else card.dataset.loading='重试';
       });
       return;
@@ -89,6 +94,10 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
     preview(runner);
     reveal();
   }
+  function savedForm(base) {
+    const secret=variants[base.id];
+    return secret && available(secret) && read('form-'+base.id,'')===secret.id ? secret : base;
+  }
   function add(base) {
     if (options.has(base.id)) return;
     const card=roleCard(portraitCanvas(),base.name,true);
@@ -103,8 +112,7 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
       }
     }
     const secret=variants[base.id];
-    const saved=secret && available(secret) && read('form-'+base.id,'')===secret.id;
-    display(card,saved ? secret : base);
+    display(card,savedForm(base));
     options.set(base.id,card);
     sort();
     card.addEventListener('click',()=>{
@@ -116,6 +124,7 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
       }
       if (standardOnly || (secret?.chase && lockedCourse())) return select(base);
       if (secret && available(secret) && baseId(chosen)===base.id) {
+        changedForms.add(base.id);
         display(card,active(base)===secret ? base : secret);
       }
       select(active(base));
@@ -157,6 +166,11 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
     open(current,standard=false,preference=current) {
       standardOnly=standard;
       preferred=preference;
+      // Only the current visit owns these previews. Back, Escape and a
+      // locked challenge must never leak another visit's temporary form.
+      changedForms.clear();
+      faces.clear();
+      for (const base of runners) if (options.has(base.id)) faces.set(base.id,savedForm(base));
       roster.classList.toggle('standard',standardOnly);
       sort();
       for (const [id,card] of options) {
@@ -175,6 +189,7 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
       const card=options.get('lufei'), power=variants.lufei;
       store(unlockKey(power),'yes');
       if (!standardOnly) {
+        changedForms.add('lufei');
         display(card,power);
         if (chosen.id==='lufei') select(power);
       }
@@ -182,7 +197,10 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
     },
     confirm(next) {
       if (!lockedCourse() && !standardOnly && !next.self) {
-        for(const [id,runner] of faces) store('form-'+id,runner.id);
+        for (const id of changedForms) {
+          const form=faces.get(id).id;
+          if (read('form-'+id,id)!==form) store('form-'+id,form);
+        }
       }
       standardOnly=false;
       return next;

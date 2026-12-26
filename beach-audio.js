@@ -1,5 +1,5 @@
 // Used for beach and snow arrangements, and Bao's vocal loop.
-export async function decodeTracks(ctx,urls,controller,timeout) {
+export async function decodeTracks(ctx,urls,controller,timeout,backingFirst=false) {
   // Aborting a fetch cannot interrupt Safari's decodeAudioData. Let callers
   // fall back even when a decoder never settles.
   const {signal}=controller;
@@ -11,11 +11,17 @@ export async function decodeTracks(ctx,urls,controller,timeout) {
       if (signal.aborted) cancel();
       else signal.addEventListener('abort',cancel,{once:true});
     });
-    const decoding=Promise.all(urls.map(async url=>{
+    async function download(url) {
       const response=await fetch(url,{signal});
       if (!response.ok) throw Error('Music unavailable');
-      return ctx.decodeAudioData(await response.arrayBuffer());
-    }));
+      return response.arrayBuffer();
+    }
+    const decode=async url=>ctx.decodeAudioData(await download(url));
+    // The pool player can reuse the backing transfer for native playback.
+    // Start both accent transfers as soon as the bytes arrive, during decode.
+    const decoding=backingFirst
+      ? download(urls[0]).then(bytes=>Promise.all([ctx.decodeAudioData(bytes),...urls.slice(1).map(decode)]))
+      : Promise.all(urls.map(decode));
     return await Promise.race([decoding,cancelled]);
   } finally {
     clearTimeout(timer);
@@ -26,8 +32,8 @@ export async function decodeTracks(ctx,urls,controller,timeout) {
 // Each arrangement shares the tempo, bar count and loop length of its partners.
 // Play both on the same hardware clock. A frame drop can delay a mix update,
 // but cannot shift either arrangement out of phase.
-export async function decodeBeach(ctx,urls,controller,minSeconds=72) {
-  const tracks=await decodeTracks(ctx,urls,controller,15000);
+export async function decodeBeach(ctx,urls,controller,minSeconds=72,backingFirst=false) {
+  const tracks=await decodeTracks(ctx,urls,controller,15000,backingFirst);
   const rate=tracks[0].sampleRate;
   let end=Math.min(...tracks.map(track=>track.length));
   if (end<rate*minSeconds || tracks.some(track=>track.length-end>rate*.05)) throw Error('Incomplete score');

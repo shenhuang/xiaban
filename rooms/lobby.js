@@ -3,7 +3,7 @@ import {spriteUrl} from '../assets.js?v=night75';
 import {runners,builtIns,runnerProgress,rosterIds} from '../runners.js?v=night82';
 import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night101';
 import {selfSheet} from '../self-art.js?v=night41';
-import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night101';
+import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night124';
 import {normalizeNickname} from '../player-name.js?v=night101';
 
 if(window.nightStyles)await window.nightStyles;
@@ -14,7 +14,7 @@ const $=id=>document.getElementById(id);
 for(const surface of [$('raceRoot'),$('dinnerScreen')]){
   for(const type of ['touchstart','gesturestart']){
     surface.addEventListener(type,event=>{
-      if(!event.cancelable)return;
+      if(!event.cancelable||event.target===$('retryConnection'))return;
       if(surface.id==='raceRoot'&&event.composedPath().some(node=>node.tagName==='BUTTON'))return;
       // A cancelled touch won't clear the previous control's keyboard focus.
       if(type==='touchstart'){
@@ -24,6 +24,16 @@ for(const surface of [$('raceRoot'),$('dinnerScreen')]){
       event.preventDefault();
     },{passive:false});
   }
+}
+// Observe both the viewport and its contents (joined seats, newly available
+// roles, and the optional dinner stepper) without polling the game loop.
+for(const scroller of [$('hostSettings'),$('lobbyDetails')]){
+  const hint=scroller.nextElementSibling;
+  const observer=new ResizeObserver(()=>requestAnimationFrame(()=>{
+    hint.hidden=!scroller.clientHeight||scroller.scrollHeight<=scroller.clientHeight+hint.offsetHeight;
+  }));
+  observer.observe(scroller);
+  for(const child of scroller.children)observer.observe(child);
 }
 const hide=(id,hidden)=>$(id).hidden=hidden;
 const text=value=>{$('status').textContent=value};
@@ -65,6 +75,7 @@ function label(players,p){
   const same=players.some(x=>x.id!==p.id&&displayName(x).toLowerCase()===name.toLowerCase());
   return name+(same?' #'+p.id:'');
 }
+const tenthsOfMeter=meters=>Math.round(meters*10);
 const duration=t=>t%60?(t>=60?Math.floor(t/60)+' 分 ':'')+'30 秒':t/60+' 分钟';
 const event=c=>c.hurdles?'跨栏':'跑步';
 const courseName=c=>'江湾体育场 · '+event(c)+' · '+duration(c.timeLimit);
@@ -156,6 +167,17 @@ function phase(v){
   $('quitNote').textContent=dining?'退出后无法回到这桌。':'本局将记为未完赛。';
   $('stay').textContent=dining?'继续抢菜':'继续跑';
   $('exitRoom').textContent=v==='loading'?'取消':'退出房间';
+  // Race and dinner both hide the lobby. Keep the same retry action and
+  // keyboard handler accessible after the automatic attempts have stopped.
+  const retry=$('retryConnection');
+  if(active||dining){
+    $(dining?'dishAction':'quit').after(retry);
+    retry.hidden=!current?.retryPaused;
+  }else{
+    document.querySelector('.roomFooter').prepend(retry);
+    retry.hidden=!current||current.connected||!!current.ws||!(current.id||current.savedRound);
+  }
+  if(v==='lobby')$('lobbyDetails').scrollTop=0;
   window.scrollTo(0,0);
 }
 function shareUrl(code){
@@ -264,6 +286,12 @@ function connect(a){
   if(current!==a||a.ws||a.suspended)return;
   clearTimeout(a.retry);
   hide('retryConnection',true);
+  if(a.retryPaused){
+    a.retryPaused=false;
+    $('connected').textContent='重连中';
+    text('网络中断，正在返回原房间…');
+    offlineFeast(false);
+  }
   const ws=a.ws=new WebSocket(urls[a.route]+a.code);
   let welcomed=false,joining=false;
   const active=()=>a===current&&ws===a.ws;
@@ -328,7 +356,6 @@ function connect(a){
     if(!active())return;
     a.ws=null;clearTimeout(a.timeout);
     a.connected=false;
-    offlineFeast();
     if(ws.readyState<2)ws.close();
     if(!welcomed){
       // Match the protection period from disconnect. A socket which never
@@ -339,11 +366,12 @@ function connect(a){
     }
     $('force').close();
     if(a.state)controls(a);
-    $('connected').textContent='重连中';
     const resume=a.id||a.savedRound;
     a.retrySince||=Date.now();
-    const paused=Date.now()-a.retrySince>=90000;
-    hide('retryConnection',!resume);
+    const paused=a.retryPaused=Date.now()-a.retrySince>=90000;
+    offlineFeast(paused);
+    $('connected').textContent=connectionLabel(a);
+    hide('retryConnection',!resume||!paused&&$('front').hidden);
     text(paused?'暂时连不上，网络恢复后可重试。':resume?'网络中断，正在返回原房间…':'正在尝试重新连接…');
     if(!paused&&!a.suspended&&document.visibilityState==='visible'){
       const delay=Math.min(5000,350*2**a.fails)*(.8+Math.random()*.2);
@@ -745,6 +773,9 @@ function nearby(a){
   for(const peer of a.peers)peer.updateAge=Math.max(0,(now-peer.observedAt)/1000);
   return a.peers;
 }
+function connectionLabel(a){
+  return a.connected?'':a.retryPaused?'网络中断':'重连中';
+}
 function draw(a){
   const s=a.state;
   const playing=s.players.filter(p=>!p.finished&&p.online);
@@ -782,13 +813,14 @@ function draw(a){
       pose:f?.pose||'run',air:f?.air,leap:f?.leap,pit:f?.pit,seq,
       observedAt:now-Math.max(0,(me(a).last?.seq||0)-seq)*1000/120});
   }
-  for(const [id,m] of meters)meters.set(id,Math.round(m));
+  // Round only after interpolation, with the same precision as the finish order.
+  for(const [id,m] of meters)meters.set(id,tenthsOfMeter(m));
   const mine=meters.get(a.id);
   const others=s.players.filter(p=>p.id!==a.id&&!p.dnf);
   const pos=others.filter(p=>meters.get(p.id)>mine).length+1;
   const tie=others.some(p=>meters.get(p.id)===mine);
   $('place').textContent=!a.connected?'':syncing?'同步中':(tie?'并列第 ':'第 ')+pos+' 名';
-  $('connected').textContent=a.connected?'':'重连中';
+  $('connected').textContent=connectionLabel(a);
 }
 
 function backToLobby(a){
@@ -816,7 +848,7 @@ function results(a,round,done,intro=false){
     const row=document.createElement('div');
     row.className='standing'+(mine===p?' me':'');
     row.innerHTML='<b></b><img alt=""><div></div><span></span>';
-    const distance=Math.round((f?.meters||0)*10);
+    const distance=tenthsOfMeter(f?.meters||0);
     if(prev!==distance)pos=i+1;
     row.firstChild.textContent=!done||p.dnf?'–':pos;
     row.children[1].src=icon(a,p.role,p===mine);
@@ -830,7 +862,7 @@ function results(a,round,done,intro=false){
     }
     prev=distance;return row;
   }));
-  const tenths=Math.round((mine?.last?.meters||0)*10);
+  const tenths=tenthsOfMeter(mine?.last?.meters||0);
   const waiting=!mine?.finished?'正在确认成绩…':course.dinnerRounds?'等好友完赛后一起开饭…':'等待全员结算…';
   $('laps').textContent=!done?waiting:!mine||mine.dnf?'':'我跑了 '+Math.floor(tenths/8000)+' 圈 + '+tenths%8000/10+' 米';
   if(round.dinnerReason)$('laps').textContent+=(round.dinnerReason==='left'?' 好友已退出':' 等待好友超时')+'，本次抢菜结束。';
@@ -891,12 +923,15 @@ function canShare(data){
   catch{return false}
 }
 let inviteAttempt=0;
-async function showInvite(a){
+function showInvite(a){
   const dialog=$('roomInvite'),image=$('inviteImage'),save=$('inviteSave');
   const url=shareUrl(a.code),link={title:'漫游家夜跑',text:'江湾体育场一起竞速，邀请码 '+a.code,url};
   const apple=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/i.test(navigator.platform)&&navigator.maxTouchPoints>1);
-  let objectUrl;
+  const retryCard=$('inviteRetry');
+  let objectUrl,timer;
   const clear=()=>{
+    clearTimeout(timer);
+    retryCard.onclick=null;
     if(objectUrl)URL.revokeObjectURL(objectUrl);
     image.removeAttribute('src');save.removeAttribute('href');
     $('inviteShareImage').onclick=$('inviteShareLink').onclick=$('inviteCopyLink').onclick=null;
@@ -913,39 +948,59 @@ async function showInvite(a){
   $('inviteShareLink').onclick=()=>share(link,'分享未成功，可以复制链接发给好友。');
   hide('inviteShareLink',!canShare(link));
   image.hidden=save.hidden=$('inviteShareImage').hidden=true;
-  const loading='正在生成邀请图片…';
-  $('inviteTip').textContent=loading;
   dialog.showModal();
-  try{
-    const suffix='?v=night74'+(inviteAttempt?'&retry='+inviteAttempt:'');
-    const {createInviteCard}=await import('./invite-card.js'+suffix);
-    if(!active())return;
-    const blob=await createInviteCard({code:a.code,url,course:a.state.course});
-    if(!active())return;
-    const name='漫游家夜跑-邀请-'+a.code+'.png';
-    image.alt='江湾好友竞速，扫码加入房间，邀请码 '+a.code;
-    // iOS needs a long-pressable image or a file-only share sheet to save to Photos.
-    if(apple){
-      const reader=new FileReader();
-      reader.onload=()=>{if(active())image.src=reader.result};
-      reader.onerror=()=>{if(active())image.src=objectUrl=URL.createObjectURL(blob)};
-      reader.readAsDataURL(blob);
-    }else image.src=objectUrl=URL.createObjectURL(blob);
-    image.hidden=false;
-    const files=window.File&&{files:[new File([blob],name,{type:'image/png'})]};
-    if(files&&canShare(files)){
-      $('inviteShareImage').onclick=()=>share(files,'请长按图片保存，再分享给好友。');
-      hide('inviteShareImage',false);
-    }else if(!apple){
-      save.download=name;save.href=objectUrl;save.hidden=false;
+  retryCard.onclick=generate;
+  async function generate(){
+    retryCard.hidden=true;
+    const loading='正在生成邀请图片…';
+    tip(loading);
+    // A pending or failed module is cached by its own URL in WebKit.
+    // A reopened sheet must also be able to bypass a still pending request.
+    let pending=true;
+    const attempt=inviteAttempt++;
+    const retry=attempt?'&retry='+attempt:'';
+    try{
+      const imageTask=Promise.all([
+        import('./invite-card.js?v=night124'+retry),
+        import('../vendor/qrcode-generator.js?v=night124'+retry)
+      ]).then(([{createInviteCard},{qrcode}])=>{
+        if(pending&&active())return createInviteCard({code:a.code,url,course:a.state.course,qrcode});
+      });
+      const blob=await Promise.race([imageTask,new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Error('invite timeout')),10000);
+      })]);
+      if(!active())return;
+      inviteAttempt=attempt;
+      const name='漫游家夜跑-邀请-'+a.code+'.png';
+      image.alt='江湾好友竞速，扫码加入房间，邀请码 '+a.code;
+      // iOS needs a long-pressable image or a file-only share sheet to save to Photos.
+      if(apple){
+        const reader=new FileReader();
+        reader.onload=()=>{if(active())image.src=reader.result};
+        reader.onerror=()=>{if(active())image.src=objectUrl=URL.createObjectURL(blob)};
+        reader.readAsDataURL(blob);
+      }else image.src=objectUrl=URL.createObjectURL(blob);
+      image.hidden=false;
+      const files=window.File&&{files:[new File([blob],name,{type:'image/png'})]};
+      if(files&&canShare(files)){
+        $('inviteShareImage').onclick=()=>share(files,'请长按图片保存，再分享给好友。');
+        hide('inviteShareImage',false);
+      }else if(!apple){
+        save.download=name;save.href=objectUrl;save.hidden=false;
+      }
+      if($('inviteTip').textContent===loading){
+        tip(apple||matchMedia('(pointer:coarse)').matches?'好友扫码即可加入，长按图片可保存。':'把图片或链接发给好友，邀请他们加入。');
+      }
+    }catch{
+      if(!active())return;
+      retryCard.hidden=false;
+      if($('inviteTip').textContent===loading)tip('图片生成失败，可复制链接或使用邀请码 '+a.code+'。');
+    }finally{
+      pending=false;
+      clearTimeout(timer);
     }
-    if($('inviteTip').textContent===loading){
-      tip(apple||matchMedia('(pointer:coarse)').matches?'好友扫码即可加入，长按图片可保存。':'把图片或链接发给好友，邀请他们加入。');
-    }
-  }catch{
-    inviteAttempt++;
-    if($('inviteTip').textContent===loading)tip('图片生成失败，可复制链接或使用邀请码 '+a.code+'。');
   }
+  generate();
 }
 $('shareLink').onclick=()=>showInvite(current);
 $('inviteClose').onclick=()=>$('roomInvite').close();

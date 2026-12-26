@@ -1,4 +1,4 @@
-import {foodSprite} from './race.js?v=night123';
+import {foodSprite} from './race.js?v=night124';
 import {supplies} from './surf.js?v=night99';
 import {seaDanger} from './tide.js?v=night99';
 

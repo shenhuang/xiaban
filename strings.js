@@ -1,4 +1,4 @@
-import {decodeBeach} from './beach-audio.js?v=night117';
+import {decodeBeach} from './beach-audio.js?v=night124';
 import {swanFlight} from './swan-flight.js?v=night97';
 import {drawWing} from './swan-wing.js?v=night95';
 

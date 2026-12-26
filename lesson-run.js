@@ -1,5 +1,5 @@
 // All values and poses are illustrative. Only read the current course.
-import {comboLimit,comboSteps,liftPoints,pickupKind,foodSprite} from './race.js?v=night123';
+import {comboLimit,comboSteps,liftPoints,pickupKind,foodSprite} from './race.js?v=night124';
 import {sealCost,drawChick} from './seal.js?v=night99';
 import {supplies} from './surf.js?v=night99';
 import {beachLight} from './tide.js?v=night99';

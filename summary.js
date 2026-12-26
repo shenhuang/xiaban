@@ -2,8 +2,8 @@ import {swimTime} from './swim.js?v=night122';
 import {defaultSelfName} from './self-runner.js?v=night101';
 import {snowName,goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night92';
 import {drinksFor} from './drinks.js?v=night32';
-import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night123';
+import {shortLink} from './invites.js?v=night124';
+import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night124';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;
@@ -280,25 +280,28 @@ function poolMap(run) {
   return rows;
 }
 
-// A failed module request can remain cached for the document's lifetime.
-let exportAttempt=0;
-async function loadRecap() {
-  const suffix='?v=night122'+(exportAttempt ? '&retry='+exportAttempt : '');
-  // Keep the export tools lazy. A concatenation inside import() creates a bundle glob.
-  const recap='./recap.js'+suffix, qr='./vendor/qrcode-generator.js'+suffix;
-  // A stalled import cannot be aborted. Let the user retry under a fresh
-  // URL and never open a second poster if the first request finishes late.
-  let timer;
-  try {
-    return await Promise.race([
-      Promise.all([import(recap),import(qr)]),
-      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('recap timeout')),10000);})
-    ]);
-  } catch (error) {
-    exportAttempt++;
-    throw error;
-  } finally {clearTimeout(timer);}
+// WebKit can cache a failed import for the life of the page. Keep both
+// modules self-contained and change only the URL that failed or timed out.
+function posterModule(url) {
+  let attempt=0,request;
+  async function load() {
+    const src=url+(attempt?'&retry='+attempt:'');
+    let timer;
+    try {
+      return await Promise.race([
+        import(src),
+        new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('recap timeout')),10000);})
+      ]);
+    } catch (error) {
+      request=null;
+      attempt++;
+      throw error;
+    } finally {clearTimeout(timer);}
+  }
+  return ()=>request??=load();
 }
+const loadRecap=posterModule('./recap.js?v=night124');
+const loadQr=posterModule('./vendor/qrcode-generator.js?v=night124');
 
 // The same line goes on the result screen and the exported picture. Only
 // describe things that happened to the player, never undiscovered characters.
@@ -372,6 +375,7 @@ export function renderRun(run) {
     sweets,falls,speedFactor=1,fortune=false,coins=fortune,meals=0,punches=null,tokyo=false,sea=null}=run;
   const park=run.scene==='playland';
   const timed=Boolean(course.timeLimit), sprint=isDrinkTrack(course);
+  const timeGoal=timed?durationLabel(course.timeLimit):'';
   const total = run.board?Math.round(run.elapsed):timed ? timedSeconds(run.elapsed,course.timeLimit) : Math.round(duration);
   const spec=drinksFor(course);
   const fastest=1+(course.energy ? spec.energy.extra : course.sport ? spec.sport.extra : 0);
@@ -458,13 +462,27 @@ export function renderRun(run) {
   } else {
     write('finalKm',formatKm(distance));
     const event=course.hurdles?'跨栏':course.id==='sprint'?'竞速':'限时';
-    const mode=run.chase ? course.name : timed ? event+' '+durationLabel(course.timeLimit) : course.hurdles?'自定义跨栏':course.name;
+    const mode=run.chase ? course.name : timed ? event+' '+timeGoal : course.hurdles?'自定义跨栏':course.name;
     write('finishState',run.duelResult?.title ?? (mode+' · '+(finished ? '完赛' : '结束')));
     // Round once so the marker returns to the start when the displayed lap rolls over.
     const tenths=Math.round(distance*10), meters=tenths/10;
     const laps=Math.floor(tenths/(stadiumLap*10)), partialLap=(tenths%(stadiumLap*10))/10;
-    write('resultScore',run.chase ? '被咬 '+run.chase.bites+' 次' : sprint ? meters+' 米' : coins ? '收入 ¥'+score : score+' 分');
-    write('comboBest',run.chase ? (park?'AD 钙奶':'医药包')+'补心 '+run.chase.kits+' 次' : sprint ? laps+' 圈 + '+partialLap+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
+    // Use the actual course after challenge rules and character overrides.
+    // Keep earned points on older saved runs even if the preset has changed.
+    const unscored=!sprint && !run.chase && course.weights==='none' && !score && !lifts;
+    if (unscored) {
+      write('resultScore',meters+' 米');
+      write('comboBest',timed?'限时 '+timeGoal:course.target?'目标 '+course.target+' 米':'不限距离');
+      write('liftLabel','剩余心数');
+      write('liftUnit','颗');
+      write('finalLifts',run.lives);
+    } else {
+      write('resultScore',run.chase ? '被咬 '+run.chase.bites+' 次' : sprint ? meters+' 米' : coins ? '收入 ¥'+score : score+' 分');
+      write('comboBest',run.chase ? (park?'AD 钙奶':'医药包')+'补心 '+run.chase.kits+' 次' : sprint ? laps+' 圈 + '+partialLap+' 米' : fortune && !lifts ? '吃了 '+meals+' 份' : '最高 '+topCombo+' 连击');
+      write('liftLabel',sprint?(park?'加速风车':run.scene==='beach'?'海岛果汁':'加速饮料'):run.runner.seal?(park?'玩具企鹅':'捉到企鹅'):coins ? '捡到金币' : run.scene==='romance'?'收集爱心':park?'收集奖券':'举起哑铃');
+      write('liftUnit',sprint?(park?'个':'份'):run.runner.seal?'只':coins ? '枚' : run.scene==='romance'?'颗':park?'张':'次');
+      write('finalLifts',sprint?run.drinks:lifts);
+    }
     const sprintLine=course.hurdles ? (run.hurdleHits?'跨过 '+run.hurdlesCleared+' 道栏，撞倒 '+run.hurdleHits+' 道。':'稳稳跨过 '+run.hurdlesCleared+' 道栏，一次都没碰！') : run.drinks?'风从耳边追上来，我又加了一档！':'这一路没借风，全靠两条腿。';
     write('comment',run.chase ? (finished ? '冲过终点！终于听不见狗叫了。' : '下次换条路，这条路有狗！') : run.duelResult?.detail ?? (sprint && run.culprit!=='magic'?sprintLine:runQuip(run,formatKm(distance))));
     write('durationLabel',timed?'实跑时长':'运动时长');
@@ -486,9 +504,6 @@ export function renderRun(run) {
     pitCount.textContent = setbacks;
     write('actionType',punches===null ? '跳跃次数' : '出拳次数');
     write('jumps',punches ?? jumps);
-    write('liftLabel',sprint?(park?'加速风车':run.scene==='beach'?'海岛果汁':'加速饮料'):run.runner.seal?(park?'玩具企鹅':'捉到企鹅'):coins ? '捡到金币' : run.scene==='romance'?'收集爱心':park?'收集奖券':'举起哑铃');
-    write('liftUnit',sprint?(park?'个':'份'):run.runner.seal?'只':coins ? '枚' : run.scene==='romance'?'颗':park?'张':'次');
-    write('finalLifts',sprint?run.drinks:lifts);
     write('personalBest',formatKm(best));
     write('runTitle',park?'淘气堡'+(sea?.canSwim?'跑泳':'跑步'):run.scene==='stadium'?district:sea?(run.runner.seal?'海豹跳水':sea.canSwim?'海岛跑泳':'海滩跑步'):district+(run.runner.seal?'弹跳':'夜跑'));
     if (run.scene==='stadium') stadiumMap(meters,laps,partialLap);
@@ -503,12 +518,12 @@ export function renderRun(run) {
     button.disabled=true;
     button.textContent='生成中';
     try {
-      const [[{openRecap},{qrcode}],link]=await Promise.all([
-        loadRecap(),sharedLink || shortLink(run.challengeUrl).catch(()=>null)
-      ]);
+      // A module failure may arrive before or after the short link. Reuse
+      // its pending or successful request only for this result.
+      sharedLink??=shortLink(run.challengeUrl).catch(()=>{sharedLink=null;return null;});
+      const [{openRecap},{qrcode},link]=await Promise.all([loadRecap(),loadQr(),sharedLink]);
       if (button.onclick!==open || document.getElementById('report').hidden) return;
-      sharedLink=link;
-      openRecap({...run,swimRows,challengeUrl:link || run.challengeUrl},qrcode);
+      openRecap({...run,swimRows,timeGoal,challengeUrl:link || run.challengeUrl},qrcode);
       if (!link && run.challengeUrl) {
         const notice=document.createElement('span');
         notice.className='shortUnavailable';

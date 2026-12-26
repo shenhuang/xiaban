@@ -68,23 +68,6 @@ function windowLights(image) {
 const inFlight=new Map();
 const retryAfter=new Map();
 let lastShanghai='';
-function loadPanorama(name,notify,reload,priority='auto') {
-  if (scenes.has(name)) return Promise.resolve();
-  if (!inFlight.has(name)) {
-    // If the player starts during a prefetch, hand byte progress over to the
-    // loading screen without starting another transfer.
-    const request={};
-    const report=(bytes,total)=>request.notify?.(bytes,total);
-    request.task=decodeImage('./assets/'+name+'.webp',report,reload,priority).then(image=>{
-      scenes.set(name,{image,lights:windowLights(image)});
-      retryAfter.delete(name);
-    }).finally(()=>inFlight.delete(name));
-    inFlight.set(name,request);
-  }
-  const request=inFlight.get(name);
-  if (notify) request.notify=notify;
-  return request.task;
-}
 const special={tokyo:'tokyo',festival:'shanghai-festival',christmas:'shanghai-christmas',romance:'lujiazui'};
 const alternate={'qiantan-tall':'qiantan-wide','qiantan-wide':'qiantan-tall'};
 function imageName(index) {
@@ -99,17 +82,25 @@ export function riverTiles(scene) {
 export function openingScene(scene,meters=0,shuttle=false) {
   if (!riverside(scene)) return null;
   const name=special[scene] || imageName(routePosition(meters,shuttle).index);
-  return {ready:()=>scenes.has(name)||scenes.has(alternate[name]),load:(notify,reload)=>loadPanorama(name,notify,reload),
-    prefetch:()=>prefetch(name)};
+  return {prefetch:()=>prefetch(name)};
 }
 // Reuse the race panorama for the unlock scene and the flight portrait.
 export function flightSkyline() {
   prefetch('lujiazui');
   return scenes.get('lujiazui')?.image;
 }
-function prefetch(name,priority='auto') {
-  if (!navigator.onLine || inFlight.has(name) || scenes.has(name) || performance.now()<(retryAfter.get(name)||0)) return;
-  loadPanorama(name,null,false,priority).catch(()=>retryAfter.set(name,performance.now()+4000));
+// The map picker, menu and race share one optional transfer. A failed
+// skyline never blocks a real track. Avoid retrying it on every frame.
+function prefetch(name) {
+  if (inFlight.has(name)) return inFlight.get(name);
+  if (!navigator.onLine || scenes.has(name) || performance.now()<(retryAfter.get(name)||0)) return;
+  const task=decodeImage('./assets/'+name+'.webp').then(image=>{
+    scenes.set(name,{image,lights:windowLights(image),loadedAt:performance.now()});
+    retryAfter.delete(name);
+  }).catch(()=>{retryAfter.set(name,performance.now()+4000);})
+    .finally(()=>inFlight.delete(name));
+  inFlight.set(name,task);
+  return task;
 }
 // A small pixel skyline keeps the newly confirmed runner visible immediately,
 // including on connections where the destination panorama is still in flight.
@@ -121,15 +112,35 @@ function previewSky(ctx,w,h,name) {
   sky.addColorStop(.65,snow?'#2777c9':'#412aad');
   sky.addColorStop(1,festive?'#ff7223':snow?'#caefff':name==='tokyo'?'#e763b9':'#ff9a77');
   ctx.fillStyle=sky;ctx.fillRect(0,0,w,y);
-  ctx.fillStyle='#1a1e6d';ctx.fillRect(0,y,w,h-y);
+  const water=ctx.createLinearGradient(0,y,0,h);
+  water.addColorStop(0,snow?'#2468ae':'#3b3191');
+  water.addColorStop(1,'#090f40');
+  ctx.fillStyle=water;ctx.fillRect(0,y,w,h-y);
+  // Integer steps echo the moon, lit windows and reflections in the full art.
+  const moon=Math.round(w*.78),high=Math.round(y*.28);
+  ctx.fillStyle='#ffdc80';
+  for (const [row,left,width] of [[0,3,1],[1,4,1],[2,4,2],[3,3,3],[4,0,5],[5,1,3]]) {
+    ctx.fillRect(moon+step*left,high+step*row,step*width,step);
+  }
+  ctx.fillStyle=snow?'#5299d8':'#663d90';
+  for (let x=0,i=0;x<w;x+=step*4,i++) {
+    const rise=(12+(i*17)%13)*step;
+    ctx.fillRect(x,y-rise,step*4,rise);
+    if (i%4===2) ctx.fillRect(x+step,y-rise-step*3,step*2,step*3);
+  }
   for (let x=0,i=1;x<w;x+=step*6,i++) {
     const top=y-step*(5+(i*13%19));
     ctx.fillStyle=i%2?'#16215a':'#21195d';
     ctx.fillRect(x,top,step*6,y-top);
     ctx.fillStyle=i%3?'#79bbff':'#ffcc73';
-    for(let j=top+step;j<y-step;j+=step*3) ctx.fillRect(x+step,j,step*3,step);
-    for(let j=0;j<4;j++) ctx.fillRect(x+step*((i+j)%3),y+step*(i%11+3*j),step*(4-j),1);
+    if (i%3===0) ctx.fillRect(x,top,step*6,1);
+    for (let j=top+step;j<y-step;j+=step*3) {
+      ctx.fillRect(x+step,j,step*2,step);
+      if (i%2) ctx.fillRect(x+step*4,j,step,step);
+    }
+    for (let j=0;j<9;j++) ctx.fillRect(x+step*((i+j)%3),y+step*(2+i%5+4*j),step*(4-j%4),1);
   }
+  ctx.fillStyle='#ffad71';ctx.fillRect(0,y,w,step/2);
 }
 
 function panorama(ctx, screenWidth, screenHeight, name, progress, time, romance=null) {
@@ -139,6 +150,13 @@ function panorama(ctx, screenWidth, screenHeight, name, progress, time, romance=
   if (!scene) return previewSky(ctx,screenWidth,screenHeight,name);
   if (city && scenes.has(name)) lastShanghai=name;
   const {lights} = scene;
+  // Fade in only the distant layer. Track, obstacles and simulation remain
+  // fixed. Still previews and existing district transitions draw directly.
+  const opacity=lowMotion || ctx.canvas.id!=='track' || ctx.globalAlpha!==1 ? 1 : (performance.now()-scene.loadedAt)/280;
+  if (opacity<1) {
+    previewSky(ctx,screenWidth,screenHeight,name);
+    ctx.globalAlpha=opacity;
+  }
   const image=romance ? romanticSkyline(scene.image,romance.qixi) : scene.image;
   const scale = Math.max(screenHeight/image.height, 1.55*screenWidth/image.width);
   const slice = screenWidth / scale;
@@ -195,7 +213,7 @@ function panorama(ctx, screenWidth, screenHeight, name, progress, time, romance=
     ctx.fillStyle=light.color;
     ctx.fillRect(Math.round((light.x-offset)*scale),Math.round(light.y*screenHeight/image.height),size*1.5,size);
   }
-  ctx.globalAlpha=previousAlpha;
+  ctx.globalAlpha=opacity<1?1:previousAlpha;
 }
 
 // Previews may switch maps before the first tiles arrive. Keep the same

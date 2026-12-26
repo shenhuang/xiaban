@@ -6,7 +6,7 @@ import {spritePrefix,shoreSheet} from './assets.js?v=night75';
 import {drawDiver} from './diver-art.js?v=night56';
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night123';
+import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night124';
 import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night83';
 import {breakerTime} from './surf.js?v=night99';
 import {tides,tideNames,seaNames,seaLevels,seaDanger,presetLevel} from './tide.js?v=night99';
@@ -262,6 +262,13 @@ export function readChallenge(code) {
   } catch {return null;}
 }
 
+// A course without scoring pickups has no score to explain. Retain the
+// score on older invitations that already carry points, and keep the
+// original comparison below independent of this presentation choice.
+function showRunScore(course,points) {
+  return !isDrinkTrack(course) && (course.weights!=='none' || points>0);
+}
+
 export function resultAgainst(s,rival) {
   if (!rival) return null;
   if (s.swimmer) {
@@ -286,7 +293,7 @@ export function resultAgainst(s,rival) {
   const detail=distance ? (distance>0?'多跑了 ':'少跑了 ')+Math.abs(distance)/10+' 米' :
     time ? (time>0?'快了 ':'慢了 ')+Math.abs(time)+' 秒' :
     score ? (score>0?'多拿了 ':'少拿了 ')+Math.abs(score)+' 分' :
-    drinksOnly ? (s.course.timeLimit ? '跑了相同的距离！' : '距离和用时都相同！') :
+    !showRunScore(s.course,rival.score) ? (s.course.timeLimit ? '跑了相同的距离！' : '距离和用时都相同！') :
     s.course.timeLimit ? '距离和得分都相同！' : '距离、用时和得分都相同！';
   return {title,detail:'对阵'+rival.runner.name+'，'+detail};
 }
@@ -327,13 +334,13 @@ export function showInvitation(rival,avatar,km,guest=false) {
   el('rivalAvatar').src=avatar;
   el('rivalName').textContent=rival.runner.name+' · '+(completed(rival)?'已完赛':'本局成绩');
   el('rivalKm').textContent=km+' km';
-  const drinksOnly=isDrinkTrack(c);
-  el('rivalStats').textContent=drinksOnly ? duration : duration+' · '+rival.score+' 分';
+  const showScore=showRunScore(c,rival.score);
+  el('rivalStats').textContent=showScore ? duration+' · '+rival.score+' 分' : duration;
   const labels=[c.tide?scene+'（'+tideNames[c.tide]+'）':scene,c.hurdles?c.name+'跨栏':c.name,target];
   if (c.id!=='sprint') labels.push(pace);
   if (c.id==='custom' && c.seaLevel) labels.push('水下'+seaNames[c.seaLevel]);
   el('duelCourse').textContent=labels.join(' · ');
-  el('duelTiebreak').textContent=drinksOnly ? (c.timeLimit?'距离相同算平局。':'距离相同再比用时。') :
+  el('duelTiebreak').textContent=!showScore ? (c.timeLimit?'距离相同算平局。':'距离相同再比用时。') :
     c.timeLimit?'距离相同再比得分。':'距离相同先比用时，再比得分。';
   el('challengeInvite').showModal();
 }

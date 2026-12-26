@@ -42,8 +42,8 @@ export function stopFeast(){
   revision++;loadAttempts=0;
   art?.destroy();art=loading=null;
 }
-export function offlineFeast(){
-  if(active){active.offline=true;attempt=undefined}
+export function offlineFeast(paused){
+  if(active){active.offline=paused?'paused':'retrying';attempt=undefined}
 }
 export function showFeast({players,dinner,me,profile,now,count,grab}){
   if(active?.dinner.token!==dinner.token)attempt=undefined;
@@ -77,6 +77,7 @@ function report(d,elapsed){
   const {offline,winner,me,players,count}=active;
   const dish=foodNames[d.food],penalty=d.skip===me;
   const after=d.turn===count?'即将公布成绩':'准备下一轮';
+  if(offline==='paused')return announce('paused','网络中断','网络恢复后可重试。');
   if(offline)return announce('offline','正在重连…','连接恢复后自动回到饭桌');
   if(d.phase==='outcome'){
     if(d.result==='miss')return announce('miss','没人抢，收盘！',after);
@@ -104,7 +105,7 @@ function paint(time){
   const at=now();
   if(intro){
     const seconds=Math.ceil((d.until-at)/1000);
-    const message=active.offline?'正在重新连接饭桌…':seconds<=0?'正在同步饭桌…':
+    const message=active.offline==='paused'?'网络中断':active.offline?'正在重新连接饭桌…':seconds<=0?'正在同步饭桌…':
       d.phase==='waiting'?(d.waiting?.includes(me)?'正在入席':'等好友回到饭桌')+' · '+seconds+' 秒':
       title(d.season)+' · '+count+' 轮 · '+seconds+' 秒后开饭';
     if($('dinnerCountdown').textContent!==message)$('dinnerCountdown').textContent=message;
@@ -129,13 +130,13 @@ function grab(){
   submit({t:'grab',turn:d.turn,token:d.token});
 }
 screen.addEventListener('pointerdown',e=>{
-  if(e.isPrimary&&e.button===0)grab();
+  if(e.isPrimary&&e.button===0&&e.target!==$('retryConnection'))grab();
 });
 // Keyboard and assistive activation. A pointer release cannot turn a touch
 // begun under the lid into a valid grab after the reveal.
 $('dishAction').onclick=e=>{if(e.detail===0)grab()};
 window.addEventListener('keydown',e=>{
-  if(!active||screen.hidden||$('confirm').open||e.target===$('quit'))return;
+  if(!active||screen.hidden||$('confirm').open||e.target===$('quit')||e.target===$('retryConnection'))return;
   if(e.code==='Space'||e.code==='Enter'){
     e.preventDefault();
     if(!e.repeat)grab();

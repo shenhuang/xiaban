@@ -763,17 +763,17 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 }
 #buddyStatus {background:#281b51e6; color:#fff498; border:2px solid #867ac1; font-size:clamp(13px,2.4vmin,22px);padding:4px 6px;white-space:nowrap;}
 #hunger:not([hidden]) + #buddyStatus {margin-top:3px;}
-#loadingScreen {
-  position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+#loadingScreen {position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;}
+#loadingScreen,#game.invited {
   background:radial-gradient(ellipse at 50% 88%,#423183 0%,#132265 45%,#080f3d 85%);
 }
-#loadingScreen::before {
+#loadingScreen::before,#game.invited::before {
   content:"";position:absolute;inset:0;pointer-events:none;opacity:.8;
   background:radial-gradient(circle at 12px 24px,#aac9ff 0 1px,transparent 1.4px) 0 0 / 139px 83px,
     radial-gradient(circle at 36px 45px,#8474c5 0 1px,transparent 1.5px) 0 0 / 81px 123px;
 }
-.loadPanel {position:relative;width:min(77vw,398px);text-align:center;filter:drop-shadow(0 4px #0c113c95);}
-.loadPanel>img {width:110%;margin:0 -5% max(29px,5vh);image-rendering:auto;animation:bob 2.5s ease-in-out infinite;}
+.loadPanel {position:relative;width:min(77vw,398px);text-align:center;}
+.loadPanel>img {filter:drop-shadow(0 4px #0c113c95);width:110%;margin:0 -5% max(29px,5vh);image-rendering:auto;animation:bob 2.5s ease-in-out infinite;}
 .loadHeading {display:flex;justify-content:space-between;gap:6px;font-size:clamp(16px,4.8vw,24px);color:#fff0cc;}
 #loadingPercent {color:#ffda64;}
 #loadingTrack {margin-top:11px;height:23px;border:3px solid #100c35;box-shadow:0 0 0 2px #9faef9,0 4px #252049;padding:2px;background:#172053;}
@@ -1059,6 +1059,14 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #joinCode:focus {outline:3px solid #5287cf;outline-offset:1px;}
 #joinCode::placeholder {color:#a7a9cf;}
 #joinInfo {margin-bottom:12px;line-height:1.4;font-size:15px;color:#504974;min-height:2.8em;text-wrap:balance;}
+#joinHelp {margin-bottom:14px;padding-top:10px;border-top:2px solid #eac89b;color:#504974;line-height:1.5;font-size:14px;text-wrap:balance;}
+@media (max-height:360px) {
+  #joinForm {padding:10px 12px;}
+  #joinCode {padding-block:7px;margin:6px 0;}
+  #joinInfo {min-height:0;margin-bottom:6px;font-size:14px;}
+  #joinHelp {margin-bottom:5px;padding-top:4px;line-height:1.32;font-size:13px;}
+  #joinSubmit {min-height:44px;}
+}
 #joinSubmit:disabled {opacity:.7;}
 #recap .shortUnavailable {display:block;margin-block:5px;font-size:13px;color:#ffd969;}
 #recap .copyCode {color:#ffda62;text-decoration:underline;min-height:30px;padding-inline:4px;margin-right:8px;font-size:15px;}
@@ -1410,12 +1418,16 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   background:#121e49cc;padding:2px 6px 3px;
 }
 @media (max-height:440px) {
-  .pool #hud {top:max(env(safe-area-inset-top),8px);}
-  .pool #score {top:0;gap:2px;}
-  .pool #score .meters {font-size:24px;}
-  .pool #raceClock {font-size:15px;}
-  .pool #record {font-size:13px;}
-  .pool h1 {width:min(41vw,57vh);top:30%;}
+  :is(.pool,#game[data-mode=ready]) #hud {top:max(env(safe-area-inset-top),8px);}
+  :is(.pool,#game[data-mode=ready]) #score {top:0;gap:2px;}
+  :is(.pool,#game[data-mode=ready]) #score .meters {font-size:24px;}
+  :is(.pool,#game[data-mode=ready]) #raceClock {font-size:15px;}
+  :is(.pool,#game[data-mode=ready]) #record {font-size:13px;}
+  :is(.pool,#game[data-mode=ready]) h1 {width:min(41vw,57vh);top:30%;}
+}
+
+@media (max-height:300px) and (orientation:landscape) {
+  #game[data-mode=ready] #raceClock {font-size:13px;}
 }
 
 /* Keep the wall pose next to the split graph or stack them in the narrow landscape column. */

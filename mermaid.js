@@ -1,6 +1,6 @@
 // This pickup has its own schedule. It must not move shared food, dumbbells,
 // obstacles or drinks, even when a different runner accepts the challenge.
-import {courseRandom,layoutSpeed} from './race.js?v=night123';
+import {courseRandom,layoutSpeed} from './race.js?v=night124';
 import {newCrush,afterRunning} from './sophia.js?v=night71';
 
 export function startMagic(s,locked) {

@@ -32,8 +32,8 @@
     }
     .entryLoad img {max-width:86vw}
   </style>
-  <link rel="stylesheet" href="./style.css?v=night123" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
-  <link rel="stylesheet" href="./modes.css?v=night100" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./style.css?v=night124" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
+  <link rel="stylesheet" href="./modes.css?v=night124" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./choices.css?v=night101" fetchpriority="high" media="print" onload="this.media='all'" onerror="this.media='not all'" data-game-style>
   <link rel="stylesheet" href="./entry.css?v=night44" media="print" onload="this.media='all'">
 </head>
@@ -125,13 +125,13 @@
           <svg aria-hidden="true" width="20" height="16" viewBox="0 0 20 16" fill="currentColor" shape-rendering="crispEdges">
             <path d="M3 0h2v16H3zM5 1h12v2h-2v2h-2v2h2v2h2v2H5z"/>
           </svg>
-          挑战好友
+          加入挑战
         </button>
         <a class="action" id="friends" href="./rooms.html" draggable="false">
           <svg aria-hidden="true" width="20" height="16" viewBox="0 0 20 16" fill="currentColor" shape-rendering="crispEdges">
             <path d="M3 1h5v1h1v5H8v1H3V7H2V2h1zM2 10h7v1h2v5H0v-5h2zM13 2h4v1h1v4h-1v1h-4V7h-1V3h1zM12 10h6v1h2v5h-7v-5h-1z"/>
           </svg>
-          多人竞速
+          实时竞速
         </a>
       </div>
     </div>
@@ -251,12 +251,13 @@
       <button type="button" id="fishReplay">再看一次</button>
     </div>
   </dialog>
-  <dialog id="joinDialog" aria-labelledby="joinTitle" aria-describedby="joinInfo">
+  <dialog id="joinDialog" aria-labelledby="joinTitle" aria-describedby="joinInfo joinHelp">
     <form class="resume-panel" id="joinForm">
       <h2 id="joinTitle">加入挑战</h2>
       <input id="joinCode" maxlength="1024" type="text" autocapitalize="characters" spellcheck="false"
         autocomplete="off" autocorrect="off" enterkeyhint="go" aria-label="挑战码或挑战链接" placeholder="XXXX XXXX">
       <p id="joinInfo" role="status"></p>
+      <p id="joinHelp">想发起挑战？完成可挑战的赛程后点「晒战报」。<br>有 6 位房间码？请从首页进入「实时竞速」。</p>
       <div class="resume-actions">
         <button type="button" id="joinCancel">返回</button>
         <button type="submit" class="action" id="joinSubmit">查看挑战</button>
@@ -331,10 +332,10 @@
       </div>
     </div>
   </dialog>
-  <dialog id="roomWait" class="entryLoad" aria-label="准备多人竞速">
+  <dialog id="roomWait" class="entryLoad" aria-label="准备实时竞速">
     <div class="entryPanel">
       <img src="./assets/night-title.webp" alt="漫游家夜跑">
-      <p role="status" tabindex="-1" autofocus>正在准备多人竞速…</p>
+      <p role="status" tabindex="-1" autofocus>正在准备实时竞速…</p>
       <i aria-hidden="true"></i>
       <div class="entryActions"><button type="button">返回夜跑</button><button type="button" class="action" hidden>重试</button></div>
     </div>
@@ -357,7 +358,7 @@
       }
       link.addEventListener('click',event=>{
         if (event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-        status.textContent='正在准备多人竞速…';
+        status.textContent='正在准备实时竞速…';
         retry.hidden=true;
         wait.showModal();
         if (!navigator.onLine) {event.preventDefault();slow();return;}
@@ -419,6 +420,6 @@
       }));
     })();
   </script>
-  <script id="gameModule" type="module" src="./game.min.js?v=night123"></script>
+  <script id="gameModule" type="module" src="./game.min.js?v=night124"></script>
 </body>
 </html>

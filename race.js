@@ -288,6 +288,22 @@ export function placeDrink(s,x,y=1.65) {
   s.drinkAt=nextDrink(s);
 }
 
+// Resolve the same menu preset for the picker and the actual start. This
+// step never generates obstacles, advances the seed or edits a saved draft.
+export function effectiveCourse(runner,course,scene=sceneFor(runner,course)) {
+  // Old locked romance challenges can explicitly have no food.
+  const noMeals=course.id==='chase' || (course.food==='none' &&
+    (course.id==='custom' || (scene==='romance' && course.duel?.locked)));
+  if (isWaterScene(scene) && course.id!=='chase') course={...course,coffee:false,food:!noMeals && course.food==='none'?'few':course.food};
+  // Festival meals apply to all runners. Never mutate the saved custom course.
+  if (isHoliday(scene) || fortuneRoute(runner,course)) {
+    course={...course};
+    if (!noMeals && course.food==='none') course.food='few';
+    if ((course.id==='beginner' || course.id==='warmup') && (scene!=='romance' || fortuneRoute(runner,course))) course.weights='none';
+  }
+  return course;
+}
+
 export function startCourse(s,course,day=new Date().getDay()) {
   day=course.duel?.day ?? day;
   s.layoutRng=course.duel?.seed;
@@ -295,16 +311,7 @@ export function startCourse(s,course,day=new Date().getDay()) {
   s.scene=sceneFor(s.runner,course);
   s.holiday=isHoliday(s.scene);
   s.coins=!isSprint(course) && !s.runner.chase && pickupKind(s.scene,s.runner)==='coin';
-  // Old locked romance challenges can explicitly have no food.
-  const noMeals=course.id==='chase' || (course.food==='none' &&
-    (course.id==='custom' || (s.scene==='romance' && course.duel?.locked)));
-  if (isWaterScene(s.scene) && course.id!=='chase') course={...course,coffee:false,food:!noMeals && course.food==='none'?'few':course.food};
-  // Festival meals apply to all runners. Never mutate the saved custom course.
-  if (s.holiday || fortuneRoute(s.runner,course)) {
-    course={...course};
-    if (!noMeals && course.food==='none') course.food='few';
-    if ((course.id==='beginner' || course.id==='warmup') && (s.scene!=='romance' || fortuneRoute(s.runner,course))) course.weights='none';
-  }
+  course=effectiveCourse(s.runner,course,s.scene);
   // CY can still collect coins when joining a no-food course; it would
   // be impossible to refill a hunger timer on that course.
   s.hungry=course.food!=='none' && Boolean(s.holiday || s.coins || s.runner?.seal || isWaterScene(s.scene));

@@ -1,5 +1,3 @@
-import {durationLabel} from './race.js?v=night123';
-
 // Loaded on the first tap of 晒战报. Draw from the same scene, portrait and
 // formatted results as the game. Only the replay is shared, never the PNG.
 const $=id=>document.getElementById(id);
@@ -145,7 +143,11 @@ function poster(run,qrcode,link,code) {
   for (let i=20;i<338;i+=8) rect(i,546,4,2,'#475394');
   const action=link?'扫码挑战我':run.swimmer || run.board?'扫码玩游戏':'扫码一起跑';
   const event=run.course.hurdles?'跨栏':run.course.id==='sprint'?'竞速':'限时';
-  const note=run.swimmer?(link?run.course.target+' 米蝶泳 · 比用时':'室内泳池 · 蝶泳'):run.board ? (run.course.timeLimit?durationLabel(run.course.timeLimit):run.course.target+' 米')+' · 比总分' : run.course.timeLimit ? event+' '+durationLabel(run.course.timeLimit)+' · 比距离' :
+  // An already-open game may request this module after an update.
+  const timeGoal=run.timeGoal ?? (run.course.timeLimit?run.course.timeLimit+' 秒':'');
+  const note=run.swimmer?(link?run.course.target+' 米蝶泳 · 比用时':'室内泳池 · 蝶泳'):
+    run.board?(timeGoal || run.course.target+' 米')+' · 比总分':
+    timeGoal?event+' '+timeGoal+' · 比距离':
     run.course.hurdles?'同场跨栏 · 自由选角':'同款赛道 · 自由选角';
   if (code || centered) {
     if (code) {
@@ -218,9 +220,10 @@ export function openRecap(run,qrcode) {
   const wechat=/MicroMessenger/i.test(navigator.userAgent);
   const popup=document.createElement('dialog');
   popup.id='recap';
-  popup.setAttribute('aria-label',run.swimmer?'本局游泳战报':'本局夜跑战报');
+  const label=run.swimmer?'本局游泳战报':run.board?'本局滑雪战报':'本局夜跑战报';
+  popup.setAttribute('aria-label',label);
   popup.innerHTML=`
-    <img alt="本局夜跑战报" hidden>
+    <img alt="${label}" hidden>
     <p><span role="status">正在生成战报…</span>
       <button type="button" class="copyCode" hidden>复制挑战码</button>
       <button type="button" class="copyLink" hidden>复制挑战链接</button></p>

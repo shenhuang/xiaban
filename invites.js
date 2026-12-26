@@ -56,7 +56,7 @@ function parse(text) {
 export function createJoin({opponent,ready,cancel}) {
   const el=id=>document.getElementById(id);
   const dialog=el('joinDialog'), input=el('joinCode'), submit=el('joinSubmit'), status=el('joinInfo');
-  const help='输入战报上的 8 位挑战码，也可以粘贴挑战链接。';
+  const help='输入 8 位挑战码，或粘贴挑战链接。';
   let version=0;
   function message(text,busy=false) {
     status.textContent=text;

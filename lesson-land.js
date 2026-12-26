@@ -7,7 +7,7 @@ import {drawHound,drawBarrier,medkitSprite} from './chase.js?v=night74';
 import {drawCrush,crushSpeed,heartsTime,thoughtTime} from './sophia.js?v=night71';
 import {drawBottle} from './mermaid-art.js?v=night69';
 import {beachLight} from './tide.js?v=night99';
-import {foodSprite,isSprint,punchCapacity,punchInterval,stopTime,wineDuration} from './race.js?v=night123';
+import {foodSprite,isSprint,punchCapacity,punchInterval,stopTime,wineDuration} from './race.js?v=night124';
 import {milk} from './toys.js?v=night71';
 import {runningLine} from './lane.js?v=night71';
 

@@ -1,7 +1,7 @@
-import {decodeBeach,decodeTracks,startBeach} from './beach-audio.js?v=night117';
+import {decodeBeach,decodeTracks,startBeach} from './beach-audio.js?v=night124';
 import {trickTier} from './snowboard.js?v=night92';
 import {waterMusic} from './underwater.js?v=night79';
-export {playBeachCue} from './beach-audio.js?v=night117';
+export {playBeachCue} from './beach-audio.js?v=night124';
 
 // Remote tracks 0–2 form the festival playlist. Bao's vocal is track 3.
 // A new run only requests the selected soundtrack, never the whole library.
@@ -404,7 +404,7 @@ export function createMusic(player,read,store,getContext) {
       pair.loading=true;
       const tracks=pair.pool ? [main,'poolPulse','poolRush'] : pair.rotate ? [main,pair.alternate] : [pair.alternate];
       const minSeconds=pair.pool?51.1:pair.snow?38.35:undefined;
-      Promise.resolve().then(()=>decodeBeach(ctx,tracks.map(localUrl),pair.controller,minSeconds))
+      Promise.resolve().then(()=>decodeBeach(ctx,tracks.map(localUrl),pair.controller,minSeconds,pair.pool))
         .then(audio=>{
           if (pair!==arrangement && pair!==poolPreview) return;
           pair.audio=audio;

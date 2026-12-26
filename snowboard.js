@@ -1,7 +1,7 @@
 // Board physics runs on the same 120 Hz clock as the runners. Horizontal
 // positions use course units, heights use body lengths. Neither depends on DPR.
 import {isSelf} from './self-runner.js?v=night101';
-import {courseRandom,canSnow} from './race.js?v=night123';
+import {courseRandom,canSnow} from './race.js?v=night124';
 
 export const snowCourse={id:'snowboard',name:'单板滑雪',scene:'snow',target:null,timeLimit:90,
   pace:'medium',food:'none',weights:'none',coffee:false,wells:false,sport:false,energy:false};

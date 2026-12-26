@@ -2,11 +2,17 @@
 // keys against the bundled entry, including preload and noscript copies.
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
 
 const root=new URL('../',import.meta.url);
 const entries={
   'game.min.js':['index.html'],
   'snow-stage.min.js':['game.js'],
+  'recap.js':['summary.js'],
+  'rooms/invite-card.js':['rooms/lobby.js'],
+  'vendor/qrcode-generator.js':['summary.js','rooms/lobby.js'],
+  'beach-audio.js':['music.js','swim-audio.js','strings.js'],
   'style.css':['index.html','self.html'],
   'modes.css':['index.html'],
   'choices.css':['index.html','self.html','rooms.html'],
@@ -50,5 +56,15 @@ for (const [name,files] of Object.entries(entries)) {
         throw Error('Changed '+name+' still uses '+refs[0][0]+' in '+file+' vs '+base.slice(0,7));
     }
   }
+}
+// Retrying an entry under a fresh URL cannot clear a failed static import
+// cached by WebKit. These independently retried modules must stay standalone.
+const {metafile}=await build({
+  absWorkingDir:fileURLToPath(root),entryPoints:['recap.js','rooms/invite-card.js','vendor/qrcode-generator.js'],
+  format:'esm',bundle:true,external:['*'],write:false,metafile:true,outdir:'_build'
+});
+for (const [name,{imports}] of Object.entries(metafile.inputs)) {
+  if (imports.some(item=>item.kind==='import-statement'))
+    throw Error('Static dependency in separately retried module '+name);
 }
 console.log('entry versions:',Object.keys(entries).length,'resources',base?'vs '+base.slice(0,7):'');
