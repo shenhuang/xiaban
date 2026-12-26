@@ -12,6 +12,39 @@ import {recordGhost,sampleGhost} from '../ghost.js';
 import {makeChallengeUrl,readChallenge} from '../challenge.js';
 
 const dt=1/120,quiet=()=>{},runner=variants.cy;
+
+// A checkpoint stores one playable route. It must not replace preferences
+// that are dormant on that map when the next run writes both mode keys.
+for (const scene of ['beach','playland','stadium','shanghai']) {
+  const data=new Map();
+  const load=()=>createSelections((k,fallback)=>data.get(k)??fallback,(k,v)=>data.set(k,v));
+  const before=load();
+  const custom=before.select({...presets.find(p=>p.id==='custom'),coffee:true,hurdles:true,
+    seaLevel:'hard',wells:true,fruit:false});
+  before.choose(runner,scene,custom,'night');
+  const route=before.resolve(runner,custom);
+  const snapshot={...route,duel:{ownerId:runner.id,scene,day:2,seed:901}};
+  const original=structuredClone(snapshot);
+  const prefs=load(),menu=prefs.resumeMode(snapshot);
+  assert.deepEqual(snapshot,original);
+  assert.deepEqual(menu,custom);
+  assert.deepEqual(prefs.resolve(runner,menu),route);
+  const other=scene==='beach'||scene==='playland'?'stadium':'beach';
+  prefs.choose(runner,other,menu,'night');
+  const next=prefs.resolve(runner,menu);
+  assert.deepEqual([next.coffee,next.hurdles,next.seaLevel,next.tide],other==='stadium'
+    ? [true,true,undefined,undefined] : [false,undefined,'hard','night']);
+  prefs.remember(runner,menu,next);
+  for (const key of ['run-mode','ordinary-mode']) assert.deepEqual(JSON.parse(data.get(key)),custom);
+  const saved=new Map(data);
+  prefs.remember(runner,menu,{...snapshot,duel:{...snapshot.duel,locked:true}});
+  assert.deepEqual(data,saved);
+  data.delete('run-mode');
+  assert.deepEqual(load().resumeMode(snapshot),custom);
+  data.clear();
+  assert.deepEqual(load().resumeMode({...snapshot,legacyDrinks:true}),route);
+}
+
 function firstDive(id,tide,options={}) {
   const data=new Map();
   const prefs=createSelections((key,fallback)=>data.get(key)??fallback,(key,value)=>data.set(key,value));

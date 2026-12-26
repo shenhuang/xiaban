@@ -13,6 +13,12 @@ const ease=x=>clamp(x)**2*(3-2*clamp(x));
 const navy='#10183c',gold='#ffdd53',mint='#80ffef',white='#fffdf0',red='#ff7868';
 const pad=n=>String(n).padStart(2,'0');
 export const swimKey=b=>(b.version?'swim-best-v'+b.version+'-':'swim-best-')+(b.target??'endless');
+export function swimSplit(b) {
+  const leg=b.lengths+(b.phase==='finish'?0:1);
+  // Ending during the wall cue still requires the next length.
+  if (b.stopAt && leg*b.poolLength===swimEnd(b)) return '最后一趟';
+  return b.target===null?'第 '+leg+' 趟':leg+' / '+b.target/b.poolLength+' 趟';
+}
 export function swimTime(seconds) {
   const n=round(seconds*100);
   return pad(floor(n/6000))+':'+pad(floor(n/100)%60)+'.'+pad(n%100);
@@ -271,8 +277,10 @@ function prompt(c,b,w,h,f,reduced,demo) {
     wallSign(c,demo?w-41:center,demo?19:h<480?h*.86:h*.25,size*1.45,1,true,0,reduced,true);
     return demo?'触壁停表':'触壁完赛！';
   }
-  if (phase==='approach') {
-    const last=(b.lengths+1)*b.poolLength===swimEnd(b);
+  // A late breath may span the entire finish glide. A turn also starts
+  // with a glide, but its rings must keep priority on intermediate walls.
+  const last=(b.lengths+1)*b.poolLength===swimEnd(b);
+  if (phase==='approach' || (b.version>=12 && last && f.pose==='glide')) {
     approachCue(c,b,w,h,f,reduced,demo,last);
     return last?demo?'最后一趟':'最后冲刺':'准备蹬壁';
   }

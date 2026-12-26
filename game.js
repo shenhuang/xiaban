@@ -1,13 +1,13 @@
-import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim,nextFinish} from './swim.js?v=night119';
+import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim,nextFinish,swimEnd} from './swim.js?v=night119';
 import {nextPoolPose,poolHomeFrame,drawPoolHome} from './swim-home.js?v=night118';
 import {createSwimAudio,poolMix,poolUnderwater} from './swim-audio.js?v=night120';
-import {drawSwim,drawPoolPreview,poolPortrait,swimTime,swimKey,createSwimPicker} from './swim-stage.js?v=night120';
+import {drawSwim,drawPoolPreview,poolPortrait,swimTime,swimKey,swimSplit,createSwimPicker} from './swim-stage.js?v=night121';
 import {drawTetheredBuddy,buddyLead,buddyDelay} from './companion.js?v=night100';
 import {juice,juiceIcon,drawJuice,takeJuice,showJuice} from './juice.js?v=night99';
-import {lessonActions} from './lessons.js?v=night120';
-import {initPause} from './pause.js?v=night120';
+import {lessonActions} from './lessons.js?v=night121';
+import {initPause} from './pause.js?v=night121';
 import {snowOpponent} from './snow-replay.js?v=night92';
-import {drawSnowStage} from './snow-stage.js?v=night97';
+import {grabElapsed} from './snow-effects.js?v=night95';
 import {selfKind} from './self-runner.js?v=night101';
 import {updateSnowSpeed} from './snow-speed.js?v=night108';
 import {updateSnowRank} from './snow-rank.js?v=night95';
@@ -48,23 +48,23 @@ import {createPersistence} from './persistence.js?v=night119';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,chargeCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night99';
-import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night83';
+import {drawCrossing,crossingSound,waterCover,diveHop} from './seal-shore.js?v=night121';
 import {createMusic,playSealJump,playBeachCue} from './music.js?v=night117';
 import {tideNames,tides,beachLight,opensAtNight,diveEvents,startSpray} from './tide.js?v=night99';
 import {drawFlyingFish,drawOctopus,nightMenu,nightWater} from './nocturne-art.js?v=night83';
 import {foeArt,seaImages} from './sea-assets.js?v=night100';
 import {drawDive,inkScreen} from './deep-sea.js?v=night83';
-import {drawCoast,drawBreaker} from './coast.js?v=night72';
+import {drawCoast,drawBreaker} from './coast.js?v=night121';
 import {supplies,seafoodMenu,breakerTime,newSea,advanceTide,swim,fillSea,crawlCrabs,reserveEelLane,drawRider,drawVisitor,drawSurfCard} from './surf.js?v=night99';
 import {newCrush, crushSpeed, afterRunning, think, drawCrush} from './sophia.js?v=night71';
 import {canPool, canSnow, isWaterScene, scenes, presets, romancePresets, layoutSpeed, courseRandom, isSprint, isDrinkTrack, sprintAllowed, durationLabel, drinkWine, wineDuration, advanceRun, refreshPace, addLift, resetCombo, startCourse, fillCourse, paceScale, stopTime, metersPerUnit, mealInterval, mealSeconds, foodFor, pickupKind, punchInterval, punchCapacity} from './race.js?v=night102';
-import {defaultMap,createSelections,mapNames} from './selections.js?v=night102';
-import {createMapPicker} from './map-picker.js?v=night120';
-import {createModePicker} from './modes.js?v=night112';
+import {defaultMap,createSelections,mapNames} from './selections.js?v=night121';
+import {createMapPicker} from './map-picker.js?v=night121';
+import {createModePicker} from './modes.js?v=night121';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
-import {renderRun} from './summary.js?v=night120';
+import {renderRun} from './summary.js?v=night121';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
-import {drawRiver,roseRail,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night102';
+import {drawRiver,riverTiles,drawRiverTrack,drawTraffic,districtAt,openingScene,flightSkyline} from './scenery.js?v=night121';
 import {drawStadium} from './stadium.js?v=night74';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
@@ -108,7 +108,11 @@ const difficulty = $('difficulty');
 const picker = $('picker');
 const roster = picker.querySelector('.roster');
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
-const reduceMotion = motionPreference.matches;
+let reduceMotion = motionPreference.matches;
+motionPreference.addEventListener('change',()=>{
+  reduceMotion=motionPreference.matches;
+  if (mode==='ready') paint();
+});
 // A QA session may switch every form but never writes a normal save.
 const debugParams=new URLSearchParams(location.search);
 const testSave=createDebugSave(debugParams);
@@ -134,6 +138,30 @@ const saves=createPersistence({testSave,validateChallenge,onError:()=>saveNotice
 const {read:readPreference,store:storePreference}=saves;
 const art = {};
 const prepare=createLoader(art);
+
+// Only the helicopter and bag switch stages at seven tricks. Warm their
+// scenery on selection. The indoor hall stays playable even while offline.
+let drawSnowStage,stageRequest,stageAttempt=0;
+function warmStage(runner) {
+  const kind=selfKind(runner.id);
+  if ((kind!=='heli' && kind!=='bag') || drawSnowStage || stageRequest) return;
+  stageRequest=loadStage().finally(()=>{stageRequest=null;});
+}
+async function loadStage() {
+  for (let i=0;i<3 && !drawSnowStage;i++) {
+    const url='./snow-stage.min.js?v=night121'+(stageAttempt?'&retry='+stageAttempt:'');
+    stageAttempt++;
+    let timer;
+    try {
+      const task=import(url).then(module=>{
+        drawSnowStage??=module.drawSnowStage.bind(null,drawSnowHall,grabElapsed);
+      });
+      await Promise.race([task,new Promise(resolve=>{timer=setTimeout(resolve,8000);})]);
+    } catch {
+      if (i<2) await new Promise(resolve=>setTimeout(resolve,i?1400:450));
+    } finally {clearTimeout(timer);}
+  }
+}
 const waves=createWaves();
 const snowSteps=createSnowSteps();
 const boardAudio=createBoardAudio();
@@ -187,10 +215,7 @@ if (debugMode && debugParams.get('scene')==='pool' && testSave.get('runner')===s
 let regularMode=selectedMode, rival=null, runChoice;
 const invite=$('challengeInvite'), ghostPace=$('ghostPace');
 const mapPicker=createMapPicker(art,prefetchImage,runner=>slot.preview(runner),()=>slot.profile);
-const modePicker=createModePicker(course=>{
-  selectedMode=selections.select(course);
-  returnHome();
-},returnHome,selections.map,selections.tide);
+let modePicker;
 function showMaps(scene) {
   if (rival || state.chase || mode!=='ready') return;
   unlockSound();
@@ -624,9 +649,6 @@ const coastMeals={...seafoodMenu,...toyMenu,...nightMenu};
 const coastHeals=[...supplies('beach').heals,...supplies('playland').heals];
 // Menu decorations never advance the race seed or its pickup order.
 const lastMenuFood=new Map();
-function snowTiles(scene) {
-  return scene==='christmas' ? ['xmas-embankment','xmas-track'] : [];
-}
 function parkArt(course) {
   const items=['ticket'];
   for (const kind of ['sport','energy']) if (course[kind]) items.push(pinwheelId(kind)+'-spin');
@@ -637,20 +659,20 @@ function juiceArt(course) {
 }
 function previewProps(scene,course,runner) {
   if (scene==='snow' || scene==='pool') return {scene,images:[]};
-  const images=scene==='playland' ? parkArt(course) : [];
+  const images=scene==='playland' ? parkArt(course) : riverTiles(scene);
   if (scene==='beach' && isDrinkTrack(course)) images.push(...juiceArt(course));
   if (spritePrefix(runner,scene)==='teddy-') images.push('teddy-jogger','teddy-avatar');
   let food;
   if (!isDrinkTrack(course)) {
-    if (pickupKind(scene,runner)==='heart') images.push(loveHeart);
+    if (!runner.seal) images.push(pickupSprite(pickupKind(scene,runner)));
     // Use the whole local menu even when this course has few or no meals.
     const foodList=supplies(scene,scene==='beach' && opensAtNight(course.tide,runner));
     const pool=runner.mermaid && scene==='beach' ? foodList.water : isWaterScene(scene) ? foodList.land
       : foodFor(null,{id:'custom',scene,food:'many'},course.duel?.day);
     const choices=pool.length>1 ? pool.filter(kind=>kind!==lastMenuFood.get(scene)) : pool;
     food=choices[Math.floor(Math.random()*choices.length)];
-    images.push(foeArt(scene,food),...snowTiles(scene));
-  }
+    images.push(foeArt(scene,food));
+  } else if (!course.sport && !course.energy) images.push('trophy');
   return {scene,food,images};
 }
 function previewRunner(runner) {
@@ -1084,11 +1106,13 @@ function homePreview(prepared) {
   selectedRunner=courseRunner(selectedMode);
   newRound(planCourse(),true);
   if (state.swimmer) poolPose=nextPoolPose();
+  if (state.board) warmStage(state.runner);
   // On boot and role confirmation, display exactly the sprite we preloaded.
   // Relayouts (font loading or rotation) reuse that same choice.
   const props=prepared?.scene===state.scene ? prepared : previewProps(state.scene,state.course,state.runner);
   if (props.food) lastMenuFood.set(state.scene,props.food);
   for (const name of props.images) prefetchImage(name);
+  if (openingScene(state.scene)) prefetchImage('ferry');
   modeTo('ready');
   layoutChoices();
   if (slot.changed()) syncSelf();
@@ -1104,6 +1128,10 @@ function showModePicker() {
   if (state.chase) return chasePicker.open(chaseMode,selections.tide());
   const current=menuCourse(preferredRunner);
   const initial=selectedMode.id==='custom' ? selectedMode : current;
+  modePicker??=createModePicker(course=>{
+    selectedMode=selections.select(course);
+    returnHome();
+  },returnHome,selections.map,selections.tide);
   modePicker.open(initial,preferredRunner,avatarUrl(preferredRunner,state.scene));
 }
 
@@ -1196,6 +1224,8 @@ function modeTo(value,initialRunner=selectedRunner) {
     $('raceClock').classList.remove('urgent','long');
   }
   syncMusic();
+  if (value==='ready' || (state.swimmer && onTrack))
+    canvas.setAttribute('aria-label',state.runner.name+'。'+trackInstructions(state));
   if (value === 'ready') {
     if (state.swimmer) $('distance').textContent=state.course.target??'无限';
     scareAt=state.seal && state.scene!=='playland' && !isDrinkTrack(state.course) && !motionPreference.matches ? idle+8+Math.random()*4 : Infinity;
@@ -1212,7 +1242,6 @@ function modeTo(value,initialRunner=selectedRunner) {
     const target=state.swimmer?state.course.name+'蝶泳':state.course.timeLimit ? durationLabel(state.course.timeLimit) : state.course.target===null ? '无限' : state.course.target/1000+' 公里';
     const label=state.swimmer?'选择距离，当前为'+target:state.board?(rival?'挑战详情，':'自定义')+snowName(state.runner)+'，当前为'+goalName(state.course):(rival?'挑战详情，':state.chase?'自定义，当前为':'模式选择，当前为')+state.course.name+(state.course.hurdles?'跨栏':'')+'，'+target;
     canvas.removeAttribute('aria-description');
-    canvas.setAttribute('aria-label',state.runner.name+'。'+trackInstructions(state));
     difficulty.setAttribute('aria-label',label);
     $('homeLevel').setAttribute('aria-label',rival?'退出挑战':label);
     $('homeLevel').setAttribute('aria-haspopup',rival?'false':'dialog');
@@ -1343,8 +1372,7 @@ function updateProgress() {
   if (s.swimmer) {
     const value=swimTime(s.time);
     if ($('remainingTime').textContent!==value) $('remainingTime').textContent=value;
-    const split=$('poolSplit'),leg=s.swimmer.lengths+(s.finished?0:1);
-    const lap=s.swimmer.stopAt?'最后一趟':s.course.target===null?'第 '+leg+' 趟':leg+' / '+s.course.target/50+' 趟';
+    const split=$('poolSplit'),lap=swimSplit(s.swimmer);
     if (split.textContent!==lap) split.textContent=lap;
     const speed=$('poolSpeed');
     const text=s.swimmer.speed.toFixed(1);
@@ -1408,8 +1436,9 @@ function updateHud() {
   $('recordTotal').textContent = state.swimmer?(record?(state.course.target===null?record+' 米':swimTime(record)):'蝶泳'):state.board?goalName(state.course):km(best)+' km';
   updateProgress();
   if (state.swimmer || isSprint(state.course)) return;
-  heartRow(hearts,state.lives,state.board?4:state.runner.maxLives);
-  hearts.setAttribute('aria-label',state.lives+' / '+state.runner.maxLives+' 颗心');
+  const maximum=state.board?4:state.runner.maxLives;
+  heartRow(hearts,state.lives,maximum);
+  hearts.setAttribute('aria-label',state.lives+' / '+maximum+' 颗心');
 }
 function updateSoundButton() {
   sound.querySelector('img').src = soundOn ? './assets/audio.png' : './assets/muted.png';
@@ -1658,7 +1687,8 @@ function offerRun(scan=false,resolved=null) {
   $('resumeWho').textContent=runner.name+' · '+map[s.scene];
   $('resumeTitle').textContent=s.swimmer?'上次游泳还没结束':s.board?'上次滑雪还没结束':'上次夜跑还没结束';
   $('continueRun').querySelector('span').textContent=s.swimmer?'继续游泳':s.board?'继续滑雪':'继续夜跑';
-  $('resumeKm').textContent=s.swimmer?Math.floor(s.meters)+(course.target===null?'':' / '+course.target)+' 米':s.board?s.score+' 分':km(s.meters)+' km';
+  const swimGoal=s.swimmer && swimEnd(s.swimmer);
+  $('resumeKm').textContent=s.swimmer?Math.floor(s.meters)+(Number.isFinite(swimGoal)?' / '+swimGoal:'')+' 米':s.board?s.score+' 分':km(s.meters)+' km';
   const title=s.board?(course.duel?.locked?'滑雪挑战':snowName(runner))+' · '+goalName(course):course.duel?.locked?'幽灵挑战':course.id==='sprint'?'竞速':course.timeLimit?'限时':course.name;
   $('resumeMeta').textContent=title+(course.hurdles?'跨栏':'')+' · '+(s.swimmer?swimTime(s.time):course.timeLimit ? '还剩 '+remainingTime(s) : '剩余 '+s.lives+' 颗心');
   restoreDialog.showModal();
@@ -1685,9 +1715,7 @@ function restoreReady(snapshot) {
     const {scene,coffee,target}=snapshot.course;
     chaseMode={...chaseCourse,scene,coffee,target};
   } else if (!rival) {
-    selectedMode={...snapshot.course};
-    delete selectedMode.duel;
-    delete selectedMode.legacyDrinks;
+    selectedMode=selections.resumeMode(snapshot.course);
   }
   state=snapshot.state;
   reserveEelLane(state);
@@ -2646,11 +2674,6 @@ function stepRun(dt) {
   s.foes = s.foes.filter(o=>!o.eaten && o.x>behind);
 }
 
-function drawTile(img,y,h,shift) {
-  const w = Math.max(1,Math.round(img.width*h/img.height));
-  const offset = Math.floor(shift % w);
-  for (let x=-offset; x<width; x+=w) ctx.drawImage(img,x,y,w,h);
-}
 function sparkle(x,y,size,color) {
   const r = Math.max(1,Math.round(size / 6));
   ctx.fillStyle=color;
@@ -2660,7 +2683,10 @@ function sparkle(x,y,size,color) {
 }
 function landscape(t,scroll) {
   const line=runningLine(floorY,unit);
-  if (state.board) return drawSnowStage(ctx,width,height,floorY,unit,t,scroll,stepX,reduceMotion,selfKind(state.runner.id),state.board,heroX,state.air,state.course.duel?.seed);
+  if (state.board) {
+    if (!state.board.stage || !drawSnowStage) return drawSnowHall(ctx,width,height,floorY,unit,t,scroll,stepX,reduceMotion);
+    return drawSnowStage(ctx,width,height,floorY,unit,t,scroll,stepX,reduceMotion,selfKind(state.runner.id),state.board,heroX,state.air,state.course.duel?.seed);
+  }
   if (state.scene==='stadium') {
     drawStadium(ctx,width,height,line,state.reverse?-scroll:scroll,stepX,reduceMotion?0:t,state.course.duel?.seed ?? stadiumSeed);
     if (state.reverse) {ctx.translate(width,0);ctx.scale(-1,1);}
@@ -2693,9 +2719,7 @@ function landscape(t,scroll) {
   if (state.visitor && mode!=='dying') {
     drawVisitor(ctx,state.visitor,art['surf-avatar'],width,top,unit,state.reverse,speech);
   }
-  const snow=state.scene==='christmas' && art['xmas-embankment'] && art['xmas-track'];
-  drawTile(snow?art['xmas-embankment']:state.scene==='romance'?roseRail(art.embankment):art.embankment, top-railH+1,railH,scroll*unit*.68);
-  drawTile(snow?art['xmas-track']:art.track, top,groundH,scroll*stepX);
+  drawRiverTrack(ctx,art,state.scene,width,top,groundH,railH,scroll*unit*.68,scroll*stepX);
 }
 function shadow(x,half) {
   ctx.fillStyle='#2e163c74';
@@ -2940,7 +2964,7 @@ function drawWeights(t,chicks=false) {
     const wave = still ? 0 : Math.sin(4*t + weight.phase);
     const y = Math.round(floorY-unit*weight.y+wave*unit*.028);
     if (weight.drink===null) {
-      ctx.drawImage(art.trophy,x-size*.75,y-size*.75,size*1.5,size*1.5);
+      if (art.trophy) ctx.drawImage(art.trophy,x-size*.75,y-size*.75,size*1.5,size*1.5);
       continue;
     }
     if (weight.drink) {
@@ -3704,7 +3728,8 @@ function frame(now) {
   }
   if (mode==='ready') {
     // Only the showcase is capped, never the course, its physics or input.
-    if (!join.dialog.open && !restoreDialog.open && !invite.open && !$('audioSettings').open && now-homePaintAt>=1000/30-1) {
+    if (!(reduceMotion && state.swimmer) && !join.dialog.open && !restoreDialog.open &&
+        !invite.open && !$('audioSettings').open && now-homePaintAt>=1000/30-1) {
       homePaintAt=now;
       paint();
     }
@@ -3946,7 +3971,7 @@ function refreshCalendar() {
   if (document.hidden) return;
   if (mode==='ready' && (state.scene!==sceneForToday(selectedRunner,menuCourse(selectedRunner)) ||
       state.scene==='romance' && state.qixi!==(romanceDay()==='qixi'))) returnHome();
-  if (mode==='modes' && !state.chase) modePicker.refreshCalendar();
+  if (mode==='modes' && !state.chase) modePicker?.refreshCalendar();
   calendarTimer=setTimeout(refreshCalendar,untilMidnight()+50);
 }
 window.addEventListener('pageshow',refreshCalendar);
@@ -3985,19 +4010,22 @@ function prepareRun(snapshot=null) {
   // A retry after midnight may no longer match the previous result screen.
   const planned=snapshot ? null : planCourse();
   const day=snapshot?.day ?? planned.duel.day;
-  if (planned && (state.scene!==planned.duel.scene || state.course.duel?.day!==day)) newRound(planned);
+  if (planned && (state.scene!==planned.duel.scene || state.course.duel?.day!==day ||
+      (mode==='over' && planned.id==='custom'))) newRound(planned);
   const source=snapshot?.state ?? state;
   const runner=snapshot?.runner ?? selectedRunner, course=source.course;
   const festival=source.scene==='festival', christmas=source.scene==='christmas';
   const prefix=spritePrefix(runner,source.scene);
-  const images=[...homeImages(runner),...snowTiles(source.scene)];
+  const images=homeImages(runner);
   if (source.swimmer) {
     if (!snapshot) syncMusic(true);
     return prepare({label:runner.name+' · 准备游泳',images,begin:beginLoading,
       complete:()=>snapshot ? restoreReady(snapshot) : startRun(planned),
       back:snapshot ? cancelRestore : returnHome});
   }
+  images.push('heart');
   if (source.board) {
+    warmStage(runner);
     if (!snapshot) syncMusic(true);
     if ((snapshot?course.duel?.locked && readChallenge(course.duel.code)?.id:rival?.id)==='ziwei') images.push('ziwei');
     return prepare({label:runner.name+' · 准备滑雪',images:[...images,'heart-empty'],begin:beginLoading,
@@ -4043,7 +4071,7 @@ function prepareRun(snapshot=null) {
   }
   if (source.scene==='beach') images.push(...juiceArt(course));
   const pickup=pickupKind(source.scene,runner);
-  if (pickup==='heart' && !isDrinkTrack(course)) images.push(loveHeart);
+  if (!runner.seal && !isDrinkTrack(course)) images.push(pickupSprite(pickup));
   const liftSheet=runner.fortune || pickup==='dumbbell';
   if (liftSheet && !runner.seal && !runner.diver && course.weights!=='none') images.push(runner.prefix+'dumbbell-lift');
   if (runner.power) images.push(prefix+'punch');
@@ -4079,6 +4107,10 @@ function prepareRun(snapshot=null) {
   slot.prepare(other,images);
   if (!snapshot) syncMusic(true);
   const scene=openingScene(source.scene,snapshot ? source.meters : 0,course.target===null);
+  if (scene) {
+    images.push(...riverTiles(source.scene));
+    prefetchImage('ferry');
+  }
   prepare({label:runner.name+(snapshot?' · 准备续跑':' · 准备开跑'),images,scene,begin:beginLoading,
     complete:()=>snapshot ? restoreReady(snapshot) : startRun(planned),
     back:snapshot ? cancelRestore : returnHome});
@@ -4100,7 +4132,7 @@ async function boot() {
   const course=menuCourse(selectedRunner);
   const props=previewProps(sceneForToday(selectedRunner,course),course,selectedRunner);
   if (restoringSelf) openingScene(props.scene)?.prefetch();
-  const images=[...homeImages(selectedRunner),'track','embankment','ferry','coin','dumbbell','heart','trophy',...props.images];
+  const images=[...homeImages(selectedRunner),...props.images];
   if (fishPreview) flightSkyline();
   if (mermaidPreview) images.push('home-sophia');
   prepare({label:'准备夜跑',images,begin:beginLoading,complete:()=>{
@@ -4110,7 +4142,7 @@ async function boot() {
     start.disabled=false;
     choose.disabled=false;
     difficulty.disabled=false;
-    document.fonts.ready.then(()=>{if (mode==='ready') layoutChoices();});
+    document.fonts.ready.then(()=>{if (mode==='ready') {layoutChoices();paint();}});
     lastTime=performance.now();
     paint();
     requestAnimationFrame(frame);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {poolFrame,kickCycle} from '../swim-camera.js';
-import {swimKey} from '../swim-stage.js';
+import {swimKey,swimSplit} from '../swim-stage.js';
 import {nextPoolPose,poolHomeFrame} from '../swim-home.js';
 import {dolphinLight} from '../dolphin.js';
 import {builtIns,surfer} from '../runners.js';
@@ -879,6 +879,33 @@ for (const point of [.50,.62,.74]) {
   assert.equal(saved.meters,900);
   assert.equal(saved.turns,17);
   assert.equal(swimKey(saved),swimKey(b));
+}
+
+// Selecting the finish while the rings are visible does not skip the turn.
+{
+  const course=swimCourse('endless'),b=newSwim(course);
+  assert.equal(swimSplit(newSwim(swimCourse(50))),'1 / 1 趟');
+  assert.equal(swimSplit(b),'第 1 趟');
+  assert.equal(swimSplit(snapshot({...b,stopAt:nextFinish(b)},course)),'最后一趟');
+  for (let i=0;i<6000 && b.phase!=='wall';i++) {
+    control(b,.96);
+    tick(b);
+  }
+  assert.equal(b.phase,'wall');
+  b.stopAt=nextFinish(b);
+  assert.equal(b.stopAt,100);
+  const saved=snapshot(b,course);
+  assert.equal(swimSplit(saved),'第 1 趟');
+  until(saved,'turn');
+  assert.equal(swimSplit(saved),'最后一趟');
+  for (let i=0;i<6000 && saved.phase!=='finish';i++) {
+    control(saved,.96);
+    tick(saved);
+  }
+  assert.equal(saved.phase,'finish');
+  assert.equal(saved.meters,100);
+  assert.equal(swimSplit(saved),'最后一趟');
+  assert.equal(swimKey(saved),'swim-best-v12-endless');
 }
 
 // Optional CPU measurement, separate from correctness checks. No pass/fail

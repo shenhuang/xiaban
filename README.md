@@ -28,4 +28,4 @@
 | 战报、挑战与回放 | [summary.js](summary.js) · [challenge.js](challenge.js) | [挑战服务](_worker/README.md) |
 | 好友房 | [rooms.html](rooms.html) · [lobby.js](rooms/lobby.js) | [房间服务与赛道](_rooms/README.md) |
 
-修改后从[开发流程](_build/README.md)开始验证。单人主包、自拍编辑器和房间赛道有各自的构建入口，勿手改生成文件。
+修改后从[开发流程](_build/README.md)开始验证。单人主包、雪场专属舞台、自拍编辑器和房间赛道有各自的构建入口，勿手改生成文件。

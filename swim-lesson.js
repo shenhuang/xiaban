@@ -1,7 +1,7 @@
 // Rehearse each action on a fresh swimmer with the saved race's rules.
 // A paused touch, pending turn or missed start must not leak into a lesson.
 import {swimTempo,swimCourse,newSwim,nextFinish,stepSwim,pressSwim,releaseSwim,breathTarget} from './swim.js?v=night119';
-import {drawSwim,swimTime} from './swim-stage.js?v=night120';
+import {drawSwim,swimTime} from './swim-stage.js?v=night121';
 import {lessonPace} from './swim-icons.js?v=night120';
 import {words} from './swim-qte.js?v=night120';
 

@@ -1,4 +1,4 @@
-// Run from any directory. Both outputs stay next to their sources so that
+// Run from any directory. Outputs stay next to their sources so that
 // import.meta.url, the lazy editor, music and poster URLs remain relative.
 import {build,version} from 'esbuild';
 import {fileURLToPath} from 'node:url';
@@ -19,7 +19,7 @@ const check=process.argv.includes('--check');
 if (version!=='0.28.2') throw Error('Expected esbuild 0.28.2, got '+version);
 const config={
   absWorkingDir:fileURLToPath(root),
-  entryPoints:['game.js','self-editor.js'],
+  entryPoints:['game.js','self-editor.js','snow-stage.js'],
   outdir:'.',entryNames:'[name].min',
   bundle:true,minify:true,write:false,metafile:true,
   format:'esm',platform:'browser',charset:'utf8',
@@ -30,7 +30,11 @@ const {outputFiles,metafile}=await build(config);
 for (const [name,info] of Object.entries(metafile.outputs)) {
   const modules=Object.keys(info.inputs).map(path=>path.split('?')[0]);
   const editor=name==='self-editor.min.js';
-  if ((!editor && name!=='game.min.js') || info.imports.length ||
+  const stage=name==='snow-stage.min.js';
+  const stageModules=['snow-stage.js','swan-flight.js','swan-wing.js','lane.js'];
+  if ((!editor && !stage && name!=='game.min.js') || info.imports.length ||
+      (stage && modules.some(path=>!stageModules.includes(path))) ||
+      (!stage && modules.some(path=>path==='snow-stage.js' || path==='swan-flight.js')) ||
       modules.some(path=>/^(?:rooms\/|vendor\/|recap\.js|.*\.min\.js)/.test(path) ||
         (editor ? !['self-editor.js','self-art.js','role-card.js','player-name.js'].includes(path) : path==='self-editor.js'))) {
     throw Error('Unexpected dependency in '+name+': '+JSON.stringify(info));

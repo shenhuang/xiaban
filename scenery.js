@@ -3,8 +3,7 @@ import {decodeImage} from './assets.js?v=night75';
 import {festivalSky,ferrisWheel} from './night-sky.js?v=night8';
 import {christmasFerry} from './ferry-trim.js?v=night63';
 import {sleighPass,sleighPeriod} from './sleigh.js?v=night65';
-import {roseFerry,roseCar,romanticLights,romanticSky,romanticSkyline} from './romance-art.js?v=night71';
-export {roseRail} from './romance-art.js?v=night71';
+import {roseRail,roseFerry,roseCar,romanticLights,romanticSky,romanticSkyline} from './romance-art.js?v=night71';
 const legLength = 10000;
 const route = [
   { name: '前滩滨江', image: 'qiantan-wide' },
@@ -14,7 +13,9 @@ const route = [
   { name: '杨浦滨江', image: 'yangpu' }
 ];
 const scenes = new Map();
-const lowMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+let lowMotion=motion.matches;
+motion.addEventListener('change',()=>{lowMotion=motion.matches;});
 const trafficPeriod = 9.5;
 const waterY = 492; // Each panorama is registered at the same waterline in its 720px image.
 
@@ -89,8 +90,14 @@ const alternate={'qiantan-tall':'qiantan-wide','qiantan-wide':'qiantan-tall'};
 function imageName(index) {
   return index===0 ? openingImage() : route[index].image;
 }
+const cityTiles=['embankment','track'],winterTiles=['xmas-embankment','xmas-track'];
+const riverside=scene=>scene==='shanghai' || !!special[scene];
+export function riverTiles(scene) {
+  if (!riverside(scene)) return [];
+  return scene==='christmas'?[...winterTiles]:[...cityTiles];
+}
 export function openingScene(scene,meters=0,shuttle=false) {
-  if (scene==='pool' || scene==='snow' || scene==='beach' || scene==='playland' || scene==='stadium') return null;
+  if (!riverside(scene)) return null;
   const name=special[scene] || imageName(routePosition(meters,shuttle).index);
   return {ready:()=>scenes.has(name)||scenes.has(alternate[name]),load:(notify,reload)=>loadPanorama(name,notify,reload),
     prefetch:()=>prefetch(name)};
@@ -191,10 +198,30 @@ function panorama(ctx, screenWidth, screenHeight, name, progress, time, romance=
   ctx.globalAlpha=previousAlpha;
 }
 
+// Previews may switch maps before the first tiles arrive. Keep the same
+// 5–22 / 98 running band while loading. A race waits for both real tiles.
+export function drawRiverTrack(ctx,art,scene,width,top,groundH,railH,railShift,trackShift) {
+  const [fence,road]=scene==='christmas'?winterTiles:cityTiles;
+  function tile(img,y,h,shift) {
+    const span=Math.max(1,Math.round(img.width*h/img.height));
+    for (let x=-Math.floor(shift)%span;x<width;x+=span) ctx.drawImage(img,x,y,span,h);
+  }
+  const rail=art[fence];
+  if (rail) tile(scene==='romance'?roseRail(rail):rail,top-railH+1,railH,railShift);
+  if (art[road]) tile(art[road],top,groundH,trackShift);
+  else {
+    ctx.fillStyle='#2b2941';
+    ctx.fillRect(0,top,width,groundH);
+    ctx.fillStyle=scene==='christmas'?'#d3e5ef':'#ad5260';
+    ctx.fillRect(0,top+Math.round(groundH*5/98),width,Math.round(groundH*18/98));
+  }
+}
+
 const deckReflections=['#72e6ff','#ffdf92','#ffdf92'];
 const festiveReflections=['#ff6574','#ffe389','#56ffcf'];
 const roseReflections=['#ff75d8','#ffcde0','#ffe3ac'];
 function drawFerry(ctx, ferry, width, floor, time, unit, christmas,romance) {
+  if (!ferry) return;
   const colors=romance ? roseReflections : christmas ? festiveReflections : deckReflections;
   const image=romance ? roseFerry(ferry,romance.qixi,lowMotion) : christmas ? christmasFerry(ferry,lowMotion) : ferry;
   // Keep the waterline and the original 44px hull fixed below the treetop.
@@ -308,7 +335,7 @@ export function drawTraffic(ctx, art, width, floor, unit, time, christmas=false,
   const x = Math.round(width-(width+w)*age/duration);
   // The asphalt spans rows 46–97. All sheets have one clear row below the tires.
   const streetHeight = ctx.canvas.clientHeight - floor;
-  const tireLine = floor + Math.round(streetHeight*76/art.track.height);
+  const tireLine = floor + Math.round(streetHeight*76/art[christmas?'xmas-track':'track'].height);
   const y = tireLine - Math.round(h*(vehicle.height-1)/vehicle.height);
   const frame = Math.floor(age*15)%4;
   ctx.fillStyle = '#13143788';

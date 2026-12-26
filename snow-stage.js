@@ -1,8 +1,6 @@
 import {drawWing} from './swan-wing.js?v=night95';
 import {swanFlight,iceRibbon,distantSwan} from './swan-flight.js?v=night97';
-import {drawSnowHall} from './snow-hall.js?v=night74';
 import {runningLine} from './lane.js?v=night71';
-import {grabElapsed} from './snow-effects.js?v=night95';
 
 // One background layer below the player, ghosts, rails and all play cues.
 // Match the hall's virtual pixels and the two edges around the running line.
@@ -51,7 +49,8 @@ function glint(c,x,y,r=2,col='#f2ffff') {
 }
 
 const screens=new WeakMap();
-export function drawSnowStage(ctx,w,h,floorY,unit,t,scroll,stepX,reduced,kind,b,heroX,air,seed=0) {
+// The main game supplies the shared hall and trick clock when this module loads.
+export function drawSnowStage(drawSnowHall,grabElapsed,ctx,w,h,floorY,unit,t,scroll,stepX,reduced,kind,b,heroX,air,seed=0) {
   const ice=kind==='bag',stage=(ice||kind==='heli')?b.stage||0:0;
   const fade=reduced?+(stage>=.5):ease((stage-.24)/.36);
   if(fade<1) drawSnowHall(ctx,w,h,floorY,unit,t,scroll,stepX,reduced);

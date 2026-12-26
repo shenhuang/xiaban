@@ -122,7 +122,27 @@ async function test(engine) {
       ['ziwei',['rail','spin','rules']]
     ]) {
       await open('&debug=on&runner='+query);
+      if (query==='surf&scene=pool') {
+        // A static pool must wake up and settle again without a reload.
+        await page.evaluate(()=>document.fonts.ready.then(()=>true));
+        const changed=()=>page.evaluate(async()=>{
+          const track=document.getElementById('track');
+          const before=track.toDataURL();
+          await new Promise(resolve=>setTimeout(resolve,450));
+          return before!==track.toDataURL();
+        });
+        assert(!await changed(),'Static pool moved');
+        await page.emulateMedia({reducedMotion:'no-preference'});
+        assert(await changed(),'Pool did not resume animation');
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await page.waitForTimeout(150);
+        assert(!await changed(),'Pool did not return to a static pose');
+      }
       await start();
+      const unrelated=await page.evaluate(()=>performance.getEntriesByType('resource')
+        .map(entry=>new URL(entry.name).pathname)
+        .filter(path=>/\/((xmas-)?(track|embankment)|ferry)\.png$|\/snow-stage\.min\.js$/.test(path)));
+      assert.deepEqual(unrelated,[],query+' requested unrelated artwork');
       assert.deepEqual(await page.locator('#lessonMenu button').evaluateAll(bs=>bs.map(b=>b.dataset.lesson)),expected);
       const pool=query==='surf&scene=pool';
       const cues={dive:'轻点跳发',breath:'轻点换气',wall:'蹬壁！',poolSlip:'脚滑！',

@@ -5,7 +5,7 @@ import {coastColors,paintDusk,beacon,luminousSteps,nightReef,seaLights} from './
 // The coast is drawn on a small pixel grid. Each parallax layer is a seamless
 // strip generated once, with only the surf and wildlife painted every frame.
 const {sin,cos,round,ceil,abs,PI}=Math;
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 let view,beach,reef,breaker;
 
 function cloud(c,x,y,r,rng) {
@@ -211,7 +211,7 @@ function drawBeach(c,w,h,f,centre,t,d,ground,light,scale,size) {
   if (beach?.centre!==centre) beach=beachLayers(w,h,f,centre);
   const {base,air,land,beachTile,palms,horizon,shore,wash}=beach;
   beach.ground=ground;
-  const sky=light?.night ? coastColors(beach,w,h,light,reduced) : null;
+  const sky=light?.night ? coastColors(beach,w,h,light,motionPreference.matches) : null;
   let sx=w*.68;
   if(sky) sx=paintDusk(c,w,beach,sky,t,d,light.home && h>w);
   else {
@@ -495,7 +495,7 @@ function show(ctx,c,width,height) {
 export function drawCoast(ctx,width,height,floorY,unit,time,distance,underwater,stepX,light) {
   if(width<=0 || height<=0) return;
   const {w,h,f,canvas:c}=grid(width,height,floorY);
-  const t=reduced?time*.3:time;
+  const t=motionPreference.matches?time*.3:time;
   // Quantize the camera once for every object attached to the playing field.
   // Match game.js stepX using the original CSS viewport, before grid rounding.
   const ground=round(distance*w*(stepX==null ? (width<height*.82 ? .289 : .27) : stepX/width));

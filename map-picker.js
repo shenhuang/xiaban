@@ -1,10 +1,10 @@
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
-import {drawPoolPreview} from './swim-stage.js?v=night120';
-import {mapNames,allowedMap} from './selections.js?v=night102';
+import {drawPoolPreview} from './swim-stage.js?v=night121';
+import {mapNames,allowedMap} from './selections.js?v=night121';
 import {romanceDay} from './calendar.js?v=night74';
-import {drawRiver,openingScene,roseRail} from './scenery.js?v=night102';
-import {drawCoast} from './coast.js?v=night72';
+import {drawRiver,openingScene,riverTiles,drawRiverTrack} from './scenery.js?v=night121';
+import {drawCoast} from './coast.js?v=night121';
 import {tides,tideNames,opensAtNight} from './tide.js?v=night99';
 import {drawPlayland} from './playland.js?v=night74';
 import {drawStadium} from './stadium.js?v=night74';
@@ -60,14 +60,8 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi,light,showRunner,pr
     const top=trackTop(h,line);
     drawRiver(c,art.ferry,w,top+1,t,scene==='tokyo'?6200:500,u,false,scene==='tokyo',
       null,scene==='festival',snow,t,love?{menu:true,qixi,show:0,elapsed:0}:null);
-    const tile=(img,top,height,speed)=>{
-      const span=Math.max(1,Math.round(img.width*height/img.height));
-      for(let left=-Math.floor(scroll*speed)%span;left<w;left+=span) c.drawImage(img,left,top,span,height);
-    };
     const rail=Math.round(Math.min(u*.61,h*.12));
-    const fence=love?roseRail(art.embankment):snow && art['xmas-embankment'] || art.embankment;
-    tile(fence,top-rail+1,rail,u*.68);
-    tile(snow && art['xmas-track'] || art.track,top,h-top,step);
+    drawRiverTrack(c,art,scene,w,top,h-top,rail,scroll*u*.68,scroll*step);
     if (snow) drawSnow(c,w,h,u,t,scroll,false,low.matches);
   }
   if (showRunner) {
@@ -153,7 +147,10 @@ export function createMapPicker(art,prefetchImage,preview,profile) {
   function warm(scene,loaded) {
     const entry=openingScene(scene);
     if (entry && !entry.ready()) entry.load().then(loaded,()=>{});
-    if (scene==='christmas') Promise.all(['xmas-track','xmas-embankment'].map(prefetchImage)).then(loaded);
+    if (entry) {
+      Promise.all(riverTiles(scene).map(prefetchImage)).then(loaded);
+      if (!art.ferry) prefetchImage('ferry').then(loaded);
+    }
     if (scene==='playland' && runner?.power) prefetchImage('teddy-jogger').then(loaded);
   }
   function draw(index,now) {
@@ -210,6 +207,9 @@ export function createMapPicker(art,prefetchImage,preview,profile) {
     modal.close();
     done(value,tide);
   }
+  low.addEventListener('change',()=>{
+    if (modal.open) {active?.cancel();render();}
+  });
   new ResizeObserver(()=>{if (modal.open) render();}).observe(view);
   get('mapPrev').onclick=()=>change(-1);
   get('mapNext').onclick=()=>change(1);

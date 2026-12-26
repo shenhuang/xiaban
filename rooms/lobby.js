@@ -220,8 +220,9 @@ function getLog(a){
 }
 function stopTrack(a){
   clearTimeout(a.go);
+  clearTimeout(a.trackTimer);
   a.load?.abort();
-  a.load=null;a.loadRole=null;a.engine=null;a.started=false;
+  a.load=null;a.loadRole=null;a.loadIssue=null;a.engine=null;a.started=false;
   a.tracks=new Map();a.peers=[];
   $('connected').textContent='';
 }
@@ -492,7 +493,7 @@ function controls(a){
   }
   $('readyRoom').setAttribute('aria-pressed',String(p.ready));
   $('readyRoom').disabled=!!(wait||a.changing||(!a.engine&&!p.ready));
-  $('readyRoom').textContent=p.ready?'取消准备':a.changing?'切换角色…':a.engine?'准备':'加载赛道…';
+  $('readyRoom').textContent=p.ready?'取消准备':a.changing?'切换角色…':a.engine?'准备':a.loadIssue==='failed'?'加载失败':'加载赛道…';
   hide('startRoom',!host);
   const enough=online(s)>=2;
   $('startRoom').classList.toggle('force',enough&&!ready);
@@ -631,7 +632,7 @@ function update(a,s,welcome=false){
     }
     if(a.started)return draw(a);
     phase('loading');
-    if($('reloadRace').hidden)text('正在进入赛道…');
+    enteringTrack(a);
   }else{
     if(changed&&s.previous&&prior===s.previous.round)results(a,s.previous,true);
     if(a.refresh){a.refresh=false;refreshProfile(a)}
@@ -642,22 +643,46 @@ function update(a,s,welcome=false){
     }
     if(!a.changing&&isSelf(p.role)&&!a.choices.includes(p.role))choose(a,a.choices[0]);
   }
-  if((a.loadRole!==p.role||s.startAt&&a.loadFailed&&!old?.startAt)&&!a.changing)prepare(a);
+  if((a.loadRole!==p.role||s.startAt&&a.loadIssue==='failed'&&!old?.startAt)&&!a.changing)prepare(a);
   else if(s.startAt&&a.engine)begin(a);
 }
+function enteringTrack(a){
+  hide('reloadRace',!a.loadIssue);
+  const message=a.loadIssue==='failed'?'赛道加载失败，请重试。':
+    a.loadIssue==='slow'?'赛道加载较慢，可继续等待或重试。':'正在进入赛道…';
+  if(a.connected&&$('status').textContent!==message)text(message);
+}
+// A pending or rejected import is shared by URL for the life of this page.
+// Keep the successful URL for subsequent roles and rounds.
+let engineAttempt=0;
 async function prepare(a){
   stopTrack(a);
-  a.loadFailed=false;
   const load=a.load=new AbortController();
   const active=()=>current===a&&a.load===load&&!load.signal.aborted;
   const role=a.loadRole=a.role,course=a.state.course;
   $('progress').textContent='加载赛道…';
+  if(a.state.startAt)enteringTrack(a);
   controls(a);
+  const attempt=engineAttempt;
   let imported=false;
-  try{
-    const {prepareRace}=await import('./engine.js?v=night101'+(a.reloadModule?'&retry='+Date.now():''));
+  function offerRetry(issue){
     if(!active())return;
-    imported=true;a.reloadModule=false;
+    a.loadIssue=issue;
+    if(!imported)engineAttempt=attempt+1;
+    if(a.state.startAt)return enteringTrack(a);
+    const retry=document.createElement('button');
+    retry.textContent=issue==='failed'?'加载失败，点此重试':'加载较慢，点此重试';
+    retry.onclick=()=>{if(active()&&a.loadIssue)prepare(a)};
+    $('progress').replaceChildren(retry);
+    controls(a);
+  }
+  // Keep waiting until the player retries. Starting the race while waiting
+  // moves the retry action out of the lobby without resetting the deadline.
+  const timer=a.trackTimer=setTimeout(()=>offerRetry('slow'),8000);
+  try{
+    const {prepareRace}=await import('./engine.js?v=night101'+(attempt?'&retry='+attempt:''));
+    if(!active())return;
+    imported=true;engineAttempt=attempt;
     const race=await prepareRace({
       role,course,signal:load.signal,inputsLog:getLog(a),
       starting:!!a.state.startAt,roomSignal:a.roomAudio.signal,
@@ -665,7 +690,7 @@ async function prepare(a){
       photo:selfKind(role)===a.profile?.kind?a.profile?.photo:null,
       getPeers:()=>nearby(a),
       onInput:log=>{if(active())saveLog(a,log)},
-      progress:n=>{if(active())$('progress').textContent='加载赛道 '+n+'%'},
+      progress:n=>{if(active()&&!a.loadIssue)$('progress').textContent='加载赛道 '+n+'%'},
       onFrame:f=>{
         if(!active()||a.packet||me(a).finished)return;
         me(a).last=f;
@@ -680,24 +705,16 @@ async function prepare(a){
       onError:()=>{if(active())home('赛道绘制中断，请重新进入。',a.code)}
     });
     if(!active()){race.stop();return}
-    a.engine=race;
+    a.engine=race;a.loadIssue=null;
     $('progress').textContent='全员同速';
     if(a.state.startAt)begin(a);
     else controls(a);
   }catch(e){
     if(!active())return;
     console.warn('Track preparation failed',e);
-    a.loadFailed=true;
-    a.reloadModule=!imported;
-    if(a.state.startAt){
-      text('赛道加载中断，刷新后可继续本局。');
-      hide('reloadRace',false);return;
-    }
-    const retry=document.createElement('button');
-    retry.textContent='加载失败，点此重试';
-    retry.onclick=()=>{if(active())prepare(a)};
-    $('progress').replaceChildren(retry);
-    controls(a);
+    offerRetry('failed');
+  }finally{
+    clearTimeout(timer);
   }
 }
 function begin(a){
@@ -829,7 +846,10 @@ function results(a,round,done,intro=false){
   clearInterval(a.back);countdown();a.back=setInterval(countdown,500);
 }
 $('previous').onclick=()=>results(current,current.state.previous,true);
-$('reloadRace').onclick=()=>location.reload();
+$('reloadRace').onclick=()=>{
+  const a=current;
+  if(a?.loadIssue&&a.state.startAt)prepare(a);
+};
 $('backRoom').onclick=()=>backToLobby(current);
 $('createRoom').onclick=()=>enter(newCode(),true);
 $('roomInput').oninput=e=>{

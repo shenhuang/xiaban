@@ -57,6 +57,20 @@ export function createSelections(read,store) {
   }
   let standard=decode(read('ordinary-mode',''));
   if (!standard || loveRun(standard) || isSprint(standard)) standard=defaultMode;
+  // The checkpoint drives this run. Its map has already filtered out
+  // settings for other maps, so keep the full custom draft for the menu.
+  function resumeMode(course) {
+    if (course.id==='custom') {
+      const saved=decode(read('run-mode',''));
+      if (saved?.id==='custom') return saved;
+      if (standard.id==='custom') return {...standard};
+    }
+    // Older checkpoints may be the only surviving copy of the settings.
+    const mode={...course};
+    delete mode.duel;
+    delete mode.legacyDrinks;
+    return mode;
+  }
   function map(runner) {
     return owner===runner.id && allowedMap(runner,manual)?manual:defaultMap(runner);
   }
@@ -93,7 +107,7 @@ export function createSelections(read,store) {
   try {chase=JSON.parse(read('chase-mode',''));} catch {}
   const chaseSettings=owner==='chase' && chase && scenes.includes(chase.scene) && typeof chase.coffee==='boolean' &&
     (chase.target===null || (chase.target>=1000 && Number.isSafeInteger(chase.target*10))) ? chase : null;
-  return {initial:last?{...last}:defaultMode,map,resolve,select,selectRunner,tide,setTide,remember,chaseSettings,
+  return {initial:last?{...last}:defaultMode,map,resolve,resumeMode,select,selectRunner,tide,setTide,remember,chaseSettings,
     choose(runner,scene,mode,light) {
       if (scene==='beach') setTide(light);
       selectRunner(runner,scene);

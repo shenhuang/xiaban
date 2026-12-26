@@ -138,7 +138,7 @@
             <small id="nameHint" aria-live="polite">4 个汉字或 8 个字母</small>
           </div>
           <div id="roomRoster">
-            <div class="heading"><h2>选择角色</h2><span id="progress"></span></div>
+            <div class="heading"><h2>选择角色</h2><span id="progress" aria-live="polite"></span></div>
             <div id="roles" role="group" aria-label="选择角色"></div>
           </div>
           <div id="roomSeats">
@@ -168,7 +168,7 @@
           <button class="primary" id="backRoom" hidden>回到房间</button>
         </section>
         <p id="status" role="status" aria-live="polite">正在连接…</p>
-        <button id="reloadRace" class="primary" hidden>刷新续跑</button>
+        <button id="reloadRace" class="primary" hidden>重试加载赛道</button>
         <div class="roomFooter">
           <button id="retryConnection" class="chip" hidden>立即重连</button>
           <button id="previous" class="quiet" hidden>上局成绩</button>
@@ -215,6 +215,6 @@
       <a id="inviteSave" class="primary" hidden>保存图片</a>
     </div>
   </dialog>
-  <script type="module" src="./rooms/lobby.js?v=night101" onerror="window.entryFailed()"></script>
+  <script type="module" src="./rooms/lobby.js?v=night121" onerror="window.entryFailed()"></script>
 </body>
 </html>

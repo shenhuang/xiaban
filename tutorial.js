@@ -1,16 +1,16 @@
 // One illustrative loop per gesture. Draw the real costumes and scenery from
 // the current run, without changing the live race or playing sounds.
 import {lessonGesture} from './gestures.js?v=night120';
-import {swimDemo} from './swim-lesson.js?v=night120';
+import {swimDemo} from './swim-lesson.js?v=night121';
 import {drawTetheredBuddy} from './companion.js?v=night100';
 import {spritePrefix} from './assets.js?v=night75';
 import {foeArt} from './sea-assets.js?v=night100';
 import {beachLight} from './tide.js?v=night99';
 import {runningLine,trackTop} from './lane.js?v=night71';
-import {drawRiver,roseRail} from './scenery.js?v=night102';
+import {drawRiver,drawRiverTrack} from './scenery.js?v=night121';
 import {drawStadium} from './stadium.js?v=night74';
 import {drawPlayland} from './playland.js?v=night74';
-import {drawCoast} from './coast.js?v=night72';
+import {drawCoast} from './coast.js?v=night121';
 import {drawSnowHall} from './snow-hall.js?v=night74';
 import {drawBoarder} from './boarder-art.js?v=night97';
 import {drawRail} from './snow-park.js?v=night100';
@@ -25,7 +25,7 @@ import {drawDrink} from './drinks.js?v=night32';
 
 import {sportsDemo} from './lesson-sports.js?v=night120';
 import {landDemo,landScroll} from './lesson-land.js?v=night120';
-import {seaDemo,seaScroll,seaMagicWet} from './lesson-sea.js?v=night120';
+import {seaDemo,seaScroll,seaMagicWet} from './lesson-sea.js?v=night121';
 import {runDemo,runScroll} from './lesson-run.js?v=night120';
 
 const w=320,h=136,floor=113,u=48,x=111,line=runningLine(floor,u);
@@ -50,13 +50,7 @@ function backdrop(c,s,art,wet,night,px,t) {
     drawRiver(c,art.ferry,w+extra,top+1,t,s.meters,u,s.course.target===null,scene==='tokyo',
       s.course.target,scene==='festival',snow,t,love?{menu:true,qixi:s.qixi,show:0,elapsed:0}:null);
     c.restore();
-    const tile=(img,top,height,offset)=>{
-      const span=Math.max(1,Math.round(img.width*height/img.height));
-      for(let left=-Math.round(offset)%span;left<w;left+=span) c.drawImage(img,left,top,span,height);
-    };
-    const rail=snow?art['xmas-embankment']:love?roseRail(art.embankment):art.embankment;
-    tile(rail,top-17,18,scroll*u*.68);
-    tile(snow?art['xmas-track']:art.track,top,h-top,px);
+    drawRiverTrack(c,art,scene,w,top,h-top,18,Math.round(scroll*u*.68),Math.round(px));
   }
   c.fillStyle='#16144038';
   c.fillRect(0,0,w,h);

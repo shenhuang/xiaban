@@ -6,6 +6,7 @@ import {sealCost} from './seal.js?v=night99';
 import {seaDanger,beachLight} from './tide.js?v=night99';
 import {drinksFor} from './drinks.js?v=night32';
 import {swimRefill} from './mermaid.js?v=night74';
+import {swimEnd} from './swim.js?v=night119';
 import {juice,mangoFactor} from './juice.js?v=night99';
 
 function obstacle(s) {
@@ -20,6 +21,7 @@ function obstacle(s) {
   return null;
 }
 
+const hasTurn=b=>swimEnd(b)>b.poolLength;
 export function lessonActions(s) {
   const {runner:r,scene}=s;
   if (s.swimmer) return [
@@ -29,8 +31,8 @@ export function lessonActions(s) {
       {id:'dive',label:'跳发',tip:'指针进红区时轻点，起跳开始计时',note:s.swimmer.version>=8?'红区最快，同色同速':'红区中心最快，黄区次之'}:
       {id:'dive',label:'跳发',tip:'看到手指或听到枪响再轻点',note:'越快越好，抢跳会重新出发'},
     {id:'breath',label:'换气',tip:'自动游，红区轻点换气',note:s.swimmer.version>=7?'黄区准备，红区保速，耗尽呛水':'进红区再点能保速，耗尽就会呛水'},
-    ...s.swimmer.target===50?[]:[{id:'wall',label:'蹬壁',tip:'到墙边，两圈重合时点一下',
-      note:s.swimmer.version>=12?'转身前先松手，长按无效':'一直按着不算，转身后自动游'}]
+    ...hasTurn(s.swimmer)?[{id:'wall',label:'蹬壁',tip:'到墙边，两圈重合时点一下',
+      note:s.swimmer.version>=12?'转身前先松手，长按无效':'一直按着不算，转身后自动游'}]:[]
   ];
   if (s.board) return [
     {id:'rail',label:'上轨',tip:'轻点跳上障碍，滑到斜纹再跳',note:'斜纹起跳 +'+edgePoints+' 分，提速 2 km/h'},
@@ -68,7 +70,7 @@ function rules(s) {
     sport('poolFinish','计时',s.swimmer.stopAt?'已选 '+s.swimmer.stopAt+' 米，触壁停表':s.swimmer.target===null?'无限游，暂停可选触壁结束':'每趟 50 米，最后触壁停表');
     sport('poolAir','氧气','越快越费氧，呛水后重新加速');
     sport('poolBreath','换气',s.swimmer.version>=7?'黄区保留 95% 速度，红区保速':'红区轻点保速，早按会减速');
-    if (s.swimmer.target!==50) sport('poolWall','转身','只判第一下，两圈重合蹬得最快');
+    if (hasTurn(s.swimmer)) sport('poolWall','转身','只判第一下，两圈重合蹬得最快');
     return clips;
   }
   if (s.board) {

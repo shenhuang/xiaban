@@ -8,7 +8,7 @@ import {milk,candies} from './toys.js?v=night71';
 import {isWaterScene,canSwim,comboLimit, presets, romancePresets, allPresets, recoveryStep, sceneFor, isHoliday, pickupKind, foodSprite, isDrinkTrack, durationLabel, maxMinutes} from './race.js?v=night102';
 import {drinks, drinkIcon} from './drinks.js?v=night32';
 import {spriteUrl} from './assets.js?v=night75';
-import {defaultMode,loveRun} from './selections.js?v=night102';
+import {defaultMode,loveRun} from './selections.js?v=night121';
 import {romanceDay} from './calendar.js?v=night74';
 
 const drinkRule='全角色可捡 · 不回血 · 加速不叠加';

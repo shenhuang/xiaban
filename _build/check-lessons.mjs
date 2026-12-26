@@ -115,6 +115,17 @@ for (const target of [50,250,'endless']) {
   assert.equal(groups(pool,'rules').includes('poolWall'),target!==50);
   if (target==='endless') assert.match(JSON.stringify(pool),/触壁结束/);
 }
+// Ending an endless swim on the first wall has the same actions as 50 m.
+// A choice made during the turn still has a wall tap and a second length.
+for (const turn of [false,true]) {
+  const course=swimCourse('endless'),stopAt=turn?100:50;
+  const swimmer={...newSwim(course),phase:turn?'wall':'fly',meters:turn?48:16,stopAt};
+  const pool=lessonsFor({course,swimmer,scene:'pool'},'道具');
+  assert.equal(pool.some(l=>l.id==='wall'),turn);
+  assert.equal(groups(pool,'rules').includes('poolWall'),turn);
+  assert.ok(pool.find(l=>l.id==='rules').clips.find(c=>c.key==='poolFinish').tip.includes(stopAt+' 米'));
+  assert.equal(swimExample(swimmer,'poolFinish',0,true).b.meters,stopAt);
+}
 // Saved races still use their original gun or repeating gauge.
 for (const version of [5,10,11]) {
   const course=swimCourse('easy');

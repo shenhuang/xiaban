@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process';
 const root=new URL('../',import.meta.url);
 const entries={
   'game.min.js':['index.html'],
+  'snow-stage.min.js':['game.js'],
   'style.css':['index.html','self.html'],
   'modes.css':['index.html'],
   'choices.css':['index.html','self.html','rooms.html'],
