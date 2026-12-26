@@ -1,9 +1,9 @@
 // Local records use the same replay as a shared race. Never pair an old
 // record, or a record from another tab, with a slower swimmer's trace.
-import {makeChallengeCode,readChallenge} from './challenge.js?v=night122';
-import {swimOpponent} from './swim-replay.js?v=night122';
+import {makeChallengeCode,readChallenge} from './challenge.js?v=night123';
+import {swimOpponent} from './swim-replay.js?v=night123';
 import {newSwim,swimCourse,swimCentis} from './swim.js?v=night122';
-import {swimKey} from './swim-stage.js?v=night122';
+import {swimKey} from './swim-stage.js?v=night123';
 
 export function poolRecord(target,read) {
   if (target===null) return null;

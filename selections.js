@@ -1,8 +1,8 @@
 // The last ordinary course is independent of both the calendar and the runner.
 // A sprint temporarily owns the stadium. A love run belongs to Romance only.
-import {allPresets,presets,romancePresets,scenes,canPool,canSnow,isSprint,isWaterScene} from './race.js?v=night122';
+import {allPresets,presets,romancePresets,scenes,canPool,canSnow,isSprint,isWaterScene} from './race.js?v=night123';
 import {sceneForToday} from './calendar.js?v=night74';
-import {validGoal} from './challenge.js?v=night122';
+import {validGoal} from './challenge.js?v=night123';
 import {tides,seaDanger,seaLevels,presetLevel} from './tide.js?v=night99';
 
 export const defaultMode=presets.find(p=>p.id==='medium');

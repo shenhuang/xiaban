@@ -1,12 +1,12 @@
 import {packSnow,unpackSnow} from './snow-replay.js?v=night92';
-import {packSwim,unpackSwim} from './swim-replay.js?v=night122';
+import {packSwim,unpackSwim} from './swim-replay.js?v=night123';
 import {swimCentis,swimTime} from './swim.js?v=night122';
 import {goalName,snowName} from './snowboard.js?v=night92';
 import {spritePrefix,shoreSheet} from './assets.js?v=night75';
 import {drawDiver} from './diver-art.js?v=night56';
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night122';
+import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night123';
 import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night83';
 import {breakerTime} from './surf.js?v=night99';
 import {tides,tideNames,seaNames,seaLevels,seaDanger,presetLevel} from './tide.js?v=night99';
@@ -291,7 +291,7 @@ export function resultAgainst(s,rival) {
   return {title,detail:'对阵'+rival.runner.name+'，'+detail};
 }
 
-export function showInvitation(rival,avatar,km) {
+export function showInvitation(rival,avatar,km,guest=false) {
   const el=id=>document.getElementById(id);
   const c=rival.course;
   if (rival.pool) {
@@ -300,7 +300,8 @@ export function showInvitation(rival,avatar,km) {
     el('rivalKm').textContent=swimTime(rival.total);
     el('rivalStats').textContent=c.target+' 米蝶泳';
     el('duelCourse').textContent='室内泳池 · '+rival.splits.length+' 趟 × 50 米';
-    el('duelIntro').innerHTML='起跳或脚滑开始计时，触壁停表。<br>追上邻道的'+(rival.personal?'自己':'好友')+'，用时更短就赢！';
+    el('duelIntro').innerHTML=(guest?'大聪明仅在本次挑战中临时可用。':'起跳或脚滑开始计时，触壁停表。')+
+      '<br>追上邻道的'+(rival.personal?'自己':'好友')+'，用时更短就赢！';
     el('duelTiebreak').textContent='计时精确到 0.01 秒，用时相同算平局。';
     el('challengeInvite').showModal();
     return;

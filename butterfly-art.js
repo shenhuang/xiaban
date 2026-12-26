@@ -1,33 +1,7 @@
 // Poses use 100 units per swimmer. The avatar keeps its original face at
 // double resolution, the limbs and racing kit share a coarser pixel grid.
-import {drawSelf,selfFace} from './self-art.js?v=night41';
-import {selfKind} from './self-runner.js?v=night101';
-
 const ink='#181532',tan='#e79b66',shade='#b5604d',light='#ffd18d',glint='#fff4cb';
 const black='#0c1020',carbon='#242b3c',silver='#bbcbd7',ice='#83f1ff';
-const suits={
-  male:['#25cfc9','#2075ac','#97fff3','#ff9141'],
-  female:['#ff5080','#b12767','#ffa7b6','#ffe767'],
-  heli:['#669282','#324960','#9ccb9c','#ffbf37'],
-  bag:['#ffae37','#dd5939','#ffe580','#f44242']
-};
-// Keep the editor's crop, eye holes and empty visor. Photos live only on
-// this drawing path; a public template always has its own anonymous head.
-const heads=new WeakMap();
-export function poolAvatar(runner,art,photo=null) {
-  const kind=selfKind(runner.id);
-  if (!kind) return art['surf-avatar'];
-  const key=photo || suits[kind];
-  let kit=heads.get(key);
-  if (kit?.kind!==kind) {
-    const {y,size}=selfFace(kind);
-    const face=surface(192,176);
-    drawSelf(face,kind,photo,0,'head');
-    kit={kind,face:face.canvas,center:y+size/2,palette:suits[kind]};
-    heads.set(key,kit);
-  }
-  return kit;
-}
 const tau=Math.PI*2;
 const mix=(a,b,k)=>a+(b-a)*k;
 const clamp=v=>Math.max(0,Math.min(1,v));
@@ -58,12 +32,6 @@ function forward(c,x,y,x1,y1) {
 
 function head(c,avatar,x,y,a,gasp) {
   c.save();c.translate(x,y);c.rotate(a);c.scale(.69,.69);
-  if (avatar?.palette) {
-    c.scale(.39,.39);
-    c.drawImage(avatar.face,-104,-avatar.center);
-    c.restore();
-    return;
-  }
   path(c,tan,'M-14 -8H12L13 9L7 17H-1L-10 11L-14 6Z',3);
   if(avatar) {
     c.save(); c.clip(shape('M-15 -11H14V8L11 14L7 18H-1L-11 13L-15 7Z'));
@@ -96,25 +64,9 @@ function head(c,avatar,x,y,a,gasp) {
 
 // Local x follows the spine from pelvis to shoulder. Only the swimmer
 // standing on the starting block faces the camera.
-function torso(c,[x,y],[sx,sy],front,suit) {
+function torso(c,[x,y],[sx,sy],front) {
   c.save();forward(c,x,y,sx,sy);c.scale(Math.hypot(sx-x,sy-y)/27,1);
-  if (suit) {
-    // The four templates share a sleeveless racing suit with side panels.
-    const [cloth,dark,shine,trim]=suit;
-    if (front) {
-      path(c,dark,'M-4 -9L6 -10L19 -15L25 -16L29 -10V10L25 16L19 15L6 10L-4 9Z',2.6);
-      path(c,cloth,'M1 -5L17 -11L27 -11L24 0L27 11L17 11L1 5Z');
-      path(c,shine,'M22 -10L25 -9L21 2L19 -5L7 -6Z');
-      line(c,trim,2,3,-8,10,-8,16,-12);
-      line(c,trim,2,3,8,10,8,16,12);
-      line(c,black,2.3,28,-6,24,0,28,6);
-    } else {
-      path(c,dark,'M-4 -6L5 -6L18 -10L25 -11L30 -8L32 -3L30 5L24 8L16 7L10 6L-3 6Z',2.6);
-      path(c,cloth,'M-1 -3L17 -8L28 -7L25 4L15 3L9 1L0 1Z');
-      path(c,shine,'M3 -5L18 -9L25 -10L23 -7L16 -7L7 -3Z');
-      line(c,trim,2,3,3,10,3,16,5,21,5);
-    }
-  } else if(front) {
+  if(front) {
     path(c,tan,'M-3 -9L6 -9L19 -16L24 -17L28 -14L30 -6V6L28 14L24 17L19 16L6 9L-3 9Z',2.6);
     for(const side of [-1,1]) {
       c.save();c.scale(1,side);
@@ -169,7 +121,7 @@ function arm(c,[x,y],[ex,ey,tx,ty,grip=0],far,folded=false) {
   }
   if(!far)line(c,light,1.4,wx,wy-1.2,tx-2*Math.cos(a),ty-2*Math.sin(a)-1);
 }
-function leg(c,[x,y],[kx,ky,ax,ay,tx,ty],far,suit) {
+function leg(c,[x,y],[kx,ky,ax,ay,tx,ty],far) {
   for(const outline of [true,false]){
     muscle(c,kx,ky,ax,ay,4.05,2.45,far,outline);
     line(c,outline?ink:far?shade:tan,outline?7:4.3,ax,ay,tx,ty);
@@ -182,7 +134,7 @@ function leg(c,[x,y],[kx,ky,ax,ay,tx,ty],far,suit) {
   if(!far){
     path(c,carbon,'M-3 -5L3 -6L13 -5L18 -4V-2L10 -3L4 0H-2Z');
     path(c,'#414c5f','M-3 -5L4 -6L14 -5L7 -4L2 -2Z');
-    path(c,suit?suit[0]:silver,'M-3 -4L3 -4L8 -1L18 0L18 1L7 0L2 -2L-3 -2Z');
+    path(c,silver,'M-3 -4L3 -4L8 -1L18 0L18 1L7 0L2 -2L-3 -2Z');
     line(c,'#7d8c9c',1,18,-4,18,3);
   }
   c.restore();
@@ -439,8 +391,8 @@ function paint(avatar,pose,v,oy,water) {
   line(c,ink,11,sx,sy,fx,fy);
   line(c,shade,8.5,sx,sy,fx,fy);
   line(c,tan,5,sx,sy-2,fx,fy-2);
-  torso(c,v.hip,v.shoulder,front,avatar?.palette);
-  leg(c,front?[hx+4,hy+3]:[hx,hy+1],v.leg,false,avatar?.palette);
+  torso(c,v.hip,v.shoulder,front);
+  leg(c,front?[hx+4,hy+3]:[hx,hy+1],v.leg,false);
   if (pose==='stretch') arm(c,[sx+15,sy+3],other,false,true);
   const near=target=>arm(target,front?[sx-15,sy+3]:[sx-2,sy-4],v.arm,false,pose==='stretch');
   // The camera sees the right arm crossing the temple on recovery.

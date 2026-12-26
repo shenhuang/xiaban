@@ -8,7 +8,7 @@
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2?v=night122") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night123") format("woff2");
   font-display: swap;
 }
 :root {
@@ -755,8 +755,6 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   background:radial-gradient(ellipse at 50% 38%,#fff8ab 2%,#35e7ff 30%,#1052ac 60%,#13184e);
 }
 .roster [data-runner="surf"] .portrait,
-.roster .swimCard > :not(.swimPortrait) {display:none;}
-.roster .swimCard .swimPortrait {transform:scale(1.13);}
 .roster .runnerArt .breakers {position:absolute;inset:0;object-fit:fill;}
 .roster .rider {position:relative;filter:drop-shadow(0 1px 1px #153779);}
 @keyframes rays {to {transform:rotate(1turn)}}

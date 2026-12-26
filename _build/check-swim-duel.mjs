@@ -3,12 +3,13 @@ import {surfer} from '../runners.js';
 import {selfKinds,selfRunner} from '../self-runner.js';
 import {newSwim,swimCourse,pressSwim,releaseSwim,stepSwim,swimTime,validSwim} from '../swim.js';
 import {poolRecord,recordSwim,poolOpponent,poolGap,poolGhost} from '../swim-duel.js';
+import {createPersistence} from '../persistence.js';
 import {allowedMap} from '../selections.js';
 import {sceneFor} from '../race.js';
 import {swimOpponent} from '../swim-replay.js';
 import {makeChallengeCode,makeChallengeUrl,readChallenge,resultAgainst} from '../challenge.js';
 
-const runners=[surfer,...selfKinds.map(selfRunner)],dt=1/120;
+const dt=1/120;
 function race(runner,goal,{launch=.5,breath=.92,wall=.62,resume=false,ghost=null}={}) {
   const course=goal.duel?goal:{...swimCourse(goal),duel:{ownerId:runner.id,scene:'pool',day:2,seed:3920830492}};
   let b=newSwim(course);
@@ -55,16 +56,15 @@ function invite(s) {
   return r;
 }
 
-// Every distance, all public templates and a reply with another swimmer.
+// Every distance, including relay challenges, uses the same swimmer.
 for (let n=1;n<=16;n++) {
-  const runner=runners[n%5],s=race(runner,n*50),r=invite(s);
+  const s=race(surfer,n*50),r=invite(s);
   if (n<=5) {
-    const next=runners[(n+1)%5];
-    const relay=race(next,r.course,{launch:.26,breath:.78,wall:.55,resume:true});
+    const relay=race(surfer,r.course,{launch:.26,breath:.78,wall:.55,resume:true});
     const reply=invite(relay);
-    assert.equal(reply.course.duel.ownerId,runner.id);
-    assert.equal(reply.id,next.id);
-    assert.equal(makeChallengeCode({...s,runner:{...runner,name:'Private',photo:'private.png'}}),r.course.duel.code);
+    assert.equal(reply.course.duel.ownerId,surfer.id);
+    assert.equal(reply.id,surfer.id);
+    assert.equal(makeChallengeCode({...s,runner:{...surfer,name:'Private',photo:'private.png'}}),r.course.duel.code);
     assert.equal(resultAgainst(relay,r).title,'挑战惜败');
     assert.equal(resultAgainst(s,reply).title,'挑战成功');
   }
@@ -84,10 +84,57 @@ invite(race(surfer,50,{breath:.015}));
 
 const s=race(surfer,200),r=invite(s),b=s.swimmer;
 assert.equal(makeChallengeCode(race(surfer,800,{breath:.1})),null);
-// The same public templates can host, answer or pace a personal best.
-for (const runner of runners) {
-  assert(allowedMap(runner,'pool'));
-  assert.equal(sceneFor(runner,r.course),'pool');
+assert(allowedMap(surfer,'pool'));
+assert.equal(sceneFor(surfer,r.course),'pool');
+for (const runner of selfKinds.map(selfRunner)) {
+  assert(!allowedMap(runner,'pool'));
+  assert.notEqual(sceneFor(runner,r.course),'pool');
+  assert.equal(makeChallengeCode(race(runner,200)),null);
+  assert.equal(makeChallengeCode({...s,runner}),null);
+  assert.equal(makeChallengeCode({...s,course:{...s.course,duel:{...s.course.duel,ownerId:runner.id}}}),null);
+}
+// These real night122 invites used public templates 11 and 12. The same
+// inputs must now play on both lanes as Surf, with no custom role on relay.
+const legacy=readChallenge('DAsLBAAAAHoBlgAABWEAAwAAhQB3BxntIQ');
+assert.equal(legacy.id,'surf');
+assert.equal(legacy.course.duel.ownerId,'surf');
+assert.deepEqual(legacy.splits,[1147]);
+assert.equal(invite(race(surfer,legacy.course)).id,'surf');
+
+// A locked player can only resume an invitation whose course was verified.
+// Simulate one saved slot without writing to disk or using a debug profile.
+{
+  const key='xiaban:run:test',saves=createPersistence();
+  const storage=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  const resume=(course,unlocked=false,id='surf',poolPacer=undefined)=>{
+    const state={runner:id,course,scene:'pool',swimmer:newSwim(course),poolPacer,
+      finished:false,time:0,meters:0,startedAt:new Date(0)};
+    const raw=JSON.stringify({version:2,id:'test',day:course.duel.day,savedAt:1,course,state});
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+      length:1,key:()=>key,getItem:k=>k===key?raw:null
+    }});
+    return saves.restore([surfer],()=>unlocked);
+  };
+  try {
+    assert.equal(resume(s.course),null);
+    assert.equal(resume(s.course,false,'surf',r.course.duel.code),null);
+    assert.equal(resume(s.course,true).runner,surfer);
+    assert.equal(resume(r.course).runner,surfer);
+    for (const patch of [{code:'invalid'},{seed:47}]) {
+      assert.equal(resume({...r.course,duel:{...r.course.duel,...patch}}),null);
+    }
+    const old=readChallenge('DAwMBAAAAHoDlgAAEbYACgAAhQB3AK8AADQAUAAA4wAANAB3AHd_pLQd');
+    const course={...old.course,duel:{...old.course.duel,ownerId:'self-female'}};
+    const restored=resume(course,false,'self-male');
+    assert.equal(restored.runner,surfer);
+    assert.deepEqual(restored.course,old.course);
+    const solo={...s.course,duel:{...s.course.duel,ownerId:'self-bag'}};
+    assert.equal(resume(solo,false,'self-bag'),null);
+    assert.equal(resume(solo,true,'self-bag').runner,surfer);
+  } finally {
+    if (storage) Object.defineProperty(globalThis,'localStorage',storage);
+    else delete globalThis.localStorage;
+  }
 }
 const records=new Map(),read=(k,f)=>records.get(k)??f,store=(k,v)=>records.set(k,String(v));
 assert.equal(poolRecord(200,read),null);
@@ -96,7 +143,7 @@ assert.equal(poolRecord(200,read).code,null);
 recordSwim(s,read,store);
 const saved=poolRecord(200,read);
 assert.equal(saved.code,r.course.duel.code);
-recordSwim(race(runners[2],200,{launch:.1}),read,store);
+recordSwim(race(surfer,200,{launch:.1}),read,store);
 assert.deepEqual(poolRecord(200,read),saved);
 const pace=poolOpponent({...s,poolPacer:saved.code},null,readChallenge);
 assert(pace.personal);
@@ -150,4 +197,4 @@ for (const id of ['lufei','ziwei','mermaid','self-other']) {
   assert.equal(makeChallengeCode({...s,runner:{id}}),null);
   assert.equal(makeChallengeCode({...s,course:{...s.course,duel:{...s.course.duel,ownerId:id}}}),null);
 }
-console.log('pool v12: 5 swimmers, 16 distances, exact replays, slips, saves, relay, clock ties and legacy posters');
+console.log('pool v12: Surf only, 16 distances, exact replays, slips, saves, relay, clock ties and legacy posters');

@@ -1,7 +1,7 @@
 // Rehearse each action on a fresh swimmer with the saved race's rules.
 // A paused touch, pending turn or missed start must not leak into a lesson.
 import {swimTempo,swimCourse,newSwim,nextFinish,stepSwim,pressSwim,releaseSwim,breathTarget} from './swim.js?v=night122';
-import {drawSwim,swimTime} from './swim-stage.js?v=night122';
+import {drawSwim,swimTime} from './swim-stage.js?v=night123';
 import {lessonPace} from './swim-icons.js?v=night120';
 import {words} from './swim-qte.js?v=night122';
 
@@ -59,11 +59,11 @@ export function swimExample(state,id,elapsed,poster=false) {
   return {b,hang,pace,tempo};
 }
 
-export function swimDemo(c,avatar,state,id,t,poster,peer=avatar) {
+export function swimDemo(c,avatar,state,id,t,poster) {
   const {b,hang,pace,tempo}=swimExample(state,id,t,poster);
   c.save();
   const other=id==='poolDuel' && swimExample(state,'poolPeer',t,poster);
-  const ghost=other && {swimmer:other.b,avatar:peer,finishTime:other.hang};
+  const ghost=other && {swimmer:other.b,avatar,finishTime:other.hang};
   const cue=drawSwim(c,320,136,avatar,b,false,id,hang,ghost);
   if (other) {
     words(c,'自己 '+swimTime(b.time),86,19,17,'#8affee',158);

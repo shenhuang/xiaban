@@ -1,4 +1,4 @@
-import {courseRandom} from './race.js?v=night122';
+import {courseRandom} from './race.js?v=night123';
 import {encounterRoll} from './surf.js?v=night99';
 import {drawZiwei} from './ziwei.js?v=night47';
 

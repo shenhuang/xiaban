@@ -3,7 +3,7 @@ import {defaultSelfName} from './self-runner.js?v=night101';
 import {snowName,goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night92';
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night122';
+import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night123';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;

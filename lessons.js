@@ -1,6 +1,6 @@
 import {buddyDelay} from './companion.js?v=night100';
 // Read only the current run. Tutorial choices, clocks and poses never enter a save.
-import {comboLimit,liftPoints,mealSeconds,isDrinkTrack,isSprint,pickupKind,punchInterval,punchCapacity} from './race.js?v=night122';
+import {comboLimit,liftPoints,mealSeconds,isDrinkTrack,isSprint,pickupKind,punchInterval,punchCapacity} from './race.js?v=night123';
 import {trickPoints,edgePoints} from './snowboard.js?v=night92';
 import {sealCost} from './seal.js?v=night99';
 import {seaDanger,beachLight} from './tide.js?v=night99';

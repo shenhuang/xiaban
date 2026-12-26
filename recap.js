@@ -1,4 +1,4 @@
-import {durationLabel} from './race.js?v=night122';
+import {durationLabel} from './race.js?v=night123';
 
 // Loaded on the first tap of 晒战报. Draw from the same scene, portrait and
 // formatted results as the game. Only the replay is shared, never the PNG.

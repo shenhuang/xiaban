@@ -13,7 +13,7 @@ const entries={
   'entry.css':['index.html','self.html','rooms.html'],
   'assets/game-ui.woff2':['index.html','self.html','rooms.html','style.css','rooms/lobby.css'],
   'role-card.js':['secrets.js','self-editor.js','rooms/lobby.js'],
-  'self-runner.js':['game.js','summary.js','self.html','self-slot.js','snowboard.js','snow-park.js','snow-replay.js','swim-replay.js','butterfly-art.js','tutorial.js','rooms/lobby.js','rooms/feast-art.js'],
+  'self-runner.js':['game.js','summary.js','self.html','self-slot.js','snowboard.js','snow-park.js','snow-replay.js','swim-replay.js','persistence.js','tutorial.js','rooms/lobby.js','rooms/feast-art.js'],
   'player-name.js':['self-editor.js','self-runner.js','rooms/lobby.js','rooms/nickname.js'],
   'rooms/dinner.js':['rooms/lobby.js'],
   'rooms/feast-art.js':['rooms/dinner.js'],

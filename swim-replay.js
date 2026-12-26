@@ -1,14 +1,16 @@
-// v12. A public costume, the course and effective inputs only. The
+// v12. The course and effective inputs, both lanes fixed to Surf. The
 // stopwatch starts at the launch tick, independent of the angle display.
 import {newSwim,swimCourse,stepSwim,pressSwim,releaseSwim,swimTicks,poolLimits} from './swim.js?v=night122';
 import {isSelf} from './self-runner.js?v=night101';
 
 const header=16,cap=337-header-4,dt=1/120;
-const swimmer=id=>id==='surf'||isSelf(id);
+// Reuse night122 records and invitations. The former costumes had identical
+// physics, so replay their inputs as Surf without enabling any other role.
+const legacyRole=id=>id==='surf'||isSelf(id);
 
 export function packSwim(s,roles) {
   const {swimmer:b,course:c}=s,d=c.duel;
-  if (b.version!==12 || b.phase!=='finish' || !b.target || b.target!==c.target || b.meters!==c.target ||
+  if (s.runner.id!=='surf' || d.ownerId!=='surf' || b.version!==12 || b.phase!=='finish' || !b.target || b.target!==c.target || b.meters!==c.target ||
       c.id!=='butterfly' || c.scene!=='pool' || d.scene!=='pool' || c.timeLimit!=null ||
       !Array.isArray(b.inputs) || !b.inputs.length || !Array.isArray(b.splits) ||
       b.inputs.length>cap+1 || !Number.isInteger(b.inputs[0]) || b.inputs[0]<0 || b.inputs[0]>255 ||
@@ -59,10 +61,10 @@ function advance(g,trace,at) {
 }
 
 export function unpackSwim(data,v,roles,code) {
-  const id=roles[data[1]],ownerId=roles[data[2]],day=data[3],seed=v.getUint32(4);
+  const day=data[3],seed=v.getUint32(4);
   const lengths=data[8],target=lengths*poolLimits.step,launch=data[9],ticks=v.getUint32(10);
   const count=v.getUint16(14),end=data.length-4;
-  if (!swimmer(id) || !swimmer(ownerId) || day>6 || target<poolLimits.min || target>poolLimits.max ||
+  if (!legacyRole(roles[data[1]]) || !legacyRole(roles[data[2]]) || day>6 || target<poolLimits.min || target>poolLimits.max ||
       !ticks || !count || count>end-header+1) return null;
   const events=[];
   let tick=0;
@@ -74,14 +76,14 @@ export function unpackSwim(data,v,roles,code) {
   // Bound the work of verifying an untrusted invitation. After the last tap,
   // even a swimmer missing every breath needs less than a minute per length.
   if (ticks>tick+swimTicks(60*lengths) || events.length!==count-1 || (end>header && !data[end-1])) return null;
-  const duel={scene:'pool',day,seed,ownerId,locked:true,code};
+  const duel={scene:'pool',day,seed,ownerId:'surf',locked:true,code};
   const course={...swimCourse(target),duel},trace={launch,ticks,events};
   // Derive the splits from the actual physics. Reject inputs in an inactive
   // window, a forged finish or a replay from incompatible timing rules.
   const g=start(course,trace);
   if (!g || !advance(g,trace,ticks) || g.tick!==ticks || g.b.phase!=='finish' || g.event!==events.length) return null;
   const {time,splits}=g.b;
-  return {pool:true,id,course,trace,splits,meters:target,total:time,seconds:time,score:0};
+  return {pool:true,id:'surf',course,trace,splits,meters:target,total:time,seconds:time,score:0};
 }
 
 // Keep the opponent out of local checkpoints. Rebuild on resume or retry,

@@ -2,12 +2,13 @@ import {validSwim} from './swim.js?v=night122';
 import {validJuice} from './juice.js?v=night99';
 import {validSnow,restoreSnow} from './snowboard.js?v=night92';
 import {validChase,validEncounter} from './chase.js?v=night74';
-import {canPool,canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night122';
+import {canPool,canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night123';
 import {gum,milk} from './toys.js?v=night71';
 import {supplies} from './surf.js?v=night99';
 import {tides} from './tide.js?v=night99';
 import {validTrace} from './ghost.js?v=night83';
-import {validRoute} from './challenge.js?v=night122';
+import {isSelf} from './self-runner.js?v=night101';
+import {validRoute,readChallenge} from './challenge.js?v=night123';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -205,7 +206,14 @@ function validState(s,runner,course,day,runners) {
     (!s.snack || kinds.has(s.snack));
 }
 
-export function createPersistence({testSave=null,onError=()=>{},validateChallenge=()=>true}={}) {
+function validateChallenge(course) {
+  const original=readChallenge(course.duel.code)?.course;
+  return original && ['seed','ownerId','day','scene'].every(k=>course.duel[k]===original.duel[k]) &&
+    ['id','target','timeLimit','pace','food','weights','wells','coffee','fruit','scene','tide','seaLevel'].every(k=>course[k]===original[k]) &&
+    ['sport','energy','hurdles','legacyDrinks'].every(k=>!!course[k]===!!original[k]);
+}
+
+export function createPersistence({testSave=null,onError=()=>{}}={}) {
   let warned=false, active=null;
   const pending=new Map();
   function unavailable() {
@@ -307,10 +315,20 @@ export function createPersistence({testSave=null,onError=()=>{},validateChalleng
               state.hungerRemaining=state.mealCapacity=mealInterval;
             }
           }
+          // night122 used the same physics for every costume. Keep the
+          // original progress, but enforce today's access rules after migration.
+          if (state.swimmer && state.scene==='pool' && course.id==='butterfly') {
+            if (isSelf(state.runner)) state.runner='surf';
+            if (isSelf(course.duel?.ownerId) && course.duel.ownerId===state.course.duel?.ownerId)
+              course.duel.ownerId=state.course.duel.ownerId='surf';
+          }
           const runner=runners.find(r=>r.id===state?.runner);
-          if (!runner || !available(runner) || !restoreDrinks(state,course) ||
+          if (!runner || !restoreDrinks(state,course) ||
               !validState(state,runner,course,day,runners)) continue;
           if (course.duel?.locked && !validateChallenge(course)) continue;
+          // Only an already accepted, validated pool invitation can resume
+          // with a locked runner. A solo checkpoint or personal best cannot.
+          if (!available(runner) && !(state.swimmer && course.duel?.locked===true)) continue;
           state.runner=runner;
           if (state.swimmer) state.swimmer.held=false;
           if (!runner.chase && !state.board && !state.swimmer && course.duel && (state.trace!=null || state.time>0) && !validTrace(state)) {
