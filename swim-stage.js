@@ -1,27 +1,24 @@
 import {wallSign} from './swim-icons.js?v=night120';
-import {poolFrame,kickCycle,diveContact} from './swim-camera.js?v=night120';
-import {words,wallCue,breathCue,diveCue,gradeInk,approachCue,stumble,startLights} from './swim-qte.js?v=night120';
-import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night118';
-import {drawButterfly} from './butterfly-art.js?v=night118';
+import {poolFrame,kickCycle,diveContact} from './swim-camera.js?v=night122';
+import {words,wallCue,breathCue,diveCue,gradeInk,approachCue,stumble,startLights} from './swim-qte.js?v=night122';
+import {drawNatatorium,drawPoolSurface} from './natatorium.js?v=night122';
+import {drawButterfly} from './butterfly-art.js?v=night122';
+export {poolAvatar} from './butterfly-art.js?v=night122';
 import {drawDolphin} from './dolphin.js?v=night119';
 import {pickerBack} from './picker-header.js?v=night71';
-import {poolLimits,swimCourse,diveAngle,diveGrade,breathGrade,swimTempo,swimEnd} from './swim.js?v=night119';
+import {swimTime,poolLimits,swimCourse,diveAngle,diveGrade,breathGrade,swimTempo,swimEnd} from './swim.js?v=night122';
+export {swimTime} from './swim.js?v=night122';
 
 const {sin,PI,round,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
 const navy='#10183c',gold='#ffdd53',mint='#80ffef',white='#fffdf0',red='#ff7868';
-const pad=n=>String(n).padStart(2,'0');
 export const swimKey=b=>(b.version?'swim-best-v'+b.version+'-':'swim-best-')+(b.target??'endless');
 export function swimSplit(b) {
   const leg=b.lengths+(b.phase==='finish'?0:1);
   // Ending during the wall cue still requires the next length.
   if (b.stopAt && leg*b.poolLength===swimEnd(b)) return '最后一趟';
   return b.target===null?'第 '+leg+' 趟':leg+' / '+b.target/b.poolLength+' 趟';
-}
-export function swimTime(seconds) {
-  const n=round(seconds*100);
-  return pad(floor(n/6000))+':'+pad(floor(n/100)%60)+'.'+pad(n%100);
 }
 
 export function createSwimPicker(done) {
@@ -33,14 +30,20 @@ export function createSwimPicker(done) {
     <div class="chase-panel choicePanel">
       <header><h2 id="swimTitle">蝶泳</h2></header>
       <div id="swimOptions">
-        <div class="choiceGroup" role="group" aria-label="游泳距离">
-          <button type="button" id="swimMinus"><span></span></button>
-          <div>
-            <output id="swimAmount" aria-label="游泳距离"></output><span id="swimUnit"> 米</span>
-            <small><span id="swimLengths"></span> 趟 × ${step} 米</small>
-            <small id="swimUnbounded">每趟 ${step} 米</small>
+        <div class="swimGoal">
+          <div class="choiceGroup" role="group" aria-label="游泳距离">
+            <button type="button" id="swimMinus"><span></span></button>
+            <div>
+              <output id="swimAmount" aria-label="游泳距离"></output><span id="swimUnit"> 米</span>
+              <small><span id="swimLengths"></span> 趟 × ${step} 米</small>
+              <small id="swimUnbounded">每趟 ${step} 米</small>
+            </div>
+            <button type="button" id="swimPlus"><span></span><small>无限</small></button>
           </div>
-          <button type="button" id="swimPlus"><span></span><small>无限</small></button>
+          <label id="swimChallenge">
+            <input id="swimPersonal" type="checkbox">
+            <span>挑战个人最佳<small id="swimPersonalTime"></small></span>
+          </label>
         </div>
         <div id="swimTips">
           <p><b>跳发</b> 指针向下，红区轻点</p>
@@ -56,10 +59,17 @@ export function createSwimPicker(done) {
   const minus=modal.querySelector('#swimMinus'),plus=modal.querySelector('#swimPlus');
   const amount=modal.querySelector('#swimAmount'),lengths=modal.querySelector('#swimLengths');
   const turn=modal.querySelector('#swimTurnTip'),finish=modal.querySelector('#swimFinishTip');
-  let metres;
+  const personal=modal.querySelector('#swimPersonal'),hint=modal.querySelector('#swimPersonalTime');
+  let metres,selected,record;
+  personal.onchange=()=>{selected=personal.checked?metres:null;};
   function select(target) {
     metres=target;
     const endless=metres===null;
+    const saved=record(target);
+    personal.parentElement.hidden=endless;
+    personal.disabled=!saved?.code;
+    personal.checked=!personal.disabled && metres===selected;
+    hint.textContent=!saved?'本距离完赛后可选':saved.code?swimTime(saved.best):'追平或刷新 '+swimTime(saved.best)+' 后可选';
     amount.value=metres??'无限';
     modal.querySelector('#swimUnit').hidden=endless;
     lengths.textContent=endless?'':metres/step;
@@ -77,7 +87,7 @@ export function createSwimPicker(done) {
     minus.setAttribute('aria-label',endless?'选择 '+longest+' 米':'减少 '+step+' 米');
     plus.setAttribute('aria-label',metres===longest?'选择无限':'增加 '+step+' 米');
   }
-  function close(value) {modal.close();done(value);}
+  function close(value) {modal.close();done(value,personal.checked);}
   pickerBack(modal.querySelector('h2'),'swimBack',()=>close());
   minus.onclick=()=>select(metres===null?longest:metres-step);
   plus.onclick=()=>select(metres===longest?null:metres+step);
@@ -90,7 +100,9 @@ export function createSwimPicker(done) {
     }
   };
   modal.oncancel=e=>{e.preventDefault();close();};
-  return {open(course){
+  return {open(course,personalTarget,lookup){
+    selected=personalTarget;
+    record=lookup;
     select(course.target);
     modal.showModal();
     modal.querySelector('#swimOptions').scrollTop=0;
@@ -249,7 +261,7 @@ export function drawPoolPreview(c,w,h,avatar,t,reduced,show=true,style='map',far
 
 // The same overlay drives the race and its demonstrations. Its return
 // value describes the visual cue for players using assistive technology.
-function prompt(c,b,w,h,f,reduced,demo) {
+function prompt(c,b,w,h,f,reduced,demo,duel) {
   const {phase}=b,center=w/2;
   const size=demo?16:min(36,max(19,min(w,h)*.057));
   const top=demo?17:max(h*.29,88),bottom=h<460?h*.865:f.line+min(h*.255,f.u*1.27);
@@ -274,14 +286,15 @@ function prompt(c,b,w,h,f,reduced,demo) {
     return slip?'脚滑！':'呛水了！';
   }
   if (phase==='finish') {
-    wallSign(c,demo?w-41:center,demo?19:h<480?h*.86:h*.25,size*1.45,1,true,0,reduced,true);
+    const flagX=duel?w*(f.dir>0?.19:.81):center;
+    wallSign(c,demo?w-41:flagX,demo?19:h<480?h*.86:h*.25,size*1.45,1,true,0,reduced,true);
     return demo?'触壁停表':'触壁完赛！';
   }
   // A late breath may span the entire finish glide. A turn also starts
   // with a glide, but its rings must keep priority on intermediate walls.
   const last=(b.lengths+1)*b.poolLength===swimEnd(b);
   if (phase==='approach' || (b.version>=12 && last && f.pose==='glide')) {
-    approachCue(c,b,w,h,f,reduced,demo,last);
+    approachCue(c,b,w,h,f,reduced,demo,last,duel);
     return last?demo?'最后一趟':'最后冲刺':'准备蹬壁';
   }
   if (phase==='wall'||phase==='turn') {
@@ -344,10 +357,46 @@ function finishWake(c,{wallX,line,u,dir},t) {
   c.restore();
 }
 
-export function drawSwim(c,w,h,avatar,b,reduced,demo=false,finishTime=0) {
+// Share the player's camera, never the direction of their current length.
+// A returning swimmer can pass the other heading towards the same wall.
+function drawOpponent(c,w,h,f,far,g,ghost,reduced,b) {
+  const x=f.origin+(far.x-far.origin),{line,u,dy,dir,pose,p,cycle,power,pitch}=far;
+  const opacity=b.phase==='finish'?1:1-f.close;
+  if (opacity>0 && x>=-u && x<=w+u) {
+    const motion=pose==='hang'?ghost.finishTime:g.clock*swimTempo(g);
+    c.save();c.globalAlpha*=opacity;c.translate(x,line);c.scale(dir,1);
+    drawButterfly(c,ghost.avatar,0,u*dy,u,pose,p,motion,reduced,0,cycle,power,null,pitch,true);
+    c.restore();
+  }
+  drawPoolSurface(c,w,h,line,u,f.origin,f.ppm,b.clock,reduced);
+  // Arrow points towards the actual edge, even after a change of direction.
+  if (x>=-.45*u && x<=w+.45*u || f.close>0 || b.phase==='finish') return;
+  const side=x<0?-1:1,size=round(min(26,max(13,min(w,h)*.042)));
+  const gap=g.meters-b.meters,text=(gap>0?'落后':'领先')+Math.abs(gap).toFixed(1)+'米';
+  c.save();
+  // During kick-off the split banner occupies the upper left on short
+  // phones. Once the oxygen bar returns, align the tag to the far surface.
+  const leaving=b.phase==='kick'||b.phase==='turn';
+  c.translate(side<0?5:w-5,line+(leaving && h<440?.62:.08)*u);
+  c.font=size+'px Arcade, sans-serif';
+  const width=c.measureText(text).width+size*1.1;
+  c.save();c.scale(-side,1);
+  c.beginPath();c.moveTo(0,0);c.lineTo(.65*size,-.82*size);
+  c.lineTo(width+.6*size,-.82*size);c.lineTo(width+.6*size,.82*size);
+  c.lineTo(.65*size,.82*size);c.closePath();
+  c.fillStyle=navy;c.fill();c.strokeStyle='#78ceff';c.lineWidth=2;c.stroke();
+  c.restore();
+  words(c,text,-side*(width*.5+.65*size),0,size,gap>0?'#ffc691':mint);
+  c.restore();
+}
+
+export function drawSwim(c,w,h,avatar,b,reduced,demo=false,finishTime=0,ghost=null) {
   const {phase}=b,finish=phase==='finish';
   const clock=b.clock+(finish?finishTime:0);
-  const f=poolFrame(b,w,h,reduced,finishTime);
+  const f=poolFrame(b,w,h,reduced,finishTime,ghost?'near':null);
+  // Both stand on the blocks until the player's stopwatch starts.
+  const g=phase==='ready'||phase==='aim'?b:ghost?.swimmer;
+  const far=ghost && poolFrame(g,w,h,reduced,ghost.finishTime,'far');
   const {line,u,ppm,origin,zoom,wallX,wallY,targetX,targetY}=f;
   c.save();
   c.imageSmoothingEnabled=false;
@@ -357,7 +406,8 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false,finishTime=0) {
     c.scale(zoom,zoom);
     c.translate(-wallX,-wallY);
   }
-  drawNatatorium(c,w,h,line,u,origin,ppm,clock,reduced,f.rush);
+  drawNatatorium(c,w,h,line,u,origin,ppm,clock,reduced,f.rush,true,far);
+  if (far) drawOpponent(c,w,h,f,far,g,ghost,reduced,b);
   if (!reduced && f.pitch!=null && (phase==='dive'||b.phaseTime<.09)) entrySpray(c,b,f);
   const halo=b.flow>0?(ctx,v)=>drawDolphin(ctx,b,f,v,reduced):null;
   const motion=finish?finishTime:clock*swimTempo(b);
@@ -365,7 +415,7 @@ export function drawSwim(c,w,h,avatar,b,reduced,demo=false,finishTime=0) {
   drawPoolSurface(c,w,h,line,u,origin,ppm,clock,reduced);
   if (finish && !reduced && finishTime<1.75) finishWake(c,f,finishTime);
   c.restore();
-  const description=prompt(c,b,w,h,f,reduced,demo);
+  const description=prompt(c,b,w,h,f,reduced,demo,!!ghost);
   c.restore();
   return description;
 }

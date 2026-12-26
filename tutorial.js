@@ -1,7 +1,8 @@
 // One illustrative loop per gesture. Draw the real costumes and scenery from
 // the current run, without changing the live race or playing sounds.
 import {lessonGesture} from './gestures.js?v=night120';
-import {swimDemo} from './swim-lesson.js?v=night121';
+import {poolAvatar} from './swim-stage.js?v=night122';
+import {swimDemo} from './swim-lesson.js?v=night122';
 import {drawTetheredBuddy} from './companion.js?v=night100';
 import {spritePrefix} from './assets.js?v=night75';
 import {foeArt} from './sea-assets.js?v=night100';
@@ -17,7 +18,7 @@ import {drawRail} from './snow-park.js?v=night100';
 import {selfKind} from './self-runner.js?v=night101';
 import {drawSeal} from './seal-art.js?v=night55';
 import {drawDiver} from './diver-art.js?v=night56';
-import {swimPose} from './challenge.js?v=night99';
+import {swimPose} from './challenge.js?v=night122';
 import {drawCouple} from './couple.js?v=night71';
 import {drawBarrier} from './chase.js?v=night74';
 import {drawHurdle} from './hurdles.js?v=night31';
@@ -215,7 +216,11 @@ export function makeDemo(canvas,s,art,photo,lesson) {
   c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
   c.imageSmoothingEnabled=false;
   const {group,key}=lesson;
-  if (s.swimmer) return (t,poster)=>swimDemo(c,art['surf-avatar'],s.swimmer,key||lesson.id,t,poster);
+  if (s.swimmer) {
+    const avatar=poolAvatar(s.runner,art,photo);
+    const peer=key==='poolDuel'?poolAvatar(s.runner,art):null;
+    return (t,poster)=>swimDemo(c,avatar,s.swimmer,key||lesson.id,t,poster,peer);
+  }
   const wet=lesson.id==='swim' || !!lesson.wet;
   const scene={land:landDemo,sea:seaDemo,run:runDemo}[group];
   const travel={land:landScroll,sea:seaScroll,run:runScroll}[group];

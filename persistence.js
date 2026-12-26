@@ -1,13 +1,13 @@
-import {validSwim} from './swim.js?v=night119';
+import {validSwim} from './swim.js?v=night122';
 import {validJuice} from './juice.js?v=night99';
 import {validSnow,restoreSnow} from './snowboard.js?v=night92';
 import {validChase,validEncounter} from './chase.js?v=night74';
-import {canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night102';
+import {canPool,canSwim,isWaterScene,metersPerUnit,foodFor,mealInterval,isHoliday,pickupKind,isSprint,isDrinkTrack,sprintAllowed,allPresets,sceneFor,scenes} from './race.js?v=night122';
 import {gum,milk} from './toys.js?v=night71';
 import {supplies} from './surf.js?v=night99';
 import {tides} from './tide.js?v=night99';
 import {validTrace} from './ghost.js?v=night83';
-import {validRoute} from './challenge.js?v=night99';
+import {validRoute} from './challenge.js?v=night122';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -108,9 +108,16 @@ function validBottle(track) {
 function validState(s,runner,course,day,runners) {
   if (!s || s.finished!==false || !validEncounter(s,runner)) return false;
   if (s.swimmer || course.id==='butterfly') {
-    const d=course.duel;
-    return runner.id==='surf' && s.scene==='pool' && !s.sea && !s.board && !s.chase &&
-      d?.day===day && d.ownerId===runner.id && d.scene==='pool' && !d.locked && uint32(d.seed) &&
+    const d=course.duel,copy=s.course?.duel;
+    if (!d || !copy || !['seed','day','scene','ownerId','locked','code'].every(k=>d[k]===copy[k])) return false;
+    if (d.locked===true) {
+      if (!canPool(runners.find(r=>r.id===d.ownerId)) || typeof d.code!=='string' ||
+          !/^[A-Za-z0-9_-]{1,450}$/.test(d.code) || s.poolPacer!=null) return false;
+    } else if (d.locked!=null || d.code!=null || d.ownerId!==runner.id) return false;
+    if (s.poolPacer!=null && (typeof s.poolPacer!=='string' || !/^[A-Za-z0-9_-]{1,450}$/.test(s.poolPacer) ||
+        !course.target || s.swimmer?.version!==12 || !s.swimmer.inputs)) return false;
+    return canPool(runner) && s.scene==='pool' && !s.sea && !s.board && !s.chase &&
+      d.day===day && d.scene==='pool' && uint32(d.seed) &&
       finite(Date.parse(s.startedAt)) && s.time===s.swimmer?.time && s.meters===s.swimmer?.meters &&
       validSwim(s.swimmer,course) && validSwim(s.swimmer,s.course);
   }

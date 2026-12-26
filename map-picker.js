@@ -1,6 +1,6 @@
 import {runningLine,trackTop} from './lane.js?v=night71';
 import {pickerBack} from './picker-header.js?v=night71';
-import {drawPoolPreview} from './swim-stage.js?v=night121';
+import {drawPoolPreview,poolAvatar} from './swim-stage.js?v=night122';
 import {mapNames,allowedMap} from './selections.js?v=night121';
 import {romanceDay} from './calendar.js?v=night74';
 import {drawRiver,openingScene,riverTiles,drawRiverTrack} from './scenery.js?v=night121';
@@ -47,7 +47,7 @@ function picture(canvas,scene,art,t,runner,preview,seed,qixi,light,showRunner,pr
   c.save();
   c.imageSmoothingEnabled=false;
   if (scene==='pool') {
-    drawPoolPreview(c,w,h,art['surf-avatar'],t,low.matches,showRunner);
+    drawPoolPreview(c,w,h,poolAvatar(runner,art,profile?.photo),t,low.matches,showRunner);
     c.restore();
     return;
   }

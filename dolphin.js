@@ -1,6 +1,6 @@
 // The halo shares the swimmer's 100-unit skeleton and camera. A single
 // translucent layer keeps overlapping fins from turning opaque.
-import {swimTempo} from './swim.js?v=night119';
+import {swimTempo} from './swim.js?v=night122';
 
 const {min,max,abs,hypot}=Math;
 const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);

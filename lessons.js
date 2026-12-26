@@ -1,12 +1,12 @@
 import {buddyDelay} from './companion.js?v=night100';
 // Read only the current run. Tutorial choices, clocks and poses never enter a save.
-import {comboLimit,liftPoints,mealSeconds,isDrinkTrack,isSprint,pickupKind,punchInterval,punchCapacity} from './race.js?v=night102';
+import {comboLimit,liftPoints,mealSeconds,isDrinkTrack,isSprint,pickupKind,punchInterval,punchCapacity} from './race.js?v=night122';
 import {trickPoints,edgePoints} from './snowboard.js?v=night92';
 import {sealCost} from './seal.js?v=night99';
 import {seaDanger,beachLight} from './tide.js?v=night99';
 import {drinksFor} from './drinks.js?v=night32';
 import {swimRefill} from './mermaid.js?v=night74';
-import {swimEnd} from './swim.js?v=night119';
+import {swimEnd} from './swim.js?v=night122';
 import {juice,mangoFactor} from './juice.js?v=night99';
 
 function obstacle(s) {
@@ -68,6 +68,7 @@ function rules(s) {
   if (s.swimmer) {
     if (s.swimmer.version>=11) sport('poolSlip','脚滑','指针到底没点，脚滑落水');
     sport('poolFinish','计时',s.swimmer.stopAt?'已选 '+s.swimmer.stopAt+' 米，触壁停表':s.swimmer.target===null?'无限游，暂停可选触壁结束':'每趟 50 米，最后触壁停表');
+    if (c.duel?.locked || s.poolPacer) sport('poolDuel','挑战','蓝色是'+(s.poolPacer?'个人最佳':'好友')+'，用时短的赢，同成绩平局');
     sport('poolAir','氧气','越快越费氧，呛水后重新加速');
     sport('poolBreath','换气',s.swimmer.version>=7?'黄区保留 95% 速度，红区保速':'红区轻点保速，早按会减速');
     if (hasTurn(s.swimmer)) sport('poolWall','转身','只判第一下，两圈重合蹬得最快');

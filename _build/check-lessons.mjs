@@ -115,6 +115,17 @@ for (const target of [50,250,'endless']) {
   assert.equal(groups(pool,'rules').includes('poolWall'),target!==50);
   if (target==='endless') assert.match(JSON.stringify(pool),/触壁结束/);
 }
+for (const personal of [true,false]) {
+  const course=swimCourse(200),swimmer=newSwim(course);
+  course.duel={locked:!personal};
+  const pool=lessonsFor({course,swimmer,scene:'pool',poolPacer:personal},'道具');
+  assert(groups(pool,'rules').includes('poolDuel'));
+  assert(swimExample(swimmer,'poolDuel',0).b.meters<swimExample(swimmer,'poolPeer',0).b.meters);
+  const demo=id=>swimExample(swimmer,id,0,true).b;
+  assert.equal(demo('poolPeer').phase,'finish');
+  assert(demo('poolDuel').time<demo('poolPeer').time);
+  assert.deepEqual(swimmer,newSwim(course));
+}
 // Ending an endless swim on the first wall has the same actions as 50 m.
 // A choice made during the turn still has a wall tap and a second length.
 for (const turn of [false,true]) {

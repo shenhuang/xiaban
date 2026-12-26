@@ -1,6 +1,6 @@
 // v10 uses the same short-code and QR envelope as the running replays.
 // Only the public template, course, result and movement go on the card.
-import {startCourse} from './race.js?v=night102';
+import {startCourse} from './race.js?v=night122';
 import {isSelf} from './self-runner.js?v=night101';
 import {snowGoal,startSnow,jumpSnow,releaseSnow,stepSnow,topKmh,metresPerStep} from './snowboard.js?v=night92';
 

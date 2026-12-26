@@ -1,9 +1,9 @@
-import {swimTime} from './swim-stage.js?v=night121';
+import {swimTime} from './swim.js?v=night122';
 import {defaultSelfName} from './self-runner.js?v=night101';
 import {snowName,goalName,edgePoints,trickTier,grades} from './snowboard.js?v=night92';
 import {drinksFor} from './drinks.js?v=night32';
 import {shortLink} from './invites.js?v=night26';
-import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night102';
+import {isDrinkTrack,timedSeconds,durationLabel,romancePresets} from './race.js?v=night122';
 
 // Jiangwan's outer running loop. Only the result and poster use this estimate.
 const stadiumLap=800;
@@ -227,10 +227,63 @@ function drawCourse(distance,district,tokyo,sea,park,romance) {
 
 function pad(value) { return String(value).padStart(2,'0'); }
 
+// A bar is the lead on touching the wall, not the time gained on that length.
+// Both clocks have already been rounded to the hundredths shown to players.
+function poolMap(run) {
+  const route=document.getElementById('route');
+  const b=run.swimmer,other=run.poolRival;
+  run.drawBackdrop(route.getContext('2d'),route.width,route.height);
+  route.setAttribute('aria-label','室内泳池，蝶泳 '+run.distance+' 米');
+  if (!b.splits?.length || other?.splits?.length!==b.splits.length) return;
+  const rows=b.splits.map((time,i)=>{
+    const rival=other.splits[i],gap=rival-time;
+    return {meters:(i+1)*b.poolLength,me:swimTime(time/100),other:swimTime(rival/100),gap,
+      delta:gap===0?'持平':(gap>0?'领先 ':'落后 ')+(Math.abs(gap)/100).toFixed(2)+' 秒'};
+  });
+  const rival=other.personal?'原纪录':'好友';
+  const canvas=document.createElement('canvas');
+  canvas.id='poolChart';
+  canvas.width=220;
+  canvas.height=112;
+  canvas.setAttribute('role','img');
+  canvas.setAttribute('aria-label',rows.map(r=>r.meters+' 米，本局 '+r.me+'，'+rival+' '+r.other+'，'+r.delta).join('。'));
+  route.after(canvas);
+  const c=canvas.getContext('2d');
+  const mint='#88ffdf',coral='#ff9b87',paper='#fff7dc';
+  function rect(x,y,w,h,color) {c.fillStyle=color;c.fillRect(x,y,w,h);}
+  function text(value,x,y,color,max=54) {
+    c.fillStyle=color;
+    c.fillText(value,x,y,max);
+  }
+  rect(0,0,220,112,'#10173e');
+  c.font='14px Arcade, sans-serif';
+  c.textAlign='center';
+  c.textBaseline='middle';
+  text('每 50 米',38,12,paper,64);
+  text('领先',104,12,mint);
+  text('落后',153,12,coral);
+  text('(秒)',195,12,paper);
+  for (const [x,color] of [[78,mint],[127,coral]]) rect(x,8,8,8,color);
+  const size=176/rows.length,peak=Math.max(1,...rows.map(r=>Math.abs(r.gap)));
+  const every=Math.ceil(35/size);
+  rect(10,56,200,2,'#57679f');
+  rows.forEach(({meters,gap},i)=>{
+    const x=Math.round(22+(i+.5)*size),half=Math.min(12,Math.floor(size*.34));
+    const h=Math.max(2,Math.round(Math.abs(gap)/peak*18));
+    const color=gap===0?paper:gap>0?mint:coral;
+    rect(x-half,gap===0?56:gap>0?56-h:58,2*half,h,color);
+    if ((rows.length-1-i)%every===0) {
+      text((Math.abs(gap)/100).toFixed(2),x,gap<0?84:30,color,Math.min(40,size*every-2));
+      text(meters,x,102,'#bdccf9',32);
+    }
+  });
+  return rows;
+}
+
 // A failed module request can remain cached for the document's lifetime.
 let exportAttempt=0;
 async function loadRecap() {
-  const suffix='?v=night119'+(exportAttempt ? '&retry='+exportAttempt : '');
+  const suffix='?v=night122'+(exportAttempt ? '&retry='+exportAttempt : '');
   // Keep the export tools lazy. A concatenation inside import() creates a bundle glob.
   const recap='./recap.js'+suffix, qr='./vendor/qrcode-generator.js'+suffix;
   // A stalled import cannot be aborted. Let the user retry under a fresh
@@ -333,6 +386,8 @@ export function renderRun(run) {
     startedAt.getDate() + '日  ' + pad(startedAt.getHours()) + ':' + pad(startedAt.getMinutes());
   const formatKm = m => [42195,21097.5].includes(m) ? String(m/1000) : (m/1000).toFixed(2);
   const snow=run.board;
+  document.getElementById('poolChart')?.remove();
+  let swimRows;
   write('resultUnit',snow?'分':'公里');
   write('paceUnit',snow?'圈':'/km');
   write('calorieLabel',snow?'障碍滑行':'净消耗');
@@ -345,13 +400,13 @@ export function renderRun(run) {
   if (run.swimmer) {
     const b=run.swimmer;
     write('runTitle','室内泳池 · 蝶泳');
-    write('finishState',course.name+' · 完赛');
+    write('finishState',run.duelResult?.title ?? (course.name+' · 完赛'));
     write('finalKm',distance);
     write('resultUnit','米');
     write('resultScore',swimTime(b.time));
     write('comboBest',b.lengths+' 趟');
     document.getElementById('pitCount').hidden=true;
-    write('comment',b.chokes?'下一趟，进红区就换气！':b.turns && b.perfectTurns===b.turns?'每次都蹬准了，像海豚一样快！':'触壁！下次再快一点。');
+    write('comment',run.duelResult?.detail ?? (b.chokes?'下一趟，进红区就换气！':b.turns && b.perfectTurns===b.turns?'每次都蹬准了，像海豚一样快！':'触壁！下次再快一点。'));
     write('durationLabel','完赛用时');
     write('duration',swimTime(b.time));
     const aimed=b.angle!=null;
@@ -370,10 +425,8 @@ export function renderRun(run) {
     write('personalBest',b.target===null?run.poolBest:swimTime(run.poolBest));
     write('bestUnit',b.target===null?'米':'');
     write('energyDetails',(b.reaction==null?'':'抢跳 '+b.falseStarts+' 次 · ')+'呛水 '+b.chokes+' 次');
-    document.querySelector('#retry span').textContent='再游一次';
-    const route=document.getElementById('route');
-    run.drawBackdrop(route.getContext('2d'),route.width,route.height);
-    route.setAttribute('aria-label','室内泳池，蝶泳 '+distance+' 米');
+    document.querySelector('#retry span').textContent=run.duelResult?'再战一次':'再游一次';
+    swimRows=poolMap(run);
   } else if (snow) {
     write('runTitle',snowName(run.runner));
     write('finishState',run.duelResult?.title ?? (goalName(course)+' · '+(finished?timed?'时间到':'完赛':'心用完了')));
@@ -441,6 +494,7 @@ export function renderRun(run) {
     if (run.scene==='stadium') stadiumMap(meters,laps,partialLap);
     else drawCourse(distance,district,tokyo,sea || run.scene==='beach',park,run.scene==='romance');
   }
+  document.getElementById('summary').classList.toggle('poolRace',!!swimRows);
   const button=document.getElementById('makeRecap');
   button.disabled=false;
   button.textContent='晒战报';
@@ -454,7 +508,7 @@ export function renderRun(run) {
       ]);
       if (button.onclick!==open || document.getElementById('report').hidden) return;
       sharedLink=link;
-      openRecap({...run,challengeUrl:link || run.challengeUrl},qrcode);
+      openRecap({...run,swimRows,challengeUrl:link || run.challengeUrl},qrcode);
       if (!link && run.challengeUrl) {
         const notice=document.createElement('span');
         notice.className='shortUnavailable';

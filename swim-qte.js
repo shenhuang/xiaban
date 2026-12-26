@@ -1,6 +1,6 @@
 import {circle,tap,lift} from './gestures.js?v=night120';
 import {swimIcon,wallSign} from './swim-icons.js?v=night120';
-import {diveAngle,diveGrade,diveBands,breathTarget,breathGrade} from './swim.js?v=night119';
+import {diveAngle,diveGrade,diveBands,breathTarget,breathGrade} from './swim.js?v=night122';
 
 // Draw in screen coordinates. The fixed target and the symbols stay legible
 // even when the camera is moving or the player has reduced motion enabled.
@@ -143,10 +143,11 @@ function focus(c,w,h,r,t) {
 }
 // Replace the oxygen display before zooming in. The moving chevrons
 // point to this length's wall. The hand appears only once a tap can count.
-export function approachCue(c,b,w,h,f,reduced,demo,finish) {
+export function approachCue(c,b,w,h,f,reduced,demo,finish,duel=false) {
   const size=demo?17:min(46,max(24,min(w,h)*.073));
   const x=demo && finish?w-43:max(2*size,min(w-2*size,f.meterX));
-  const y=demo && finish?19:f.line-max(f.u*.96,size*1.92);
+  // Leave the far lane unobstructed when the opponent kicks towards us.
+  const y=demo && finish?19:duel && !demo?f.line+min(h*.214,f.u*1.22):f.line-max(f.u*.96,size*1.92);
   wallSign(c,x,y,size,f.dir,finish,b.phaseTime,reduced);
   if (!finish && b.held) {
     const handX=x<w/2?x+size*2.63:x-size*2.63;

@@ -316,7 +316,7 @@ function endWall(c,x,width,height,unit,side) {
   c.restore();
 }
 // Cache the plate upright so that the lane number never reads backwards.
-function platform(side) {
+function platform(side,far=false) {
   const c=layer(28,14);
   c.translate(14,0);c.scale(side,1);
   box(c,'#102c58',-11,12,22,2);
@@ -331,12 +331,43 @@ function platform(side) {
   box(c,'#fffef3',-13,2,26);
   box(c,'#80b5dd',-7,4,14);
   c.scale(side,1);
-  box(c,'#163370',-3,5,2,5);box(c,'#163370',-3,8,6,2);box(c,'#163370',0,5,2,7);
+  if (far) {
+    for(const y of [5,8,11])box(c,'#163370',-3,y,6,1);
+    box(c,'#163370',-3,5,2,4);box(c,'#163370',1,8,2,4);
+  } else {
+    box(c,'#163370',-3,5,2,5);box(c,'#163370',-3,8,6,2);box(c,'#163370',0,5,2,7);
+  }
   return c.canvas;
+}
+// A shallower second lane sits between the stands and the near waterline.
+// Both rows of touch pads and diving blocks share their world coordinates.
+function extraLane(ctx,w,line,origin,ppm,far) {
+  const depth=line-far.line,u=far.u,scale=depth/96,right=origin+50*ppm;
+  const row=art.second??={start:platform(1,true),finish:platform(-1,true)};
+  ctx.save();ctx.translate(0,far.line);
+  ctx.save();ctx.scale(scale,scale);
+  const x=round(origin/scale),span=ceil(w/scale);
+  for(let left=x%256-256;left<span;left+=256) {
+    ctx.drawImage(art.water,0,0,256,96,left,0,256,96);
+    box(ctx,'#0534714d',left,1,256,95);
+  }
+  for(let left=x%288-288;left<span;left+=288)
+    ctx.drawImage(art.racing.divider,left,83);
+  box(ctx,'#c7ffff',0,0,span,2);
+  ctx.restore();
+  if(origin>0) {
+    endWall(ctx,origin,origin,depth,u,1);
+    ctx.drawImage(row.start,origin-.56*u,-.36*u,.56*u,.28*u);
+  }
+  if(right<w) {
+    endWall(ctx,right,w-right,depth,u,-1);
+    ctx.drawImage(row.finish,right,-.36*u,.56*u,.28*u);
+  }
+  ctx.restore();
 }
 let art;
 const screens=new WeakMap();
-export function drawNatatorium(ctx,w,h,line,u,origin,ppm,t,reduced=false,rush=null,blocks=true) {
+export function drawNatatorium(ctx,w,h,line,u,origin,ppm,t,reduced=false,rush=null,blocks=true,far=null) {
   if(w<=0 || h<=line || line<=0 || u<=0) return;
   art||={hall:glasshouse(),flags:flags(),stands:stands(),lanes:lanes(),sun:sun(),water:water(),
     floor:floorTiles(),glints:glints(),tiles:tileWall(),start:platform(1),finish:platform(-1)};
@@ -432,7 +463,14 @@ export function drawNatatorium(ctx,w,h,line,u,origin,ppm,t,reduced=false,rush=nu
   if(right<=width) endWall(c,round(right),width-right,depth,unit,-1);
   c.restore();
   ctx.save();ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(c.canvas,0,0,w,h);
+  if (far) {
+    ctx.drawImage(c.canvas,0,0,width,surface,0,0,w,far.line);
+    const shade=ctx.createLinearGradient(0,far.line*.48,0,far.line);
+    shade.addColorStop(0,'#09235d00');shade.addColorStop(1,'#09235db8');
+    box(ctx,shade,0,0,w,far.line);
+    extraLane(ctx,w,line,origin,ppm,far);
+    ctx.drawImage(c.canvas,0,surface,width,depth,0,line,w,h-line);
+  } else ctx.drawImage(c.canvas,0,0,w,h);
   if (blocks) {
     // Use the swimmer's exact foot coordinates, even on a fractional pixel.
     const top=line-.36*u;

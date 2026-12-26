@@ -1,7 +1,7 @@
 import {decodeTracks} from './beach-audio.js?v=night117';
-import {swimTempo,swimEnd} from './swim.js?v=night119';
+import {swimTempo,swimEnd} from './swim.js?v=night122';
 import {dolphinLight} from './dolphin.js?v=night119';
-import {kickCycle,kickBeats,diveContact} from './swim-camera.js?v=night120';
+import {kickCycle,kickBeats,diveContact} from './swim-camera.js?v=night122';
 
 // Backing, bass and drum accents, then the bright lead and fast subdivisions.
 // One gain change per transition, including a brief break at the wall.

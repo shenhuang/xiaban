@@ -65,7 +65,7 @@ export function isDrinkTrack(c) {
   return c.id==='chase' || isSprint(c) || ((c.duel?.scene ?? c.scene)==='stadium' &&
     c.food==='none' && c.weights==='none' && !c.wells && !c.coffee);
 }
-export const canPool=runner=>runner?.id==='surf';
+export const canPool=runner=>runner?.id==='surf' || !!runner?.self;
 export const canSnow=runner=>runner?.id==='ziwei' || !!runner?.self;
 export function sceneFor(runner,course) {
   if (course.id==='butterfly' && canPool(runner)) return 'pool';

@@ -1,5 +1,5 @@
 import {mangoFactor} from './juice.js?v=night99';
-import {isWaterScene,foodFor,advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night102';
+import {isWaterScene,foodFor,advanceRun,courseRandom,metersPerUnit,refreshPace,stopTime} from './race.js?v=night122';
 import {drawSeal,drawPenguin,drawToyPenguin,swimPenguin,sealCarry} from './seal-art.js?v=night55';
 
 const chickHeight=.21, chickGap=1.38;

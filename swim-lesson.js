@@ -1,14 +1,14 @@
 // Rehearse each action on a fresh swimmer with the saved race's rules.
 // A paused touch, pending turn or missed start must not leak into a lesson.
-import {swimTempo,swimCourse,newSwim,nextFinish,stepSwim,pressSwim,releaseSwim,breathTarget} from './swim.js?v=night119';
-import {drawSwim,swimTime} from './swim-stage.js?v=night121';
+import {swimTempo,swimCourse,newSwim,nextFinish,stepSwim,pressSwim,releaseSwim,breathTarget} from './swim.js?v=night122';
+import {drawSwim,swimTime} from './swim-stage.js?v=night122';
 import {lessonPace} from './swim-icons.js?v=night120';
-import {words} from './swim-qte.js?v=night120';
+import {words} from './swim-qte.js?v=night122';
 
 const dt=1/120;
 export function swimExample(state,id,elapsed,poster=false) {
   const {version,goldStart,goldEnd}=state;
-  const finish=id==='poolFinish',start=id==='dive'||id==='poolSlip';
+  const opponent=id==='poolPeer',finish=opponent || id==='poolDuel' || id==='poolFinish',start=id==='dive'||id==='poolSlip';
   const wall=id==='wall'||id==='poolWall',air=id==='breath'||id==='poolBreath';
   const b={...newSwim(swimCourse()),version,goldStart,goldEnd};
   const tempo=swimTempo(b),pace=(version>=2?5.4:4.5)*tempo;
@@ -29,6 +29,12 @@ export function swimExample(state,id,elapsed,poster=false) {
       b.lengths=b.target/b.poolLength-1;
       b.meters=b.target-pace*2.35;
       b.time=b.meters/pace;
+      if (opponent) {
+        b.meters+=1.2;
+        b.speed=3.65*tempo;
+        b.perfectFlow=false;
+        b.flow=0;
+      }
     } else if (wall) b.meters=id==='poolWall'?46.35:42;
     else if (id==='poolBreath') b.oxygen=.48;
   }
@@ -53,11 +59,16 @@ export function swimExample(state,id,elapsed,poster=false) {
   return {b,hang,pace,tempo};
 }
 
-export function swimDemo(c,avatar,state,id,t,poster) {
+export function swimDemo(c,avatar,state,id,t,poster,peer=avatar) {
   const {b,hang,pace,tempo}=swimExample(state,id,t,poster);
   c.save();
-  const cue=drawSwim(c,320,136,avatar,b,false,id,hang);
-  if (id==='poolFinish') {
+  const other=id==='poolDuel' && swimExample(state,'poolPeer',t,poster);
+  const ghost=other && {swimmer:other.b,avatar:peer,finishTime:other.hang};
+  const cue=drawSwim(c,320,136,avatar,b,false,id,hang,ghost);
+  if (other) {
+    words(c,'自己 '+swimTime(b.time),86,19,17,'#8affee',158);
+    words(c,'邻道 '+swimTime(other.b.time),232,116,17,'#b1ddff',158);
+  } else if (id==='poolFinish') {
     const color=b.phase==='finish'?'#ffdf58':'#8affee';
     words(c,Math.floor(b.meters)+' / '+b.target+' m',145,19,20,color,156);
     words(c,swimTime(b.time),225,116,24,color,160);

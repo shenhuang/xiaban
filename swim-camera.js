@@ -1,6 +1,6 @@
 // The race uses real metres. Project them to a long lane, easing the last
 // eight metres into a shorter glide so the wall arrives without a camera cut.
-import {swimEnd,swimTempo,diveAngle} from './swim.js?v=night119';
+import {swimEnd,swimTempo,diveAngle} from './swim.js?v=night122';
 
 const {min,max,sin,cos,PI,round}=Math,tau=2*PI;
 const clamp=x=>min(1,max(0,x));
@@ -17,17 +17,26 @@ function distance(m,scale,near) {
   const d=max(0,m-42);
   return m*scale-(scale-near)*(d<=6?d*d/12:d-3);
 }
+// Compress both ends equally in a race. At the same pool tile swimmers
+// on opposite lengths must meet even though they face different walls.
+function raceDistance(m,scale,near) {
+  return m<8 ? distance(50,scale,near)-distance(50-m,scale,near)
+    :distance(m,scale,near)-5*(scale-near);
+}
 function follow(x,limit,margin) {
   const t=clamp((x-limit+margin)/(2*margin));
   return x<limit-margin?x:limit-margin*(1-t)**2;
 }
-export function poolFrame(b,w,h,reduced,finishTime=0) {
+export function poolFrame(b,w,h,reduced,finishTime=0,lane=null) {
   const {phase,stroke}=b,wall=phase==='wall',turn=phase==='turn',finish=phase==='finish';
   // Keep the same stroke amplitude and wake at the new top speed.
   const speed=b.speed/swimTempo(b);
-  const line=round(h*.58),u=min(w*.227,h*.25,270);
-  const scale=reduced?max(u*.54,w*.08):max(u*1.92,w*.27);
-  const near=min(.39*u,scale),span=distance(b.poolLength,scale,near);
+  const size=min(w*.227,h*(lane?.19:.25),270),far=lane==='far';
+  const line=round(h*(lane?.655:.58)-(far?max(size*1.58,h*.18):0)),u=far?.86*size:size;
+  // A wider field keeps the other lane visible through small timing errors.
+  const scale=reduced?max(size*.54,w*.08):lane?max(size*.80,w*.12):max(size*1.92,w*.27);
+  const project=lane?raceDistance:distance;
+  const near=min(.39*size,scale),span=project(b.poolLength,scale,near);
   const ppm=span/b.poolLength;
   const staging=phase==='ready'||phase==='aim'||phase==='set'||phase==='block'||phase==='start'||phase==='false';
   const end=turn||finish,length=b.lengths-(end?1:0);
@@ -45,7 +54,8 @@ export function poolFrame(b,w,h,reduced,finishTime=0) {
   const angled=b.angle!=null && !length && (phase==='dive'||phase==='kick');
   const angle=angled?b.angle*PI/180:0,steep=sin(angle)**2;
   const depth=angled?.025+.81*steep:.24;
-  let path=distance(m,scale,near)+u*(.56-1.28*ease(m/approach));
+  const travel=project(m,scale,near);
+  let path=travel+u*(.56-1.28*ease(m/approach));
   let rush=.72*intensity,close=0,flip=false;
   if (staging) {
     if (phase==='start' || phase==='aim' && b.version<11) pose='set';
@@ -59,14 +69,14 @@ export function poolFrame(b,w,h,reduced,finishTime=0) {
   } else if (phase==='splash') {
     dy=-.1+.58*ease(p/.27)-.48*ease((p-.44)/.56);
   } else if (phase==='dive') {
-    path=m*scale+u*(-.18+.74*p);
+    path=travel+u*(-.18+.74*p);
     dy=-.77+(.77+depth)*p-(angled?.3+2.7*steep:1.96)*p*(1-p);
     if (b.version>=11) {
       // The front toes stay on the edge while the hips drive forwards.
       // Project the rest of the flight from the point of full extension.
       cycle=(b.angle-diveAngle(0))/(diveAngle(1)-diveAngle(0));
       path=p<=.16?u*(-.18+.51*(p/.16)**2):
-        .33*u+(m*scale/p+.23*u)*(p-.16)/.84;
+        .33*u+(travel/p+.23*u)*(p-.16)/.84;
     } else cycle=null;
     if (angled) {
       // Keep the toes planted through extension. After the push from the
@@ -145,11 +155,11 @@ export function poolFrame(b,w,h,reduced,finishTime=0) {
   const origin=dir>0?cam:w-cam-span;
   const x=dir>0?cam+path+impulse:w-cam-path-impulse;
   const meterX=x-dir*.52*impulse;
-  const magnification=finish?min(2.14,.48*h/u):min(h<440?2.43:3.18,.632*w/u);
+  const magnification=finish?(lane?min(1.85,.237*h/u):min(2.14,.48*h/u)):min(h<440?2.43:3.18,.632*w/u);
   const zoom=1+close*(magnification-1);
   const wallX=(dir>0?.76:.24)*w,wallY=line+.087*u;
   const centerX=finish?w*.5+dir*max(.33*u*magnification,w*(.5-.24*magnification)):w*.5;
-  const centerY=finish?h*.53+.087*u*magnification:h*(h<440?.568:.536);
+  const centerY=finish?h*(lane?.64:.53)+.087*u*magnification:h*(h<440?.568:.536);
   const targetX=wallX+(centerX-wallX)*close,targetY=wallY+(centerY-wallY)*close;
   return {line,u,ppm,origin,x,meterX,dy,dir:flip?-dir:dir,pose,p,pitch,cycle,intensity,power,beats,
     rush:dir*rush,zoom,close,wallX,wallY,targetX,targetY};

@@ -1,4 +1,4 @@
-import {durationLabel} from './race.js?v=night102';
+import {durationLabel} from './race.js?v=night122';
 
 // Loaded on the first tap of 晒战报. Draw from the same scene, portrait and
 // formatted results as the game. Only the replay is shared, never the PNG.
@@ -22,10 +22,11 @@ function poster(run,qrcode,link,code) {
   const pixels=centered ? Math.min(10,Math.floor(910/(count+8))) : code ? 10 : 9;
   const size=(count+8)*pixels;
   const units=Math.ceil(size/scale);
+  const rows=run.swimRows,extra=rows?44+rows.length*20:0;
   const w=360,h=558+units+(centered ? 82 : code ? 38 : 11);
   const canvas=document.createElement('canvas');
   canvas.width=w*scale;
-  canvas.height=h*scale;
+  canvas.height=(h+extra)*scale;
   const c=canvas.getContext('2d',{alpha:false});
   c.scale(scale,scale);
   c.imageSmoothingEnabled=false;
@@ -54,7 +55,7 @@ function poster(run,qrcode,link,code) {
     rect(x,y-4,2,10,color);
     rect(x-1,y-1,4,4,color);
   }
-  rect(0,0,w,h,navy);
+  rect(0,0,w,h+extra,navy);
   c.save();
   run.drawBackdrop(c,w,176,true);
   c.restore();
@@ -104,7 +105,10 @@ function poster(run,qrcode,link,code) {
   text(value('resultScore'),340,282,19,paper,136,'right');
   text(value('comboBest'),340,305,14,'#ffa97f',135,'right');
   rect(17,324,326,118,'#7186ca');
-  c.drawImage($('route'),20,327,320,112);
+  if (rows) {
+    c.drawImage($('route'),110,0,100,112,20,327,100,112);
+    c.drawImage($('poolChart'),120,327,220,112);
+  } else c.drawImage($('route'),20,327,320,112);
   const fields=run.swimmer?[
     ['完赛用时',value('duration')],[value('paceLabel'),value('pace')+value('paceUnit')],['平均速度',value('calories')+' m/s'],
     ['完美换气',value('finalLifts')],[value('actionType'),value('jumps')+value('jumpUnit')],[value('bestLabel'),value('personalBest')+value('bestUnit')]
@@ -121,10 +125,27 @@ function poster(run,qrcode,link,code) {
     text(label,x,y,13,lilac,99,'center');
     text(n,x,y+20,19,i===3?mint:paper,100,'center');
   });
+  if (rows) {
+    const labels=['米','本局',run.poolRival.personal?'原纪录':'好友','累计时间差'];
+    const centers=[43,116,202,293];
+    text(value('energyDetails'),180,552,13,lilac,315,'center');
+    rect(18,566,324,21,'#364782');
+    labels.forEach((s,i)=>text(s,centers[i],576,13,paper,88,'center'));
+    rows.forEach((r,i)=>{
+      const y=598+i*20;
+      if (i%2===0) rect(18,y-10,324,20,'#1c2452');
+      const ink=r.gap===0?paper:r.gap>0?mint:'#ff9b87';
+      text(r.meters,centers[0],y,14,lilac,48,'center');
+      text(r.me,centers[1],y,14,paper,80,'center');
+      text(r.other,centers[2],y,14,paper,80,'center');
+      text(r.delta,centers[3],y,13,ink,92,'center');
+    });
+    c.translate(0,extra);
+  }
   for (let i=20;i<338;i+=8) rect(i,546,4,2,'#475394');
   const action=link?'扫码挑战我':run.swimmer || run.board?'扫码玩游戏':'扫码一起跑';
   const event=run.course.hurdles?'跨栏':run.course.id==='sprint'?'竞速':'限时';
-  const note=run.swimmer?'室内泳池 · 蝶泳':run.board ? (run.course.timeLimit?durationLabel(run.course.timeLimit):run.course.target+' 米')+' · 比总分' : run.course.timeLimit ? event+' '+durationLabel(run.course.timeLimit)+' · 比距离' :
+  const note=run.swimmer?(link?run.course.target+' 米蝶泳 · 比用时':'室内泳池 · 蝶泳'):run.board ? (run.course.timeLimit?durationLabel(run.course.timeLimit):run.course.target+' 米')+' · 比总分' : run.course.timeLimit ? event+' '+durationLabel(run.course.timeLimit)+' · 比距离' :
     run.course.hurdles?'同场跨栏 · 自由选角':'同款赛道 · 自由选角';
   if (code || centered) {
     if (code) {
@@ -150,7 +171,7 @@ function poster(run,qrcode,link,code) {
     text('游戏战报 · 模拟数据',20,mid+(link?46:30),12,lilac,room);
   }
   const x=centered ? Math.floor((canvas.width-size)/2) : 340*scale-size;
-  const y=(centered?600:558)*scale;
+  const y=((centered?600:558)+extra)*scale;
   c.resetTransform();
   rect(x,y,size,size,'#fff');
   for(let row=0;row<count;row++) {
@@ -236,6 +257,7 @@ export function openRecap(run,qrcode) {
     const fileLabel=run.runner.name.replace(/[/:*?]/g,'-');
     const name='漫游家夜跑-'+fileLabel+'-'+value('finalKm')+(run.swimmer?'米蝶泳.png':run.board?'分.png':'km.png');
     img.alt=run.runner.name+'，'+value('runTitle')+' '+value('finalKm')+(run.swimmer?' 米，用时 '+value('duration')+'。':run.board?' 分。':' 公里。')+value('comment');
+    if (run.swimRows) img.alt+=' '+value('finishState')+'。'+$('poolChart').getAttribute('aria-label');
     if (code) img.alt+=' 挑战码 '+code.slice(0,4)+' '+code.slice(4);
     if (apple) {
       // Keep a real, long-pressable PNG in the webview. An anchor with

@@ -1,10 +1,12 @@
 import {packSnow,unpackSnow} from './snow-replay.js?v=night92';
+import {packSwim,unpackSwim} from './swim-replay.js?v=night122';
+import {swimCentis,swimTime} from './swim.js?v=night122';
 import {goalName,snowName} from './snowboard.js?v=night92';
 import {spritePrefix,shoreSheet} from './assets.js?v=night75';
 import {drawDiver} from './diver-art.js?v=night56';
 // Use a query parameter so the invitation survives scanners that drop fragments.
 // Never put a saved run, local identifiers, preferences or unlocks in the link.
-import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night102';
+import {allPresets,romancePresets,scenes,paceScale,metersPerUnit,maxMinutes,timedSeconds,isSprint,isDrinkTrack,sprintAllowed,durationLabel} from './race.js?v=night122';
 import {encodeGhost,decodeGhost,sampleGhost} from './ghost.js?v=night83';
 import {breakerTime} from './surf.js?v=night99';
 import {tides,tideNames,seaNames,seaLevels,seaDanger,presetLevel} from './tide.js?v=night99';
@@ -41,6 +43,7 @@ const modes=['beginner','easy','medium','hard','endless','custom','warmup','time
 // resuming an older run keeps the shore start even after a later dive.
 // v10 is snow only. v11 beach challenges use the two remaining high
 // bits for underwater difficulty. All new beach seals start in the water.
+// v12 has a separate pool-only packet and no running map or mode slots.
 const mapSlots=version=>version>=7 ? 9 : version===4 || version===5 ? 7 : 8;
 const needsV7=(scene,mode)=>scene==='romance' || (scene==='stadium' && mode!=='custom' && mode!=='sprint');
 const needsV4=(scene,mode,{target,timeLimit})=>scene==='stadium' || mode==='sprint' ||
@@ -87,11 +90,19 @@ export function makeChallengeUrl(s) {
   const c=s.course, d=c.duel;
   if (!d || !(s.time>0 && s.meters>0) || s.time>4294967) return null;
   try {
-    if (s.board) {
-      const data=packSnow(s,roles);
+    if (s.board || s.swimmer) {
+      const data=s.swimmer?packSwim(s,roles):packSnow(s,roles);
+      if (!data) return null;
       new DataView(data.buffer).setUint32(data.length-4,checksum(data));
       const code=base64(data);
-      return readChallenge(code)?base+code:null;
+      const rival=readChallenge(code);
+      if (!rival) return null;
+      if (s.swimmer) {
+        const b=s.swimmer;
+        if (rival.total!==b.time || s.time!==b.time || rival.meters!==s.meters || rival.meters!==b.target ||
+            rival.splits.length!==b.splits.length || rival.splits.some((t,i)=>t!==b.splits[i])) return null;
+      }
+      return base+code;
     }
     if (s.traceUnavailable || !s.trace) return null;
     const role=roles.indexOf(s.runner.id), owner=roles.indexOf(d.ownerId);
@@ -138,6 +149,11 @@ export function makeChallengeUrl(s) {
     const code=base64(packet);
     return readChallenge(code) ? base+code : null;
   } catch {return null;} // Older local saves can still export an ordinary poster.
+}
+
+export function makeChallengeCode(s) {
+  const url=makeChallengeUrl(s);
+  return url?url.slice(base.length):null;
 }
 
 function unpack(data,view) {
@@ -199,6 +215,7 @@ export function readChallenge(code) {
     const view=new DataView(data.buffer);
     if (view.getUint32(data.length-4)!==checksum(data)) return null;
     if (data[0]===10) return unpackSnow(data,view,roles,code);
+    if (data[0]===12) return unpackSwim(data,view,roles,code);
     const fields=unpack(data,view);
     if (!fields) return null;
     const {id,ownerId,scene,mode,day,settings,flags,seed,goal,seconds,meters,total,score,offset}=fields;
@@ -247,6 +264,15 @@ export function readChallenge(code) {
 
 export function resultAgainst(s,rival) {
   if (!rival) return null;
+  if (s.swimmer) {
+    if (!rival.pool || s.swimmer.target!==rival.course.target || s.swimmer.phase!=='finish') return null;
+    // Round both stopwatches before comparing, just as on the timing board.
+    const gap=swimCentis(rival.total)-swimCentis(s.swimmer.time);
+    const title=rival.personal ? gap>0?'刷新纪录':gap<0?'未破纪录':'追平纪录'
+      : gap>0?'挑战成功':gap<0?'挑战惜败':'挑战平局';
+    const diff=gap?(gap>0?'快了 ':'慢了 ')+(Math.abs(gap)/100).toFixed(2)+' 秒！':'用时相同！';
+    return {title,detail:(rival.personal?'原纪录 ':'好友 ')+swimTime(rival.total)+'，'+diff};
+  }
   if (s.board) {
     const gap=s.score-rival.score;
     return {title:gap>0?'挑战成功':gap<0?'挑战惜败':'挑战平局',
@@ -268,6 +294,17 @@ export function resultAgainst(s,rival) {
 export function showInvitation(rival,avatar,km) {
   const el=id=>document.getElementById(id);
   const c=rival.course;
+  if (rival.pool) {
+    el('rivalAvatar').src=avatar;
+    el('rivalName').textContent=rival.personal?'个人最佳':rival.runner.name;
+    el('rivalKm').textContent=swimTime(rival.total);
+    el('rivalStats').textContent=c.target+' 米蝶泳';
+    el('duelCourse').textContent='室内泳池 · '+rival.splits.length+' 趟 × 50 米';
+    el('duelIntro').innerHTML='起跳或脚滑开始计时，触壁停表。<br>追上邻道的'+(rival.personal?'自己':'好友')+'，用时更短就赢！';
+    el('duelTiebreak').textContent='计时精确到 0.01 秒，用时相同算平局。';
+    el('challengeInvite').showModal();
+    return;
+  }
   const snow=c.scene==='snow';
   el('duelIntro').innerHTML=snow?'同一目标，障碍顺序相同。<br>间距随各自滑速变化。':'同一条赛道，角色自由选。<br>追上蓝色幽灵，跑得更远就赢！';
   if (snow) {

@@ -8,7 +8,7 @@
 }
 @font-face {
   font-family: Arcade;
-  src: url("./assets/game-ui.woff2?v=night111") format("woff2");
+  src: url("./assets/game-ui.woff2?v=night122") format("woff2");
   font-display: swap;
 }
 :root {
@@ -754,7 +754,9 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 .roster [data-runner="surf"] .runnerArt {
   background:radial-gradient(ellipse at 50% 38%,#fff8ab 2%,#35e7ff 30%,#1052ac 60%,#13184e);
 }
-.roster [data-runner="surf"] .portrait {display:none;}
+.roster [data-runner="surf"] .portrait,
+.roster .swimCard > :not(.swimPortrait) {display:none;}
+.roster .swimCard .swimPortrait {transform:scale(1.13);}
 .roster .runnerArt .breakers {position:absolute;inset:0;object-fit:fill;}
 .roster .rider {position:relative;filter:drop-shadow(0 1px 1px #153779);}
 @keyframes rays {to {transform:rotate(1turn)}}
@@ -1374,6 +1376,17 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
 #swimAmount {color:#ffe275;font-size:2em;text-shadow:0 3px #0c1436;}
 #swimOptions small {display:block;font-size:.92em;color:#c6dbff;}
 #swimPlus small {font-size:.85em;line-height:1;color:var(--aqua);}
+.swimGoal {display:grid;gap:var(--gap);min-width:0;}
+#swimChallenge {
+  display:flex;align-items:center;justify-content:center;gap:.65em;cursor:pointer;
+  padding:6px 3px;min-height:44px;font-size:.92em;text-align:left;
+  border:2px solid #4882ad;background:#142550;color:#eaffff;
+}
+#swimChallenge input {margin:0;accent-color:var(--aqua);width:1.2em;height:1.2em;}
+#swimChallenge:has(:checked) {border-color:var(--aqua);background:#12545d;}
+#swimChallenge:has(:disabled) {color:#b5c5e0;border-color:#374b71;cursor:default;}
+#swimChallenge:focus-within {outline:2px solid #ffda50;outline-offset:-2px;}
+#swimChallenge small {font-size:.84em;line-height:1.3;}
 #swimTips {justify-self:center;text-align:left;line-height:1.8;font-size:.93em;}
 #swimTips b {font-weight:normal;color:var(--aqua);margin-right:.34em;}
 @media (max-height:440px) {
@@ -1388,6 +1401,11 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   #swimPicker #swimOptions {grid-template-columns:1fr;}
   #swimTips {line-height:1.3;}
 }
+#poolGap {
+  font-size:clamp(14px,3.2vmin,24px);padding:4px 7px;background:#11224ced;
+  color:#90ffdc;border-left:3px solid currentColor;white-space:nowrap;
+}
+#poolGap.behind {color:#ffa7a3;}
 #poolSplit {display:none;}
 .pool:is([data-mode="running"],[data-mode="countdown"]) #poolSplit {
   display:block;font-size:clamp(14px,2.9vmin,24px);color:#fffadd;
@@ -1400,4 +1418,27 @@ h1 { position: absolute; width: min(86vw, 88vh, 980px); top: 27%; left: 50%; tra
   .pool #raceClock {font-size:15px;}
   .pool #record {font-size:13px;}
   .pool h1 {width:min(41vw,57vh);top:30%;}
+}
+
+/* Keep the wall pose next to the split graph or stack them in the narrow landscape column. */
+.poolRace .map #route {position:absolute;inset:0;width:31.25%;height:100%;object-fit:cover;}
+#poolChart {display:block;width:68.75%;margin-left:auto;image-rendering:pixelated;}
+@media (min-aspect-ratio:6/5) and (max-height:650px) {
+  .poolRace .map #route {width:100%;height:42%;}
+  #poolChart {position:absolute;inset:auto 0 0;width:100%;height:58%;}
+  .poolRace .summaryHeader {row-gap:4px;}
+  .poolRace .simulation {margin:0 auto 0 0;}
+}
+@media (min-aspect-ratio:6/5) and (max-width:540px) {
+  .poolRace .summaryHeader {padding:6px 0 3px 10px;gap:2px 5px;}
+  .poolRace .summaryHeader img {width:26px;height:26px;}
+  .poolRace .summaryHeader h2 {font-size:13px;}
+  .poolRace .summaryHeader time {font-size:10px;}
+  .poolRace #reportRunner {font-size:12px;}
+  .poolRace .simulation {margin-left:31px;font-size:13px;}
+  .poolRace .totalBlock {padding-inline:10px;}
+  .poolRace .metrics {margin:4px 10px;gap:4px;}
+  .poolRace .metrics dd {font-size:14px;}
+  .poolRace .reportActions .action {font-size:13px;}
+  .poolRace .reportActions {padding-bottom:10px;}
 }

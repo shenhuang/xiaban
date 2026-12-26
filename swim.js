@@ -2,6 +2,12 @@
 // advances on the block. Start the clock on push-off or loss of footing.
 const poolLength=50, approach=2, diveDistance=4.75, maxPush=8.8;
 export const poolLimits={min:poolLength,max:800,step:poolLength};
+export const swimCentis=seconds=>Math.round(seconds*100);
+const pad=n=>String(n).padStart(2,'0');
+export function swimTime(seconds) {
+  const n=swimCentis(seconds);
+  return pad(Math.floor(n/6000))+':'+pad(Math.floor(n/100)%60)+'.'+pad(n%100);
+}
 const wallReady=.20, wallStart=.50, wallEnd=.74;
 // Keep the pace, oxygen window and record category of in-progress night102 races.
 const original={speed:4.5,accel:.8,kick:1,stroke:.24,goldStart:.74,goldEnd:.93,great:.92,good:.76};
@@ -79,10 +85,22 @@ export const nextFinish=b=>(b.lengths+(b.phase==='wall'?2:1))*poolLength;
 export function newSwim(course) {
   const {goldStart,goldEnd}=wider;
   return {version:12,perfectFlow:false,flow:0,phase:'ready',phaseTime:0,clock:0,time:0,p:0,stroke:0,held:false,
+    ...(course.target===null?{}:{inputs:[],splits:[]}),
     angle:null,delay:0,falseStarts:0,reaction:null,drive:0,speed:0,meters:0,lengths:0,
     target:course.target,poolLength,oxygen:0,spent:0,goldStart,goldEnd,
     wallReady,wallStart,wallEnd,wallTap:null,result:'',resultKind:'',resultAt:0,
     breaths:0,perfectBreaths:0,chokes:0,turns:0,perfectTurns:0,perfects:0};
+}
+
+// Only accepted taps matter. The first tick marks the actual launch (or
+// the automatic slip), so the opponent can start on the same stopwatch.
+export const swimTicks=seconds=>Math.round(seconds*120);
+function recordTap(b) {
+  if (b.version===12) b.inputs?.push(swimTicks(b.clock));
+}
+function touchWall(b) {
+  b.lengths++;
+  if (b.version===12) b.splits?.push(swimCentis(b.time));
 }
 
 function enter(b,phase,cue) {
@@ -103,6 +121,7 @@ export function pressSwim(b,cue=idle) {
   if (b.held || b.phase==='finish') return;
   b.held=true;
   if (b.phase==='aim') {
+    recordTap(b);
     b.angle=diveAngle(b.p);
     b.drive=1-.84*launchLoss(b);
     b.speed=flight(b)*swimTempo(b)/seconds.dive;
@@ -118,6 +137,7 @@ export function pressSwim(b,cue=idle) {
     b.speed=diveDistance/seconds.dive;
     enter(b,'dive',cue);
   } else if (b.phase==='fly' || b.phase==='drift') {
+    recordTap(b);
     b.breaths++;
     // Score immediately, then breathe on the next pull. Never restart the
     // arm cycle just because a finger landed during recovery.
@@ -129,6 +149,7 @@ export function pressSwim(b,cue=idle) {
     if (grade!=='PERFECT') b.speed*=grade==='GREAT'?rules(b).great:rules(b).good;
     enter(b,'breath',cue);
   } else if (b.phase==='wall' && b.p>=wallReady && b.wallTap===null) {
+    recordTap(b);
     // A held finger from the previous stroke never counts. Lock the first
     // down edge in the window, even if it was too early for a good push.
     b.wallTap=b.p;
@@ -180,7 +201,7 @@ function advance(b,dt,cue) {
   if (wall===swimEnd(b)) {
     if (b.meters>=wall) {
       b.meters=wall;
-      b.lengths++;
+      touchWall(b);
       b.speed=0;
       b.held=false;
       enter(b,'finish',cue);
@@ -223,6 +244,7 @@ export function stepSwim(b,dt,cue=idle) {
   b.phaseTime+=dt;
   if (b.phase==='aim') {
     if (b.version>=11 && b.phaseTime+1e-9>=diveGauge.sweep) {
+      recordTap(b);
       b.slipped=true;
       feedback(b,'start','MISS');
       enter(b,'slip',cue);
@@ -278,7 +300,7 @@ export function stepSwim(b,dt,cue=idle) {
         if (b.wallTap===null) feedback(b,'wall','MISS');
         if (b.result==='PERFECT') b.perfectTurns++;
         b.turns++;
-        b.lengths++;
+        touchWall(b);
         b.oxygen=0;
         enter(b,'turn',cue);
       }
@@ -319,6 +341,23 @@ export function stepSwim(b,dt,cue=idle) {
       } else if (b.phase==='breath' && b.p===1) surface(b,cue);
     }
   }
+}
+
+// Pre-challenge saves have neither array. A missing trace is fine for an
+// ordinary solo swim but cannot be turned into an invitation on resuming.
+function validRecording(b,c) {
+  const {inputs,splits}=b;
+  if (b.version!==12 || (inputs===undefined && splits===undefined)) return !c.duel?.locked;
+  if (b.target===null) return false;
+  if (!Array.isArray(inputs) || !Array.isArray(splits) || splits.length!==b.lengths) return false;
+  const now=swimTicks(b.clock),time=swimCentis(b.time);
+  if (!splits.every((t,i)=>Number.isSafeInteger(t) && t>(splits[i-1]??0) && t<=time)) return false;
+  if (b.phase==='ready'||b.phase==='aim') return !inputs.length && !splits.length;
+  const pressed=1+b.breaths+Number(b.phase==='wall' && b.wallTap!==null);
+  return inputs.length>=pressed && inputs.length<=pressed+b.turns &&
+    inputs[0]===swimTicks(b.clock-b.time) && inputs[0]>=swimTicks(seconds.ready) &&
+    (b.slipped?inputs[0]===swimTicks(seconds.ready+diveGauge.sweep):inputs[0]<swimTicks(seconds.ready+diveGauge.sweep)) &&
+    inputs.every((t,i)=>Number.isSafeInteger(t) && t>(inputs[i-1]??0) && t<=now);
 }
 
 // Validate only resumable states. A finish is terminal even if the enclosing
@@ -367,7 +406,7 @@ export function validSwim(b,c) {
     if ((b.lengths+1)*poolLength>=end || Math.abs(progress+remaining-poolLength)>1e-8 ||
       (b.wallTap!==null && b.wallTap>b.p)) return false;
   } else if ((b.lengths+1)*poolLength<end && progress>=poolLength-approach) return false;
-  return Object.keys(preset).every(k=>c[k]===preset[k]) && c.timeLimit==null &&
+  return validRecording(b,c) && Object.keys(preset).every(k=>c[k]===preset[k]) && c.timeLimit==null &&
     b.target===preset.target && b.poolLength===poolLength && b.goldStart===goldStart &&
     b.goldEnd===goldEnd && b.wallReady===wallReady && b.wallStart===wallStart && b.wallEnd===wallEnd &&
     typeof b.held==='boolean' && [b.clock,b.time,b.phaseTime,b.meters,b.speed,b.resultAt,b.delay].every(nonnegative) &&
