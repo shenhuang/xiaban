@@ -55,6 +55,7 @@ function manifest(extras) {
   if (!script) throw Error('首页缺少带版本的 game.min.js');
   const version=script.slice('game.min.js'.length);
   for (const query of ['',version,'?debug=on',version+'&debug=on&runner=ziwei',version+'&debug=on&scene=pool',
+                       version+'&debug=on&event=dog',version+'&debug=on&event=dog&play=1',
                        version+'&debug=on&runner=seal&scene=beach&tide=night']) {
     urls.set(query,files.get('index.html'));
   }

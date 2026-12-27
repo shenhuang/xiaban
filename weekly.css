@@ -1,0 +1,96 @@
+/* The regular masthead and picker targets stay in place outside event weeks. */
+#game.weeklyActive #intro {
+  --weekly-h:clamp(44px,min(8vh,13vw),68px);
+  --weekly-end:min(36%,calc(44% - 52px));
+  --weekly-gap:clamp(10px,1.7vh,21px);
+}
+#game.weeklyActive h1 {
+  top:calc(var(--weekly-end) - var(--weekly-h) - var(--weekly-gap));
+  width:min(92vw,calc(79vh - 207px),calc(55vh - 95px),940px);
+  transform:translate(-50%,-100%);
+}
+#weeklyOpen {
+  position:absolute;left:50%;top:var(--weekly-end);transform:translate(-50%,-100%);
+  pointer-events:auto;isolation:isolate;gap:.3em;white-space:nowrap;
+  height:var(--weekly-h);padding:3px .7em 5px .32em;
+  color:#fff4da;font-size:clamp(16px,min(2.85vh,4.6vw),24px);line-height:1;text-align:left;
+  filter:drop-shadow(0 3px #100f38);
+}
+#weeklyOpen::before,#weeklyOpen::after {
+  content:"";position:absolute;pointer-events:none;inset:0;clip-path:var(--cuts);
+  background:#ffda62;z-index:-2;
+}
+#weeklyOpen::after {
+  inset:2px;background:#213268;z-index:-1;
+  box-shadow:inset 0 3px #42599c,inset 0 -4px #181a4a;
+}
+#weeklyOpen canvas,#weeklyDog canvas {height:100%;image-rendering:pixelated;object-fit:contain;min-width:0;}
+#weeklyOpen small {
+  color:#86f8eb;font-size:.78em;display:flex;align-items:center;gap:.6em;
+  margin-bottom:.28em;
+}
+#weeklyOpen b,#weeklyOpen strong {font-weight:400;}
+#weeklyOpen b {color:#ffdc59;}
+#weeklyOpen strong,#weeklyDog>span {display:flex;align-items:center;justify-content:space-between;gap:.4em;}
+#weeklyOpen strong::after,#weeklyDog::after {
+  content:"";width:.6em;height:.7em;background:#ffdd58;
+  clip-path:polygon(0 0,33% 0,33% 16%,66% 16%,66% 33%,100% 33%,100% 67%,66% 67%,66% 84%,33% 84%,33% 100%,0 100%);
+}
+#weeklyOpen:active {translate:0 2px;}
+#weeklyOpen:focus-visible {outline:2px solid #fff;outline-offset:2px;}
+@media (min-aspect-ratio:5/7) {
+  #game.weeklyActive h1 {width:min(calc(77vh - 205px),calc(54vh - 112px),940px);}
+}
+/* Keep both targets tappable in short landscape. */
+@media (max-height:479px),(max-height:640px) and (min-aspect-ratio:1) {
+  #game.weeklyActive #intro {
+    --weekly-h:clamp(32px,min(11vh,12vw),48px);
+    --weekly-gap:clamp(7px,1.6vw,16px);
+    --weekly-end:min(24.5%,150px);
+    --weekly-w:clamp(164px,min(54vh,52vw),232px);
+    --title-w:min(calc(100vw - var(--weekly-w) - 30px),48vh);
+  }
+  #game.weeklyActive h1 {
+    width:var(--title-w);top:var(--weekly-end);
+    left:calc(50% - (var(--weekly-w) + var(--weekly-gap))/2);
+    transform:translate(-50%,-50%);
+  }
+  #game.weeklyActive #weeklyOpen {
+    width:var(--weekly-w);left:calc(50% + (var(--title-w) + var(--weekly-gap))/2);
+    transform:translate(-50%,-50%);font-size:clamp(12px,min(3.6vh,3.9vw),16px);
+    padding:2px .7em 4px .3em;gap:.14em;
+  }
+  #weeklyOpen small {margin-bottom:.14em;gap:.35em;font-size:.78em;}
+  #weeklyOpen strong {gap:.2em;}
+}
+@media (max-height:600px) {
+  #game.weeklyActive #hud {top:max(env(safe-area-inset-top),8px);}
+  #game.weeklyActive #score {top:0;gap:2px;}
+  #game.weeklyActive #score .meters {font-size:24px;}
+  #game.weeklyActive #record {font-size:13px;}
+  #game.weeklyActive #stats {gap:1px;--heart:clamp(16px,4.3vh,24px);}
+  #game.weeklyActive #homeLevel {min-height:17px;font-size:clamp(12px,4vh,15px);padding-block:0;}
+}
+@media (max-height:340px) {
+  #game.weeklyActive #intro {--title-w:min(calc(100vw - var(--weekly-w) - 30px),40vh);}
+  #game.weeklyActive #score .meters {font-size:21px;}
+  #game.weeklyActive #raceClock {font-size:13px;padding-block:1px;}
+}
+@media (max-height:340px) and (max-aspect-ratio:11/10) {
+  #game.weeklyActive #intro {--weekly-end:23%;}
+}
+#weeklyList {
+  --aqua:#76f6df;
+  border:0;width:min(94vw,390px);padding:0;margin:auto;background:transparent;
+  color:var(--paper);filter:drop-shadow(0 6px #0b0e34ac);
+}
+#weeklyList::backdrop {background:#080d35b3;}
+#weeklyList .choicePanel {position:relative;isolation:isolate;padding:20px;}
+#weeklyDog {
+  width:100%;height:70px;margin-top:16px;gap:.5em;font-size:20px;line-height:1.25;
+  padding:7px 12px;background:#354b88;box-shadow:var(--choice-recess);
+}
+#weeklyDog>span {display:grid;text-align:left;gap:2px;flex:1;white-space:nowrap;}
+#weeklyDog canvas {max-width:37%;}
+#weeklyDog small {font-size:14px;color:var(--aqua);}
+#weeklyDog:active {transform:translateY(2px);}

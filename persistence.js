@@ -286,6 +286,9 @@ export function createPersistence({testSave=null,onError=()=>{}}={}) {
   function handoff(relay) {
     return !!active && writeSlot({handoff:relay});
   }
+  function event(value) {
+    return !!active && writeSlot({event:value});
+  }
   function writeSlot(data) {
     const {id,day}=active;
     try {
@@ -299,7 +302,7 @@ export function createPersistence({testSave=null,onError=()=>{}}={}) {
       return true;
     } catch {unavailable();return false;}
   }
-  function restore(runners,available=()=>true) {
+  function restore(runners,available=()=>true,validEvent=()=>false) {
     if (testSave) return null;
     let latest=null;
     try {
@@ -314,6 +317,11 @@ export function createPersistence({testSave=null,onError=()=>{}}={}) {
           if ((data.version!==1 && data.version!==version) || typeof id!=='string' || key!==runs+id ||
               !Number.isInteger(day) || day<0 || day>6 || !finite(savedAt) ||
               (latest && latest.savedAt>=savedAt)) continue;
+          if (data.event) {
+            if (data.version===version && !course && !state && !data.handoff && validEvent(data.event))
+              latest={id,day,savedAt,event:data.event,raw};
+            continue;
+          }
           if (data.handoff) {
             const r=data.handoff;
             if (data.version!==version || state || course || !validRelay(r,day) || !r.times.length ||
@@ -381,7 +389,7 @@ export function createPersistence({testSave=null,onError=()=>{}}={}) {
     const previous=active;
     active={id,day,raw};
     // Claim a new revision immediately, even if no game time has elapsed.
-    if (snapshot.handoff ? handoff(snapshot.handoff) : save(snapshot.state,snapshot.course)) return true;
+    if (snapshot.event ? event(snapshot.event) : snapshot.handoff ? handoff(snapshot.handoff) : save(snapshot.state,snapshot.course)) return true;
     active=previous;
     return false;
   }
@@ -395,5 +403,5 @@ export function createPersistence({testSave=null,onError=()=>{}}={}) {
       return true;
     } catch {unavailable();return false;}
   }
-  return {read,store,best,onChange,begin,save,handoff,restore,resume,clear};
+  return {read,store,best,onChange,begin,save,handoff,event,restore,resume,clear};
 }

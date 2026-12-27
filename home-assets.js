@@ -1,4 +1,4 @@
-import {runners,chen,ziwei} from './runners.js?v=night82';
+import {runners,chen,ziwei} from './runners.js?v=night126';
 import {spritePrefix} from './assets.js?v=night75';
 import {riverTiles} from './scenery.js?v=night124';
 import {juice} from './juice.js?v=night99';

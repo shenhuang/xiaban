@@ -55,6 +55,19 @@ export const variants = {
 export const unlockKey=runner=>'unlocked-'+(runner.unlockAs || runner.id);
 export const builtIns=[...runners,...Object.values(variants)];
 
+// The dog opens a timed event from Chen's card. Keep it out of normal
+// run saves, direct runner links, room seats and challenge replay IDs.
+export const dogRunner={id:'dog',base:'chen',unlockAs:'chase',name:'今天我当狗',dog:true,
+  trait:'追上小陈',description:'轻点跳，按住蓄力，松开飞扑。再点一次切回小陈。'};
+
+export function nextForm(base,current,available,canPlayDog) {
+  const secret=variants[base.id];
+  if (!secret || !available(secret)) return base;
+  if (current===base) return secret;
+  if (current===secret && secret.chase && canPlayDog()) return dogRunner;
+  return base;
+}
+
 // Keep both pickers in sync. Stable ties use registry order for old saves
 // without acquisition numbers. Forms always keep their base card's place.
 export function rosterIds(progress,include=progress.canSelect) {

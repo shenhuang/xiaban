@@ -139,6 +139,17 @@ async function test(engine) {
     await tap('#pauseHome');await mode('ready');
     assert.deepEqual(await save(),[]);
     await open('&debug=on');
+    await tap('#weeklyOpen');
+    await tap('#weeklyDog');
+    await page.locator('#dogGame[open][data-phase="intro"]').waitFor();
+    await tap('#dogNext');
+    assert.match(await page.innerText('#dogLesson'),/鸡腿/);
+    await tap('#dogStart');
+    await tap('#dogPause');
+    await tap('#dogHelp');
+    assert(await shown('#dogExample'));
+    await tap('#dogHome');await mode('ready');
+    assert.deepEqual(await save(),[]);
     await tap('#choose');await mode('choosing');
     assert.equal(await page.locator('.roster .roleCard').count(),builtIns.filter(r=>!r.base).length+1);
     await tap('#rosterBack');await mode('ready');
@@ -258,7 +269,7 @@ async function test(engine) {
     }
     await tap('#sprintHurdles');assert.equal(await page.getAttribute('#sprintHurdles','aria-pressed'),'true');
     assert.deepEqual(errors,[]);
-    console.log('PASS',engine,browser.version(),base,version,'invitations, selection, tutorial, resume, debug, studio, lobby');
+    console.log('PASS',engine,browser.version(),base,version,'invitations, selection, tutorial, resume, debug, weekly, studio, lobby');
   } catch (error) {
     if (errors.length) console.error(errors);
     throw error;

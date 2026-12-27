@@ -1,8 +1,9 @@
-import {unlockKey,rosterIds} from './runners.js?v=night82';
+import {unlockKey,rosterIds,nextForm} from './runners.js?v=night126';
+import {drawHoundCard} from './hound-card.js?v=night126';
 import {roleCard,fillRoleCard,nameRoleCard} from './role-card.js?v=night59';
 
 // One card per runner. Secret forms replace the artwork on that same card.
-export function createRoster({roster,runners,variants,art,available,warmPreview,portraitKey,preview,heartRow,read,store,sound,progress,slot,editSelf,lockedCourse,snowOnly}) {
+export function createRoster({roster,runners,variants,art,available,warmPreview,portraitKey,preview,heartRow,read,store,sound,progress,slot,editSelf,lockedCourse,snowOnly,canPlayDog=()=>false}) {
   let standardOnly=false, preferred;
   let chosen;
   function portraitCanvas() {
@@ -40,8 +41,8 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
   function portrait(card,runner,warmed=false) {
     displayed.set(card,runner);
     const key=portraitKey(runner), image=art[key], canvas=card.querySelector('.portrait');
-    if (image && !runner.self && !warmed) warmPreview(runner);
-    if (!image) {
+    if ((image || runner.dog) && !runner.self && !warmed) warmPreview(runner);
+    if (!image && !runner.dog) {
       card.dataset.loading='•••';
       if (canvas.dataset.runnerId!==runner.id) {
         delete canvas.dataset.runnerId;
@@ -66,9 +67,12 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
       canvas.replaceWith(image);
       return;
     }
-    canvas.width=image.naturalWidth || image.width;
-    canvas.height=image.naturalHeight || image.height;
-    canvas.getContext('2d').drawImage(image,0,0);
+    if (runner.dog) drawHoundCard(canvas,image,1.8);
+    else {
+      canvas.width=image.naturalWidth || image.width;
+      canvas.height=image.naturalHeight || image.height;
+      canvas.getContext('2d').drawImage(image,0,0);
+    }
     delete canvas.dataset.still;
     canvas.dataset.runnerId=runner.id;
   }
@@ -76,7 +80,7 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
     if (!runner.self && !(runner.id==='chen' && lockedCourse() && faces.has('chen')) && (!standardOnly || !faces.has(baseId(runner)))) faces.set(baseId(runner),runner);
     card.classList.toggle('awakened',Boolean(runner.base));
     const lives=snowOnly()?4:runner.maxLives;
-    card.setAttribute('aria-label','选择'+runner.name+(standardOnly?'':'，'+lives+'颗心，'+runner.trait));
+    card.setAttribute('aria-label','选择'+runner.name+(runner.dog?'，限时追上小陈':standardOnly?'':'，'+lives+'颗心，'+runner.trait));
     portrait(card,runner);
     nameRoleCard(card,runner.name);
     // Local names are limited to four full-width glyphs. A joined emoji
@@ -86,7 +90,13 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
       const units=Number(label.style.getPropertyValue('--name-units'));
       if (units>4.4) label.style.setProperty('--name-units','4.4');
     }
-    heartRow(card.querySelector('.lifePreview'),lives);
+    const row=card.querySelector('.lifePreview');
+    if (runner.dog) {
+      row.dataset.layout='dog';
+      const label=document.createElement('span');
+      label.textContent='限时';
+      row.replaceChildren(label);
+    } else heartRow(row,lives);
   }
   function select(runner) {
     chosen=runner;
@@ -123,9 +133,11 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
         return select(runner);
       }
       if (standardOnly || (secret?.chase && lockedCourse())) return select(base);
-      if (secret && available(secret) && baseId(chosen)===base.id) {
+      if (secret && baseId(chosen)===base.id) {
+        const next=nextForm(base,active(base),available,canPlayDog);
+        if (next===active(base)) return select(next);
         changedForms.add(base.id);
-        display(card,active(base)===secret ? base : secret);
+        display(card,next);
       }
       select(active(base));
     });
@@ -196,8 +208,9 @@ export function createRoster({roster,runners,variants,art,available,warmPreview,
       return card;
     },
     confirm(next) {
-      if (!lockedCourse() && !standardOnly && !next.self) {
+      if (!lockedCourse() && !standardOnly && !next.self && !next.dog) {
         for (const id of changedForms) {
+          if (faces.get(id).dog) continue;
           const form=faces.get(id).id;
           if (read('form-'+id,id)!==form) store('form-'+id,form);
         }

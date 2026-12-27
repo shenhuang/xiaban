@@ -1,0 +1,85 @@
+#dogGame {
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  border:0;margin:0;padding:0;overflow:hidden;color:var(--paper);background:#0c1447;
+  font-size:clamp(16px,4.2vmin,22px);text-align:center;
+}
+#dogGame::backdrop {background:#0c1447;}
+#dogPlay {position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none;}
+#dogHud {
+  position:absolute;top:var(--safe-top);left:max(var(--side),env(safe-area-inset-left));
+  right:max(var(--side),env(safe-area-inset-right));display:grid;grid-template-columns:1fr auto 1fr;
+  align-items:center;pointer-events:none;text-shadow:0 2px #191136;
+}
+#dogHud>span {justify-self:start;color:#ffdc6c;line-height:1.2;background:#101845ce;padding:.25em .44em;}
+#dogHud>div:last-child {justify-self:end;display:flex;gap:6px;pointer-events:auto;}
+#dogHud [role=timer] {line-height:1;padding:.18em .35em;background:#111b45d9;display:flex;align-items:baseline;gap:.22em;}
+#dogTime {font-size:1.5em;color:#84ffdc;}
+#dogTime.urgent {color:#ff947c;}
+#dogHud small {font-size:.8em;}
+#dogCount,#dogSheet {
+  position:absolute;inset:0;display:flex;overflow:auto;
+  background:#080e38a8;
+  padding:max(8px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left));
+}
+#dogCount {align-items:center;justify-content:center;font-size:clamp(68px,18vmin,130px);color:#ffdf5c;text-shadow:0 5px #9d344b,0 11px #180d42;pointer-events:none;}
+#dogCard {
+  position:relative;isolation:isolate;width:min(100%,446px);margin:auto;display:grid;
+  gap:clamp(10px,2.7vmin,19px);padding:clamp(18px,5.1vmin,28px);
+  filter:drop-shadow(0 6px #100e35a1);
+}
+#dogHeader {display:grid;gap:.45em;align-content:center;}
+#dogEdition {font-size:.86em;color:#bdcbff;}
+#dogBest {color:#84ffdf;line-height:1.1;}
+#dogGoal {line-height:1.32;}
+#dogStats {white-space:pre-line;background:#303f75;box-shadow:var(--choice-recess);padding:.75em;line-height:1.55;}
+#dogGame[data-phase=result] #dogGoal {font-size:1.32em;}
+#dogTutorial {min-width:0;}
+#dogExample {position:relative;display:block;width:100%;background:#0d143e;box-shadow:0 0 0 3px #131534,0 0 0 5px #5166af;}
+#dogExample canvas {width:100%;height:auto;display:block;image-rendering:pixelated;}
+#dogExample span {position:absolute;left:2px;top:2px;background:#0d143fc9;color:#ffea9d;font-size:13px;min-width:21px;line-height:21px;}
+.dogNav {display:grid;grid-template-columns:auto 1fr auto;align-items:center;margin-top:.65em;color:#81fbe5;}
+.dogNav button {height:2.15em;min-width:2.5em;background:#303f75;box-shadow:var(--choice-recess);}
+#dogLesson {background:none;box-shadow:none;}
+#dogTip {margin-top:.32em;min-height:2.7em;color:#f5f2ff;line-height:1.35;}
+.dogActions {display:flex;align-items:center;justify-content:center;gap:.75em;flex-wrap:wrap;}
+.dogActions button {min-height:42px;}
+#dogStart {font-size:1.14em;padding:.62em 1em .74em;}
+#dogStart:disabled {filter:grayscale(1);}
+#dogHelp,#dogHome {text-decoration:underline;text-underline-offset:4px;}
+#dogHelp {color:#81ffde;}
+@media (max-width:380px) {
+  #dogHud small {display:none;}
+  #dogHud .control {width:36px;height:36px;}
+}
+@media (max-height:562px) {
+  #dogCard {font-size:15px;padding:17px;gap:9px;}
+  #dogHeader {gap:.3em;}
+  .dogActions {gap:.55em;}
+  #dogStart {font-size:16px;}
+  #dogCard h2 {font-size:24px;}
+  #dogCard button:not(#dogExample) {min-height:34px;}
+}
+@media (min-width:410px) and (max-height:530px) {
+  #dogCard.teaching {
+    width:min(100%,830px);display:grid;grid-template-columns:1fr 1.22fr;
+    padding:16px;column-gap:16px;align-content:center;
+  }
+  #dogHeader {align-self:center;}
+  #dogExample {max-width:calc((100dvh - 154px)*2.13);margin:auto;}
+  #dogTutorial {grid-area:1 / 2 / 3 / 3;align-self:center;}
+  #dogTip {font-size:14px;line-height:1.23;min-height:2.46em;}
+  .dogNav {margin-top:7px;}
+  .dogNav button {height:30px;}
+  .dogActions {align-self:center;}
+  #dogHud {top:max(7px,env(safe-area-inset-top));}
+  #dogHud .control {width:36px;height:36px;}
+  #dogHud small {font-size:12px;}
+}
+@media (max-height:340px) and (min-width:410px) {
+  #dogHeader {gap:5px;}
+  #dogCard {font-size:14px;}
+  #dogCard h2 {font-size:21px;}
+  #dogCard .dogActions {row-gap:2px;}
+  #dogStart {padding:.56em .8em .65em;}
+  #dogTip {font-size:13px;}
+}

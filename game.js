@@ -6,7 +6,7 @@ import {drawSwim,drawPoolPreview,poolPortrait,swimTime,swimKey,swimSplit,createS
 import {drawTetheredBuddy,buddyLead,buddyDelay} from './companion.js?v=night100';
 import {juice,juiceIcon,drawJuice,takeJuice,showJuice} from './juice.js?v=night99';
 import {runGuide} from './run-guide.js?v=night124';
-import {homeImages,parkArt,juiceArt,previewProps} from './home-assets.js?v=night124';
+import {homeImages,parkArt,juiceArt,previewProps} from './home-assets.js?v=night126';
 import {lessonActions,runningTips} from './lessons.js?v=night124';
 import {initPause} from './pause.js?v=night125';
 import {snowOpponent} from './snow-replay.js?v=night92';
@@ -43,11 +43,11 @@ import {createJoin} from './invites.js?v=night124';
 import {recordGhost} from './ghost.js?v=night83';
 import {createSettings} from './settings.js?v=night37';
 import {drawSnow,createSnowSteps} from './snow.js?v=night18';
-import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,createDebugSave,runnerProgress} from './runners.js?v=night82';
+import {ziwei,runners,variants,chen,surfer,nezhaDuoLine,builtIns,unlockKey,createDebugSave,runnerProgress} from './runners.js?v=night126';
 import {drawDuoCard} from './duo-card.js?v=night67';
 import {drawGymCard} from './gym.js?v=night66';
 import {showPowerReveal} from './power-card.js?v=night66';
-import {createPersistence} from './persistence.js?v=night125';
+import {createPersistence} from './persistence.js?v=night126';
 import {createWaves} from './waves.js?v=night51';
 import {drawSeal,drawSealCard,gulpTime,sealCarry} from './seal-art.js?v=night55';
 import {initSeal,launchSeal,advanceSeal,aimSeal,sealCost,chargeCost,spendEnergy,tryVisit,drawSealVisit,sealReply,penguins,penguinIcon,drawChick,drawSealTease,sealLead,frameSpan,alarmMark} from './seal.js?v=night99';
@@ -66,6 +66,11 @@ import {createMapPicker} from './map-picker.js?v=night125';
 import {createModePicker} from './modes.js?v=night125';
 import {sceneForToday,romanceDay,untilMidnight} from './calendar.js?v=night74';
 import {legs,relayCourse,nextRelay,relayTotal,relayClock,relayKey} from './relay.js?v=night125';
+import {currentEvent,timeLeft,dogEntry,dogWeek,dogPractice,dogAvailable,validDogSave} from './weekly.js?v=night126';
+import {createWeeklyUI} from './weekly-ui.js?v=night126';
+import {createHoundPage} from './hound-page.js?v=night126';
+import {houndImages} from './hound-art.js?v=night126';
+import {drawHoundCard} from './hound-card.js?v=night126';
 import {createRelayPanel} from './relay-ui.js?v=night125';
 import {bindRecap,renderRun} from './summary.js?v=night125';
 import {showFishStory,drawFlightCard} from './fish.js?v=night66';
@@ -74,7 +79,7 @@ import {drawStadium} from './stadium.js?v=night74';
 import {drawHurdle,hurdlePose} from './hurdles.js?v=night31';
 
 import {createLoader,decodeImage,spriteUrl,spritePrefix,shoreSheet} from './assets.js?v=night75';
-import {createRoster} from './secrets.js?v=night124';
+import {createRoster} from './secrets.js?v=night126';
 import {encounterRound,scheduleVisit,drawGreeting,greetingDuration,visitorX} from './greeting.js?v=night83';
 
 import {createSelfSlot} from './self-slot.js?v=night101';
@@ -177,6 +182,7 @@ const selectMusic=createMusic(music,readPreference,storePreference,(recover=fals
   return synth;
 });
 function syncMusic(newRun=false) {
+  if (mode==='weekly') return dogAudio(dogPage.running,newRun);
   if (!state) return;
   const menu=!newRun&&['ready','choosing','modes'].includes(mode);
   const active=soundOn && (menu || newRun || mode==='running' || previewMusic) && !document.hidden;
@@ -588,6 +594,7 @@ async function prefetchImage(name) {
 const duoPortraitImages=['home-duo','duo-buddy'];
 const chasePortraitImages=['home-chen','hound'];
 function portraitKey(runner) {
+  if (runner.dog) return 'hound';
   const scene=runner.power ? sceneForToday(runner,menuCourse(runner)) : null;
   return spritePrefix(runner,scene)+'avatar';
 }
@@ -666,6 +673,12 @@ function previewRunner(runner) {
     $('quip').textContent='四颗心，' + goalName(rival.course)+'。超过对手的 '+rival.score+' 分就赢！';
     return;
   }
+  if (runner.dog) {
+    $('trait').textContent=runner.trait;
+    $('trait').dataset.icon='speed';
+    $('quip').textContent=runner.description;
+    return;
+  }
   if (isSprint(menuCourse(runner)) && !runner.chase) {
     $('trait').textContent=selectedMode.hurdles?'跨栏 · 全员同速':'竞速 · 全员同速';
     $('trait').dataset.icon='speed';
@@ -677,14 +690,17 @@ function previewRunner(runner) {
   let text=runner.mermaid ? magicTip(sceneForToday(runner,menuCourse(runner))) : runner.description;
   const form=variants[runner.id];
   if (form && available(form)) {
+    if (runner.id==='chen' && !rival) text+='再点小陈，切换恶犬追逐！';
     if (runner.id==='lufei') text+='再点路飞，切换璐姐！';
     if (runner.id==='shiwu') text+='再点十五，切换鱼总！';
     if (runner.id==='bao') text+='再点一次堡主，换上潜水装备！';
     if (runner.id==='sophia') text='想前男友能补一心。再点索菲亚，变成人鱼 Sophia！';
   }
+  if (runner.chase && canPlayDog() && !rival) text+='再点一次，今天我当狗！';
   $('quip').textContent=text;
 }
-const rosterControl=createRoster({roster,runners,variants,art,available,progress,slot,editSelf,lockedCourse:()=>!!rival,snowOnly:()=>rival?.course.scene==='snow',warmPreview,portraitKey,preview:previewRunner,
+const canPlayDog=()=>dogAvailable(debugMode);
+const rosterControl=createRoster({roster,canPlayDog,runners,variants,art,available,progress,slot,editSelf,lockedCourse:()=>!!rival,snowOnly:()=>rival?.course.scene==='snow',warmPreview,portraitKey,preview:previewRunner,
   heartRow,read:readPreference,store:storePreference,sound:play});
 // Refresh every UI copy together. A different template has a different
 // replay ID, while changing the photo alone must replace the same atlas.
@@ -710,7 +726,7 @@ function updateSelf(select=false) {
     const image=$(id);
     if (image.src.startsWith('data:')) image.removeAttribute('src');
   }
-  if (offer?.runner.self && restoreDialog.open) {
+  if (offer?.runner?.self && restoreDialog.open) {
     if (available(offer.runner)) {
       $('resumeAvatar').src=avatarUrl(offer.runner);
       $('resumeWho').textContent=offer.runner.name+' · '+mapNames[offer.state.scene];
@@ -869,7 +885,7 @@ function resize() {
     if (reduceMotion) openingScene(state.scene)?.prefetch()?.then(refreshStill);
   }
   if (mode==='choosing') rosterControl.reveal();
-  if (state && mode!=='loading') paint();
+  if (state && mode!=='loading' && mode!=='weekly') paint();
 }
 
 function setTrackScale() {
@@ -1224,6 +1240,7 @@ function modeTo(value,initialRunner=selectedRunner) {
   const choosing = value === 'choosing';
   const modal = value === 'paused' || choosing;
   $('intro').hidden = value !== 'ready';
+  refreshWeekly();
   const sprint=isSprint(state.course);
   $('weights').hidden = value==='ready' || (isDrinkTrack(state.course) ? !state.course.sport && !state.course.energy : state.course.weights==='none');
   const onTrack=value==='running' || value==='countdown';
@@ -1499,6 +1516,7 @@ function tap() {
   if (mode === 'paused') { resume(); return; }
   if (mode === 'choosing') {
     const runner=rosterControl.selection;
+    if (runner.dog) return openDog(dogPractice.edition);
     const images=homeImages(runner);
     const course=menuCourse(runner);
     const scene=sceneForToday(isSprint(course)&&runner.base?runners.find(r=>r.id===runner.base):runner,course);
@@ -1555,6 +1573,7 @@ const countdown=$('countdown'), digit=$('countDigit');
 const lights=[...countdown.querySelectorAll('i')];
 let countdownAt=0, shown=0;
 function suspend() {
+  if (mode==='weekly') return dogPage.pause();
   if (state?.finished || (mode!=='running' && mode!=='countdown')) return;
   releaseInput();
   checkpoint(true);
@@ -1606,6 +1625,58 @@ function countFrame(now) {
 // Keep invitations and team races out of the single-event opponent,
 // picker and unlock paths. Only a started leg owns a checkpoint slot.
 let team=null;
+const weekly=createWeeklyUI({debug:debugMode,onPick:id=>{
+  if (id==='dog') openDog(dogWeek.edition);
+}});
+function dogAudio(running,newRun=false) {
+  if (!running) stopCues();
+  if (running && soundOn && levels.effects) prepareDog(synth);
+  selectMusic(chen,running && soundOn && levels.music>0 && !document.hidden,newRun,'shanghai');
+}
+function houndCue(kind) {
+  if (kind==='bark' || kind==='double' || kind==='bite') return dogCue(kind,1);
+  if (kind==='tick') return tone(548,548,.105,0,'square',.045);
+  play(({clear:'release',pounce:'perfect',miss:'tumble',hit:'hurt',eat:'fruit',loss:'knockout'})[kind] || kind);
+}
+const dogEdition=edition=>dogEntry(edition,available(variants.chen),debugMode);
+const dogPage=createHoundPage({
+  art,saves,debug:debugMode,motion:motionPreference,exit:returnHome,
+  allowed:event=>dogEdition(event.edition)===event,audio:dogAudio,cue:houndCue,
+  enable:unlockSound,sound:()=>soundOn,toggle:()=>setSound(!soundOn)
+});
+let weeklyTimer;
+function refreshWeekly() {
+  clearTimeout(weeklyTimer);
+  const home=mode==='ready' && !!state && !rival;
+  const event=home && currentEvent();
+  weekly.refresh(event,event?timeLeft(event):'',home);
+  if (mode==='weekly') dogPage.refresh();
+  if ((event || mode==='weekly') && !document.hidden)
+    weeklyTimer=setTimeout(refreshWeekly,60020-Date.now()%60000);
+}
+function openDog(edition,direct=false,snapshot=null) {
+  if (rival || !dogEdition(edition)) {
+    saveNotice('本期活动已结束');
+    return snapshot?cancelRestore():returnHome();
+  }
+  unlockSound();
+  openingScene('shanghai')?.prefetch();
+  prefetchImage('ferry');
+  beginLoading();
+  prepare({label:'准备追小陈',images:houndImages,begin:beginLoading,back:snapshot?cancelRestore:returnHome,complete:()=>{
+    const event=dogEdition(edition);
+    if (!event || (snapshot && !saves.resume(snapshot))) {
+      saveNotice(event?'上次进度已变更，请重新选择':'本期活动已结束');
+      return snapshot?cancelRestore():returnHome();
+    }
+    offer=null;
+    mode=game.dataset.mode='weekly';
+    game.classList.remove('invited');
+    dogPage.open(event,snapshot?.event.game,direct);
+    refreshWeekly();
+  }});
+}
+
 const relayPanel=createRelayPanel({
   onStart() {
     unlockSound();
@@ -1764,20 +1835,30 @@ function offerRun(scan=false,resolved=null) {
   const id=scan?new URLSearchParams(location.search).get('r'):null;
   const code=resolved?.course.duel.code ?? (scan?challengeCode():null);
   if (code===null && id!==null) return join.open(id);
-  offer=saves.restore(allRunners,available);
+  offer=saves.restore(allRunners,available,value=>validDogSave(value,available(variants.chen)));
   if (code!==null) {
     const race=resolved || opponent(code);
     if (!race) {
       clearInviteUrl();
       saveNotice('挑战链接不完整，仍可自由夜跑');
     } else if (race.relay) {
-      if ((offer?.handoff || offer?.state.relay)?.code!==code)
+      if ((offer?.handoff || offer?.state?.relay)?.code!==code)
         return showRelay({seed:race.course.duel.seed,code,times:[]});
       clearInviteUrl();
-    } else if (offer?.course.duel?.code!==code) return inviteToRace(race);
+    } else if (offer?.course?.duel?.code!==code) return inviteToRace(race);
     else setRival(race);
   }
   if (!offer) return;
+  if (offer.event) {
+    const {game:s,edition}=offer.event;
+    $('resumeAvatar').src=spriteUrl('chen-avatar');
+    $('resumeWho').textContent='今天我当狗';
+    $('resumeTitle').textContent='上次追逐还没结束';
+    $('continueRun').querySelector('span').textContent='继续追逐';
+    $('resumeKm').textContent='已追 '+s.time.toFixed(2)+' 秒';
+    $('resumeMeta').textContent=(edition===dogPractice.edition?'自由练习':'本周整活')+' · 距小陈 '+s.gap.toFixed(1)+' 米';
+    return restoreDialog.showModal();
+  }
   const {runner,state:s,course,handoff}=offer;
   const relay=handoff || s.relay;
   if (relay) {
@@ -1862,6 +1943,7 @@ $('continueRun').addEventListener('click',()=>{
   if (!offer || !restoreDialog.open) return;
   unlockSound();
   restoreDialog.close();
+  if (offer.event) return openDog(offer.event.edition,false,offer);
   if (offer.handoff) {
     if (!saves.resume(offer)) {
       saveNotice('上次进度已变更，请重新选择');
@@ -1906,6 +1988,7 @@ function syncProgress() {
 saves.onChange(key=>{
   syncProgress();
   if (!key || key==='self-runner') syncSelf();
+  if (mode==='weekly') dogPage.refresh();
 });
 
 function particles(x,y,count,kind) {
@@ -3818,6 +3901,11 @@ function chasePortrait(portrait,t) {
 
 let homePaintAt=-Infinity, portraitAt=-Infinity;
 function frame(now) {
+  if (mode==='weekly') {
+    dogPage.frame(now);
+    requestAnimationFrame(frame);
+    return;
+  }
   if (mode==='countdown') {
     countFrame(now);
     requestAnimationFrame(frame);
@@ -3848,6 +3936,7 @@ function frame(now) {
       if (art['bao-avatar']) paintPortrait('diver',now,diverPortrait);
       if (art['seal-faces']) paintPortrait('seal',now,sealPortrait);
       if (art.hound && art['home-chen']) paintPortrait('chase',now,chasePortrait);
+      if (art.hound) paintPortrait('dog',now,(canvas,t)=>drawHoundCard(canvas,art.hound,t));
     }
   }
   if (mode==='running' || mode==='dying') {
@@ -3863,7 +3952,7 @@ function frame(now) {
   }
   if (mode==='ready') {
     // Only the showcase is capped, never the course, its physics or input.
-    if (!reduceMotion && state && !relayPanel.dialog.open && !join.dialog.open && !restoreDialog.open &&
+    if (!reduceMotion && state && !weekly.dialog.open && !relayPanel.dialog.open && !join.dialog.open && !restoreDialog.open &&
         !invite.open && !$('audioSettings').open && now-homePaintAt>=1000/30-1) {
       homePaintAt=now;
       paint();
@@ -4067,7 +4156,7 @@ for (const event of ['pointerup','pointercancel','lostpointercapture']) {
 window.addEventListener('keyup',e=>releaseInput(e.code,true));
 window.addEventListener('blur',()=>releaseInput());
 window.addEventListener('keydown',event => {
-  if (relayPanel.dialog.open || $('mermaidStory')?.open || $('powerReveal').open || $('fishStory').open || studioOpen() || join.dialog.open || invite.open || restoreDialog.open || event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
+  if (mode==='weekly' || weekly.dialog.open || relayPanel.dialog.open || $('mermaidStory')?.open || $('powerReveal').open || $('fishStory').open || studioOpen() || join.dialog.open || invite.open || restoreDialog.open || event.repeat || mode==='modes' || mode==='loading' || $('audioSettings').open) return;
   if (mode==='paused' && !$('pauseRules').hidden) {
     if (event.code==='Escape') {
       $('pauseHelp').click();
@@ -4093,6 +4182,7 @@ window.addEventListener('keydown',event => {
 // a course that is loading, running, paused or waiting to be resumed.
 let calendarTimer;
 function refreshCalendar() {
+  refreshWeekly();
   clearTimeout(calendarTimer);
   if (document.hidden) return;
   if (mode==='ready' && state && (state.scene!==sceneForToday(selectedRunner,menuCourse(selectedRunner)) ||
@@ -4116,7 +4206,7 @@ window.addEventListener('pagehide',suspend);
 window.addEventListener('resize',resize);
 window.addEventListener('hashchange',()=>{
   if (!location.hash.startsWith('#c=')) return;
-  if (mode==='ready' && !relayPanel.dialog.open && !join.dialog.open && !restoreDialog.open && !invite.open && !$('audioSettings').open) return offerRun(true);
+  if (mode==='ready' && !weekly.dialog.open && !relayPanel.dialog.open && !join.dialog.open && !restoreDialog.open && !invite.open && !$('audioSettings').open) return offerRun(true);
   // Opening a second invitation can be a same-document navigation. Give the
   // current run its own checkpoint before the invitation takes over the tab.
   if (mode==='running' || mode==='countdown') suspend();
@@ -4127,6 +4217,7 @@ game.tabIndex=-1;
 
 function beginLoading() {
   mode='loading';
+  refreshWeekly();
   game.dataset.mode=mode;
   for (const id of ['intro','hud','gameInfo','dialog','report']) $(id).hidden=true;
   accumulated=0;
@@ -4255,7 +4346,8 @@ async function boot() {
   // Keep the panorama in parallel with portrait decoding for built-ins.
   const restoringSelf=!!selfKind(savedRunner);
   const incoming=challengeCode()!==null || debugParams.has('r');
-  if (!incoming && !restoringSelf) openingScene(sceneForToday(selectedRunner,menuCourse(selectedRunner)))?.prefetch();
+  const directDog=!incoming && debugMode && debugParams.get('event')==='dog';
+  if (!incoming && !directDog && !restoringSelf) openingScene(sceneForToday(selectedRunner,menuCourse(selectedRunner)))?.prefetch();
   if (await slot.sync(()=>true)) {
     if (slot.runner) {
       progress.acquired('self');
@@ -4268,6 +4360,7 @@ async function boot() {
   document.fonts.ready.then(()=>{if (mode==='ready' && state) {layoutChoices();paint();}});
   lastTime=performance.now();
   requestAnimationFrame(frame);
+  if (directDog) return openDog(dogWeek.edition,debugParams.get('play')==='1');
   if (incoming) {
     // A deep link is usable before a home round exists. Resolve both the
     // short and full forms first, including a matching resumable challenge.

@@ -1,6 +1,6 @@
 import {roleCard} from '../role-card.js?v=night59';
 import {spriteUrl} from '../assets.js?v=night75';
-import {runners,builtIns,runnerProgress,rosterIds} from '../runners.js?v=night82';
+import {runners,builtIns,runnerProgress,rosterIds} from '../runners.js?v=night126';
 import {isSelf,selfKinds,selfKind,readSelf,selfKey} from '../self-runner.js?v=night101';
 import {selfSheet} from '../self-art.js?v=night41';
 import {warmFeast,stopFeast,showFeast,offlineFeast,dinnerRanking} from './dinner.js?v=night124';
