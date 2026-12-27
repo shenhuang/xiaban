@@ -300,7 +300,7 @@ function posterModule(url) {
   }
   return ()=>request??=load();
 }
-const loadRecap=posterModule('./recap.js?v=night124');
+const loadRecap=posterModule('./recap.js?v=night125');
 const loadQr=posterModule('./vendor/qrcode-generator.js?v=night124');
 
 // The same line goes on the result screen and the exported picture. Only
@@ -510,7 +510,10 @@ export function renderRun(run) {
     else drawCourse(distance,district,tokyo,sea || run.scene==='beach',park,run.scene==='romance');
   }
   document.getElementById('summary').classList.toggle('poolRace',!!swimRows);
-  const button=document.getElementById('makeRecap');
+  bindRecap(document.getElementById('makeRecap'),{...run,swimRows,timeGoal},()=>!document.getElementById('report').hidden);
+}
+
+export function bindRecap(button,run,visible) {
   button.disabled=false;
   button.textContent='晒战报';
   let sharedLink;
@@ -522,8 +525,8 @@ export function renderRun(run) {
       // its pending or successful request only for this result.
       sharedLink??=shortLink(run.challengeUrl).catch(()=>{sharedLink=null;return null;});
       const [{openRecap},{qrcode},link]=await Promise.all([loadRecap(),loadQr(),sharedLink]);
-      if (button.onclick!==open || document.getElementById('report').hidden) return;
-      openRecap({...run,swimRows,timeGoal,challengeUrl:link || run.challengeUrl},qrcode);
+      if (button.onclick!==open || !visible()) return;
+      openRecap({...run,challengeUrl:link || run.challengeUrl},qrcode);
       if (!link && run.challengeUrl) {
         const notice=document.createElement('span');
         notice.className='shortUnavailable';

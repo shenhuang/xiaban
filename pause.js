@@ -1,7 +1,7 @@
 import {comboSteps} from './race.js?v=night124';
 import {grades,trickTier,trickPoints} from './snowboard.js?v=night92';
 import {lessonsFor} from './lessons.js?v=night124';
-import {makeDemo,lessonCaption} from './tutorial.js?v=night123';
+import {makeDemo,lessonCaption} from './tutorial.js?v=night125';
 import {nextFinish} from './swim.js?v=night122';
 
 function steps(container,columns) {
@@ -150,7 +150,7 @@ export function initPause($,art,motion,profile) {
     if (!s) return;
     if (!end.hidden) end.textContent=nextFinish(s.swimmer)+' 米触壁结束';
     const target=s.swimmer?.stopAt??s.course.target,timeLimit=s.course.timeLimit;
-    const title=timeLimit?'还剩 '+clock:target?'还剩 '+Math.ceil(Math.max(0,target-s.meters))+' 米':(s.swimmer?'已游 ':'已跑 ')+Math.floor(s.meters)+' 米';
+    const title=s.relay?'第 '+(s.relay.times.length+1)+' 棒 · 还剩 '+Math.ceil(Math.max(0,target-s.meters))+' 米':timeLimit?'还剩 '+clock:target?'还剩 '+Math.ceil(Math.max(0,target-s.meters))+' 米':(s.swimmer?'已游 ':'已跑 ')+Math.floor(s.meters)+' 米';
     $('dialogTitle').textContent=title;
     $('dialogTitle').classList.toggle('long',title.length>12);
   }

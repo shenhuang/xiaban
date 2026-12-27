@@ -44,6 +44,7 @@ const modes=['beginner','easy','medium','hard','endless','custom','warmup','time
 // v10 is snow only. v11 beach challenges use the two remaining high
 // bits for underwater difficulty. All new beach seals start in the water.
 // v12 has a separate pool-only packet and no running map or mode slots.
+// v13 carries the three split times for a fixed relay, without ghost data.
 const mapSlots=version=>version>=7 ? 9 : version===4 || version===5 ? 7 : 8;
 const needsV7=(scene,mode)=>scene==='romance' || (scene==='stadium' && mode!=='custom' && mode!=='sprint');
 const needsV4=(scene,mode,{target,timeLimit})=>scene==='stadium' || mode==='sprint' ||
@@ -84,6 +85,28 @@ function checksum(bytes) {
   for (const byte of bytes.subarray(0,-4)) h=Math.imul(h^byte,16777619);
   return h>>>0;
 }
+
+// Keep the wire limits independent of future changes to the three sports.
+// Lower bounds allow peak speed over the whole leg. Repeated early breaths
+// can slow the swimmer almost to a standstill. The other legs move forward
+// automatically, with only hurdles or three recoverable falls to stop them.
+const relayLimits=[[1262,8640000],[1080,12000],[1661,4500]];
+export function validRelayTime(i,cs) {
+  return Number.isInteger(i) && i>=0 && i<relayLimits.length &&
+    Number.isInteger(cs) && cs>=relayLimits[i][0] && cs<=relayLimits[i][1];
+}
+const relaySplits=times=>Array.isArray(times) && times.length===3 &&
+  relayLimits.every((_,i)=>validRelayTime(i,times[i]));
+export function relayURL(seed,times) {
+  if (!Number.isInteger(seed) || seed<0 || seed>0xffffffff || !relaySplits(times)) return null;
+  const data=new Uint8Array(21), view=new DataView(data.buffer);
+  data[0]=13;
+  view.setUint32(1,seed);
+  for (let i=0;i<3;i++) view.setUint32(5+4*i,times[i]);
+  view.setUint32(17,checksum(data));
+  return base+base64(data);
+}
+
 // Version 2 packs menu indices and small integers, without trimming any
 // replay samples. A preset already defines its goal and a finish its distance.
 export function makeChallengeUrl(s) {
@@ -216,6 +239,13 @@ export function readChallenge(code) {
     if (view.getUint32(data.length-4)!==checksum(data)) return null;
     if (data[0]===10) return unpackSnow(data,view,roles,code);
     if (data[0]===12) return unpackSwim(data,view,roles,code);
+    if (data[0]===13) {
+      if (data.length!==21) return null;
+      const seed=view.getUint32(1);
+      const times=[view.getUint32(5),view.getUint32(9),view.getUint32(13)];
+      if (!relaySplits(times)) return null;
+      return {relay:true,id:'surf',times,course:{duel:{code,seed}}};
+    }
     const fields=unpack(data,view);
     if (!fields) return null;
     const {id,ownerId,scene,mode,day,settings,flags,seed,goal,seconds,meters,total,score,offset}=fields;

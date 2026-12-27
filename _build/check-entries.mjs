@@ -15,6 +15,7 @@ const entries={
   'beach-audio.js':['music.js','swim-audio.js','strings.js'],
   'style.css':['index.html','self.html'],
   'modes.css':['index.html'],
+  'relay.css':['index.html'],
   'choices.css':['index.html','self.html','rooms.html'],
   'entry.css':['index.html','self.html','rooms.html'],
   'assets/game-ui.woff2':['index.html','self.html','rooms.html','style.css','rooms/lobby.css'],

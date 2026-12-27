@@ -1,0 +1,122 @@
+/* Keep the four launch buttons below the lane. */
+#relayOpen {
+  color:#331940; -webkit-text-stroke-color:#331940;
+  font-size:clamp(16px,2.95vmin,26px); gap:.28em;
+}
+#relayOpen::after {background:#ffadbe;box-shadow:inset 0 4px #ffe0d8,inset 0 -6px #d05e83;}
+#relayOpen:active,.relayActions button:active {transform:translateY(3px);}
+@media (min-width:541px) {
+  #launch:not(.duel) {gap:clamp(4px,1vw,16px);}
+  #launch:not(.duel) .action {font-size:clamp(16px,2.72vmin,26px);padding-inline:.8em;}
+  #launch:not(.duel) #start {font-size:clamp(17px,3.18vmin,31px);}
+}
+@media (max-width:540px) and (min-height:480px) {
+  #launch:not(.duel) {
+    display:grid;grid-template-columns:1fr 1fr;width:min(94vw,408px);gap:4px;
+    transform:translateX(-50%);bottom:max(3.6%,calc(env(safe-area-inset-bottom) + 25px));
+  }
+  #launch:not(.duel) .action {font-size:clamp(16px,4.7vw,21px);min-height:44px;padding-inline:.3em;}
+}
+@media (max-height:550px) and (max-width:540px) {
+  #launch:not(.duel) .action {font-size:15px;min-height:41px;padding-inline:.4em;}
+}
+@media (max-width:540px) and (max-height:479px) {
+  #launch:not(.duel) {gap:3px;}
+  #launch svg,#launch:not(.duel) #start img {display:none;}
+  #launch:not(.duel) .action {font-size:clamp(13px,3.9vw,16px);padding-inline:.64em;}
+  .pool #launch:not(.duel) .action {padding-inline:.44em;}
+}
+@media (max-height:280px) {
+  #launch:not(.duel) {bottom:max(12%,calc(env(safe-area-inset-bottom) + 39px));}
+  #launch:not(.duel) .action {min-height:36px;padding-block:.42em .52em;}
+}
+
+#relayPanel {
+  --mint:#89ffdf;
+  position:fixed;isolation:isolate;margin:auto;
+  width:min(95vw,436px);max-width:96vw;max-height:96dvh;
+  border:none;background:transparent;color:var(--paper);text-align:center;padding:0;
+  font-size:clamp(15px,4.15vmin,19px);
+  filter:drop-shadow(0 6px #0b0e34ac);
+}
+#relayPanel .choicePanel {
+  position:relative;isolation:isolate;
+  padding:clamp(18px,5.5vmin,28px) clamp(15px,4vmin,23px);
+}
+#relayPanel::backdrop {background:#080d35b3;}
+#relayTitle {display:flex;align-items:center;justify-content:center;gap:.45em;line-height:1.2;}
+#relayTitle::before,#relayTitle::after {
+  content:"";width:30px;height:12px;
+  background:conic-gradient(#9bb3fe 25%,transparent 0 50%,#9bb3fe 0 75%,transparent 0) 0 0 / 12px 12px;
+}
+#relayStanding {color:var(--mint);margin:.7em auto .45em;line-height:1.25;}
+#relayPanel table {
+  width:100%;border-spacing:0 4px;font-size:1em;white-space:nowrap;
+  text-align:left;line-height:1.15;
+}
+#relayPanel th {font-weight:400;}
+#relayPanel thead {color:#bacfff;font-size:.84em;}
+#relayPanel :is(td,th) {padding-inline:.42em;}
+#relayPanel :is(td,th):not(:first-child) {text-align:right;}
+#relayPanel tbody tr {background:#303f75;}
+#relayPanel tbody tr.nextLeg {background:#135167;color:var(--mint);box-shadow:inset 0 0 0 2px var(--mint);}
+#relayPanel tbody th div {display:flex;align-items:center;gap:.42em;padding-block:.4em;}
+#relayPanel tbody b {color:#ffde75;font-weight:400;}
+#relayPanel tbody img {width:clamp(36px,12vmin,57px);height:auto;}
+#relayPanel tbody small {display:block;color:#cce1ff;font-size:.85em;margin-top:.18em;}
+#relayPanel td:last-child {color:#ffd2ac;}
+#relayTip {line-height:1.4;text-wrap:balance;white-space:pre-line;color:#d5ddff;font-size:.92em;margin:.55em auto .75em;}
+.relayActions {display:flex;align-items:center;justify-content:space-evenly;gap:4px;}
+.relayActions button {font-size:1em;min-height:44px;padding-inline:.65em;}
+.relayActions button:focus-visible {outline:2px dashed #fff2b2;outline-offset:1px;}
+#relayExit {font-size:.92em;text-decoration:underline;padding-inline:.3em;}
+#relayShare::after {background:#81f3e0;box-shadow:inset 0 4px #c4fff1,inset 0 -6px #289baf;}
+@media (max-width:360px) {
+  #relayPanel :is(td,th) {padding-inline:.28em;}
+  #relayPanel tbody th div {gap:.28em;}
+  #relayPanel tbody img {width:32px;}
+}
+@media (max-height:530px) {
+  #relayPanel {font-size:15px;}
+  #relayPanel .choicePanel {padding:14px 14px 17px;}
+  #relayPanel h2 {font-size:22px;}
+  #relayStanding {margin:.35em auto .1em;}
+  #relayPanel tbody img {width:34px;}
+  #relayPanel tbody th div {padding-block:.18em;}
+  #relayTip {margin:.2em auto .4em;}
+  .relayActions button {min-height:38px;}
+}
+@media (max-height:355px) {
+  #relayPanel {width:min(96vw,525px);font-size:14px;}
+  #relayPanel .choicePanel {padding:12px 15px 14px;}
+  #relayPanel h2 {font-size:20px;}
+  #relayStanding {margin:4px auto 0;}
+  #relayPanel table {border-spacing:0 2px;}
+  #relayPanel tbody img {width:28px;}
+  #relayPanel tbody th div {padding-block:1px;}
+  #relayPanel tbody small {display:inline;margin-left:.55em;}
+  #relayTip {margin:2px auto 4px;font-size:13px;white-space:normal;}
+}
+@media (max-width:375px) and (max-height:355px) {
+  #relayPanel tbody small {display:block;margin:0;}
+  #relayPanel tbody th div {line-height:1;}
+  #relayPanel .choicePanel {padding-inline:12px;}
+}
+
+/* The stopwatch and the opponent's target are both cumulative. */
+.relay #raceClock svg {display:none;}
+.relay #raceClock {
+  gap:.4em;justify-content:center;min-width:0;
+  font-size:clamp(16px,min(4.5vw,3.7vmin),28px);
+}
+.relay #raceClock #remainingTime {min-width:0;}
+#relayLeg {font-size:.88em;font-weight:normal;line-height:1;color:#ffda62;}
+#relayTarget {
+  color:#fff7dc;font-size:clamp(13px,3vmin,22px);line-height:1;
+  padding:.18em .38em .24em;background:#181b4ec9;border-radius:3px;text-shadow:0 2px #141033;
+}
+@media (max-height:370px) {
+  .relay #score {gap:2px;}
+  .relay #raceClock {font-size:14px;}
+  #relayTarget {padding-block:1px;}
+}

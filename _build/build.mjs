@@ -14,6 +14,8 @@ import './check-swim.mjs';
 import './check-swim-duel.mjs';
 import './check-snow.mjs';
 import './check-snow-duel.mjs';
+import './check-relay-code.mjs';
+import './check-relay.mjs';
 
 const root=new URL('../',import.meta.url);
 const check=process.argv.includes('--check');

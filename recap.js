@@ -1,5 +1,5 @@
-// Loaded on the first tap of 晒战报. Draw from the same scene, portrait and
-// formatted results as the game. Only the replay is shared, never the PNG.
+// Loaded on the first tap of 晒战报. Only the challenge code is sent
+// to the short-link service. The picture is rendered on this device.
 const $=id=>document.getElementById(id);
 const value=id=>$(id).textContent;
 const paper='#fff7dc', navy='#10173e', gold='#ffda62', mint='#88ffdf', lilac='#bdccf9';
@@ -54,6 +54,46 @@ function poster(run,qrcode,link,code) {
     rect(x-1,y-1,4,4,color);
   }
   rect(0,0,w,h+extra,navy);
+  const pen={c,w,rect,text,panel,stars};
+  const {note,date}=run.relay?relayPoster(run,pen):sportPoster(run,link,pen,rows,extra);
+  for (let i=20;i<338;i+=8) rect(i,546,4,2,'#475394');
+  const action=link?'扫码挑战我':run.relay || run.swimmer || run.board?'扫码玩游戏':'扫码一起跑';
+  if (code || centered) {
+    if (code) {
+      text(action,20,582,24,gold,171,'left',true);
+      text(note,20,614,15,mint,171);
+      panel(20,640,171,44,'#475394');
+      panel(20,637,171,44,mint);
+      text('挑战码',28,659,14,navy,42);
+      rect(75,646,2,26,'#46b7ad');
+      text(code.slice(0,4),83,659,24,navy,46);
+      text(code.slice(4),137,659,24,navy,46);
+    } else {
+      text(action,20,579,24,gold,146,'left',true);
+      text(note,340,579,16,mint,158,'right');
+    }
+    text(date,20,h-20,13,paper,174);
+    text('游戏战报 · 模拟数据',340,h-20,13,lilac,138,'right');
+  } else {
+    const room=308-units, mid=558+units/2;
+    text(action,20,mid-33,24,gold,room,'left',true);
+    if (link) text(note,20,mid-3,14,mint,room);
+    text(date,20,mid+(link?25:6),13,paper,room);
+    text('游戏战报 · 模拟数据',20,mid+(link?46:30),12,lilac,room);
+  }
+  const x=centered ? Math.floor((canvas.width-size)/2) : 340*scale-size;
+  const y=((centered?600:558)+extra)*scale;
+  c.resetTransform();
+  rect(x,y,size,size,'#fff');
+  for(let row=0;row<count;row++) {
+    for(let col=0;col<count;col++) {
+      if (qr.isDark(row,col)) rect(x+(col+4)*pixels,y+(row+4)*pixels,pixels,pixels,navy);
+    }
+  }
+  return canvas;
+}
+
+function sportPoster(run,link,{c,w,rect,text,panel,stars},rows,extra) {
   c.save();
   run.drawBackdrop(c,w,176,true);
   c.restore();
@@ -140,8 +180,6 @@ function poster(run,qrcode,link,code) {
     });
     c.translate(0,extra);
   }
-  for (let i=20;i<338;i+=8) rect(i,546,4,2,'#475394');
-  const action=link?'扫码挑战我':run.swimmer || run.board?'扫码玩游戏':'扫码一起跑';
   const event=run.course.hurdles?'跨栏':run.course.id==='sprint'?'竞速':'限时';
   // An already-open game may request this module after an update.
   const timeGoal=run.timeGoal ?? (run.course.timeLimit?run.course.timeLimit+' 秒':'');
@@ -149,39 +187,65 @@ function poster(run,qrcode,link,code) {
     run.board?(timeGoal || run.course.target+' 米')+' · 比总分':
     timeGoal?event+' '+timeGoal+' · 比距离':
     run.course.hurdles?'同场跨栏 · 自由选角':'同款赛道 · 自由选角';
-  if (code || centered) {
-    if (code) {
-      text(action,20,582,24,gold,171,'left',true);
-      text(note,20,614,15,mint,171);
-      panel(20,640,171,44,'#475394');
-      panel(20,637,171,44,mint);
-      text('挑战码',28,659,14,navy,42);
-      rect(75,646,2,26,'#46b7ad');
-      text(code.slice(0,4),83,659,24,navy,46);
-      text(code.slice(4),137,659,24,navy,46);
-    } else {
-      text(action,20,579,24,gold,146,'left',true);
-      text(note,340,579,16,mint,158,'right');
-    }
-    text(value('runDate'),20,h-20,13,paper,174);
-    text('游戏战报 · 模拟数据',340,h-20,13,lilac,138,'right');
-  } else {
-    const room=308-units, mid=558+units/2;
-    text(action,20,mid-33,24,gold,room,'left',true);
-    if (link) text(note,20,mid-3,14,mint,room);
-    text(value('runDate'),20,mid+(link?25:6),13,paper,room);
-    text('游戏战报 · 模拟数据',20,mid+(link?46:30),12,lilac,room);
-  }
-  const x=centered ? Math.floor((canvas.width-size)/2) : 340*scale-size;
-  const y=((centered?600:558)+extra)*scale;
-  c.resetTransform();
-  rect(x,y,size,size,'#fff');
-  for(let row=0;row<count;row++) {
-    for(let col=0;col<count;col++) {
-      if (qr.isDark(row,col)) rect(x+(col+4)*pixels,y+(row+4)*pixels,pixels,pixels,navy);
-    }
-  }
-  return canvas;
+  return {note,date:value('runDate')};
+}
+
+// Relay results have their own panel, so the ordinary report may be empty
+// or belong to a previous race. Format every field from the same splits.
+function relayResult({times,opponent,relayClock,relayTotal}) {
+  const total=relayTotal(times);
+  if (!opponent) return {time:relayClock(total),line:'三棒完赛！',color:mint};
+  const other=relayTotal(opponent), diff=other-total;
+  const result=!diff?'挑战平局':(diff>0?'快了 ':'慢了 ')+(Math.abs(diff)/100).toFixed(2)+' 秒';
+  return {time:relayClock(total),line:'好友 '+relayClock(other)+' · '+result,color:diff<0?'#ffab84':mint};
+}
+function relayPoster({relay,startedAt=new Date()},{c,w,rect,text,panel,stars}) {
+  const {legs,times,opponent,avatars,relayClock,relayTotal}=relay;
+  const {time,line,color}=relayResult(relay);
+  const colors=[mint,'#ffab84','#bcb4ff'];
+  const sky=c.createLinearGradient(0,0,0,194);
+  sky.addColorStop(0,'#152456');
+  sky.addColorStop(1,'#523677');
+  rect(0,0,w,200,sky);
+  for (const [x,y] of [[33,23],[89,58],[275,46],[319,18],[340,68]]) stars(x,y,paper);
+  const logo=$('logo');
+  if (logo?.naturalWidth) {
+    c.imageSmoothingEnabled=true;
+    c.drawImage(logo,116,6,128,35);
+    c.imageSmoothingEnabled=false;
+  } else text('漫游家夜跑',180,24,18,paper,144,'center');
+  text('铁人三项',180,62,32,gold,220,'center',true);
+  legs.forEach(({name},i)=>{
+    const x=18+i*110, ink=colors[i];
+    panel(x,88,104,108,ink);
+    panel(x+3,91,98,82,['#176687','#974157','#514996'][i]);
+    const face=avatars[i];
+    if (face) c.drawImage(face,x+7,90,90,83);
+    else text(String(i+1),x+52,132,42,ink,64,'center');
+    text(name,x+52,184,16,navy,88,'center');
+  });
+  for (let i=0;i<45;i++) rect(i*8,204+i%2*8,8,8,'#475394');
+  text('总用时',180,241,16,paper,170,'center');
+  text(time,180,281,52,gold,298,'center',true);
+  text(line,180,323,16,color,318,'center');
+  text('项目',58,360,14,lilac,110);
+  text('本棒用时',218,360,14,lilac,86,'right');
+  text(opponent?'好友用时':'累计用时',330,360,14,lilac,86,'right');
+  legs.forEach(({sport,meters},i)=>{
+    const y=391+i*53;
+    panel(17,y-21,326,43,'#1f2b5e');
+    rect(26,y-12,22,24,colors[i]);
+    text(String(i+1),37,y,17,navy,17,'center');
+    text(sport,58,y-8,16,paper,71);
+    text(meters+' 米',58,y+10,13,colors[i],71);
+    text(relayClock(times[i]),218,y,21,paper,85,'right');
+    const comparison=opponent?opponent[i]:relayTotal(times.slice(0,i+1));
+    text(relayClock(comparison),330,y,19,lilac,95,'right');
+  });
+  const pad=n=>String(n).padStart(2,'0');
+  const date=startedAt.getFullYear()+'年'+(startedAt.getMonth()+1)+'月'+startedAt.getDate()+'日  '+
+    pad(startedAt.getHours())+':'+pad(startedAt.getMinutes());
+  return {note:'同场三项 · 比总用时',date};
 }
 
 function copyText(button,content,kind) {
@@ -220,7 +284,7 @@ export function openRecap(run,qrcode) {
   const wechat=/MicroMessenger/i.test(navigator.userAgent);
   const popup=document.createElement('dialog');
   popup.id='recap';
-  const label=run.swimmer?'本局游泳战报':run.board?'本局滑雪战报':'本局夜跑战报';
+  const label=run.relay?'铁人三项战报':run.swimmer?'本局游泳战报':run.board?'本局滑雪战报':'本局夜跑战报';
   popup.setAttribute('aria-label',label);
   popup.innerHTML=`
     <img alt="${label}" hidden>
@@ -257,10 +321,20 @@ export function openRecap(run,qrcode) {
       status.textContent='图片生成失败，请返回重试';
       return;
     }
-    const fileLabel=run.runner.name.replace(/[/:*?]/g,'-');
-    const name='漫游家夜跑-'+fileLabel+'-'+value('finalKm')+(run.swimmer?'米蝶泳.png':run.board?'分.png':'km.png');
-    img.alt=run.runner.name+'，'+value('runTitle')+' '+value('finalKm')+(run.swimmer?' 米，用时 '+value('duration')+'。':run.board?' 分。':' 公里。')+value('comment');
-    if (run.swimRows) img.alt+=' '+value('finishState')+'。'+$('poolChart').getAttribute('aria-label');
+    let name;
+    if (run.relay) {
+      const {legs,times,opponent,relayClock}=run.relay;
+      const {time,line}=relayResult(run.relay);
+      name='漫游家夜跑-铁人三项-'+time.replace(':','-')+'.png';
+      img.alt=label+'，总用时 '+time+'。'+line+(opponent?'。':'')+
+        legs.map((leg,i)=>leg.name+' '+leg.sport+' '+leg.meters+' 米 '+relayClock(times[i])+
+          (opponent?'，好友 '+relayClock(opponent[i]):'')+'。').join('');
+    } else {
+      const fileLabel=run.runner.name.replace(/[/:*?]/g,'-');
+      name='漫游家夜跑-'+fileLabel+'-'+value('finalKm')+(run.swimmer?'米蝶泳.png':run.board?'分.png':'km.png');
+      img.alt=run.runner.name+'，'+value('runTitle')+' '+value('finalKm')+(run.swimmer?' 米，用时 '+value('duration')+'。':run.board?' 分。':' 公里。')+value('comment');
+      if (run.swimRows) img.alt+=' '+value('finishState')+'。'+$('poolChart').getAttribute('aria-label');
+    }
     if (code) img.alt+=' 挑战码 '+code.slice(0,4)+' '+code.slice(4);
     if (apple) {
       // Keep a real, long-pressable PNG in the webview. An anchor with
@@ -277,7 +351,7 @@ export function openRecap(run,qrcode) {
     img.hidden=false;
     status.textContent=tip;
     if (!navigator.share) return;
-    const offer=link && {title:'漫游家夜跑 · 扫码挑战我',url:link};
+    const offer=link && {title:run.relay?'铁人三项 · 扫码挑战我':'漫游家夜跑 · 扫码挑战我',url:link};
     const files=window.File && [new File([blob],name,{type:blob.type})];
     const supported=data=>{
       try {return navigator.canShare ? navigator.canShare(data) : !data.files;}

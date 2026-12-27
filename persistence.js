@@ -8,7 +8,8 @@ import {supplies} from './surf.js?v=night99';
 import {tides} from './tide.js?v=night99';
 import {validTrace} from './ghost.js?v=night83';
 import {isSelf} from './self-runner.js?v=night101';
-import {validRoute,readChallenge} from './challenge.js?v=night124';
+import {legs,relayCourse,sameRelayCourse} from './relay.js?v=night125';
+import {validRoute,readChallenge,validRelayTime} from './challenge.js?v=night125';
 import {drinksFor,legacyDrinks} from './drinks.js?v=night32';
 
 const namespace='xiaban:', runs=namespace+'run:';
@@ -206,6 +207,13 @@ function validState(s,runner,course,day,runners) {
     (!s.snack || kinds.has(s.snack));
 }
 
+function validRelay(r,day) {
+  if (!r || day!==0 || !uint32(r.seed) || !Array.isArray(r.times) || r.times.length>=legs.length ||
+      !r.times.every((cs,i)=>validRelayTime(i,cs))) return false;
+  if (r.code===undefined) return true;
+  const race=readChallenge(r.code);
+  return race?.relay && race.course.duel.seed===r.seed;
+}
 function validateChallenge(course) {
   const original=readChallenge(course.duel.code)?.course;
   return original && ['seed','ownerId','day','scene'].every(k=>course.duel[k]===original.duel[k]) &&
@@ -270,15 +278,22 @@ export function createPersistence({testSave=null,onError=()=>{}}={}) {
   }
   function save(state,course) {
     if (!active || !state || state.finished || state.lives<=0 || !validEntrants(course,state.runner.id)) return false;
+    state.runId=active.id;
+    return writeSlot({course,state:{...state,runner:state.runner.id,input:null,hovering:false}});
+  }
+  // Replace the last live checkpoint in place. A reload at the changeover
+  // must neither repeat the previous leg nor skip the next one.
+  function handoff(relay) {
+    return !!active && writeSlot({handoff:relay});
+  }
+  function writeSlot(data) {
     const {id,day}=active;
     try {
       if (localStorage.getItem(runs+id)!==active.raw) {active=null;return false;}
-      state.runId=id;
       // A restored pre-v2 run uses the original boosts until it finishes,
       // even when the menu has already switched back to today's defaults.
-      if (state.course.legacyDrinks) course={...course,legacyDrinks:true};
-      const raw=JSON.stringify({version,id,day,savedAt:Date.now(),revision:token(),course,
-        state:{...state,runner:state.runner.id,input:null,hovering:false}},encode);
+      if (data.state?.course.legacyDrinks) data.course={...data.course,legacyDrinks:true};
+      const raw=JSON.stringify({version,id,day,savedAt:Date.now(),revision:token(),...data},encode);
       localStorage.setItem(runs+id,raw);
       active.raw=raw;
       return true;
@@ -299,6 +314,14 @@ export function createPersistence({testSave=null,onError=()=>{}}={}) {
           if ((data.version!==1 && data.version!==version) || typeof id!=='string' || key!==runs+id ||
               !Number.isInteger(day) || day<0 || day>6 || !finite(savedAt) ||
               (latest && latest.savedAt>=savedAt)) continue;
+          if (data.handoff) {
+            const r=data.handoff;
+            if (data.version!==version || state || course || !validRelay(r,day) || !r.times.length ||
+                (r.failed!==undefined && (r.failed!==true || r.times.length!==2))) continue;
+            const runner=runners.find(item=>item.id===legs[r.times.length].id);
+            if (runner) latest={id,day,savedAt,handoff:r,runner,course:relayCourse(r),raw};
+            continue;
+          }
           if (data.version===1) state.course.legacyDrinks=course.legacyDrinks=true;
           // Before challenges stored the layout's scene, Sophia defaulted
           // to Shanghai. Continue those runs with the same obstacle pool.
@@ -326,9 +349,14 @@ export function createPersistence({testSave=null,onError=()=>{}}={}) {
           if (!runner || !restoreDrinks(state,course) ||
               !validState(state,runner,course,day,runners)) continue;
           if (course.duel?.locked && !validateChallenge(course)) continue;
-          // Only an already accepted, validated pool invitation can resume
-          // with a locked runner. A solo checkpoint or personal best cannot.
-          if (!available(runner) && !(state.swimmer && course.duel?.locked===true)) continue;
+          if (state.relay!==undefined) {
+            const r=state.relay;
+            if (data.version!==version || !validRelay(r,day) || r.failed!==undefined ||
+                state.poolPacer!=null || (state.swimmer && state.swimmer.version!==12) ||
+                runner.id!==legs[r.times.length].id) continue;
+            const expected=relayCourse(r);
+            if (!sameRelayCourse(course,expected) || !sameRelayCourse(state.course,expected)) continue;
+          } else if (!available(runner) && !(state.swimmer && course.duel?.locked===true)) continue;
           state.runner=runner;
           if (state.swimmer) state.swimmer.held=false;
           if (!runner.chase && !state.board && !state.swimmer && course.duel && (state.trace!=null || state.time>0) && !validTrace(state)) {
@@ -353,7 +381,7 @@ export function createPersistence({testSave=null,onError=()=>{}}={}) {
     const previous=active;
     active={id,day,raw};
     // Claim a new revision immediately, even if no game time has elapsed.
-    if (save(snapshot.state,snapshot.course)) return true;
+    if (snapshot.handoff ? handoff(snapshot.handoff) : save(snapshot.state,snapshot.course)) return true;
     active=previous;
     return false;
   }
@@ -367,5 +395,5 @@ export function createPersistence({testSave=null,onError=()=>{}}={}) {
       return true;
     } catch {unavailable();return false;}
   }
-  return {read,store,best,onChange,begin,save,restore,resume,clear};
+  return {read,store,best,onChange,begin,save,handoff,restore,resume,clear};
 }
